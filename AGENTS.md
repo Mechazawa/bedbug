@@ -581,7 +581,9 @@ These are the checks it runs, and what each one catches:
   workflow's runner, which `tools/ci/client-test-seconds.py` reads off the start lines of the
   clients' `output.log`: give it artifact directories or `--run <id>` and commit what it writes. A
   26.2 run of the Check workflow writes the file again from its own logs and keeps it in its
-  artifact, so a change that moves a class's time is visible there. Mesa's software renderer starts
+  artifact, so a change that moves a class's time is visible there. Each client's heap is 3 GB (`-PclientHeap=<size>`): a JVM given none takes a quarter of its
+  container's memory, and three such clients outgrew a 20 GiB runner pod, which the kernel then
+  killed mid-run with no log left. Mesa's software renderer starts
   a thread per CPU of the machine, not of the container, so each client is given `LP_NUM_THREADS`
   of the CPUs the build's JVM sees divided by the clients started, unless the environment sets it.
   Every dedicated server a test starts takes a free port

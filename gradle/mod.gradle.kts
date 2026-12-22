@@ -428,7 +428,11 @@ fun clientCommand(run: JavaExec, properties: List<String>, directory: File): Lis
             .apply { isAccessible = true }.invoke(run)
     }
     val classpath = if (jvm.any { it.startsWith("@") }) listOf() else listOf("-cp", run.classpath.asPath)
-    val launch = listOf(run.javaLauncher.get().executablePath.asFile.absolutePath) + jvm + classpath
+    // A JVM given no heap size takes a quarter of the memory it sees, which inside a container is the
+    // container's limit: three clients on a 20 GiB runner pod then outgrew the pod and were killed.
+    // `-PclientHeap=<size>` changes it.
+    val heap = "-Xmx" + (project.findProperty("clientHeap")?.toString() ?: "3G")
+    val launch = listOf(run.javaLauncher.get().executablePath.asFile.absolutePath) + jvm + heap + classpath
     // `-PgraphicsApi=vulkan` or `opengl` picks the game's graphics backend. Fabric's client game tests
     // put the in-game option back to Default, which tries OpenGL first up to 26.3 and Vulkan first from
     // 26.4, so the launch argument is the one way to choose.
