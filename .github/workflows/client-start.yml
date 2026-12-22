@@ -1,0 +1,94 @@
+name: Client start
+
+# Starts a client of every released Minecraft version and applies every mixin in it
+# (MixinAuditClientGameTest), so a jar whose client cannot start is caught before it is published.
+# The release workflow calls this and publishes only when it passes.
+#
+# Everything here runs on GitHub-hosted runners, so pull requests from forks may start it. The
+# home cluster's runners, which check.yml uses, must never run a fork's code.
+on:
+  push:
+    branches: ["ci/**"]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-start-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  # The versions are RELEASED in release.yml, so a version added there is started here too.
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.released.outputs.list }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: released
+        run: |
+          released=$(sed -n 's/^  RELEASED: "\(.*\)"$/\1/p' .github/workflows/release.yml)
+          [ -n "$released" ] || { echo "no RELEASED line in release.yml" >&2; exit 1; }
+          echo "list=$(jq -Rc 'split(" ")' <<< "$released")" >> "$GITHUB_OUTPUT"
+
+  client:
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.versions.outputs.list) }}
+    env:
+      VERSION: ${{ matrix.version }}
+      # A runner has no audio device.
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Install a virtual display and a software renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libegl-mesa0
+
+      - name: Switch to ${{ matrix.version }}
+        if: matrix.version != '26.2'
+        run: ./gradlew "Set active project to $VERSION"
+
+      # OpenGL, since the runner has no Vulkan driver and 26.4 tries Vulkan first.
+      - name: Start the client
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            ./gradlew ":$VERSION:runClientGameTest" -PclientTests=MixinAuditClientGameTest \
+            -PclientShards=1 -PgraphicsApi=opengl
+
+      - name: Keep the game logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-start-${{ matrix.version }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            versions/*/build/run/clientGameTest-*/output.log
+            versions/*/build/run/clientGameTest-*/crash-reports/
+            versions/*/build/run/clientGameTest-*/hang-*.txt
+            versions/*/build/run/*/hs_err_pid*.log
