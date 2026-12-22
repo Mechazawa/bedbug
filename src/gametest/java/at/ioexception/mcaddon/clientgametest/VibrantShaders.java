@@ -54,6 +54,14 @@ public final class VibrantShaders implements AutoCloseable {
                 + " where " + VibrantPack.NAME + " was chosen.");
     }
 
+    // Whether the pack hands the grade its frame in more than eight bits a channel and past one. 26.1.2
+    // has no sixteen bit target to read such a frame into, so there the light stops at one, in eight bits.
+    //? if >=26.2 {
+    static final boolean SCENE_LIGHT_PAST_ONE = true;
+    //?} else {
+    /*static final boolean SCENE_LIGHT_PAST_ONE = false;
+    *///?}
+
     /** Whether Iris is installed; without it there is no shader pack to test. */
     static boolean available() {
         return FabricLoader.getInstance().isModLoaded("iris");

@@ -38,7 +38,8 @@ public final class SunRingClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (!VibrantShaders.available()) return;
+        // Light past the top is what meets the air `generic` shows round the sun, which 26.1.2 stops at one.
+        if (!VibrantShaders.available() || !VibrantShaders.SCENE_LIGHT_PAST_ONE) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
              VibrantShaders shaders = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
