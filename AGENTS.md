@@ -4506,8 +4506,9 @@ because nobody there can answer a question: a client asks first, as the next par
 unless the player does. `AddonSession.holdOpen` reads the world's list (an empty one where the file
 is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installed add-on is unnamed,
 it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
-has not used them, and returns true so the open waits. Open World (or Escape) writes the list and runs
-the open again, which then finds every add-on named and goes on as below. Create World keeps its
+has not used them, and returns true so the open waits. Open World writes the list and runs
+the open again, which then finds every add-on named and goes on as below. Cancel and Escape write
+nothing and go back to the world list. Create World keeps its
 own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
 deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and
 reads the world and the file back, then opens it again through the test API, which would wait
@@ -4693,12 +4694,24 @@ manifest again: `addons-reshaped` holds a later release of `sv` whose crate has 
 `ConvertedPack`, active when the active set holds its converted directory). `AddonsScreen.of(parent)`
 is the way in from the pause menu and Mod Menu, and `forNewWorld` and `forWorld` put an On/Off switch
 over each row for Create World and Edit World; `AddonOptionsScreen`, Mod Menu's config screen,
-opens from a button of its own; `addToPauseMenu` puts the button on the pause menu through Fabric's `ScreenEvents`, in the
+opens from a button of its own; `register` puts the button on the pause menu through Fabric's `ScreenEvents`, in the
 row of the lowest button, which it moves down a row. The three screens extend `ColumnScreen`, a
-heading, a `ScrollingColumn` and a Done button that goes back to the parent.
+heading, a `ScrollingColumn` and a Done button that goes back to the parent. `register` also puts the
+button beside the world list's search box, where a resize lays the list out again with its widgets
+kept and Fabric raises `AFTER_INIT` again, so the button is moved and not added twice, and shows one
+toast on the first title screen of a start when `ActiveAddons.installed()` has problems.
 Outside a world, and on a server the client does not host, `of` shows the rows without switches: on a
-server they read what the server plays, and elsewhere a line over them says add-ons are switched in
-Edit World. No Bedrock wording for that was found, so the line is this mod's own.
+server they read what the server plays and a line says so, and elsewhere a line over them says add-ons
+are switched in Create World or Edit World. No Bedrock wording for that was found, so the lines are
+this mod's own.
+
+**Remove** is in an open row outside a world. It queues the entry (`PendingUpdates.remove`, a marker in
+`.mcaddon/removing/`) with every entry of `PendingUpdates.removal`: one holding a pack of an entry
+already taken, or a file of one kind of pack that the other kind links to through its manifest
+dependencies and that nothing staying depends on. It drops an update waiting for one of them, and the
+confirm screen names the other add-ons that go. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
+entries to `.mcaddon/replaced/`. The entry is not moved while the game runs, because a pack folder is
+read where it is and `ServedArchives` copies an installed archive from `addons/` for a joining client.
 
 **In a single player world the client hosts, the pause menu's list switches that world's list.** `of`
 reads the world's `WorldAddonList` (every installed add-on named, unnamed ones off) and writes each

@@ -25,13 +25,15 @@ import java.util.stream.Collectors;
  * description, whether it is on, and room on the right for the buttons the screen puts over it: an
  * On/Off switch where the add-on can be switched, then settings and report. Under the name go why the
  * add-on works only in part, in red, and a warning about turning it off. A click on the row opens it
- * to the full descriptions, the authors and both packs, and another closes it.
+ * to the full descriptions, the authors and both packs, with room under them for a Remove button the
+ * screen puts there, and another closes it.
  */
 public final class AddonRow extends AbstractWidget {
     static final int HEADER = 40;
     static final int GAP = 4;
     static final int CONTROLS_TOP = (HEADER - IconButton.SIZE) / 2;
     static final int SWITCH = 36;
+    static final int REMOVE_WIDTH = 80;
     private static final int PAD = 6;
     private static final int ICON = 32;
     private static final int LINE = 12;
@@ -49,6 +51,8 @@ public final class AddonRow extends AbstractWidget {
     private final boolean on;
     private final boolean expanded;
     private final boolean switchable;
+    /** The height under the details of an open row kept for the Remove button, or 0. */
+    private final int room;
     private final List<Card.Line> warnings;
     private final String trouble;
     private final int troubleColour;
@@ -63,16 +67,18 @@ public final class AddonRow extends AbstractWidget {
 
     /**
      * @param switchable whether the screen puts an On/Off switch over the row, in place of the state
+     * @param removable  whether an open row keeps room for a Remove button
      * @param warnings   shown under the name, each in its own colour
      */
     AddonRow(int left, int width, Font font, AddonEntry addon, Identifier icon, boolean expanded, boolean switchable,
-        List<Card.Line> warnings, Runnable toggle) {
+        boolean removable, List<Card.Line> warnings, Runnable toggle) {
         super(left, 0, width, HEADER, Component.empty());
         this.font = font;
         this.icon = icon;
         this.on = addon.active();
         this.expanded = expanded;
         this.switchable = switchable;
+        this.room = expanded && removable ? ColumnScreen.BUTTON_HEIGHT + PAD : 0;
         this.warnings = List.copyOf(warnings);
         this.toggle = toggle;
         this.title = addon.converted().displayName() + " " + addon.converted().pack().manifest().version();
@@ -91,7 +97,7 @@ public final class AddonRow extends AbstractWidget {
         }));
         this.details = expanded ? details(addon, textRight - textLeft(), width - textLeft() - PAD) : List.of();
         setMessage(Component.literal(title));
-        setHeight(Math.max(HEADER, BODY_TOP + bodyLines() * LINE + PAD));
+        setHeight(Math.max(HEADER, BODY_TOP + bodyLines() * LINE + PAD) + room);
     }
 
     public String title() {
@@ -144,6 +150,16 @@ public final class AddonRow extends AbstractWidget {
     /** Where the first button the screen puts over the row begins, from the row's left. */
     int controlsLeft() {
         return iconsLeft() - (switchable ? SWITCH + 2 : 0);
+    }
+
+    /** Where the Remove button goes, from the row's top. */
+    int removeTop() {
+        return getHeight() - room;
+    }
+
+    /** Where the Remove button goes, from the row's left. */
+    int removeLeft() {
+        return getWidth() - PAD - REMOVE_WIDTH;
     }
 
     private int textLeft() {
@@ -241,11 +257,13 @@ public final class AddonRow extends AbstractWidget {
 
     /**
      * A screen hands a click only to the first of its children under the pointer, and the row comes
-     * before the buttons laid over it, so the row leaves their corner to them.
+     * before the buttons laid over it, so the row leaves their places to them.
      */
     @Override
     public boolean isMouseOver(double x, double y) {
-        return super.isMouseOver(x, y) && !(y < getY() + HEADER && x >= getX() + controlsLeft());
+        boolean controls = y < getY() + HEADER && x >= getX() + controlsLeft();
+        boolean remove = room > 0 && y >= getY() + removeTop() && x >= getX() + removeLeft();
+        return super.isMouseOver(x, y) && !controls && !remove;
     }
 
     @Override

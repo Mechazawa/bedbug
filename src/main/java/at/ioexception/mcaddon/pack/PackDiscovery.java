@@ -22,6 +22,8 @@ public final class PackDiscovery {
 
     public static PackSet scan() {
         Path addons = McAddonPaths.addons();
+        // Before the carried add-ons, so one the player removed is not updated back into `addons/`.
+        PendingUpdates.applyRemovals(McAddonPaths.cache(), addons);
         BundledAddons.install(addons, McAddonPaths.cache());
         PendingUpdates.apply(McAddonPaths.cache(), addons);
         List<BedrockPack> packs = new ArrayList<>();
