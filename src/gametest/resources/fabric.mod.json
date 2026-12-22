@@ -84,6 +84,7 @@
       "at.ioexception.mcaddon.gametest.RevenantGameTests"
     ],
     "fabric-client-gametest": [
+      "at.ioexception.mcaddon.clientgametest.MixinAuditClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WorldClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WorldAddonsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CreateWorldAddonsClientGameTest",
