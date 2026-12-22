@@ -168,7 +168,7 @@ public final class BundledAddons {
     }
 
     /** The header uuids each entry of `addons/` carries, read from its manifests without unpacking it. */
-    private static Map<Path, Set<UUID>> headers(Path addons) throws IOException {
+    static Map<Path, Set<UUID>> headers(Path addons) throws IOException {
         Map<Path, Set<UUID>> headers = new LinkedHashMap<>();
         if (!Files.isDirectory(addons)) return headers;
         try (Stream<Path> entries = Files.list(addons)) {

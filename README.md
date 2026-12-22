@@ -117,6 +117,9 @@ OpenGL.
 
 ![The install screen with a card for the dropped Bedbug Showcase add-on](docs/images/install-card.jpg)
 
+To remove an add-on, open **Add-Ons** beside the search box of the world list, open its row and press
+**Remove**. See [Removing an add-on](docs/packs.md#removing-an-add-on).
+
 You can also put add-ons in `addons/` before you start the game. `.mcaddon`, `.mcpack` and unpacked
 pack folders all work.
 

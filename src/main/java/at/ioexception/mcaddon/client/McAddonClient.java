@@ -48,7 +48,7 @@ public final class McAddonClient implements ClientModInitializer {
         ActiveAddons.onActivate(at.ioexception.mcaddon.client.screen.PackUi::read);
         AddonSession.register();
         PlayerPackSettings.load();
-        at.ioexception.mcaddon.client.screen.AddonsScreen.addToPauseMenu();
+        at.ioexception.mcaddon.client.screen.AddonsScreen.register();
         at.ioexception.mcaddon.pack.ReceivedArchives.inCache().prune();
 
         Channels.receiveProperties((entityId, json) -> {

@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.client.screen.Card;
 import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.McAddonPaths;
+import at.ioexception.mcaddon.pack.PendingUpdates;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -19,6 +20,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 
@@ -45,7 +47,8 @@ import java.util.zip.ZipOutputStream;
  * list. Once the world closes it is registered, its entity type with it, and the world opens again
  * playing it. On the title screen a newer version of the test add-on is offered as an update, which
  * waits in the queue for the next start, and a second copy of the add-on just installed is refused.
- * The title screen's Add-Ons screen then names the broken files of the addons folder.
+ * The title screen's Add-Ons screen then names the broken files of the addons folder, and an open
+ * row there removes its add-on, which is queued for the next start.
  */
 public final class AddonDropClientGameTest implements FabricClientGameTest {
     private static final String SECOND = "tq";
@@ -153,12 +156,26 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                     "The Add-Ons screen does not write the home folder as ~: " + listed);
             }
             screenshot(context, "addons-title");
+            remove(context);
             AddonRows.click(context, "Done");
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         } finally {
             restore(context, before, game);
         }
+    }
+
+    private static void remove(ClientGameTestContext context) {
+        AddonRows.clickRowBody(context, SECOND);
+        AddonRows.clickInColumn(context, "Remove");
+        context.waitForScreen(ConfirmScreen.class);
+        AddonRows.click(context, "Remove");
+        context.waitForScreen(AddonsScreen.class);
+        Assert.that(PendingUpdates.removing(McAddonPaths.cache(), "second-addon.mcaddon"),
+            "Remove did not queue the add-on's entry for the next start.");
+        Assert.that(AddonRows.warning(context, SECOND).contains("Removed the next time you start the game."),
+            "The removed add-on's row does not say it goes at the next start.");
+        Assert.that(!AddonRows.shows(context, "Remove"), "A removed add-on can be removed again.");
     }
 
     private static void drop(ClientGameTestContext context, Supplier<AddonsScreen> screen, List<Path> files) {
@@ -257,6 +274,8 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             Files.deleteIfExists(game.resolve("addons").resolve("second-addon.mcaddon"));
             Path pending = McAddonPaths.cache().resolve("pending");
             if (Files.exists(pending)) Archives.delete(pending);
+            Path removing = McAddonPaths.cache().resolve("removing");
+            if (Files.exists(removing)) Archives.delete(removing);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
