@@ -500,7 +500,8 @@ void shade() {
     // Bedrock draws a crack before the translucent blocks and writes its depth, so a translucent face is
     // not drawn where a crack texel lies on it or in front of it (FINDINGS-RE 84.1). A crack lies there
     // when it stands short of the surface behind the translucent layer.
-    vec4 crackTexel = texture(colortex9, texcoord);
+    // Fetched at the pixel: a filtered read beside a crack's edge mixes a grey into a near white.
+    vec4 crackTexel = texelFetch(colortex9, ivec2(gl_FragCoord.xy), 0);
     float behindDistance = behindDepth < 1.0
         ? length(playerPositionOf(viewPositionAt(texcoord, behindDepth))) : far * 4.0;
     if (layered && !translucentLaid && any(lessThan(crackTexel.rgb, vec3(1.0)))
@@ -524,7 +525,7 @@ void shade() {
     // The cracks of a block being mined (gbuffers_damagedblock) multiply the lit scene by their texel,
     // once, ahead of the indirect specular, the water and the clouds, as Bedrock's crack pass does
     // (FINDINGS-RE 84.1). The air in front is darkened with it where it is laid on below.
-    crack = texture(colortex9, texcoord).rgb;
+    crack = crackTexel.rgb;
     colour.rgb = encodeSrgb(decodeSrgb(colour.rgb) * crack);
     // The enchantment glint, squared by Java's glint blend (gbuffers_armor_glint). Bedrock adds it to the
     // albedo before the albedo is decoded, so a lit pixel takes it in the light its albedo took; any
