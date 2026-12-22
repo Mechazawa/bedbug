@@ -3,6 +3,12 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.18
+
+### Fixes
+- The Minecraft 26.1.2 build starts again. Since v1.8.0 it stopped with an error before the title
+  screen.
+
 ## v1.8.17
 
 ### Fixes
