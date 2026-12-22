@@ -16,6 +16,7 @@
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
 #include "/lib/cloud_light.glsl"
+#include "/lib/cloud_face.glsl"
 
 uniform sampler2D gtexture;
 uniform sampler2D javaLightmap;
@@ -53,15 +54,8 @@ void main() {
     vec3 normal = normalize(cross(dFdx(player), dFdy(player)));
     if (dot(normal, way) > 0.0) normal = -normal;
     vec3 light = normalize(toWorld * shadowLightPosition);
-    float thickness = cloudThroughSlab(world, way);
-    float lightDepth = cloudThroughSlab(world + way * thickness * 0.5, light);
-
-    vec3 fullSky = skyLightAt(15.5 / 16.0);
-    vec3 face = cloudColour() * cloudShade(normal);
-    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
     // The directional light in lux, Java's full sky light standing for SURFACE_SUN_LUX.
-    vec3 direct = cloudDirect(face, normal, -way, light, fullSky * SURFACE_SUN_LUX, thickness, lightDepth);
-    vec3 lit = face * surface_ambient(ambient, 1.0, vec3(0.0)) + direct * SURFACE_PER_LUX;
+    vec3 lit = cloudFaceLight(world, way, normal, light, skyLightAt(15.5 / 16.0) * SURFACE_SUN_LUX);
     colour = vec4(encodeSrgb(max(lit, 0.0)), 1.0);
     // Bedrock fogs a cloud from 0.9 of its reach, 960 blocks in clear weather, over one more reach.
     float fog = clamp(length(viewPosition) / cloudFogReach() - 0.9, 0.0, 1.0);

@@ -22,8 +22,8 @@
 #include "/lib/sky_scattering.glsl"
 #include "/lib/atmosphere.glsl"
 #include "/lib/sky_reflection.glsl"
-#include "/lib/probe.glsl"
 uniform mat4 gbufferModelViewInverse;
+#include "/lib/cloud_cells.glsl"
 #include "/lib/shadow.glsl"
 
 uniform sampler2D colortex7;
@@ -35,6 +35,8 @@ uniform sampler2D gtexture;
 uniform sampler2D javaLightmap;
 uniform mat4 gbufferModelView;
 uniform vec3 shadowLightPosition;
+uniform vec3 sunPosition;
+uniform vec3 moonPosition;
 uniform sampler2D normals;
 uniform sampler2D specular;
 uniform sampler2D lightmap;
@@ -43,6 +45,9 @@ uniform vec3 cameraPosition;
 uniform float frameTimeCounter;
 
 #include "/lib/bedrock_light.glsl"
+#include "/lib/cloud_light.glsl"
+#include "/lib/cloud_face.glsl"
+#include "/lib/probe.glsl"
 
 in vec2 uv;
 in vec2 lightCoord;
@@ -109,7 +114,7 @@ void main() {
             + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
         if (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR)) {
             SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
-            vec3 sky = storedSky(colortex7, reflect(-toEye, normal), mer.b, skyColor, fogColor, far, atmosphere())
+            vec3 sky = storedSky(colortex7, reflect(-toEye, normal), mer.b, probeView())
                 * skyReflectionWeight(lightLevel(lightCoord.y));
             vec3 environment = surface_environment(sky, ambient, surface_block_light(lightLevel(lightCoord.x)), mer.r);
             vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), mer.b);
