@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.sync.AddonManifest;
 import at.ioexception.mcaddon.sync.Outgoing;
 import at.ioexception.mcaddon.sync.ServedArchives;
 import at.ioexception.mcaddon.sync.Transfer;
+import at.ioexception.mcaddon.util.LangText;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
@@ -58,9 +59,9 @@ public final class AddonSyncTask implements ConfigurationTask {
              * thread waiting for good, which stalls every later server bound through the same thread.
              */
             @Override
-            public void refuse(String reason) {
+            public void refuse(Component reason) {
                 RUNNING.remove(handler);
-                server.execute(() -> handler.disconnect(Component.literal(reason)));
+                server.execute(() -> handler.disconnect(reason));
             }
 
             @Override
@@ -92,8 +93,7 @@ public final class AddonSyncTask implements ConfigurationTask {
             // with it is still told, so its own add-ons go dormant for the visit.
             if (!modded && manifest.entries().isEmpty()) return;
             if (!modded) {
-                handler.disconnect(Component.literal("This server uses Bedrock add-ons. Install the Bedbug mod "
-                    + McAddon.VERSION + " to join it. Get it at https://modrinth.com/mod/bedbug"));
+                handler.disconnect(LangText.of("mcaddon.join.needs_mod", McAddon.VERSION).component());
                 return;
             }
             AddonSyncTask task = new AddonSyncTask(handler, server, manifest);

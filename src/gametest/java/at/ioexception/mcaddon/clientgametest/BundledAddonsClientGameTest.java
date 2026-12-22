@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.util.LangText;
 import at.ioexception.mcaddon.client.AddonSession;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.pack.BedrockPack;
@@ -108,7 +109,7 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
         List<Path> added = entries(McAddonPaths.addons()).stream().filter(path -> !earlier.contains(path))
             .sorted().toList();
         List<BedrockPack> packs = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        List<LangText> problems = new ArrayList<>();
         added.forEach(path -> packs.addAll(PackDiscovery.read(path, path.getFileName().toString(), problems)));
         AddonSet converted = AddonPacks.convertBeside(ActiveAddons.installed(), PackOrder.sort(packs, problems));
         var registered = context.computeOnClient(client -> AddonSession.install(converted));

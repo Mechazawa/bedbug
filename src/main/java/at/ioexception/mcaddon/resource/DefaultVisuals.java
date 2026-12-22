@@ -121,7 +121,7 @@ public record DefaultVisuals(String commit, List<Listed> files) {
 
     private static void write(Path folder, Listed file, byte[] bytes) throws IOException {
         if (!file.sha256().equals(sha256(bytes))) {
-            throw new IOException(file.path() + " does not match its listed SHA-256");
+            throw DownloadFailure.checksum(file.path());
         }
         place(folder.resolve(file.path()), bytes);
     }

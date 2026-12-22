@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
+import at.ioexception.mcaddon.bedrock.StarsColour;
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
@@ -24,8 +25,8 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.DimensionType;
 import org.joml.Vector3f;
 
 import java.io.IOException;
@@ -89,7 +90,7 @@ public final class VibrantPack {
     /** The corner of the lattice WaterBiomes' map is centred on, x and z in blocks. */
     private static final int WATER_BIOMES_SLOT = MOTE_SLOT + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER;
     /**
-     * 1 while the sky rows hold Bedrock's End sky ({@link EndSky}), then Java's star brightness, then 1
+     * 1 while the sky rows hold Bedrock's End sky ({@link EndSky}), then Bedrock's StarsColor, then 1
      * while the directional light is the End flash.
      */
     private static final int END_SKY_SLOT = WATER_BIOMES_SLOT + 2;
@@ -242,7 +243,7 @@ public final class VibrantPack {
      * ({@link CloudLight#colour}) and the distance a cloud fogs by ({@link CloudLight#fogReach}), each
      * shadow cascade of {@link ShadowQuality} with its bias in blocks and its box, Java's clouds as
      * they shade the sun, the fog distances {@link PlayerFog#painted}, the motes' layers, whether the
-     * sky rows hold the End's sky, Java's star brightness and whether the directional light is the End
+     * sky rows hold the End's sky, {@link StarsColour} and whether the directional light is the End
      * flash.
      * `WaterLight` holds the light the water is lit by.
      */
@@ -350,7 +351,12 @@ public final class VibrantPack {
             }
             for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
         }
-        slots.put(END_SKY_SLOT + 1, camera.attributeProbe().getValue(EnvironmentAttributes.STAR_BRIGHTNESS, 1f));
+        if (client.level.dimensionType().skybox() == DimensionType.Skybox.OVERWORLD) {
+            slots.put(END_SKY_SLOT + 1, StarsColour.of(CameraSkyLight.sunAngle(), client.level.getRainLevel(1)));
+        }
+        if (drawsBedrockLight() && client.level.getRainLevel(1) > 0) {
+            WeatherColumns.around(client.level, camera.blockPosition());
+        }
         Vector3f airAmbient = CameraSkyLight.airAmbient(client.level, camera);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
         slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());
@@ -423,6 +429,7 @@ public final class VibrantPack {
         if (MadeImages.pixels(CAUSTICS) == null) {
             MadeImages.register(CAUSTICS, new NativeImage(NativeImage.Format.RGBA, 1, 1, true));
         }
+        WeatherColumns.image();
         if (MadeImages.pixels(BRDF_TABLE) == null) MadeImages.register(BRDF_TABLE, brdfTable());
     }
 

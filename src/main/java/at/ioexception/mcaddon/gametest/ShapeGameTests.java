@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -51,11 +52,23 @@ public final class ShapeGameTests {
             "A copy stacking the dust to sixteen was not refused by name.");
         helper.assertTrue(conflict(installed, "entities/sprite.json", "\"width\": 0.6", "\"width\": 0.9")
             .equals(Optional.of(name)), "A copy widening the sprite was not refused by name.");
+        helper.assertTrue(withCopy(installed, "blocks/lamp.json", "[0, 1, 2]", "[0, 1, 2, 3]",
+                copy -> AddonRegistry.inTheWay(copy, ActiveAddons.installed().packs()))
+            .equals(Optional.of(installed.origin())),
+            "The installed add-on in the way of the copy was not found.");
+        helper.assertTrue(withCopy(installed, "blocks/lamp.json", "[0, 1, 2]", "[0, 1, 2, 3]",
+                copy -> AddonRegistry.inTheWay(copy, copy)).isEmpty(),
+            "An add-on whose lamp is not the registered one was named as in the way.");
         helper.succeed();
     }
 
     /** What `AddonRegistry.conflict` answers for a copy of `pack` with one text replaced in one file. */
     private static Optional<String> conflict(BedrockPack pack, String file, String from, String to) {
+        return withCopy(pack, file, from, to, AddonRegistry::conflict);
+    }
+
+    private static <T> T withCopy(BedrockPack pack, String file, String from, String to,
+        Function<PackSet, T> asked) {
         try {
             Path original = pack.file("manifest.json").getParent();
             Path copy = Files.createTempDirectory("mcaddon-shape");
@@ -74,7 +87,7 @@ public final class ShapeGameTests {
             if (!text.contains(from)) throw new IllegalStateException(file + " no longer holds " + from);
             Files.writeString(edited, text.replace(from, to));
 
-            Optional<String> answer = AddonRegistry.conflict(new PackSet(
+            T answer = asked.apply(new PackSet(
                 List.of(new BedrockPack(copy, pack.manifest(), pack.origin())), List.of()));
             try (Stream<Path> walk = Files.walk(copy)) {
                 walk.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());

@@ -10,6 +10,7 @@ import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.LangText;
 import com.google.gson.Gson;
 
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -34,7 +36,7 @@ import java.util.stream.Stream;
  * @param notices  what is ignored, a line per kind of note, worst group first
  * @param details  every raw gap and answer, as `/mcaddon` prints them
  */
-public record Compatibility(String name, Verdict verdict, List<String> problems, List<Notice> notices,
+public record Compatibility(String name, Verdict verdict, List<LangText> problems, List<Notice> notices,
     List<String> details, Contents contents) {
 
     /** The instruction that opens the report screen on a client. */
@@ -45,25 +47,34 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
     private static final int SENT_LENGTH = 30000;
 
     /** One kind of note and how many different gaps it stands for. */
-    public record Notice(String group, String text, int count) {
+    public record Notice(NoteKind.Group group, LangText text, int count) {
         public String line() {
-            return group + ": " + text + " (" + count + ")";
+            return group.title().english() + ": " + text.english() + " (" + count + ")";
         }
     }
 
     /** What the add-on adds of its own, and whether it ships a script. */
     public record Contents(int entities, int items, int blocks, int sounds, boolean script) {
-        /** What a player gets, such as "Adds 3 mobs, 12 items and a script.", or empty for nothing. */
-        public String sentence() {
-            List<String> parts = new ArrayList<>(Stream.of(counted(entities, "mob", "mobs"),
-                    counted(items, "item", "items"), counted(blocks, "block", "blocks"),
-                    counted(sounds, "sound", "sounds"))
-                .filter(part -> !part.startsWith("0 "))
+        private static final String KEY = "mcaddon.report.contents.";
+
+        /** What a player gets, such as "Adds 3 mobs, 12 items and a script.", or null for nothing. */
+        public LangText sentence() {
+            List<LangText> parts = new ArrayList<>(Stream.of(part(entities, "mob"), part(items, "item"),
+                    part(blocks, "block"), part(sounds, "sound"))
+                .filter(Objects::nonNull)
                 .toList());
-            if (script) parts.add("a script");
-            if (parts.isEmpty()) return "";
-            String last = parts.removeLast();
-            return "Adds " + (parts.isEmpty() ? last : String.join(", ", parts) + " and " + last) + ".";
+            if (script) parts.add(LangText.of(KEY + "script"));
+            if (parts.isEmpty()) return null;
+            LangText last = parts.removeLast();
+            LangText list = parts.isEmpty() ? last : LangText.of(KEY + "and", parts.stream()
+                .reduce((first, next) -> LangText.of(KEY + "comma", first, next))
+                .orElseThrow(), last);
+            return LangText.of("mcaddon.report.contents", list);
+        }
+
+        private static LangText part(int count, String kind) {
+            if (count == 0) return null;
+            return LangText.of(KEY + kind + (count == 1 ? "" : "s"), count);
         }
     }
 
@@ -89,28 +100,28 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
             .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))
             .entrySet().stream()
             .sorted(Map.Entry.comparingByKey(Comparator.comparing(NoteKind::group)))
-            .map(entry -> new Notice(entry.getKey().group().title(), entry.getKey().text(),
+            .map(entry -> new Notice(entry.getKey().group(), entry.getKey().text(),
                 entry.getValue().intValue()))
             .toList();
 
-        String startFailure = scripts.stream().map(ScriptCoverage.Notes::startFailure)
-            .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        LangText startFailure = scripts.stream().map(ScriptCoverage.Notes::startFailure)
+            .filter(Objects::nonNull).findFirst().orElse(null);
         int errors = scripts.stream().mapToInt(ScriptCoverage.Notes::errors).sum();
         String lastError = scripts.stream().map(ScriptCoverage.Notes::lastError)
-            .filter(java.util.Objects::nonNull).reduce((first, last) -> last).orElse(null);
+            .filter(Objects::nonNull).reduce((first, last) -> last).orElse(null);
         PackManifest newest = addon.packs().stream().map(BedrockPack::manifest)
             .filter(PackManifest::newerThanKnown).findFirst().orElse(null);
         Contents contents = contentsOf(addon, !scripted.isEmpty());
 
-        List<String> problems = new ArrayList<>();
-        if (startFailure != null) problems.add("Its script did not start: " + startFailure);
+        List<LangText> problems = new ArrayList<>();
+        if (startFailure != null) problems.add(LangText.of("mcaddon.report.problem.script_start", startFailure));
         if (errors > 0) {
-            problems.add("Its script stopped " + (errors == 1 ? "once" : errors + " times")
-                + " with an error. The last error: " + lastError);
+            problems.add(errors == 1 ? LangText.of("mcaddon.report.problem.error_once", lastError)
+                : LangText.of("mcaddon.report.problem.errors", errors, lastError));
         }
         if (newest != null) {
-            problems.add("Made for Bedrock " + newest.minEngineVersion() + ", newer than the "
-                + PackManifest.KNOWN_ENGINE + " Bedbug knows. Some things may be missing.");
+            problems.add(LangText.of("mcaddon.report.problem.newer_engine", newest.minEngineVersion(),
+                PackManifest.KNOWN_ENGINE));
         }
 
         List<String> details = new ArrayList<>(addon.gaps().lines());
@@ -121,7 +132,8 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
         }
 
         int counted = notices.stream().mapToInt(Notice::count).sum();
-        Verdict verdict = new Verdict.Facts(active, counted, startFailure, errors,
+        String failed = startFailure == null ? null : startFailure.english();
+        Verdict verdict = new Verdict.Facts(active, counted, failed, errors,
             contents.entities() + contents.items() + contents.blocks() > 0, newest != null).verdict();
         return new Compatibility(addon.displayName() + " " + addon.pack().manifest().version(),
             verdict, problems, notices, details, contents);
@@ -144,7 +156,8 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
 
     /** Everything, as lines of text: the verdict, the problems, the notices, then the details. */
     public List<String> lines() {
-        return Stream.of(List.of(name + ": " + verdict.sentence()), problems,
+        return Stream.of(List.of(name + ": " + verdict.sentence().english()),
+                problems.stream().map(LangText::english).toList(),
                 notices.stream().map(Notice::line).toList(), details)
             .flatMap(List::stream)
             .toList();

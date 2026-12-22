@@ -6,14 +6,15 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.material.FogType;
 import org.joml.Vector3f;
 
 /**
  * The sky's colour while the camera is in water, as Bedrock eases it ({@link UnderwaterAmbient}), moved
- * on once per client tick, and its push once per drawn frame, from the water fog colour in force, the
- * eye block's light and the sky darkening. Out of the water the colour is the air's at once.
+ * on once per client tick and once per drawn frame, from the water fog colour in force, the eye block's
+ * light and the sky darkening. Out of the water the colour is the air's at once.
  */
 public final class UnderwaterSky {
     private static UnderwaterAmbient eased = new UnderwaterAmbient();
@@ -30,14 +31,17 @@ public final class UnderwaterSky {
         Camera camera = Platform.mainCamera(client);
         BlockPos eye = camera.blockPosition();
         int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
-        eased.tick(PlayerFog.waterColour(client.level, camera), UnderwaterLight.spread(client.level, eye),
-            client.level.getBrightness(LightLayer.BLOCK, eye), SurfaceLight.Ambient.skyDarkening(tick),
-            inWater(camera) && WaterMedia.opticsAround(client.level, camera) != null);
+        boolean inWater = inWater(camera);
+        eased.tick(PlayerFog.waterColour(client.level, camera), new UnderwaterAmbient.Eye(
+            UnderwaterLight.spread(client.level, eye), client.level.getBrightness(LightLayer.BLOCK, eye),
+            SurfaceLight.Ambient.skyDarkening(tick),
+            inWater && WaterMedia.opticsAround(client.level, camera) != null,
+            inWater || inLavaOrPowderSnow(camera), client.level.dimension() == Level.END));
     }
 
-    /** Moves the push on one drawn frame. */
-    public static void frame() {
-        eased.frame();
+    /** Moves the colour on one drawn frame of `seconds` of real time. */
+    public static void frame(float seconds) {
+        eased.frame(seconds);
     }
 
     /** Whether the colour stands where it will stay: out of the water, or done easing in and toward its target. */

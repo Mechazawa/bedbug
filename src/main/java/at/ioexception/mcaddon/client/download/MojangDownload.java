@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.resource.AddonPacks;
 import at.ioexception.mcaddon.resource.BlockMaterials;
 import at.ioexception.mcaddon.resource.DefaultVisuals;
+import at.ioexception.mcaddon.resource.DownloadFailure;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -224,7 +225,7 @@ public enum MojangDownload {
             case DOWNLOADING -> downloading(now);
             case CONVERTING -> Component.translatable("mcaddon.download.converting");
             case DONE -> Component.translatable("mcaddon.download.finished");
-            case FAILED -> Component.literal(now.reason());
+            case FAILED -> now.reason();
         };
     }
 
@@ -249,6 +250,10 @@ public enum MojangDownload {
 
     public static boolean anyRunning() {
         return Arrays.stream(values()).anyMatch(MojangDownload::running);
+    }
+
+    public static boolean anyFailed() {
+        return Arrays.stream(values()).anyMatch(MojangDownload::failed);
     }
 
     /** Puts what was fetched to use at once, the player having asked for it. */
@@ -297,8 +302,8 @@ public enum MojangDownload {
             Minecraft.getInstance().execute(this::use);
         } catch (IOException | RuntimeException failure) {
             if (stopped) return;
-            String reason = failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage();
-            McAddon.LOGGER.info("Could not download {}: {}", optionName, reason);
+            McAddon.LOGGER.warn("Could not download {}.", optionName, failure);
+            Component reason = DownloadFailure.describe(failure);
             progress = DownloadProgress.failed(reason);
             changed();
             toast(Component.translatable("mcaddon.download.failed", reason), true);
@@ -328,24 +333,32 @@ public enum MojangDownload {
         if (stopped) throw new IOException("stopped");
         HttpRequest request = HttpRequest.newBuilder(address).timeout(TIMEOUT)
             .header("User-Agent", "Bedbug/" + McAddon.VERSION).GET().build();
+        String host = address.getHost();
         try {
             HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
             if (response.statusCode() != 200) {
                 response.body().close();
-                throw new IOException(address.getHost() + " answered HTTP " + response.statusCode());
+                throw DownloadFailure.status(host, response.statusCode());
             }
             return new FilterInputStream(response.body()) {
                 @Override
                 public int read(byte[] into, int offset, int length) throws IOException {
                     if (stopped) throw new IOException("stopped");
-                    return super.read(into, offset, length);
+                    try {
+                        return super.read(into, offset, length);
+                    } catch (IOException broken) {
+                        throw DownloadFailure.lost(host, broken);
+                    }
                 }
             };
-        } catch (java.net.ConnectException | java.net.UnknownHostException
-            | java.net.http.HttpConnectTimeoutException unreachable) {
-            throw new IOException("Could not connect to " + address.getHost(), unreachable);
+        } catch (DownloadFailure known) {
+            throw known;
+        } catch (java.net.http.HttpConnectTimeoutException unreachable) {
+            throw DownloadFailure.connection(host, unreachable);
         } catch (java.net.http.HttpTimeoutException slow) {
-            throw new IOException(address.getHost() + " did not answer in time", slow);
+            throw DownloadFailure.slow(host, slow);
+        } catch (IOException unreachable) {
+            throw DownloadFailure.connection(host, unreachable);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IOException("stopped", interrupted);

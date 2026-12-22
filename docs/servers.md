@@ -2,7 +2,8 @@
 
 ## Set up a server
 
-1. Install Bedbug on the server and on every client.
+1. Install Bedbug on the server and on every client. The client's Bedbug version must match the
+   server's.
 2. Put the packs in the server's `addons/` folder. Clients need no packs.
 
 The server runs the game. The client draws it.
@@ -26,7 +27,7 @@ A client that joins a Bedbug server gets the server's add-ons during the join. N
 - When the client leaves, its own add-ons come back.
 - A downloaded add-on is kept for the next visit. If no server asks for it in a month, it is deleted.
 
-A join can take up to ten minutes while the client downloads and converts. The server disconnects a
+The connecting screen shows the download, the conversion and the load. A join can take up to ten minutes while the client downloads and converts. The server disconnects a
 client that stops answering, or one that sends nothing for a minute during the download.
 
 ## LAN
@@ -44,8 +45,9 @@ The client shows a message that gives the reason:
 - An archive does not match the bytes the server announced, or it unpacks into more than 50000 files
   or more than 1 GB.
 - The client already loaded a release of the add-on whose items, blocks or entities have a different
-  shape, for example a block with a different set of states. The message names the add-on. Remove or
-  replace it in `addons/` and start the game again.
+  shape, for example a block with a different set of states. The message names the add-on. If a
+  file in `addons/` holds that release, the message names the file: remove or replace it and start
+  the game again. If an earlier join gave the client that release, restart the game and join again.
 
 A client without Bedbug cannot join a server that has add-ons. It is told which mod to install. A
 Bedbug client on a server without Bedbug plays with its own add-ons.

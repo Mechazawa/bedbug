@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.pack;
 
+import at.ioexception.mcaddon.util.LangText;
 import at.ioexception.mcaddon.util.Json;
 import org.junit.jupiter.api.Test;
 
@@ -22,7 +23,7 @@ class PackDiscoveryTest {
     private static final String RESOURCES = "00000000-0000-0000-0000-000000000002";
     private static final String OTHER = "00000000-0000-0000-0000-000000000003";
 
-    private final List<String> problems = new ArrayList<>();
+    private final List<LangText> problems = new ArrayList<>();
 
     @Test
     void anOlderCopyOfAnAddOnIsIgnored() {
@@ -36,7 +37,8 @@ class PackDiscoveryTest {
         assertEquals(List.of("Mobs v2.mcaddon", "Mobs v2.mcaddon", "Tools.mcaddon"),
             kept.stream().map(BedrockPack::origin).toList());
         assertEquals(List.of("Mobs v1.mcaddon is an older copy of Mobs (version 1.0.0) and is ignored. "
-            + "Mobs v2.mcaddon holds version 1.0.1."), problems);
+            + "Mobs v2.mcaddon holds version 1.0.1."),
+            problems.stream().map(LangText::english).toList());
     }
 
     @Test
@@ -47,7 +49,8 @@ class PackDiscoveryTest {
 
         assertEquals(List.of("Mobs (2).mcaddon"), kept.stream().map(BedrockPack::origin).toList());
         assertEquals(List.of("Mobs.mcaddon is a second copy of Mobs 1.0.0, which Mobs (2).mcaddon holds, "
-            + "and is ignored."), problems);
+            + "and is ignored."),
+            problems.stream().map(LangText::english).toList());
     }
 
     private static BedrockPack pack(String origin, String uuid, String module, String version) {
