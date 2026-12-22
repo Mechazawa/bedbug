@@ -8546,20 +8546,30 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   shipped here, so Bedbug draws one of its own in the same shape (`OWN_CAUSTICS`,
   `textures/misc/caustics.png`), made by `tools/caustics/build.py` the physical way: a wave height
   field that tiles a two block square and loops over the 64 frames bends sunlight coming straight
-  down, and the rays are counted where they land, four times finer than a texel, blurred by 0.7 of
+  down, and the rays are counted where they land, four times finer than a texel, blurred by 0.68 of
   those cells, and each texel takes the value at its own middle. A fold thinner than a texel is caught
   where it crosses a texel's middle and missed beside it, so a line reads as dots and short dashes
-  that still line up along it, as Bedrock's do (FINDINGS-RE 82.3 and 82.5). The 24 waves have random
-  headings and 2.5 to 10 crests a tile, so no one wavelength stands out, and one or two turns over the
-  loop mixed, so the field neither turns over nor comes back half a loop on. The values are mapped
-  onto Bedrock's spread by their share of texels (19.4 and 82.2: 17.9 % exactly 0, median 0.031, q99
-  0.522, max 0.976). Decided here, since Bedrock's own generator is not known: the depth of 0.028
-  tiles, the wave numbers and the sampling, fitted to sections 82.2 and 82.5, whose measures
-  `tools/caustics/measure.py` takes again. `CausticsTextureTest` holds the spread, the cells a frame
-  (11.3 in Bedrock), the broken lines (49 % of line texels with under two line neighbours), the runs
-  of line texels along rows and columns (1.31 texels), the dots lining up along the line (0.26 with
-  the next texel along it), and the change over the loop (0.91 next frame, 0
-  half a loop on). A point of the floor
+  that still line up along it, as Bedrock's do (FINDINGS-RE 82.3 and 82.5). The 10 waves have random
+  headings and 3 to 8.4 crests a tile, each with a twin a quarter turn from it, so rows and columns
+  hold the same light (94.5), and one or two turns over the loop mixed, so the field neither turns
+  over nor comes back half a loop on. Two things Bedrock's texture shows and a sheet of rays does not
+  give are laid over the gathered light (94.3 and 94.2): a slow multiplicative swell of the eight
+  longest waves the tile holds, mostly one turn over the loop, with a looping drift of the frame's
+  brightness, so lines and floor rise and fall together; and scattered light in soft patches that
+  lifts the middle of each cell from three texels off a line, so the zeros gather in the band two
+  texels from a line. The values are then mapped onto Bedrock's spread by their share of texels (19.4
+  and 82.2: 17.9 % exactly 0, median 0.031, q99 0.522, max 0.976). Decided here, since Bedrock's own
+  generator is not known: the depth of 0.0293 tiles, the wave numbers, the sampling, the swell and the
+  scattered light, fitted to sections 82 and 94, whose measures `tools/caustics/measure.py` takes
+  again. `CausticsTextureTest` holds the spread, the cells a frame (11.3 in Bedrock), the broken lines
+  (49 % of line texels with under two line neighbours), the runs of line texels along rows and columns
+  (1.31 texels), the dots lining up along the line (0.26 with the next texel along it, and the bright
+  runs along the ridge of 94.1: 1.575 long, 0.127 three or four long), the zeros by distance from a
+  line (0.372, 0.283 and 0.142 at two, three and four or more), the swell (0.148 of a frame's mean at
+  sigma 4, the frame mean drifting by 0.073), the two axes alike (within 0.04), and the change over
+  the loop (0.91 next frame, 0 half a loop on). Still apart from Bedrock: its brightest values belong
+  to the longest bright pieces (94.4, a piece of two or three peaks at a median of 86 and 108, Bedbug's
+  at about 105 and 116), and it has fewer, longer runs (37.4 a frame against 42.7). A point of the floor
   under water is mostly dimmed and lit up only where a line crosses it. `VibrantWaterClientGameTest`
   reads the floor at 441 points a fifth of a block apart on 26.2 and 26.3 alike. It measures the dim
   floor by the darkest tenth of the points, since one frame in a loaded run read a single point
