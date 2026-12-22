@@ -222,6 +222,15 @@ server game tests and the censuses on a GitHub-hosted `ubuntu-latest` runner, wh
 being public makes free. The cluster side is `gitops/infra/arc` in `homelab-gitops`, whose README
 holds the limits.
 
+**Every released version's client is started.** A mixin whose target a Minecraft version no longer
+has stops that version's client, and often before the title screen. `MixinAuditClientGameTest` calls
+Mixin's audit, which loads every class any mixin targets, so it also catches a screen no test opens.
+`client-start.yml` runs that one class for each version in `RELEASED` (read from `release.yml`) on
+GitHub-hosted runners, under Xvfb and Mesa, on pushes to `ci/**`, on pull requests and as the job
+`release.yml` needs before it builds. The unit and server game tests cannot see a client mixin. By
+hand, with that version active:
+`./gradlew :26.4:runClientGameTest -PclientTests=MixinAuditClientGameTest -PclientShards=1`.
+
 Two more workflows scan the repository, on GitHub-hosted runners. `scorecard.yml` runs OpenSSF Scorecard
 weekly and on every push to master, publishes the result to the Scorecard viewer behind the README badge
 and uploads the SARIF to code scanning. `codeql.yml` runs CodeQL weekly, on pushes to master and on pull
@@ -5285,7 +5294,7 @@ this way names its source as read from the Bedrock client, with the client versi
 
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth and `tools/release/curseforge.py` to upload each jar to CurseForge (project 1876063, `bedbug`).
 **Write the version's section of `CHANGELOG.md` before tagging.** The release takes its notes from that section (`tools/release/changelog.py`), on GitHub, on Modrinth and on CurseForge as the version's changelog, and the release fails when the section is missing. Write what a player sees change, grouped under headings, and leave out tests, tools and code structure unless they change what a player gets.
-**`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** A new Minecraft version stays out of it while only release candidates exist; once Mojang releases it, set `deps.minecraft` to the release in its `gradle.properties`, add it to `RELEASED` and to the switched test steps of `release.yml`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
+**`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** The `client-start` job starts a client of each of them and nothing is published when one fails. A new Minecraft version stays out of it while only release candidates exist; once Mojang releases it, set `deps.minecraft` to the release in its `gradle.properties`, add it to `RELEASED` and to the switched test steps of `release.yml`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
 **A release that touches rendering, lighting, colour grading, the sky, water or the shader pack is
 tagged only after a capture.** Run `tools/capture/capture.py --against <the last release's capture>
 --fetch-references` on 26.2, look at every picture, read the moves `against.md` marks, and tag only

@@ -1,7 +1,8 @@
 name: Release
 
 # A pushed tag v<version> builds the mod for every 26.x target at that version, runs the unit and
-# server game tests, and publishes the jars as a GitHub release. Running it by hand builds and
+# server game tests, and publishes the jars as a GitHub release. Nothing is built or published until
+# a client of every released version has started (client-start.yml). Running it by hand builds and
 # tests the same way and keeps the jars as an artifact of the run.
 on:
   push:
@@ -17,7 +18,11 @@ env:
   RELEASED: "26.1.2 26.2 26.3 26.4"
 
 jobs:
+  client-start:
+    uses: ./.github/workflows/client-start.yml
+
   build:
+    needs: client-start
     runs-on: ubuntu-latest
     timeout-minutes: 90
     # contents to make the release, id-token and attestations to sign and store the attestations.
