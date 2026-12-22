@@ -41,7 +41,7 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
             new AddonReportScreen(null, Compatibility.decode(clean.encode()))));
         context.waitForScreen(AddonReportScreen.class);
         List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
-        Assert.that(shown.equals(List.of("Clean Add-On 1.0.0: compatibility",
+        Assert.that(shown.equals(List.of("Clean Add-On 1.0.0 Compatibility",
                 "Works. Adds 1 mob, 1 item, 1 block and 1 sound.", "Done")),
             "A clean add-on's report shows more than its verdict and contents: " + shown);
         context.runOnClient(client -> Platform.currentScreen().onClose());
