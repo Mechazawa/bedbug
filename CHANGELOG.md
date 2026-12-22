@@ -3,10 +3,10 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
-## v1.8.17
+## v1.8.18
 
 ### Fixes
-- The Minecraft 26.4 build starts again. Since v1.8.10 it stopped with an error before the title
+- The Minecraft 26.4 build starts again. From v1.8.10 to v1.8.16 it stopped with an error before the title
   screen.
 
 ### Settings
