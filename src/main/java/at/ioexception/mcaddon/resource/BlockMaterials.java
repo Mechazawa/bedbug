@@ -151,10 +151,11 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
             counting.transferTo(OutputStream.nullOutputStream());
         }
 
-        if (mismatch != null) throw new IOException(mismatch + " does not match its listed SHA-256");
+        if (mismatch != null) throw DownloadFailure.checksum(mismatch);
         List<DefaultVisuals.Listed> left = missing(folder);
         if (!left.isEmpty()) {
-            throw new IOException("the archive holds no " + left.getFirst().path() + " (" + left.size() + " missing)");
+            throw DownloadFailure.archive(
+                "the archive holds no " + left.getFirst().path() + " (" + left.size() + " missing)");
         }
     }
 

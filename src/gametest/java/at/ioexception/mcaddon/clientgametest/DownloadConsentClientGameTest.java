@@ -3,6 +3,10 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.client.download.DownloadConsent;
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
+import at.ioexception.mcaddon.client.integration.IrisIntegration;
+import at.ioexception.mcaddon.client.integration.SodiumIntegration;
+import at.ioexception.mcaddon.client.render.GraphicsMode;
+import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
 import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.pack.McAddonPaths;
@@ -12,6 +16,8 @@ import at.ioexception.mcaddon.resource.DefaultVisuals;
 import com.sun.net.httpserver.HttpServer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.caffeinemc.mods.sodium.client.config.ConfigManager;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -28,6 +34,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -41,7 +48,8 @@ import java.util.zip.ZipOutputStream;
  * block materials the build staged, moved aside and served as one archive, each held back a little so
  * the download can be watched. Answering Not now sends no request at all. Answering Download opens the
  * progress screen, which counts megabytes while the downloads run and says Done for both once they
- * end, and Done puts the block materials into the resources. With nothing staged the server answers
+ * end. Turn On Vibrant Visuals, offered while Graphics Mode is Classic, chooses it and puts the block
+ * materials into the resources. With nothing staged the server answers
  * 404, which the screen and the option's tooltip name. With the source stopped, a download of the
  * visual files fails, and the screen names it and offers Retry. The consent, progress, done and failed
  * screens are saved as `screenshots/download-*.png` in the run directory.
@@ -66,7 +74,9 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
         AtomicInteger requests = new AtomicInteger();
         HttpServer server = serve(listed, served, materialsList.commit(), archive, requests);
         System.setProperty("mcaddon.downloadSource", "http://127.0.0.1:" + server.getAddress().getPort());
+        ShaderChoice before = ShaderChoice.clear(context);
         try {
+            context.runOnClient(client -> GraphicsMode.OPTION.set(GraphicsMode.CLASSIC));
             context.runOnClient(client -> {
                 DownloadConsent.forget();
                 DownloadConsent.ask(new TitleScreen());
@@ -107,11 +117,14 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
                 Assert.that(lines.size() == 2 && lines.stream().allMatch(line -> line.endsWith(": Done")),
                     () -> "The progress screen does not say both downloads are done: " + lines);
                 Assert.that(listed.missing(folder).isEmpty(), "The default visuals are not all in the cache.");
-                context.clickScreenButton(DownloadProgressScreen.DONE);
+                boolean iris = VibrantPack.irisLoaded();
+                context.clickScreenButton(iris ? DownloadProgressScreen.VIBRANT : DownloadProgressScreen.DONE);
                 Worlds.waitForClient(context, client -> !(Platform.currentScreen() instanceof DownloadProgressScreen)
                         && Worlds.overlay(client) == null
                         && client.getResourcePackRepository().getSelectedIds().contains(LOWEST), PATIENCE,
-                    () -> "Done did not put the block materials into the resources.");
+                    () -> "Turn On Vibrant Visuals did not put the block materials into the resources.");
+                Assert.that(!iris || context.computeOnClient(client -> GraphicsMode.vibrant() && VibrantPack.chosen()),
+                    "Turn On Vibrant Visuals did not leave Vibrant Visuals on with Bedbug Vibrant.");
                 List<String> selected = context.computeOnClient(
                     client -> List.copyOf(client.getResourcePackRepository().getSelectedIds()));
                 List<String> under = selected.subList(0, Math.max(0, selected.indexOf(LOWEST)));
@@ -136,6 +149,34 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
             System.clearProperty("mcaddon.downloadSource");
             server.stop(0);
             move(aside, staged);
+            before.restore(context);
+        }
+    }
+
+    /**
+     * What Iris drew with as the test began. The test starts from Iris drawing with no pack, so turning
+     * Vibrant Visuals on asks nothing.
+     */
+    private record ShaderChoice(Optional<String> pack, boolean enabled) {
+        static ShaderChoice clear(ClientGameTestContext context) {
+            if (!VibrantPack.irisLoaded()) return new ShaderChoice(Optional.empty(), false);
+            ShaderChoice before = context.computeOnClient(
+                client -> new ShaderChoice(IrisIntegration.chosenPack(), IrisIntegration.shadersEnabled()));
+            context.runOnClient(client -> IrisIntegration.choose(Optional.empty(), false));
+            return before;
+        }
+
+        /** Puts the mode the tests start in back, and then what Iris drew with. */
+        void restore(ClientGameTestContext context) {
+            context.runOnClient(client -> {
+                GraphicsMode.OPTION.set(GraphicsMode.VIBRANT_VISUALS);
+                if (VibrantPack.irisLoaded()) IrisIntegration.choose(pack, enabled);
+            });
+            try {
+                Files.deleteIfExists(FabricLoader.getInstance().getConfigDir().resolve("mcaddon-shader-pack.txt"));
+            } catch (IOException failed) {
+                throw new UncheckedIOException(failed);
+            }
         }
     }
 
@@ -224,12 +265,29 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
         Worlds.waitForClient(context, client -> MojangDownload.VISUALS.failed(), PATIENCE,
             () -> "The visual files did not fail with their source gone: " + MojangDownload.VISUALS.progress());
         context.waitTicks(2);
+        //? if <26.4 {
+        Assert.that(context.computeOnClient(client -> retryOffered()),
+            "Sodium's Retry Downloads is greyed out after a failure.");
+        //?}
         context.takeScreenshot("download-failed");
         List<String> lines = context.computeOnClient(client -> progressScreen().lines());
         Assert.that(lines.size() == 1 && !lines.get(0).endsWith(": Done"),
             () -> "The progress screen does not name the failure: " + lines);
         context.clickScreenButton(DownloadProgressScreen.NOT_NOW);
+        context.runOnClient(client -> MojangDownload.VISUALS.decline());
+        //? if <26.4 {
+        Assert.that(!context.computeOnClient(client -> retryOffered()),
+            "Sodium's Retry Downloads works with no failed download.");
+        //?}
     }
+
+    //? if <26.4 {
+    private static boolean retryOffered() {
+        // Sodium keeps the answer until a settings screen opens, which asks for it again.
+        ConfigManager.CONFIG.invalidateGlobalRebuildDependents();
+        return ConfigManager.CONFIG.getOption(SodiumIntegration.RETRY_DOWNLOADS).isEnabled();
+    }
+    //?}
 
     /** Puts the visual files the build staged back where the tests after this one read them. */
     private static void restore(Path folder, Map<String, byte[]> files) {

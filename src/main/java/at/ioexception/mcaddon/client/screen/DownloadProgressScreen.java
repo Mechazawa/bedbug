@@ -2,11 +2,14 @@ package at.ioexception.mcaddon.client.screen;
 
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
+import at.ioexception.mcaddon.client.render.GraphicsMode;
+import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.Arrays;
 import java.util.List;
@@ -14,14 +17,16 @@ import java.util.List;
 /**
  * The downloads the player agreed to, as they run: a row per download with its name, a bar and where
  * it stands. While one runs, Play While It Downloads leaves them to the toasts and Cancel stops them.
- * Once all are done, Done puts what they fetched to use; after a failure, Retry starts the failed ones
- * again. Escape is the same as leaving them to run.
+ * Once all are done, Done puts what they fetched to use. While Graphics Mode is Classic, a button beside
+ * it turns Vibrant Visuals on too, or without Iris a line says Vibrant Visuals needs it. After a failure,
+ * Retry starts the failed ones again. Escape is the same as leaving them to run.
  */
 public final class DownloadProgressScreen extends Screen {
     public static final String PLAY = "mcaddon.download.play";
     public static final String CANCEL = "mcaddon.download.cancel";
     public static final String DONE = "mcaddon.download.close";
     public static final String RETRY = "mcaddon.download.retry";
+    public static final String VIBRANT = "mcaddon.download.turnOnVibrant";
     public static final String NOT_NOW = "mcaddon.download.notNow";
 
     private static final int MAX_WIDTH = 320;
@@ -47,6 +52,7 @@ public final class DownloadProgressScreen extends Screen {
     private List<MojangDownload> shown = List.of();
     private Stage stage;
     private Component heading;
+    private List<FormattedCharSequence> needsIris = List.of();
     private int panelLeft;
     private int panelTop;
     private int panelRight;
@@ -55,6 +61,12 @@ public final class DownloadProgressScreen extends Screen {
     public DownloadProgressScreen(Screen parent) {
         super(Component.translatable("mcaddon.download.progressTitle"));
         this.parent = parent;
+    }
+
+    /** Starts the failed downloads again and shows them, with `parent` to return to. */
+    public static void retryFailed(Screen parent) {
+        Arrays.stream(MojangDownload.values()).filter(MojangDownload::failed).forEach(MojangDownload::start);
+        Platform.setScreen(new DownloadProgressScreen(parent));
     }
 
     /** The downloads the screen shows: the ones the player turned on. */
@@ -80,7 +92,9 @@ public final class DownloadProgressScreen extends Screen {
         int panelWidth = Math.min(MAX_WIDTH, width - 2 * MARGIN);
         int inner = panelWidth - 2 * PADDING;
         panelLeft = (width - panelWidth) / 2;
-        int panelHeight = HEADER + 2 * PADDING + shown.size() * ROW + BUTTON_HEIGHT;
+        needsIris = stage == Stage.DONE && !VibrantPack.irisLoaded() && !GraphicsMode.vibrant()
+            ? font.split(Component.translatable("mcaddon.download.needsIris"), inner) : List.of();
+        int panelHeight = HEADER + 2 * PADDING + shown.size() * ROW + needsIris.size() * LINE + BUTTON_HEIGHT;
         panelTop = Math.max(MARGIN, (height - panelHeight) / 2);
         panelRight = panelLeft + panelWidth;
         panelBottom = panelTop + panelHeight;
@@ -96,10 +110,17 @@ public final class DownloadProgressScreen extends Screen {
                 addRenderableWidget(Button.builder(Component.translatable(CANCEL), button -> cancel())
                     .bounds(left + half + GAP, buttonTop, half, BUTTON_HEIGHT).build());
             }
-            case DONE -> addRenderableWidget(Button.builder(Component.translatable(DONE), button -> finish())
-                .bounds(left, buttonTop, inner, BUTTON_HEIGHT).build());
+            case DONE -> {
+                boolean offer = !GraphicsMode.vibrant() && VibrantPack.irisLoaded();
+                if (offer) {
+                    addRenderableWidget(Button.builder(Component.translatable(VIBRANT), button -> turnOnVibrant())
+                        .bounds(left, buttonTop, half, BUTTON_HEIGHT).build());
+                }
+                addRenderableWidget(Button.builder(Component.translatable(DONE), button -> finish())
+                    .bounds(offer ? left + half + GAP : left, buttonTop, offer ? half : inner, BUTTON_HEIGHT).build());
+            }
             default -> {
-                addRenderableWidget(Button.builder(Component.translatable(RETRY), button -> retry())
+                addRenderableWidget(Button.builder(Component.translatable(RETRY), button -> retryFailed(parent))
                     .bounds(left, buttonTop, half, BUTTON_HEIGHT).build());
                 addRenderableWidget(Button.builder(Component.translatable(NOT_NOW), button -> onClose())
                     .bounds(left + half + GAP, buttonTop, half, BUTTON_HEIGHT).build());
@@ -141,6 +162,10 @@ public final class DownloadProgressScreen extends Screen {
             painter.text(line, left, barTop + BAR + 4, colour);
             top += ROW;
         }
+        for (FormattedCharSequence line : needsIris) {
+            painter.text(line, left, top, TEXT);
+            top += LINE;
+        }
     }
 
     private void cancel() {
@@ -148,9 +173,11 @@ public final class DownloadProgressScreen extends Screen {
         Platform.setScreen(parent);
     }
 
-    private void retry() {
-        shown.stream().filter(MojangDownload::failed).forEach(MojangDownload::start);
-        rebuildWidgets();
+    private void turnOnVibrant() {
+        // Left first: switching the shader pack may ask, and returns to whichever screen is open then.
+        finish();
+        GraphicsMode.OPTION.set(GraphicsMode.VIBRANT_VISUALS);
+        Minecraft.getInstance().options.save();
     }
 
     private void finish() {

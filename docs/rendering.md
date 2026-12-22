@@ -177,8 +177,9 @@ public `bedrock-samples` repository on GitHub and keep them in `.mcaddon/`.
   converts them into the maps the Bedbug Vibrant shader pack reads.
 - A screen shows each download's progress in megabytes, the speed, a percentage and the time left.
   **Play while it downloads** closes it, and toasts then show the progress. **Cancel** stops the
-  downloads. **Done** puts the files to use. After a failure, the screen and **Retry Downloads** in
-  Video Settings try again.
+  downloads. **Done** puts the files to use. While **Graphics Mode** is **Classic**, the screen also
+  offers **Turn On Vibrant Visuals**. After a failure, the screen says what went wrong, and **Retry
+  Downloads** in the Vibrant Visuals options of Video Settings tries again.
 - Bedbug checks each file against a list of hashes in the jar. A file that does not match is not kept.
 - Later starts use the files in the folder and send no request.
 - The files lie under every add-on, as Bedrock's own pack does: an add-on's collection with the same

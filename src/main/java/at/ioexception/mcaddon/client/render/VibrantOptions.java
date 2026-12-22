@@ -104,11 +104,9 @@ public final class VibrantOptions {
                 button.active = !VibrantPack.chosen();
             }).build()));
         }
-        if (Arrays.stream(MojangDownload.values()).anyMatch(MojangDownload::failed)) {
-            list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS), button -> {
-                Arrays.stream(MojangDownload.values()).filter(MojangDownload::failed).forEach(MojangDownload::start);
-                Platform.setScreen(new DownloadProgressScreen(Platform.currentScreen()));
-            }).build()));
+        if (MojangDownload.anyFailed()) {
+            list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS),
+                button -> DownloadProgressScreen.retryFailed(Platform.currentScreen())).build()));
         }
         for (Group group : GROUPS) {
             OptionInstance<?> waiting = null;
