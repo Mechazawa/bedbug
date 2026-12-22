@@ -1819,9 +1819,8 @@ transition from its start gives 5.92 and the transition alone 9.01.
 Bedrock client 1.26.65.1, FINDINGS-RE 71.5 and 71.8). Its distances, the transition's included, keep
 `1 - d / 60` of themselves, `d` being how far the eye's block lies under the height the camera went
 in at (or the sea, where that lies higher), whole for no depth and a third from 40 blocks down
-(`PlayerFog.depthShare`). The client multiplies in a second share whose source was not found, left
-out here. The fog is then held inside `E = R - clamp(R / 2, 48, 160) + 36` (196 blocks at a render
-distance of 320) as the air is held inside `R`, its start at no more than
+(`PlayerFog.depthShare`). The fog is then held inside `E = R - clamp(R / 2, 48, 160) + 36` (196 blocks
+at a render distance of 320) as the air is held inside `R`, its start at no more than
 `E - clamp((E - 40) / 2, 4, 96)`. `FogClientGameTest.depth` reads the fog in a column of water, at its
 top and thirty blocks down.
 
@@ -7650,19 +7649,24 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   hills' to a thousandth (FINDINGS-RE 38.2). Decided here: where no fog states a water block, the
   water fog colour Java gives that place's biome stands for it; and weather changes nothing, since its
   effect on `D` was not reproducible in Bedrock.
-  The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick: the fog
-  colour, the water fog's own (FINDINGS-RE 71.4), is set at once on the first tick in water, where its
-  target is the transition's start colour, moves `1 - 0.3^t` of the way over `t` seconds while the eye
-  stays in water and holds in the air, and `b` moves through two first-order filters in
-  series at 2.1 and then 1.21 a second (each tick moves the pair as the continuous filters would, since
-  Bedrock runs them every frame, scaled by the frame time). `w` follows its target through two filters
-  in series each drawn frame (`GameRendererFrameMixin`, at the head of `renderLevel`), with no regard to
-  the frame time, as Bedrock's does (read from the Bedrock client 1.26.65.1, FINDINGS-RE 61.3): the
-  first moves 0.1 of its gap to the target, the second 0.167446 of its gap to the first. Its target is
-  the one the last client tick took, and the pack's state image takes it as it stands at each tick. In the air `b` keeps following the
-  eye's light while `w` holds its last value from the water. As the eye goes under, the eased colour is
-  shown times `min(1, 0.2 + 0.024 n)`, `n` the game ticks since the first tick in water, so it is whole
-  after 34 ticks; the ramp counts ticks, so a game running slow stretches it. Still open in pair 21s (the
+  The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick and
+  each drawn frame (`GameRendererFrameMixin`, at the head of `renderLevel`). Read from the Bedrock
+  client 1.26.65.1 (FINDINGS-RE sections 61.3, 71.4 and 90). `b` is the camera's brightness: each
+  game tick it moves a tenth of the way to its target, from nothing. With the eye in water, lava or
+  powder snow the target is the `b` of the eye's light above; in the air it is 1, and in the End `b`
+  is 1 at once. The fog colour times `b` is what the colour follows: set at once on the first tick in
+  water, where the fog colour is the transition's start colour, then `1 - 0.3^t` of the way over `t`
+  seconds of drawn frames while the eye stays in water, and held in the air. `w` follows its target
+  through two filters in series each drawn frame, with no regard to the frame time, as Bedrock's
+  does: the first moves 0.1 of its gap to the target, the second 0.167446 of its gap to the first.
+  Its target is the one the last client tick took, and holds in the air. The pack's state image takes
+  the colour as it stands at each tick. The colour is shown times `min(1, 0.2 + 0.48 x)`, `x` being
+  Bedrock's water vision timer: it gains 0.05 a tick in water up to 10 and loses 0.5 a tick out of
+  water, and entering does not reset it. From a dry start the colour is whole after 34 ticks, and a
+  dip that follows a short time out of water starts part of the way up. The ramp counts ticks, so a
+  game running slow stretches it. Decided here: `b` is taken at its newest tick value, where Bedrock
+  draws between its last two ticks.
+  Still open in pair 21s (the
   aquifer under a shaft, eye at sky level 5), whose frame stands about 8 under Bedrock's in every
   channel: the water's ambient in-scatter there is Bedrock's (`Sky.rgb Sky.w s / (4 pi)` at the
   camera's raw level, 0.3125, with no per-cell sky samples, as read from the Bedrock client), and the
