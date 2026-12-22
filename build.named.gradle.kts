@@ -36,6 +36,7 @@ repositories {
 fun companionMods() = listOf("sodium", "iris", "indium", "lithium", "ferrite-core",
     "entitytexturefeatures", "entity-model-features", "c2me-fabric", "lithostitched", "terralith")
     .filter { it !in (findProperty("withoutMods") as String? ?: "").split(",") }
+    .filter { it != "iris" || findProperty("irisJar") == null }
     .mapNotNull { name ->
         val version = findProperty("deps.$name") as String?
         if (version.isNullOrBlank()) null else "maven.modrinth:$name:$version"
@@ -55,6 +56,8 @@ dependencies {
     (findProperty("deps.iris_compile") as String? ?: prop("deps.iris")).takeIf { it.isNotBlank() }
         ?.let { compileOnly("maven.modrinth:iris:$it") }
     companionMods().forEach { localRuntime(it) }
+    // `-PirisJar=<path>` runs a local build of Iris in place of the pinned one.
+    (findProperty("irisJar") as String?)?.let { localRuntime(files(it)) }
 }
 
 // The server game tests live in the main source set, because every supported version runs them.

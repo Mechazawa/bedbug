@@ -7,6 +7,11 @@
 // point 1/8 of a block apart in the light's frame, which moves the centre by whole texels as the
 // camera moves and leaves every shadow where it was. The shader including this declares
 // gbufferModelViewInverse first (screen.glsl does), whose third column is the camera's back.
+//
+// An Iris that draws shadow cascades (IRIS_FEATURE_SHADOW_CASCADES, asked for in shaders.properties)
+// draws Bedrock's four cascades instead, each into a tile of 2048 texels of the map with its own
+// orthographic box round the sphere of its slice of view depth, its centre snapped to its own texels.
+// The rings then go unused: a point is read in the first cascade whose box holds it.
 const int shadowMapResolution = 4096;
 const float shadowDistance = 128.0;
 const bool shadowHardwareFiltering = true;
@@ -26,6 +31,59 @@ const float SHADOW_COARSEST_TEXEL = 1.0 / 8.0;
 // The lattice is laid from a world point on a grid of 1024 blocks near the camera, which keeps the
 // arithmetic in floats exact enough; crossing a line of that grid moves the lattice once.
 const int SHADOW_ANCHOR_BITS = 10;
+
+#ifdef IRIS_FEATURE_SHADOW_CASCADES
+// The cascade the shadow pass is drawing, and each cascade's projection after shadowModelView (depth
+// from -1 to 1) and its tile of the map (corner and size, 0 to 1 across the map).
+uniform int shadowCascade;
+uniform int shadowCascadeCount;
+uniform mat4 shadowCascadeProjection0;
+uniform mat4 shadowCascadeProjection1;
+uniform mat4 shadowCascadeProjection2;
+uniform mat4 shadowCascadeProjection3;
+uniform vec4 shadowCascadeArea0;
+uniform vec4 shadowCascadeArea1;
+uniform vec4 shadowCascadeArea2;
+uniform vec4 shadowCascadeArea3;
+
+mat4 cascadeProjection(int cascade) {
+    return cascade == 0 ? shadowCascadeProjection0 : cascade == 1 ? shadowCascadeProjection1
+        : cascade == 2 ? shadowCascadeProjection2 : shadowCascadeProjection3;
+}
+
+vec4 cascadeArea(int cascade) {
+    return cascade == 0 ? shadowCascadeArea0 : cascade == 1 ? shadowCascadeArea1
+        : cascade == 2 ? shadowCascadeArea2 : shadowCascadeArea3;
+}
+
+// The first cascade whose box holds a point of the player's space, or the count when none does.
+int cascadeHolding(vec3 playerPosition) {
+    vec4 lightView = shadowModelView * vec4(playerPosition, 1.0);
+    for (int cascade = 0; cascade < shadowCascadeCount; cascade++) {
+        vec3 clip = (cascadeProjection(cascade) * lightView).xyz;
+        if (all(lessThanEqual(abs(clip), vec3(1.0)))) return cascade;
+    }
+    return shadowCascadeCount;
+}
+
+// A point of the player's space in cascade `cascade`'s tile of the map, as a map coordinate and a
+// depth; (-1, -1, -1) outside its box, which every reader takes as lit.
+vec3 cascadePoint(vec3 playerPosition, int cascade) {
+    if (cascade >= shadowCascadeCount) return vec3(-1.0);
+    vec3 clip = (cascadeProjection(cascade) * (shadowModelView * vec4(playerPosition, 1.0))).xyz;
+    if (any(greaterThan(abs(clip), vec3(1.0)))) return vec3(-1.0);
+    vec4 area = cascadeArea(cascade);
+    return vec3(area.xy + (clip.xy * 0.5 + 0.5) * area.zw, clip.z * 0.5 + 0.5);
+}
+
+// A map coordinate held inside cascade `cascade`'s tile by half a texel, so a filter's tap never reads
+// the tile beside it.
+vec2 inCascadeTile(vec2 at, int cascade) {
+    vec4 area = cascadeArea(cascade);
+    float inset = 0.5 / float(shadowMapResolution);
+    return clamp(at, area.xy + inset, area.xy + area.zw - inset);
+}
+#endif
 
 vec3 viewForward() {
     return -gbufferModelViewInverse[2].xyz;
@@ -105,13 +163,15 @@ vec3 texelCentre(vec3 playerPosition, vec3 worldFace, vec3 camera, float cell) {
 // 51.2): the first whose box holds the point. A box is centred on the camera plus its forward way times
 // the middle of the cascade's slice of view depth and reaches its half width either side across the
 // light, its half width beyond the centre along the way the light travels, and 256 blocks plus its
-// half width the other way. Java has one map, so only the bias, the slope and the filter follow the
-// box. A point no box holds takes the last cascade's. `bias` and `slope` are in blocks of light space
+// half width the other way. On the rings only the bias, the slope and the filter follow the box; with
+// Iris's cascades the box is the cascade's own and the point is read in its tile. A point no box holds
+// takes the last cascade's numbers. `bias` and `slope` are in blocks of light space
 // depth, `taps` the filter's taps across.
 struct ShadowCascade {
     float bias;
     float slope;
     int taps;
+    int index;
 };
 
 bool inShadowBox(vec3 playerPosition, vec3 centre, float halfWidth) {
@@ -121,16 +181,39 @@ bool inShadowBox(vec3 playerPosition, vec3 centre, float halfWidth) {
         && travelled >= -(2.0 * shadowDistance + halfWidth);
 }
 
-ShadowCascade shadowCascade(vec3 playerPosition) {
+ShadowCascade shadowCascadeAt(vec3 playerPosition) {
     const int FIRST = 126;
     const int BOXES = 148;
     int last = max(int(state(56) + 0.5), 1) - 1;
+#ifdef IRIS_FEATURE_SHADOW_CASCADES
+    int held = cascadeHolding(playerPosition);
+    int index = min(held, last);
+#else
     vec3 forward = viewForward();
     int index = 0;
     while (index < last && !inShadowBox(playerPosition, forward * state(BOXES + 2 * index),
         state(BOXES + 2 * index + 1))) index++;
+    int held = index;
+#endif
     int at = FIRST + 4 * index;
-    return ShadowCascade(state(at + 1), state(at + 2), int(state(at + 3) + 0.5));
+    return ShadowCascade(state(at + 1), state(at + 2), int(state(at + 3) + 0.5), held);
+}
+
+// A point of the player's space in the map for the cascade picked for it.
+vec3 shadowPointIn(vec3 playerPosition, ShadowCascade cascade) {
+#ifdef IRIS_FEATURE_SHADOW_CASCADES
+    return cascadePoint(playerPosition, cascade.index);
+#else
+    return shadowPoint(playerPosition);
+#endif
+}
+
+vec2 shadowTap(vec2 at, ShadowCascade cascade) {
+#ifdef IRIS_FEATURE_SHADOW_CASCADES
+    return inCascadeTile(at, cascade.index);
+#else
+    return at;
+#endif
 }
 
 // Bedrock fades the shadow to lit by smoothstep(120, 128, -viewZ).
@@ -216,10 +299,10 @@ const float SHADOW_SLOPE_FLOOR = 0.04;
 float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float viewDepth, bool blocky) {
     float nl = max(-dot(worldNormal, towardLight), 0.0);
     vec3 offset = playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl);
-    ShadowCascade cascade = shadowCascade(offset);
+    ShadowCascade cascade = shadowCascadeAt(offset);
     float slopeCosine = max(nl, SHADOW_SLOPE_FLOOR);
     float bias = cascade.bias + cascade.slope * sqrt(1.0 - slopeCosine * slopeCosine) / slopeCosine;
-    vec3 point = shadowPoint(offset + towardLight * bias);
+    vec3 point = shadowPointIn(offset + towardLight * bias, cascade);
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return 1.0;
     float fade = shadowFade(viewDepth);
     if (blocky) {
@@ -231,7 +314,7 @@ float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, flo
     for (int y = 0; y < taps; y++) {
         for (int x = 0; x < taps; x++) {
             vec2 offset = vec2(x, y) - float(taps / 2) + 0.5;
-            lit += texture(shadowtex0, point + vec3(offset / float(shadowMapResolution), 0.0));
+            lit += texture(shadowtex0, vec3(shadowTap(point.xy + offset / float(shadowMapResolution), cascade), point.z));
         }
     }
     return mix(lit / float(taps * taps), 1.0, fade);
@@ -244,7 +327,8 @@ float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, flo
 // with the air's edge.
 float airVisibility(vec3 playerPosition, float viewDepth, vec3 world, vec3 towardLight) {
     float clouds = cloudShadeAt(playerPosition, world, towardLight, 1, airCloudEdge());
-    vec3 point = shadowPoint(playerPosition + towardLight * shadowCascade(playerPosition).bias);
+    ShadowCascade cascade = shadowCascadeAt(playerPosition);
+    vec3 point = shadowPointIn(playerPosition + towardLight * cascade.bias, cascade);
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return clouds;
     return mix(texture(shadowtex0, point), 1.0, shadowFade(viewDepth)) * clouds;
 }
@@ -276,8 +360,8 @@ float sunReach(vec3 playerPosition, vec3 worldFace, vec3 worldNormal, vec3 towar
 // nothing passes a block or more. As many gathers as the cascade's filter takes compares, one under
 // blocky shadows, and the mean of them. Not faded with distance, no cloud shade, all of it outside the
 // map and without Sun Shadows, and none where the sky light is nothing.
-float sunThroughTexel(ivec2 texel, float receiver, float blocksPerDepth) {
-    ivec2 clamped = clamp(texel, ivec2(0), ivec2(shadowMapResolution - 1));
+float sunThroughTexel(ivec2 texel, float receiver, float blocksPerDepth, ivec4 tile) {
+    ivec2 clamped = clamp(texel, tile.xy, tile.zw);
     float occluder = texelFetch(shadowtex1, clamped, 0).r;
     return 1.0 - smoothstep(0.0, 1.0, clamp((receiver - occluder) * blocksPerDepth, 0.0, 1.0));
 }
@@ -287,11 +371,20 @@ float sunThrough(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float 
     if (!partOn(PART_SUN_SHADOWS)) return 1.0;
     float nl = max(-dot(worldNormal, towardLight), 0.0);
     vec3 offset = playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl);
-    vec3 point = shadowPoint(offset);
+    ShadowCascade cascade = shadowCascadeAt(offset);
+    vec3 point = shadowPointIn(offset, cascade);
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return 1.0;
+#ifdef IRIS_FEATURE_SHADOW_CASCADES
+    // A map depth is half the cascade's clip depth plus a half; the texels read stay in its tile.
+    float blocksPerDepth = 2.0 / abs(cascadeProjection(cascade.index)[2][2]);
+    vec4 area = cascadeArea(cascade.index) * float(shadowMapResolution);
+    ivec4 tile = ivec4(ivec2(area.xy), ivec2(area.xy + area.zw) - 1);
+#else
     // A map depth is a quarter of the light's clip depth (shadowClip halves it) plus a half.
     float blocksPerDepth = 4.0 / abs(shadowProjection[2][2]);
-    int taps = blockyShadows() ? 1 : max(shadowCascade(offset).taps, 1);
+    ivec4 tile = ivec4(0, 0, shadowMapResolution - 1, shadowMapResolution - 1);
+#endif
+    int taps = blockyShadows() ? 1 : max(cascade.taps, 1);
     float through = 0.0;
     for (int y = 0; y < taps; y++) {
         for (int x = 0; x < taps; x++) {
@@ -299,10 +392,10 @@ float sunThrough(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float 
             vec2 at = point.xy * float(shadowMapResolution) + tap - 0.5;
             ivec2 corner = ivec2(floor(at));
             vec2 within = fract(at);
-            float near = mix(sunThroughTexel(corner, point.z, blocksPerDepth),
-                sunThroughTexel(corner + ivec2(1, 0), point.z, blocksPerDepth), within.x);
-            float far = mix(sunThroughTexel(corner + ivec2(0, 1), point.z, blocksPerDepth),
-                sunThroughTexel(corner + ivec2(1, 1), point.z, blocksPerDepth), within.x);
+            float near = mix(sunThroughTexel(corner, point.z, blocksPerDepth, tile),
+                sunThroughTexel(corner + ivec2(1, 0), point.z, blocksPerDepth, tile), within.x);
+            float far = mix(sunThroughTexel(corner + ivec2(0, 1), point.z, blocksPerDepth, tile),
+                sunThroughTexel(corner + ivec2(1, 1), point.z, blocksPerDepth, tile), within.x);
             through += mix(near, far, within.y);
         }
     }

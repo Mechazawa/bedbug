@@ -20,6 +20,9 @@ in vec4 mc_Entity;
 
 out vec2 uv;
 out vec4 tint;
+#ifdef IRIS_FEATURE_SHADOW_CASCADES
+out vec3 lightView;
+#endif
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 layout(r32ui) uniform uimage3D voxels;
@@ -29,7 +32,15 @@ layout(r8ui) uniform uimage3D lightStops;
 #endif
 
 void main() {
+#ifdef IRIS_FEATURE_SHADOW_CASCADES
+    lightView = (gl_ModelViewMatrix * gl_Vertex).xyz;
+    gl_Position = cascadeProjection(shadowCascade) * vec4(lightView, 1.0);
+    // Every cascade draws the same terrain, and the voxel grid and the light list need it once.
+    bool firstCascade = shadowCascade == 0;
+#else
     gl_Position = vec4(shadowClip((gl_ModelViewMatrix * gl_Vertex).xyz), 1.0);
+    bool firstCascade = true;
+#endif
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     tint = gl_Color;
     bool terrain = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT
@@ -49,7 +60,7 @@ void main() {
     // air whenever the air takes point lights.
     bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && partOn(PART_POINT_LIGHTS)
         && (blockLightQuality() == BLOCK_LIGHT_SHADOWED || airTakesPointLights());
-    if (terrain && (voxel || emission > 0 || stops)) {
+    if (firstCascade && terrain && (voxel || emission > 0 || stops)) {
         vec3 player = (shadowModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
         ivec3 block = ivec3(floor(cameraPosition + player + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
         if (all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID))) {
