@@ -587,6 +587,7 @@ def capture_java(arguments, group: list[pairs.Pair], scene_file: Path, target: P
         command.append("--bedrock-defaults")
     if arguments.ungraded:
         command.append("--ungraded")
+    command += [f"--gradle-arg={value}" for value in arguments.gradle_arg]
     if subprocess.run(command, cwd=ROOT).returncode != 0:
         sys.exit("pairs: the Java capture failed")
 
@@ -686,6 +687,8 @@ def main() -> int:
     parser.add_argument("--bedrock-defaults", action="store_true", help="for java: agree to Mojang's downloads, as a "
                         "player with Vibrant Visuals has")
     parser.add_argument("--mod-resources", help="for java: a resource pack zip the Java half carries, such as labPBR maps")
+    parser.add_argument("--gradle-arg", action="append", default=[],
+                        help="for java: a further argument for capture.py's Gradle run, such as -PirisJar=<jar>")
     parser.add_argument("--bedrock-fov", type=int, default=70,
                         help="Bedrock's field of view setting; scene 00 measures both editions' (default 70)")
     parser.add_argument("--menu", default=MENU,

@@ -7944,14 +7944,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   at a time over 60 steps 22 blocks from eight rows of slabs at heights 4 to 11, at four shadow cells a
   block, and finds no cell that changes; with the earlier map, warped round its middle, 2 to 8 cells
   changed at each line of Iris's grid crossed. **With an Iris that draws shadow cascades**
-  (`IRIS_FEATURE_SHADOW_CASCADES`; a local Iris build is run with `-PirisJar=<jar>`), the pack asks for
+  (`IRIS_FEATURE_SHADOW_CASCADES`; a local Iris build is run with `-PirisJar=<jar>`, which `capture.py`, `bedrock_pair.py java` and `pair_gate.py` pass on through `--gradle-arg`), the pack asks for
   Bedrock's four Ultra cascades in `shaders.properties` and the rings go unused: Iris draws each cascade
   into a tile of 2048 texels of the map, its box round the sphere of its slice of view depth (worked out
   from the camera's own field of view and aspect, where Bedrock's half widths use its 70 degrees and
   1060 by 689) and snapped to its own texels, and the pack reads a point in the first cascade whose
   projection holds it (`cascadeHolding` in `shadow.glsl`). The bias, slope and taps still come from the
   state slots by that index, so a Shadow Quality other than Ultra keeps Ultra's four boxes. Only the
-  first cascade's draw writes the voxel grid and the light list. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
+  last cascade's draw, which takes the whole render list while each other cascade takes only the
+  regions of Sodium's list its box reaches, writes the voxel grid and the light list. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
   128 blocks past the box's half width (`Cascade.depthBlocks`), a lit face at Ultra moving 0.083,
   0.37, 0.79 and 1.33 blocks toward the light. The four cascades write slots 126 to 141 (reach, bias
   in blocks, slope in blocks, taps) and 148 to 155 (the slice's middle and the half width), their

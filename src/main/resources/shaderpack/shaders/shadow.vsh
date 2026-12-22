@@ -35,11 +35,12 @@ void main() {
 #ifdef IRIS_FEATURE_SHADOW_CASCADES
     lightView = (gl_ModelViewMatrix * gl_Vertex).xyz;
     gl_Position = cascadeProjection(shadowCascade) * vec4(lightView, 1.0);
-    // Every cascade draws the same terrain, and the voxel grid and the light list need it once.
-    bool firstCascade = shadowCascade == 0;
+    // The last cascade draws the whole render list, which the voxel grid and the light list need once;
+    // the others draw only what their own box reaches.
+    bool gathers = shadowCascade == shadowCascadeCount - 1;
 #else
     gl_Position = vec4(shadowClip((gl_ModelViewMatrix * gl_Vertex).xyz), 1.0);
-    bool firstCascade = true;
+    bool gathers = true;
 #endif
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     tint = gl_Color;
@@ -60,7 +61,7 @@ void main() {
     // air whenever the air takes point lights.
     bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && partOn(PART_POINT_LIGHTS)
         && (blockLightQuality() == BLOCK_LIGHT_SHADOWED || airTakesPointLights());
-    if (firstCascade && terrain && (voxel || emission > 0 || stops)) {
+    if (gathers && terrain && (voxel || emission > 0 || stops)) {
         vec3 player = (shadowModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
         ivec3 block = ivec3(floor(cameraPosition + player + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
         if (all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID))) {

@@ -73,6 +73,7 @@ def shoot(arguments, out: Path, chosen: list[pairs.Pair], baseline: dict) -> Non
                "--clocks", str(out / "clocks.json"),
                "--addons", str(nothing), "--bedrock-defaults", "--version", arguments.version,
                "--only", ",".join(pair.tag for pair in chosen)]
+    command += [f"--gradle-arg={value}" for value in arguments.gradle_arg]
     if subprocess.run(command, cwd=ROOT).returncode != 0:
         sys.exit("pair_gate: the Java capture failed")
 
@@ -140,6 +141,8 @@ def main() -> int:
     parser.add_argument("--drift", type=int, default=6,
                         help="the most a pair's largest difference may stand over the best it reached (default 6)")
     parser.add_argument("--version", default="26.2")
+    parser.add_argument("--gradle-arg", action="append", default=[],
+                        help="a further argument for the capture's Gradle run, such as -PirisJar=<jar>; may repeat")
     parser.add_argument("--baseline", type=Path, default=BASELINE)
     parser.add_argument("--update-baseline", action="store_true", help="write the baseline from this run")
     parser.add_argument("--skip-shoot", action="store_true", help="compare the frames already under --out/java")

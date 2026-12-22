@@ -286,7 +286,7 @@ def capture(arguments, out: Path) -> None:
     log = out / "gradle.log"
     command = ["./gradlew", f":{arguments.version}:runCapture", f"-PcaptureWork={work}",
                f"-PcaptureOut={out}", f"-PcaptureScenes={scene_file}", f"-PcaptureSeed={arguments.seed}",
-               f"-PclientSlots={arguments.client_slots}", "-PwithoutMods=terralith"]
+               f"-PclientSlots={arguments.client_slots}", "-PwithoutMods=terralith", *arguments.gradle_arg]
     if arguments.only:
         command.append(f"-PcaptureOnly={arguments.only}")
     if arguments.bedrock_defaults:
@@ -440,6 +440,8 @@ def main() -> int:
     parser.add_argument("--ungraded", action="store_true", help="also write each frame as the colour grade reads "
                         "it, beside its picture as <picture>.ungraded, for tools/capture/ungraded.py")
     parser.add_argument("--client-slots", default="3", help="cpu-lock minecraft-client slots (default 3)")
+    parser.add_argument("--gradle-arg", action="append", default=[],
+                        help="a further argument for the Gradle run, such as -PirisJar=<jar>; may repeat")
     parser.add_argument("--measure-only", action="store_true", help="measure the pictures already there")
     arguments = parser.parse_args()
 
