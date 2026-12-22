@@ -57,13 +57,13 @@ public final class EndSky {
     }
 
     /**
-     * The light the End flash throws now, nothing between flashes or where no pack states a flash for
-     * the biome. Its direction is the one Iris's `endFlashShadows` turns the shadow map to.
+     * The light the End flash throws now, nothing between flashes. Its direction is the one Iris's
+     * `endFlashShadows` turns the shadow map to.
      */
     static LightingDefinition.Orbital flash(ClientLevel level, Holder<Biome> biome, float partialTicks) {
         EndFlashState state = level.endFlashState();
         LightingDefinition.Flash flash = VibrantSettings.active().flashes().of(biome);
-        if (state == null || flash == null || Minecraft.getInstance().options.hideLightningFlash().get()) {
+        if (state == null || Minecraft.getInstance().options.hideLightningFlash().get()) {
             return DARK;
         }
         Vector3f way = new Vector3f(0, 1, 0).rotateX((float) Math.toRadians(-90 - state.getXAngle()))
