@@ -15,8 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererFrameMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void mcaddon$frame(CallbackInfo info) {
-        UnderwaterSky.frame();
         PlayerFog.frame();
+        UnderwaterSky.frame(PlayerFog.frameSeconds());
         VibrantPack.frame(Minecraft.getInstance());
     }
 }
