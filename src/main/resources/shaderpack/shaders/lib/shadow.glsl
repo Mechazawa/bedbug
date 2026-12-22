@@ -250,7 +250,8 @@ float airVisibility(vec3 playerPosition, float viewDepth, vec3 world, vec3 towar
 }
 
 // How much of the directional light reaches a surface point, as Bedrock's deferred shading decides it:
-// none where its sky light is nothing (DirectionalLightSkyLightHeuristicToggles), and under Sun Shadows
+// none where its sky light is nothing (DirectionalLightSkyLightHeuristicToggles) unless the light is
+// the End flash, and under Sun Shadows
 // none on a face turned from the light and otherwise what the shadow map and the clouds let through.
 // A level of L sits at (L + 0.5) / 16 of `skyCoord`, so the floor of sixteen times it is the level
 // whatever the target's rounding. The sun moves in the plane across east and west, so a face looking north or
@@ -262,7 +263,7 @@ float airVisibility(vec3 playerPosition, float viewDepth, vec3 world, vec3 towar
 float sunReach(vec3 playerPosition, vec3 worldFace, vec3 worldNormal, vec3 towardLight, float viewDepth,
     float skyCoord, vec3 world, bool scatters) {
     const float FACE_EDGE_ON = 1e-3;
-    if (floor(skyCoord * 16.0) <= 0.0) return 0.0;
+    if (!endFlashLight() && floor(skyCoord * 16.0) <= 0.0) return 0.0;
     if (!partOn(PART_SUN_SHADOWS)) return 1.0;
     if (!scatters && dot(worldFace, towardLight) <= -FACE_EDGE_ON) return 0.0;
     return sunVisibility(playerPosition, worldNormal, towardLight, viewDepth, blockyShadows())
@@ -283,7 +284,7 @@ float sunThroughTexel(ivec2 texel, float receiver, float blocksPerDepth) {
 }
 
 float sunThrough(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float skyCoord) {
-    if (floor(skyCoord * 16.0) <= 0.0) return 0.0;
+    if (!endFlashLight() && floor(skyCoord * 16.0) <= 0.0) return 0.0;
     if (!partOn(PART_SUN_SHADOWS)) return 1.0;
     float nl = max(-dot(worldNormal, towardLight), 0.0);
     vec3 offset = playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl);

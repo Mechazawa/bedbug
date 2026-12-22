@@ -25,6 +25,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.Level;
 import org.joml.Vector3f;
 
 import java.io.IOException;
@@ -62,7 +63,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER + 4;
+    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER + 5;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -87,7 +88,10 @@ public final class VibrantPack {
     private static final int MOTE_SLOT = 157;
     /** The corner of the lattice WaterBiomes' map is centred on, x and z in blocks. */
     private static final int WATER_BIOMES_SLOT = MOTE_SLOT + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER;
-    /** 1 while the sky rows hold Bedrock's End sky ({@link EndSky}), then Java's star brightness. */
+    /**
+     * 1 while the sky rows hold Bedrock's End sky ({@link EndSky}), then Java's star brightness, then 1
+     * while the directional light is the End flash.
+     */
     private static final int END_SKY_SLOT = WATER_BIOMES_SLOT + 2;
     private static final int SKY_ROWS = 40;
 
@@ -238,7 +242,8 @@ public final class VibrantPack {
      * ({@link CloudLight#colour}) and the distance a cloud fogs by ({@link CloudLight#fogReach}), each
      * shadow cascade of {@link ShadowQuality} with its bias in blocks and its box, Java's clouds as
      * they shade the sun, the fog distances {@link PlayerFog#painted}, the motes' layers, whether the
-     * sky rows hold the End's sky and Java's star brightness.
+     * sky rows hold the End's sky, Java's star brightness and whether the directional light is the End
+     * flash.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -305,6 +310,19 @@ public final class VibrantPack {
                     shadowQuality.cloudEdge()});
                 slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
             }
+        }
+        if (client.level.dimension() == Level.END) {
+            // Bedrock lights the End by its flash as the directional light, shadowed and with no sky
+            // light cut (FINDINGS-RE 92.4). Iris turns the shadow map to the flash in the End
+            // (endFlashShadows), so shadowLightPosition is the flash's direction.
+            LightingDefinition.Orbital flash = EndSky.flash(client.level, client.level.getBiome(camera.blockPosition()),
+                1);
+            float brightness = flash.intensity() / SurfaceLight.SUN_LUX;
+            slots.put(10, new float[] {flash.colour()[0] * brightness * (float) Math.PI,
+                flash.colour()[1] * brightness * (float) Math.PI, flash.colour()[2] * brightness * (float) Math.PI});
+            slots.put(53, flash.colour());
+            slots.put(62, brightness);
+            slots.put(END_SKY_SLOT + 2, 1);
         }
         // Bedrock swaps its sky for the one under water while the camera is in water, whatever the
         // atmospherics, and the fog under water and the sky probe follow it. In lava and powder snow it

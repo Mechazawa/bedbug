@@ -273,3 +273,9 @@ bool endSkyDrawn() {
 float starBrightness() {
     return state(220);
 }
+
+// Whether the directional light is the End flash (VibrantPack). Bedrock cuts no flash where the sky
+// light is nothing (DirectionalLightSkyLightHeuristicToggles is off in the End).
+bool endFlashLight() {
+    return state(221) > 0.5;
+}

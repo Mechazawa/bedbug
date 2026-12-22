@@ -3,8 +3,10 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.convert.ConvertedPack;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 import net.minecraft.core.Holder;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import org.joml.Vector3f;
 
@@ -53,11 +55,16 @@ public final class EndFlash {
 
     /**
      * Lays the flash of the camera biome's lighting over a lightmap Java has already raised by its
-     * own flash.
+     * own flash. While the Bedbug Vibrant pack lights the End with Bedrock's light, the flash is its
+     * directional light (`VibrantPack`), so Java's raise is taken back off.
      *
      * @param javaRaise what Java added to the sky light factor for this flash
      */
-    public static void light(LightmapRenderState state, Holder<Biome> biome, float javaRaise) {
+    public static void light(LightmapRenderState state, ClientLevel level, Holder<Biome> biome, float javaRaise) {
+        if (level.dimension() == Level.END && VibrantPack.drawsBedrockLight()) {
+            state.skyFactor -= javaRaise;
+            return;
+        }
         LightingDefinition.Flash flash = VibrantSettings.active().flashes().of(biome);
         if (flash == null || javaRaise <= 0) return;
 
