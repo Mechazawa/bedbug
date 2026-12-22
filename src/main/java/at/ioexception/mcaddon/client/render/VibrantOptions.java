@@ -19,8 +19,8 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Every Vibrant Visuals option in the order the settings screens list it, in the groups Sodium's page
- * shows: the mode and preferences, Bedrock's quality settings, and the advanced parts.
+ * Every Vibrant Visuals option in the order the settings screens list it, in the groups they head:
+ * the mode and preferences, Bedrock's quality settings, and the advanced parts.
  */
 public final class VibrantOptions {
     public static final String TITLE = "options.mcaddon.vibrantVisuals";
@@ -92,7 +92,8 @@ public final class VibrantOptions {
 
     /**
      * Lists the options under a heading of their own after a button switching Iris to the Bedbug
-     * Vibrant shader pack where Iris draws with another or none. Options sit two to a line, except one
+     * Vibrant shader pack where Iris draws with another or none. The quality settings and the advanced
+     * parts have headings of their own. Options sit two to a line, except one
      * whose label does not fit half a line and one left over at the end of its group, which take a
      * line of their own.
      */
@@ -111,6 +112,7 @@ public final class VibrantOptions {
             }).build()));
         }
         for (Group group : GROUPS) {
+            if (group != GROUPS.getFirst()) list.addHeader(Component.translatable(group.key()));
             OptionInstance<?> waiting = null;
             for (Row<?> row : group.rows()) {
                 if (WIDE.contains(row.option())) {

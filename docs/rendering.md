@@ -271,9 +271,9 @@ that are active, so nothing in it needs to be set by hand.
   the sun and the moon. Low, Medium, High and Ultra soften a shadow's edge as Bedrock's levels do,
   and Off draws no shadows. Java's clouds shade the ground under them, as Bedrock's do. As in Bedrock, the edge of a shadow steps across a block a texture pixel
   at a time. A pack's `shadows/global.json` sets the size of those steps (`texel_size`) and can ask
-  for hard `blocky_shadows`. Where no pack sets a size, **Advanced > Shadow Texel Size**
-  does: 4, 8, 16, 32 or 64 to a block, 16 by default, as in Bedrock. **Override Add-on
-  Texels** makes the option win over a pack's size too. Places the sky does not reach, such as caves
+  for hard `blocky_shadows`. Where no pack sets a size, **Advanced > Blocky Shadow Detail**
+  does: 4, 8, 16, 32 or 64 to a block, 16 by default, as in Bedrock. **Ignore Add-On
+  Shadow Detail** makes the option win over a pack's size too. Places the sky does not reach, such as caves
   and closed rooms, keep Java's own light. With volumetric fog on too, the fog has light shafts: the
   air in shadow does not glow, and fog in a cave takes no light from the sky.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
@@ -286,10 +286,9 @@ that are active, so nothing in it needs to be set by hand.
   **Standard** draws neither. **Point Lights+** also lets solid blocks cast shadows from each light,
   which Bedrock draws only at its own Point Lights+ setting. Lights reach 64 blocks across and 32 up
   or down from you.
-- **Reflections** set what a surface reflects when sun shadows or PBR light it. **Off** reflects the
-  light around it, and water reflects only the sky's colour. **Low** reflects the sky, as Bedrock's
-  Low does. **Medium**, **High** and **Ultra** also reflect what is on screen, the way Bedrock does
-  under Vibrant Visuals: smooth, shiny surfaces and water show the blocks in front of them. Each
+- **Reflections** set what a surface reflects when sun shadows or PBR light it. **Off** and
+  **Low** reflect the sky, as Bedrock's Low does. **Medium**, **High** and **Ultra** also reflect
+  what is on screen, the way Bedrock does under Vibrant Visuals: smooth, shiny surfaces and water show the blocks in front of them. Each
   level searches the screen further and blurs the sky with more samples, with Bedrock's numbers.
   **Ray Traced** also reflects blocks that are not on screen, up to 64 blocks across and 32 up or
   down from you, the way Bedrock's ray tracing mode does. Toward that limit it fades into what
