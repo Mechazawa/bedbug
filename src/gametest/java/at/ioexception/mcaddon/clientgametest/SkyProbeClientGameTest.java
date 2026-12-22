@@ -2,7 +2,10 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.render.CloudGrid;
+import at.ioexception.mcaddon.client.render.MadeImages;
+import at.ioexception.mcaddon.client.render.ProbeSky;
 import at.ioexception.mcaddon.client.render.Reflections;
+import at.ioexception.mcaddon.client.render.StarMap;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -32,11 +35,19 @@ import java.util.List;
  * moon's disc reaches 2.1 degrees from its middle and not 2.7: Bedrock draws the 8 by 8 core of its
  * tile over 4.77 degrees, where Java's quad would carry it over 5.65.
  *
+ * The probe holds Java's star field and the first night's full moon tile once a world is open. A
+ * mirror cannot show either at night: a metal reflects the brighter of the probe and the ambient floor
+ * of the lighting, and the floor outshines the night sky and its stars, while the moon in a mirror
+ * stands under the highlight the moon's own light leaves on it.
+ *
  * In the morning (3000), under a cloud cell straight overhead, the mirror shows the cloud in the colour
  * the frame shows it, where the same mirror under the open sky shows the sky's colour.
  */
 public final class SkyProbeClientGameTest implements FabricClientGameTest {
     private static final Identifier CLOUDS = Identifier.withDefaultNamespace("textures/environment/clouds.png");
+    private static final Identifier FULL_MOON = Identifier.withDefaultNamespace(
+        "textures/environment/celestial/moon/full_moon.png");
+    private static final int MOON_TILE = 32;
     private static final double EYE_OVER_FLOOR = 3;
     private static final double INSIDE_DISC = 2.1;
     private static final double OUTSIDE_DISC = 2.7;
@@ -70,6 +81,7 @@ public final class SkyProbeClientGameTest implements FabricClientGameTest {
             try {
                 world.getServer().runCommand("time set 18000");
                 moon(context, world, shaders);
+                probeImages(context);
                 context.runOnClient(client -> client.options.cloudStatus().set(CloudStatus.FANCY));
                 world.getServer().runCommand("time set 3000");
                 underTheClouds(context, world, shaders);
@@ -102,6 +114,31 @@ public final class SkyProbeClientGameTest implements FabricClientGameTest {
         Assert.that(outside < inside * HALO_SHARE, () -> "the moon shows " + outside + " over the sky " + OUTSIDE_DISC
             + " degrees from its middle against " + inside + " at " + INSIDE_DISC + ", though Bedrock's disc spans"
             + " 4.77 degrees.");
+    }
+
+    /** Asserts the probe holds Java's star field and tonight's moon tile, the full moon on the first night. */
+    private static void probeImages(ClientGameTestContext context) {
+        context.waitTicks(2);
+        String fault = context.computeOnClient(client -> {
+            NativeImage stars = MadeImages.pixels(ProbeSky.STARS);
+            NativeImage moon = MadeImages.pixels(ProbeSky.MOON);
+            if (stars == null || stars.getWidth() != StarMap.SIZE) return "the probe holds no star map";
+            if (moon == null || moon.getWidth() != MOON_TILE) return "the probe holds no moon tile";
+            try (InputStream in = client.getResourceManager().open(FULL_MOON);
+                 NativeImage full = NativeImage.read(in)) {
+                for (int x = 0; x < MOON_TILE; x++) {
+                    for (int y = 0; y < MOON_TILE; y++) {
+                        if (full.getPixel(x, y) != moon.getPixel(x, y)) {
+                            return "the probe's moon tile is not the full moon";
+                        }
+                    }
+                }
+            } catch (IOException unreadable) {
+                throw new UncheckedIOException(unreadable);
+            }
+            return null;
+        });
+        Assert.that(fault == null, () -> fault + ".");
     }
 
     private static void underTheClouds(ClientGameTestContext context, TestSingleplayerContext world,

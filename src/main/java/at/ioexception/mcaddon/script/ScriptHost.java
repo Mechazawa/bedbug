@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.state.AddonState;
+import at.ioexception.mcaddon.util.LangText;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.graalvm.polyglot.Context;
@@ -173,7 +174,7 @@ public final class ScriptHost {
         if (refused != null) {
             McAddon.LOGGER.error("{} depends on {}, which the allowed_modules of its permissions.json leaves out,"
                 + " so its script is not loaded.", pack.displayName(), refused);
-            coverage.didNotStart(pack, "its permissions.json does not allow " + refused + ".");
+            coverage.didNotStart(pack, LangText.of("mcaddon.report.start.not_allowed", refused));
             return;
         }
 
@@ -203,10 +204,11 @@ public final class ScriptHost {
         } catch (IOException error) {
             McAddon.LOGGER.error("{} declares {} as its script entry and it is not readable.",
                 pack.displayName(), entry, error);
-            coverage.didNotStart(pack, entry + " is not in the pack.");
+            coverage.didNotStart(pack, LangText.of("mcaddon.report.start.missing", entry));
         } catch (RuntimeException | Error error) {
             McAddon.LOGGER.error("{} failed while loading {}: {}", pack.displayName(), entry, error.toString());
-            coverage.didNotStart(pack, error.getMessage() == null ? error.toString() : error.getMessage());
+            coverage.didNotStart(pack, LangText.of("mcaddon.report.start.error",
+                error.getMessage() == null ? error.toString() : error.getMessage()));
         }
     }
 

@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -368,5 +369,15 @@ class LightingDefinitionTest {
         assertEquals(0, mojangs.light(LightingDefinition.Flash.PEAK, new float[] {1, -0.1f, 0}).intensity(), 1e-6);
         assertEquals(2, new LightingDefinition.Flash(6, 80, 200, 120).light(LightingDefinition.Flash.PEAK, high)
             .intensity(), 1e-6);
+    }
+
+    /** A flash of Mojang's 3 lux throws the light Java's raise of the lightmap stands for. */
+    @Test
+    void theFallbackFlashsLightIsJavasRaise() {
+        LightingDefinition.Orbital peak = LightingDefinition.Flash.JAVA.light(LightingDefinition.Flash.PEAK,
+            new float[] {0, 1, 0});
+        assertEquals(1, peak.intensity(), 1e-6);
+        assertEquals(1, LightingDefinition.Flash.JAVA.illuminance() / LightingDefinition.Flash.MOJANG_LUX, 1e-6);
+        assertArrayEquals(new float[] {172 / 255f, 96 / 255f, 205 / 255f}, peak.colour(), 1e-6f);
     }
 }

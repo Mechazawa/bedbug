@@ -44,15 +44,15 @@ ProbeView probeView() {
 // The angle Java turns its stars by in radians, their mean light over the sphere, and the moon tile's
 // mean texel in linear light (ProbeSky).
 float starAngle() {
-    return state(221);
-}
-
-float starMeanLight() {
     return state(222);
 }
 
+float starMeanLight() {
+    return state(223);
+}
+
 vec3 moonTileMean() {
-    return stateVec3(223);
+    return stateVec3(224);
 }
 
 // `direction` in the frame Java lays its stars out in: Java turns them by -90 degrees about Y and then
@@ -65,19 +65,19 @@ vec3 inStarFrame(vec3 direction) {
 }
 
 // The stars' light toward `direction`, read from StarMap's texel with no blur, as Bedrock draws its
-// probe's stars: their alpha times StarsColor, which starBrightness() holds, times the face's fade with
+// probe's stars: their alpha times StarsColor, which starsColour() is, times the face's fade with
 // no floor (FINDINGS-RE section 92.1), in the probe's units.
 vec3 probeStarLight(vec3 direction, Atmosphere atmosphere) {
     ivec2 size = textureSize(probeStars, 0);
     ivec2 texel = clamp(ivec2(octahedral(inStarFrame(direction)) * vec2(size)), ivec2(0), size - 1);
     vec2 bytes = round(texelFetch(probeStars, texel, 0).rg * 255.0);
     float light = (bytes.r * 256.0 + bytes.g) / 65535.0;
-    return vec3(light * starBrightness() * SURFACE_PER_LUX * probeBodyFade(direction) * atmosphere.horizon.w);
+    return vec3(light * starsColour() * SURFACE_PER_LUX * probeBodyFade(direction) * atmosphere.horizon.w);
 }
 
 // The same blurred over the sphere: their mean light.
 vec3 probeStarMean(vec3 direction, Atmosphere atmosphere) {
-    return vec3(starMeanLight() * starBrightness() * SURFACE_PER_LUX * probeBodyFade(direction)
+    return vec3(starMeanLight() * starsColour() * SURFACE_PER_LUX * probeBodyFade(direction)
         * atmosphere.horizon.w);
 }
 

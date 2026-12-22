@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.pack;
 
+import at.ioexception.mcaddon.util.LangText;
 import at.ioexception.mcaddon.util.Json;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +29,7 @@ class PackOrderTest {
     private static final String TWO = "00000000-0000-0000-0000-000000000002";
     private static final String ABSENT = "00000000-0000-0000-0000-000000000009";
 
-    private final List<String> problems = new ArrayList<>();
+    private final List<LangText> problems = new ArrayList<>();
 
     @Test
     void putsResourcePacksBeforeBehaviourPacks() {
@@ -69,7 +70,8 @@ class PackOrderTest {
 
         assertEquals(List.of("Alpha", "Zulu"), names(set));
         assertEquals(1, problems.size());
-        assertTrue(problems.get(0).startsWith("Dependency cycle between [Alpha, Zulu]"), problems.get(0));
+        assertTrue(problems.get(0).english().startsWith("Dependency cycle between [Alpha, Zulu]"),
+            problems.get(0).english());
     }
 
     @Test
@@ -78,7 +80,7 @@ class PackOrderTest {
 
         assertEquals(List.of("Alpha"), names(set));
         assertEquals(List.of("Alpha needs a pack that is not installed (uuid " + ABSENT + ", version 1.0.0)."),
-            problems);
+            problems.stream().map(LangText::english).toList());
     }
 
     @Test
@@ -91,7 +93,8 @@ class PackOrderTest {
 
         assertEquals(List.of("Alpha"), names(set));
         assertEquals(List.of("Alpha needs the script module @minecraft/server-net, which Bedbug does not provide. "
-            + "Its script may not load."), problems);
+            + "Its script may not load."),
+            problems.stream().map(LangText::english).toList());
     }
 
     private static BedrockPack scripted(String name, String uuid, String dependencies) {

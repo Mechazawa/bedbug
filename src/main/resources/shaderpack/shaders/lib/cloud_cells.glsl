@@ -17,11 +17,11 @@ float cloudBottom() {
 
 // Whether Java draws clouds, and how far across from the camera they reach in blocks.
 bool cloudsDrawn() {
-    return state(226) > 0.5;
+    return state(227) > 0.5;
 }
 
 float cloudReach() {
-    return state(227);
+    return state(228);
 }
 
 float cloudCellAt(ivec2 cell, ivec2 size) {

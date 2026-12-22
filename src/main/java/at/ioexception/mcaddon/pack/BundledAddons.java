@@ -180,7 +180,7 @@ public final class BundledAddons {
     }
 
     /** The manifests in an archive or a folder; none for anything else, or for one that cannot be read. */
-    private static List<PackManifest> manifests(Path entry) {
+    static List<PackManifest> manifests(Path entry) {
         try {
             if (Files.isDirectory(entry)) {
                 try (Stream<Path> walk = Files.walk(entry, 5)) {

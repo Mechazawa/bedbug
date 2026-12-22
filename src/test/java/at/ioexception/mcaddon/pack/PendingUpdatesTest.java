@@ -6,9 +6,16 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * An update dropped while the game runs waits in the cache, and the next start puts it in place of
@@ -50,5 +57,81 @@ class PendingUpdatesTest {
         assertEquals("another add-on", Files.readString(addons.resolve("Mobs.mcaddon")));
         assertEquals("new", Files.readString(addons.resolve("Mobs (2).mcaddon")));
         assertFalse(Files.exists(addons.resolve("Mobs v1.mcaddon")));
+    }
+
+    @Test
+    void aRemovedAddOnLeavesAtTheNextStartWithItsOlderCopyAndItsWaitingUpdate() throws IOException {
+        Path cache = directory.resolve("cache");
+        Path addons = Files.createDirectories(directory.resolve("addons"));
+        UUID mobs = UUID.randomUUID();
+        addon(addons.resolve("Mobs.mcaddon"), mobs);
+        addon(addons.resolve("Mobs old.mcaddon"), mobs);
+        addon(addons.resolve("Blocks.mcaddon"), UUID.randomUUID());
+        Path dropped = Files.createDirectories(directory.resolve("dropped")).resolve("Mobs next.mcaddon");
+        addon(dropped, mobs);
+        PendingUpdates.stage(cache, dropped, "Mobs.mcaddon");
+
+        PendingUpdates.remove(cache, addons, "Mobs.mcaddon");
+        assertTrue(PendingUpdates.removing(cache, "Mobs.mcaddon"));
+        assertTrue(Files.exists(addons.resolve("Mobs.mcaddon")), "The running game still reads the entry.");
+
+        PendingUpdates.applyRemovals(cache, addons);
+        PendingUpdates.apply(cache, addons);
+        assertFalse(Files.exists(addons.resolve("Mobs.mcaddon")));
+        assertFalse(Files.exists(addons.resolve("Mobs old.mcaddon")));
+        assertFalse(Files.exists(addons.resolve("Mobs next.mcaddon")));
+        assertTrue(Files.exists(addons.resolve("Blocks.mcaddon")));
+        assertTrue(Files.exists(cache.resolve("replaced").resolve("Mobs.mcaddon")));
+        assertFalse(PendingUpdates.removing(cache, "Mobs.mcaddon"));
+    }
+
+    @Test
+    void theOtherHalfInAFileOfItsOwnGoesTooUnlessSomethingElseNeedsIt() throws IOException {
+        Path addons = Files.createDirectories(directory.resolve("addons"));
+        UUID resources = UUID.randomUUID();
+        UUID shared = UUID.randomUUID();
+        archive(addons.resolve("Mobs RP.mcpack"), manifest("resources", resources));
+        archive(addons.resolve("Mobs BP.mcpack"), manifest("data", UUID.randomUUID(), resources, shared));
+        archive(addons.resolve("Library RP.mcpack"), manifest("resources", shared));
+        archive(addons.resolve("Blocks BP.mcpack"), manifest("data", UUID.randomUUID(), shared));
+
+        assertEquals(Set.of("Mobs BP.mcpack", "Mobs RP.mcpack"), PendingUpdates.removal(addons, "Mobs BP.mcpack"));
+        assertEquals(Set.of("Mobs BP.mcpack", "Mobs RP.mcpack"), PendingUpdates.removal(addons, "Mobs RP.mcpack"));
+    }
+
+    @Test
+    void aFileHoldingTwoAddOnsTakesBothAndTheirOtherCopies() throws IOException {
+        Path addons = Files.createDirectories(directory.resolve("addons"));
+        UUID mobs = UUID.randomUUID();
+        UUID blocks = UUID.randomUUID();
+        archive(addons.resolve("Both.mcaddon"), manifest("data", mobs), manifest("data", blocks));
+        archive(addons.resolve("Blocks old.mcaddon"), manifest("data", blocks));
+        archive(addons.resolve("Other.mcaddon"), manifest("data", UUID.randomUUID()));
+
+        assertEquals(Set.of("Both.mcaddon", "Blocks old.mcaddon"), PendingUpdates.removal(addons, "Both.mcaddon"));
+    }
+
+    private static void addon(Path archive, UUID uuid) throws IOException {
+        archive(archive, manifest("data", uuid));
+    }
+
+    private static String manifest(String type, UUID uuid, UUID... needed) {
+        String dependencies = Arrays.stream(needed)
+            .map(one -> "{\"uuid\": \"%s\", \"version\": [1, 0, 0]}".formatted(one))
+            .collect(Collectors.joining(", "));
+        return """
+            {"format_version": 2, "header": {"name": "Pack", "uuid": "%s", "version": [1, 0, 0]},
+             "modules": [{"type": "%s", "uuid": "%s", "version": [1, 0, 0]}], "dependencies": [%s]}
+            """.formatted(uuid, type, UUID.randomUUID(), dependencies);
+    }
+
+    private static void archive(Path archive, String... manifests) throws IOException {
+        try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(archive))) {
+            for (int i = 0; i < manifests.length; i++) {
+                out.putNextEntry(new ZipEntry("pack" + i + "/manifest.json"));
+                out.write(manifests[i].getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+        }
     }
 }

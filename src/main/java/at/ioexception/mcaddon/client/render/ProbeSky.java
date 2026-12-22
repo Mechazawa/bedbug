@@ -22,7 +22,13 @@ public final class ProbeSky {
     public static final Identifier STARS = McAddon.id("dynamic/probe_stars");
     public static final Identifier MOON = McAddon.id("dynamic/probe_moon");
     private static final float STAR_MEAN = StarMap.meanLight();
-    private static String moonShown;
+    private static final int MOON_TILE = 32;
+    /** How often, in client ticks, the moon tile is asked whether the resources were reloaded. */
+    private static final int MOON_LOOK = 20;
+    /** The phase and the pack the moon tile was read for: a reload opens every pack afresh. */
+    private static String moonPhase;
+    private static Object moonSource;
+    private static int moonLookedAt;
     /** The mean of the moon tile's texels in linear light. */
     private static float[] moonMean = new float[3];
 
@@ -30,26 +36,28 @@ public final class ProbeSky {
     }
 
     /**
-     * Makes sure both images stand for this moment and answers the state slots they go with: the angle
-     * Java turns its stars by in radians, the stars' mean light ({@link StarMap#meanLight}) and the moon
-     * tile's mean texel.
+     * Makes sure the moon tile stands for tonight's phase and the resources loaded now, and answers the
+     * state slots the two images go with: the angle Java turns its stars by in radians, the stars' mean
+     * light ({@link StarMap#meanLight}) and the moon tile's mean texel.
      */
     static float[] slots(Minecraft client, Camera camera) {
-        if (MadeImages.pixels(STARS) == null) MadeImages.register(STARS, starImage());
         String phase = camera.attributeProbe().getValue(EnvironmentAttributes.MOON_PHASE, 1f).getSerializedName();
-        if (!phase.equals(moonShown) || MadeImages.pixels(MOON) == null) showMoon(client, phase);
+        if (!phase.equals(moonPhase) || ++moonLookedAt >= MOON_LOOK) {
+            moonLookedAt = 0;
+            showMoon(client, phase);
+        }
         float starAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.STAR_ANGLE,
             client.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
         return new float[] {starAngle, STAR_MEAN, moonMean[0], moonMean[1], moonMean[2]};
     }
 
-    /** Holds an image under both ids before any frame: Iris looks a custom texture up as it builds the pipeline. */
+    /**
+     * Holds the star map and a moon that draws nothing before any frame: Iris looks a custom texture up as
+     * it builds the pipeline.
+     */
     static void placeholders() {
-        for (Identifier id : new Identifier[] {STARS, MOON}) {
-            if (MadeImages.pixels(id) == null) {
-                MadeImages.register(id, new NativeImage(NativeImage.Format.RGBA, 1, 1, true));
-            }
-        }
+        if (MadeImages.pixels(STARS) == null) MadeImages.register(STARS, starImage());
+        if (MadeImages.pixels(MOON) == null) MadeImages.register(MOON, darkTile());
     }
 
     /** The star map with each texel's light as sixteen bits, the high byte in red and the low in green. */
@@ -65,17 +73,43 @@ public final class ProbeSky {
         return image;
     }
 
+    /** A tile of black, which the probe reads as no moon. */
+    private static NativeImage darkTile() {
+        NativeImage image = new NativeImage(NativeImage.Format.RGBA, MOON_TILE, MOON_TILE, false);
+        image.fillRect(0, 0, MOON_TILE, MOON_TILE, 0xFF000000);
+        return image;
+    }
+
+    /**
+     * Reads tonight's tile again where the phase or the pack it comes from changed. A tile that is
+     * missing, unreadable or not 32 by 32 leaves the probe with no moon.
+     */
     private static void showMoon(Minecraft client, String phase) {
-        moonShown = phase;
         Identifier tile = Identifier.withDefaultNamespace("textures/environment/celestial/moon/" + phase + ".png");
         Optional<Resource> resource = client.getResourceManager().getResource(tile);
-        if (resource.isEmpty()) return;
-        try (InputStream in = resource.get().open()) {
-            NativeImage image = NativeImage.read(in);
-            moonMean = mean(image);
-            MadeImages.register(MOON, image);
+        Object source = resource.map(Resource::source).orElse(null);
+        if (phase.equals(moonPhase) && source == moonSource) return;
+        moonPhase = phase;
+        moonSource = source;
+        NativeImage image = resource.map(found -> read(found, tile)).orElse(null);
+        if (image == null || image.getWidth() != MOON_TILE || image.getHeight() != MOON_TILE) {
+            if (image != null) {
+                McAddon.LOGGER.warn("The moon texture {} is not {} by {}, so the sky probe holds no moon.", tile,
+                    MOON_TILE, MOON_TILE);
+                image.close();
+            }
+            image = darkTile();
+        }
+        moonMean = mean(image);
+        MadeImages.register(MOON, image);
+    }
+
+    private static NativeImage read(Resource resource, Identifier tile) {
+        try (InputStream in = resource.open()) {
+            return NativeImage.read(in);
         } catch (IOException unreadable) {
             McAddon.LOGGER.warn("Could not read the moon texture {}.", tile);
+            return null;
         }
     }
 
