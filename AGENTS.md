@@ -7424,6 +7424,18 @@ Visuals (`gbuffers_skytextured`), read from the Bedrock client 1.26.65.1 (FINDIN
 - Bedrock dims the disc by the air volume's transmittance toward it. Bedbug's air is not laid over sky
   pixels, so the disc is not dimmed here.
 
+**The moon is Java's own tile of tonight's phase, drawn at Bedrock's size** (`gbuffers_skytextured`),
+read from the Bedrock client 1.26.65.1 (FINDINGS-RE section 92.2). Bedrock's `moon_phases.png` is 4 by
+2 tiles of 32 by 32, each an 8 by 8 disc in a halo, picked by `day mod 8`; Java's
+`textures/environment/celestial/moon/<phase>.png` are the same tiles one to a file, in the same phase
+order, so Java's texture is read (`ProbeSky` copies tonight's into `probeMoon` for the probe). The quad
+covers the whole tile, halo included, at a sixth of its distance either side (18.92 degrees, the disc
+4.77), where Java's is a fifth, so the vertex shader scales it about the way to the moon by
+(56 / 336) / 0.2. A texel is point sampled, decoded by the 2.2 power and lit by the lighting's moon
+colour and illuminance times one and its emissive multiplier of 10, added to the sky's light. Java's
+own mapping of the tile onto the quad is kept. `SkyProbeClientGameTest` reads the disc reaching 2.1
+degrees from its middle and not 2.7, and a mirror under a cloud showing the cloud's colour.
+
 ## Vibrant Visuals: volumetric fog
 
 `bedrock/fog/Volumetric` reads a fog file's `volumetric` block per medium: a `Density`, a
@@ -8574,15 +8586,30 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   above its horizon row and fades by its row on the face, `max(0.25, t / 0.5)` with `t` the row from
   the face's foot, so a quarter from an eighth of the way up. Under water and in lava and powder snow
   the same rule holds over the sky swapped in there. The probe draws no terrain, no volume and no
-  fog. The sun and the moon are added at their colour times their lux, without the emissive
-  multiplier of 25 the frame's sun takes, faded by the same rule with no floor and nothing on the
-  downward face; the sun is the rings of the frame's disc (`sunRing`), and the moon, decided here since
-  Bedrock's moon texture was not read, its core lit evenly. Their cores cover 7.15 degrees, which the
+  fog. Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 67 and 92.1), the probe draws the
+  sky, then the sun and the moon, then the stars, then the clouds over them, and on its downward face
+  the sky alone. The sun and the moon are added at their colour times their lux with none of the
+  frame's emissive multipliers, so against the sky the probe's sun stands (1 + 25) and its moon
+  (1 + 10) times dimmer than the frame's, each faded by the same rule with no floor. The sun is the
+  rings of the frame's disc (`sunRing`); the moon is tonight's tile, point sampled, as the frame draws
+  it (below), both where Java draws them (`sunPosition`, `moonPosition`). The stars are their alpha
+  times StarsColor (`starBrightness()`), faded likewise: `client/render/StarMap` lays Java's own star
+  field (`SkyRenderer.buildStars`, with the alphas `gbuffers_skybasic.vsh` gives) into an octahedral
+  map of 256 texels a side, each holding the stars' alpha times the share of the texel they cover, the
+  pack's custom texture `probeStars`, read in the frame Java turns the stars by `STAR_ANGLE` (slot
+  221). A cloud replaces the texel at the light the frame gives it, unfaded, fogged toward the sky as
+  the frame fogs it (`probeCloud`). Decided here: the ray from the camera walks the cells of Java's
+  cloud texture on Bedrock's grid (`cloud_cells.glsl`, which the cloud shadows read too) through the
+  slab, out to Java's cloud range (slots 143, 144, 226 and 227), and the face it enters is lit as
+  `gbuffers_clouds` lights a face (`cloud_face.glsl`). Decided here too, since the samples of a level
+  would hit a star only now and then: a blurred level takes the stars' mean light over the sphere
+  (`StarMap.meanLight`, slot 222), and only a mirror's own reading takes the map. The sun's core and
+  the moon's tile cover 7.15 and 18.92 degrees, which the
   convolution's samples would miss, so a stored level blurs them by the lobe itself (`probeBodies`):
-  the core's light over its solid angle weighed by `D / 4` toward it and its facing, over the mean
+  the core's light (the moon's whole tile at its mean texel, slots 223 to 225) over its solid angle
+  weighed by `D / 4` toward it and its facing, over the mean
   facing of the level's samples, the sharpest level at an alpha of 0.06 so the core reaches the texels
-  round it. A mirror's own reading (`skyProbe`) draws the cores point by point. Bedrock's probe also
-  holds clouds, which replace the sky texel, and stars at night; this one does not. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
+  round it. A mirror's own reading (`skyProbe`) draws them point by point. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
   octahedral levels of 32 texels a side into `colortex7` (`size.buffer.colortex7`) once a frame, at
   lookups 0, 0.25, 0.5, 0.75 and 1, each with the quality's `ibl.num_samples` Hammersley samples
   (`convolvedSky`), and `storedSky` (`lib/probe.glsl`) reads the two levels the lookup
