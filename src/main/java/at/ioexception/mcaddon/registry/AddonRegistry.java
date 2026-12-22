@@ -79,11 +79,30 @@ public final class AddonRegistry {
      * shape, or nothing when every object it shares with what is registered can be bound to it.
      */
     public static Optional<String> conflict(PackSet packs) {
-        return Stream.of(AddonEntities.shapes(packs), AddonBlocks.shapes(packs), AddonItems.shapes(packs))
-            .flatMap(List::stream)
-            .filter(shape -> BUILT.containsKey(shape.key()) && !BUILT.get(shape.key()).built().equals(shape.built()))
-            .map(Shape::addOn)
+        return clashes(packs).map(Shape::addOn).findFirst();
+    }
+
+    /**
+     * The pack of `installed` declaring an object over which `packs` conflicts with what is
+     * registered. Nothing when the registered object came from no installed pack, so a restart alone
+     * gets it out of the way.
+     */
+    public static Optional<BedrockPack> inTheWay(PackSet packs, PackSet installed) {
+        Set<String> clashing = clashes(packs).map(Shape::key).collect(Collectors.toSet());
+        return installed.packs().stream()
+            .filter(pack -> shapes(new PackSet(List.of(pack), List.of()))
+                .anyMatch(shape -> clashing.contains(shape.key())))
             .findFirst();
+    }
+
+    private static Stream<Shape> clashes(PackSet packs) {
+        return shapes(packs)
+            .filter(shape -> BUILT.containsKey(shape.key()) && !BUILT.get(shape.key()).built().equals(shape.built()));
+    }
+
+    private static Stream<Shape> shapes(PackSet packs) {
+        return Stream.of(AddonEntities.shapes(packs), AddonBlocks.shapes(packs), AddonItems.shapes(packs))
+            .flatMap(List::stream);
     }
 
     /**

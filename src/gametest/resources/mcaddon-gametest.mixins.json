@@ -10,6 +10,7 @@
     "AddonParticleAccessor",
     "ClientGameTestRunnerMixin",
     "CloudRendererAccessor",
+    "ConnectStatusMixin",
     "ConnectionCloseMixin",
     "EndFlashAccessor",
     "EndFlashHoldMixin",
