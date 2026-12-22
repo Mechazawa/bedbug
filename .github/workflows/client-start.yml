@@ -41,7 +41,7 @@ jobs:
   client:
     needs: versions
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -79,9 +79,14 @@ jobs:
           xvfb-run -a -s "-screen 0 1920x1080x24" \
             ./gradlew ":$VERSION:runClientGameTest" -PclientTests=MixinAuditClientGameTest \
             -PclientShards=1 -PgraphicsApi=opengl
+        timeout-minutes: 20
+
+      - name: Show the end of the game log
+        if: failure() || cancelled()
+        run: tail -n 80 versions/*/build/run/clientGameTest-*/output.log || true
 
       - name: Keep the game logs
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-start-${{ matrix.version }}-${{ github.run_attempt }}
