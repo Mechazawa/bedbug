@@ -64,9 +64,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      # The same libraries as the home cluster's runner image. From 26.3 the window comes from SDL,
-      # which needs Mesa's GLX and the X extensions to find a visual; without them neither backend
-      # starts and the client waits until the step times out.
+      # The same libraries as the home cluster's runner image. From 26.3 the window comes from SDL.
       - name: Install a virtual display and a software renderer
         run: |
           sudo apt-get update
@@ -80,7 +78,13 @@ jobs:
         run: ./gradlew "Set active project to $VERSION"
 
       # OpenGL, since the runner has no Vulkan driver and 26.4 tries Vulkan first.
+      # Xvfb's GLX offers no sRGB capable visual, which SDL asks for from 26.3 on, so neither
+      # backend starts and the client waits until the step times out; Mesa's EGL on the same display
+      # has one. The home cluster's runner image sets the same two variables.
       - name: Start the client
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          SDL_VIDEO_FORCE_EGL: 1
         run: |
           xvfb-run -a -s "-screen 0 1920x1080x24" \
             ./gradlew ":$VERSION:runClientGameTest" -PclientTests=MixinAuditClientGameTest \
