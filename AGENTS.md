@@ -7952,7 +7952,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   projection holds it (`cascadeHolding` in `shadow.glsl`). The bias, slope and taps still come from the
   state slots by that index, so a Shadow Quality other than Ultra keeps Ultra's four boxes. Only the
   last cascade's draw, which takes the whole render list while each other cascade takes only the
-  regions of Sodium's list its box reaches, writes the voxel grid and the light list. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
+  sections of Sodium's list its box reaches, writes the voxel grid and the light list. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
   128 blocks past the box's half width (`Cascade.depthBlocks`), a lit face at Ultra moving 0.083,
   0.37, 0.79 and 1.33 blocks toward the light. The four cascades write slots 126 to 141 (reach, bias
   in blocks, slope in blocks, taps) and 148 to 155 (the slice's middle and the half width), their
