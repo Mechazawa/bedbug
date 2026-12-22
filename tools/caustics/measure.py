@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Measures a caustics strip the way FINDINGS-RE section 82.2 describes Bedrock's own texture.
+"""Measures a caustics strip the way FINDINGS-RE sections 82 and 94 describe Bedrock's own texture.
 
-Each measure follows the section's definitions: "line" texels are the top 12 % of the values, the
-"ridge" the top 20 % of the 3 by 3 box-blurred field, a cell interior more than 2 texels from a line
-texel, cells the 5 by 5 minima of a Gaussian blur of sigma 2. Every frame wraps at its edges.
+Each measure follows the sections' definitions: "line" texels are the top 12 % of the values, the
+"ridge" the top 20 % of the 3 by 3 box-blurred field, "bright" texels the top 10 %, a cell interior
+3 texels or more from a line texel (Chebyshev), cells the 5 by 5 minima of a Gaussian blur of sigma 2,
+the envelope a Gaussian blur of sigma 4. Every frame wraps at its edges.
 
     python3 tools/caustics/measure.py src/main/resources/assets/mcaddon/textures/misc/caustics.png
 """
@@ -18,10 +19,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-# Bedrock's numbers from FINDINGS-RE 82.2, for the side by side column; its local sd over mean is
-# the middle of the section's six brightness bins. Its bright run along the ridge is 1.77 by 82.5's
-# reading, which gives Bedbug's earlier two textures 2.02 and 1.50 where `ridge_shape` gives 1.72 and
-# 1.43, so it stands at 1.58 here.
+# Bedrock's numbers from FINDINGS-RE 82.2, 82.5 and 94, for the side by side column; its local sd over
+# mean is the middle of 82.2's six brightness bins. The bright run along the ridge is the walk of 94.1;
+# the 1.77 of 82.5 divides every bright ridge texel by the run starts, a different ratio.
 BEDROCK = {
     "zero share": 0.179, "mean": 0.0706, "median": 0.0314, "q90": 0.184, "q99": 0.522, "max": 0.976,
     "local sd/mean": 1.12, "high-pass share": 0.65, "ridge CV": 0.91, "line ends": 0.49,
@@ -29,7 +29,18 @@ BEDROCK = {
     "spectrum peak ring": 0.098, "corr lag 1": 0.91, "corr lag 4": 0.56, "corr lag 32": -0.02,
     "axial brightest neighbour": 0.60, "interior mean": 0.025, "interior zero": 0.28,
     "line run mean": 1.31, "line runs of 1": 0.801, "line runs of 2": 0.131,
-    "corr along ridge": 0.26, "corr across ridge": -0.22, "bright run along ridge": 1.58,
+    "corr along ridge": 0.26, "corr across ridge": -0.22,
+    "ridge runs/frame": 37.4, "bright run along ridge": 1.575, "ridge runs of 1": 0.614,
+    "ridge runs of 2": 0.251, "ridge runs of 3-4": 0.127, "ridge runs of 5+": 0.008,
+    "interior zero at 1": 0.070, "interior zero at 2": 0.372, "interior zero at 3": 0.283,
+    "interior zero at 4+": 0.142, "mean at 4+": 0.0382, "interior level 1": 0.108,
+    "interior level 2": 0.077, "interior local sd/mean": 1.02, "zeros in patches of 10+": 0.21,
+    "lone speckles": 0.0008,
+    "spectrum k1-2": 0.041, "sigma-4 CV": 0.148, "16-block CV": 0.141, "frame mean sd/mean": 0.073,
+    "envelope corr lag 8": 0.52, "envelope corr lag 32": -0.44, "floor vs line density": 0.15,
+    "bright single pieces": 0.524, "piece max size 1": 68, "piece max size 2": 86, "piece max size 3": 108,
+    "piece max size 4": 119, "piece max size 5": 123, "piece max size 6+": 148,
+    "piece max q90 size 2-3": 153, "corr right": 0.266, "corr down": 0.289,
 }
 
 
@@ -57,27 +68,28 @@ def neighbours(mask: np.ndarray) -> np.ndarray:
                for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
 
 
-def pieces(mask: np.ndarray) -> list[int]:
-    """Sizes of the 8-connected pieces of a mask on a wrapping frame."""
+def pieces(mask: np.ndarray, diagonal: bool = True, members: bool = False) -> list:
+    """Sizes of the 8-connected (or 4-connected) pieces of a mask on a wrapping frame, or each piece's
+    texels when `members` is asked for."""
     size = mask.shape[0]
     seen = np.zeros_like(mask)
+    steps = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if (dy or dx) and (diagonal or not dy or not dx)]
     sizes = []
     for y, x in zip(*np.nonzero(mask)):
         if seen[y, x]:
             continue
         seen[y, x] = True
         open_ = deque([(y, x)])
-        count = 0
+        texels = []
         while open_:
             cy, cx = open_.popleft()
-            count += 1
-            for dy in (-1, 0, 1):
-                for dx in (-1, 0, 1):
-                    ny, nx = (cy + dy) % size, (cx + dx) % size
-                    if mask[ny, nx] and not seen[ny, nx]:
-                        seen[ny, nx] = True
-                        open_.append((ny, nx))
-        sizes.append(count)
+            texels.append((cy, cx))
+            for dy, dx in steps:
+                ny, nx = (cy + dy) % size, (cx + dx) % size
+                if mask[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True
+                    open_.append((ny, nx))
+        sizes.append(texels if members else len(texels))
     return sizes
 
 
@@ -154,10 +166,88 @@ def measure(frames: np.ndarray) -> dict[str, float]:
     out["line run mean"] = float(lengths.mean())
     out["line runs of 1"] = float((lengths == 1).mean())
     out["line runs of 2"] = float((lengths == 2).mean())
-    along, across, bright = ridge_shape(frames, ridge, np.quantile(values, 0.9))
+    bright_cut = np.quantile(values, 0.9)
+    along, across, bright_runs = ridge_shape(frames, ridge, bright_cut)
     out["corr along ridge"] = along
     out["corr across ridge"] = across
-    out["bright run along ridge"] = bright
+    out["ridge runs/frame"] = len(bright_runs) / len(frames)
+    out["bright run along ridge"] = float(bright_runs.mean())
+    out["ridge runs of 1"] = float((bright_runs == 1).mean())
+    out["ridge runs of 2"] = float((bright_runs == 2).mean())
+    out["ridge runs of 3-4"] = float(((bright_runs == 3) | (bright_runs == 4)).mean())
+    out["ridge runs of 5+"] = float((bright_runs >= 5).mean())
+    out |= floor_measures(frames, lines)
+    out |= envelope_measures(frames, lines, spectrum)
+    out |= piece_measures(frames, frames > bright_cut)
+    out["corr right"] = float(np.corrcoef(frames.ravel(), np.roll(frames, -1, 2).ravel())[0, 1])
+    out["corr down"] = float(np.corrcoef(frames.ravel(), np.roll(frames, -1, 1).ravel())[0, 1])
+    return out
+
+
+def line_distance(lines: np.ndarray, reach: int = 4) -> np.ndarray:
+    """The Chebyshev distance of each texel from the nearest line texel, held at `reach`."""
+    distance = np.full(lines.shape, reach)
+    grown = lines.copy()
+    for step in range(reach):
+        distance[grown & (distance == reach)] = step
+        grown = np.max([np.roll(np.roll(grown, dy, 1), dx, 2) for dy in (-1, 0, 1) for dx in (-1, 0, 1)], axis=0)
+    return distance
+
+
+def floor_measures(frames: np.ndarray, lines: np.ndarray) -> dict[str, float]:
+    """FINDINGS-RE 94.2: where the darkest texels lie between the lines, and how clean the floor is."""
+    levels = np.rint(frames * 255)
+    distance = line_distance(lines)
+    interior = distance >= 3
+    out = {f"interior zero at {d}": float((levels[distance == d] == 0).mean()) for d in (1, 2, 3)}
+    out["interior zero at 4+"] = float((levels[distance == 4] == 0).mean())
+    out["mean at 4+"] = float(frames[distance == 4].mean())
+    out["interior level 1"] = float((levels[interior] == 1).mean())
+    out["interior level 2"] = float((levels[interior] == 2).mean())
+    boxed = np.stack([box(f) for f in frames])
+    std = np.stack([np.sqrt(np.maximum(box(f * f) - box(f) ** 2, 0)) for f in frames])
+    lit = interior & (boxed > 0)
+    out["interior local sd/mean"] = float(np.median(std[lit] / boxed[lit]))
+    sizes = np.array([s for f in levels for s in pieces(f == 0, diagonal=False)])
+    out["zeros in patches of 10+"] = float(sizes[sizes >= 10].sum() / sizes.sum())
+    dim = np.stack([np.max([np.roll(np.roll(f, dy, 0), dx, 1) for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0))],
+                           axis=0) <= 1 for f in levels])
+    out["lone speckles"] = float(((levels >= 3) & dim & interior).sum() / interior.sum())
+    return out
+
+
+def envelope_measures(frames: np.ndarray, lines: np.ndarray, spectrum: np.ndarray) -> dict[str, float]:
+    """FINDINGS-RE 94.3: the brightness that changes over a quarter to a half of the tile."""
+    envelope = np.stack([gaussian(f, 4.0) for f in frames])
+    half = frames.shape[1] // 2
+    blocks = frames.reshape(len(frames), 2, half, 2, half).mean(axis=(2, 4)).reshape(len(frames), -1)
+    means = frames.mean(axis=(1, 2))
+    density = np.stack([gaussian(m.astype(float), 4.0) for m in lines])
+    open_floor = np.stack([gaussian(f * ~m, 4.0) for f, m in zip(frames, lines)])
+    return {
+        "spectrum k1-2": float(spectrum[1:3].sum()),
+        "sigma-4 CV": float(np.mean(envelope.std(axis=(1, 2)) / envelope.mean(axis=(1, 2)))),
+        "16-block CV": float(np.mean(blocks.std(axis=1) / blocks.mean(axis=1))),
+        "frame mean sd/mean": float(means.std() / means.mean()),
+        "envelope corr lag 8": correlation(envelope, 8),
+        "envelope corr lag 32": correlation(envelope, 32),
+        "floor vs line density": float(np.corrcoef(density.ravel(), open_floor.ravel())[0, 1]),
+    }
+
+
+def piece_measures(frames: np.ndarray, bright: np.ndarray) -> dict[str, float]:
+    """FINDINGS-RE 94.4: the brightest level of each 8-connected piece of bright texels, by its size."""
+    found = []
+    for frame, mask in zip(frames, bright):
+        for members in pieces(mask, members=True):
+            found.append((len(members), 255 * max(frame[y, x] for y, x in members)))
+    sizes = np.array([size for size, _ in found])
+    peaks = np.array([peak for _, peak in found])
+    out = {"bright single pieces": float((sizes == 1).mean())}
+    for size in range(1, 6):
+        out[f"piece max size {size}"] = float(np.median(peaks[sizes == size]))
+    out["piece max size 6+"] = float(np.median(peaks[sizes >= 6]))
+    out["piece max q90 size 2-3"] = float(np.quantile(peaks[(sizes == 2) | (sizes == 3)], 0.9))
     return out
 
 
@@ -184,9 +274,10 @@ def runs(mask: np.ndarray) -> list[int]:
 STEPS = [(0, 1), (1, 1), (1, 0), (1, -1)]
 
 
-def ridge_shape(frames: np.ndarray, ridge: np.ndarray, bright_cut: float) -> tuple[float, float, float]:
+def ridge_shape(frames: np.ndarray, ridge: np.ndarray, bright_cut: float) -> tuple[float, float, np.ndarray]:
     """On ridge texels, the correlation of a texel with its neighbour along the local line and across
-    it, and the mean length of the runs over `bright_cut` stepped along the line. The line runs across
+    it, and the lengths of the runs over `bright_cut` stepped along the line from a ridge texel whose
+    texel one step back is not bright (FINDINGS-RE 94.1). The line runs across
     the gradient (central differences blurred 3 by 3) of a structure tensor blurred 3 by 3, rounded to
     one of the 8 neighbours."""
     pairs_along, pairs_across, bright_runs = [], [], []
@@ -210,8 +301,7 @@ def ridge_shape(frames: np.ndarray, ridge: np.ndarray, bright_cut: float) -> tup
                 bright_runs.append(length)
     along = np.array(pairs_along)
     across = np.array(pairs_across)
-    return (float(np.corrcoef(along.T)[0, 1]), float(np.corrcoef(across.T)[0, 1]),
-            float(np.mean(bright_runs)))
+    return float(np.corrcoef(along.T)[0, 1]), float(np.corrcoef(across.T)[0, 1]), np.array(bright_runs)
 
 
 def main() -> int:
