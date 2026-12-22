@@ -29,93 +29,88 @@ float probeFade(vec3 direction) {
     return max(0.25, min((direction.y / side + 1.0) * 0.5, 0.5) / 0.5);
 }
 
-// The share of the sun or the moon the probe keeps toward `direction`: the same fade with no floor,
-// and nothing on the downward face.
+// The share of the sun, the moon and the stars the probe keeps toward `direction`: the same fade with
+// no floor, and nothing on the downward face, where Bedrock draws neither them nor the clouds (read
+// from the Bedrock client 1.26.65.1).
 float probeBodyFade(vec3 direction) {
     float side = max(abs(direction.x), abs(direction.z));
     if (abs(direction.y) >= side) return direction.y > 0.0 ? 1.0 : 0.0;
     return min((direction.y / side + 1.0) * 0.5, 0.5) / 0.5;
 }
 
-// The sky the probe holds toward `direction`, linear, with no sun or moon in it. Bedrock's probe holds
-// its sky term at the true direction, below the horizon too (read from the Bedrock client 1.26.65.1),
-// times the face's fade. Under that, Java's sky as Java paints it, its colour fogged toward the fog
-// colour by the distance to the sky plane 16 blocks up over the render distance `reach` and the fog
-// colour below the horizon, under Bedrock's term at the share the sky scattering paints, a lux of it
-// being SURFACE_PER_LUX of linear light. The probe holds no clouds or stars. The colours are sRGB.
-vec3 probeSky(vec3 direction, vec3 sky, vec3 fog, float reach, Atmosphere atmosphere) {
-    float fogged = direction.y > 0.0 ? clamp(16.0 / (direction.y * reach), 0.0, 1.0) : 1.0;
-    vec3 java = decodeGamma(mix(sky, fog, fogged));
-    vec3 held = atmosphere.horizon.w <= 0.0 ? java
-        : mix(java, skyRadiance(direction, atmosphere) * SURFACE_PER_LUX, atmosphere.horizon.w);
-    return held * probeFade(direction);
+bool onProbeDownFace(vec3 direction) {
+    return -direction.y >= max(abs(direction.x), abs(direction.z));
 }
 
-// The half width of the sun's and the moon's core seen from the probe, per unit of distance, and the
-// solid angle the core covers.
+// The sky the probe holds toward `direction` before the face's fade, linear, with no sun, moon, stars or
+// clouds in it. Bedrock's probe holds its sky term at the true direction, below the horizon too (read
+// from the Bedrock client 1.26.65.1). Under that, Java's sky as Java paints it, its colour fogged toward
+// the fog colour by the distance to the sky plane 16 blocks up over the render distance `reach` and the
+// fog colour below the horizon, under Bedrock's term at the share the sky scattering paints, a lux of it
+// being SURFACE_PER_LUX of linear light. The colours are sRGB.
+vec3 probeSkyUnfaded(vec3 direction, vec3 sky, vec3 fog, float reach, Atmosphere atmosphere) {
+    float fogged = direction.y > 0.0 ? clamp(16.0 / (direction.y * reach), 0.0, 1.0) : 1.0;
+    vec3 java = decodeGamma(mix(sky, fog, fogged));
+    return atmosphere.horizon.w <= 0.0 ? java
+        : mix(java, skyRadiance(direction, atmosphere) * SURFACE_PER_LUX, atmosphere.horizon.w);
+}
+
+// The probe's sky toward `direction`, times the face's fade.
+vec3 probeSky(vec3 direction, vec3 sky, vec3 fog, float reach, Atmosphere atmosphere) {
+    return probeSkyUnfaded(direction, sky, fog, reach, atmosphere) * probeFade(direction);
+}
+
+// The half width of the sun's core per unit of distance and the solid angle it covers, and the half
+// width of the moon's whole tile, its halo included: Bedrock's quads of 168 and 112 at 336 (FINDINGS-RE
+// section 92.2), whose 8 by 8 cores of the 32 by 32 textures span 7.15 and 4.77 degrees.
 const float BODY_HALF_WIDTH = 0.0625;
 const float BODY_SOLID_ANGLE = 4.0 * BODY_HALF_WIDTH * BODY_HALF_WIDTH;
+const float MOON_TILE_HALF_WIDTH = 56.0 / 336.0;
+const float MOON_TILE_SOLID_ANGLE = 4.0 * MOON_TILE_HALF_WIDTH * MOON_TILE_HALF_WIDTH;
 
-// The probe's sun and moon, read from the Bedrock client 1.26.65.1: each body's texels decoded, times its
-// colour and lux with none of the emissive multiplier the frame's sun takes, at the share the sky
-// scattering paints. The sun's core is the rings the frame draws (sunRing). Decided here: the moon's
-// core is lit evenly, since Bedrock's moon texture was not read.
-
-// Which texel of a body's core `direction` falls on, as the ring counted in from the core's edge, or -1
-// off the core. The core faces the way to the body `toward`, its sides along world Z and across it.
-int probeBodyRing(vec3 direction, vec3 toward) {
+// Where `direction` falls on a body's quad facing `toward` with half width `halfWidth`, each axis from -1
+// to 1, or past that off the quad. Java lays its sun and moon quads with their first side along world Z
+// and the second along cross(Z, toward) (SkyRenderer turns the sky by -90 degrees about Y and then by
+// the body's angle about X).
+vec2 onBodyQuad(vec3 direction, vec3 toward, float halfWidth) {
     float facing = dot(direction, toward);
-    if (facing <= 0.0) return -1;
-    vec3 along = abs(toward.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-    vec3 across = normalize(cross(toward, along));
-    vec2 onCore = vec2(dot(direction, along), dot(direction, across)) / facing / BODY_HALF_WIDTH;
-    ivec2 texel = ivec2(floor((onCore * 0.5 + 0.5) * 8.0));
+    if (facing <= 0.0) return vec2(2.0);
+    vec3 along = vec3(0.0, 0.0, 1.0);
+    vec3 across = normalize(cross(along, toward));
+    return vec2(dot(direction, along), dot(direction, across)) / facing / halfWidth;
+}
+
+// Which texel of the sun's core `direction` falls on, as the ring counted in from the core's edge, or -1
+// off the core.
+int probeBodyRing(vec3 direction, vec3 toward) {
+    vec2 onCore = onBodyQuad(direction, toward, BODY_HALF_WIDTH);
+    if (any(greaterThan(abs(onCore), vec2(1.0)))) return -1;
+    ivec2 texel = clamp(ivec2(floor((onCore * 0.5 + 0.5) * 8.0)), ivec2(0), ivec2(7));
     ivec2 inward = min(texel, 7 - texel);
     return min(inward.x, inward.y);
 }
 
-vec3 probeSunLight(Atmosphere atmosphere, vec3 texel) {
-    return decodeGamma(texel) * atmosphere.sunColour.rgb * atmosphere.sunDirection.w * SURFACE_PER_LUX
-        * atmosphere.horizon.w * probeBodyFade(atmosphere.sunDirection.xyz);
+// The probe's sun, read from the Bedrock client 1.26.65.1: the core's texel decoded, `linearTexel`,
+// times the sun's colour and lux with none of the emissive multiplier the frame's sun takes, so against
+// its sky the probe's sun stands (1 + 25) times dimmer than the frame's, at the share the sky scattering
+// paints.
+vec3 probeSunLight(Atmosphere atmosphere, vec3 linearTexel) {
+    return linearTexel * atmosphere.sunColour.rgb * atmosphere.sunDirection.w * SURFACE_PER_LUX
+        * atmosphere.horizon.w;
 }
 
-vec3 probeMoonLight(Atmosphere atmosphere) {
-    return atmosphere.moonColour.rgb * atmosphere.moonDirection.w * SURFACE_PER_LUX
-        * atmosphere.horizon.w * probeBodyFade(atmosphere.moonDirection.xyz);
-}
-
-// The probe toward `direction` with the sun's and the moon's cores in it, as a mirror sees it.
-vec3 skyProbe(vec3 direction, vec3 sky, vec3 fog, float reach, Atmosphere atmosphere) {
-    vec3 probe = probeSky(direction, sky, fog, reach, atmosphere);
-    if (atmosphere.horizon.w <= 0.0) return probe;
-    int sunRingAt = probeBodyRing(direction, atmosphere.sunDirection.xyz);
-    if (sunRingAt >= 0) probe += probeSunLight(atmosphere, sunRing(sunRingAt));
-    if (probeBodyRing(direction, atmosphere.moonDirection.xyz) >= 0) probe += probeMoonLight(atmosphere);
-    return probe;
-}
-
-// A body's core blurred by the GGX lobe of `alpha` round `reflected`: its light over the solid angle it
-// covers, weighed by the lobe's chance of reaching it, `D / 4` with the eye along `reflected`, and its
-// facing, over `meanFacing`, the mean facing of the lobe's samples, as the convolution weighs them.
-vec3 probeBodyLobe(vec3 reflected, vec3 toward, vec3 light, float alpha, float meanFacing) {
+// A body blurred by the GGX lobe of `alpha` round `reflected`: its light `light` over the solid angle
+// `solidAngle` it covers, weighed by the lobe's chance of reaching it, `D / 4` with the eye along
+// `reflected`, and its facing, over `meanFacing`, the mean facing of the lobe's samples, as the
+// convolution weighs them.
+vec3 probeBodyLobe(vec3 reflected, vec3 toward, vec3 light, float solidAngle, float alpha, float meanFacing) {
     float facing = dot(reflected, toward);
     if (facing <= 0.0) return vec3(0.0);
     float facingHalf = dot(reflected, normalize(reflected + toward));
     float alphaSquared = alpha * alpha;
     float denominator = facingHalf * facingHalf * (alphaSquared - 1.0) + 1.0;
     float distribution = alphaSquared / (REFLECT_PI * denominator * denominator);
-    return light * BODY_SOLID_ANGLE * facing * distribution * 0.25 / max(meanFacing, 1e-3);
-}
-
-// The sun and the moon in the probe blurred at `alpha`.
-vec3 probeBodies(vec3 reflected, float alpha, float meanFacing, Atmosphere atmosphere) {
-    if (atmosphere.horizon.w <= 0.0) return vec3(0.0);
-    vec3 sunMean = (28.0 * decodeGamma(sunRing(0)) + 20.0 * decodeGamma(sunRing(1))
-        + 16.0 * decodeGamma(sunRing(2))) / 64.0;
-    vec3 sun = atmosphere.sunColour.rgb * atmosphere.sunDirection.w * SURFACE_PER_LUX * atmosphere.horizon.w
-        * probeBodyFade(atmosphere.sunDirection.xyz) * sunMean;
-    return probeBodyLobe(reflected, atmosphere.sunDirection.xyz, sun, alpha, meanFacing)
-        + probeBodyLobe(reflected, atmosphere.moonDirection.xyz, probeMoonLight(atmosphere), alpha, meanFacing);
+    return light * solidAngle * facing * distribution * 0.25 / max(meanFacing, 1e-3);
 }
 
 float radicalInverse(uint bits) {
@@ -141,33 +136,6 @@ vec3 ggxHalfway(int index, int count, float alpha, vec3 normal) {
 // The level of the probe Bedrock looks a roughness up at, `1 - (1 - r)^2`, from 0 to 1.
 float probeLookup(float roughness) {
     return 1.0 - (1.0 - roughness) * (1.0 - roughness);
-}
-
-// The GGX alpha a probe texel's own width stands for, which the sharpest stored level blurs the sun and
-// the moon by, so each core reaches the texels round it as well as the texel centre it covers.
-const float PROBE_TEXEL_ALPHA = 0.06;
-
-// The probe toward `reflected` blurred by GGX with `samples` samples, as Bedrock's convolution blurs
-// the level a lookup of `lookup` reads. The sun's and the moon's cores are too small for the samples to
-// find, so they are blurred by the lobe itself (probeBodies).
-vec3 convolvedSky(vec3 reflected, float lookup, vec3 sky, vec3 fog, float reach, Atmosphere atmosphere,
-    int samples) {
-    if (lookup < 0.02) {
-        return probeSky(reflected, sky, fog, reach, atmosphere)
-            + probeBodies(reflected, PROBE_TEXEL_ALPHA, 1.0, atmosphere);
-    }
-    float alpha = lookup * lookup;
-    vec3 sum = vec3(0.0);
-    float weights = 0.0;
-    for (int i = 0; i < samples; i++) {
-        vec3 halfway = ggxHalfway(i, samples, alpha, reflected);
-        vec3 toward = normalize(2.0 * dot(reflected, halfway) * halfway - reflected);
-        float facing = max(dot(reflected, toward), 0.0);
-        sum += probeSky(toward, sky, fog, reach, atmosphere) * facing;
-        weights += facing;
-    }
-    return sum / max(weights, 0.001)
-        + probeBodies(reflected, max(alpha, PROBE_TEXEL_ALPHA), weights / float(samples), atmosphere);
 }
 
 // Bedrock's split sum table (BrdfTable), `A` and `B` at this facing and roughness, read between the

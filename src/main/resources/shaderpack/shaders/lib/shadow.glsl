@@ -6,7 +6,8 @@
 // light's frame. The centre stands on that lattice for the coarsest ring, and so for every ring: a
 // point 1/8 of a block apart in the light's frame, which moves the centre by whole texels as the
 // camera moves and leaves every shadow where it was. The shader including this declares
-// gbufferModelViewInverse first (screen.glsl does), whose third column is the camera's back.
+// gbufferModelViewInverse first (screen.glsl does), whose third column is the camera's back, and
+// cloud_cells.glsl.
 const int shadowMapResolution = 4096;
 const float shadowDistance = 128.0;
 const bool shadowHardwareFiltering = true;
@@ -138,19 +139,13 @@ float shadowFade(float viewDepth) {
     return smoothstep(shadowDistance - 8.0, shadowDistance, viewDepth);
 }
 
-// Java's clouds, as they shade the sun. Bedrock draws its clouds into a layer of its shadow cascades,
-// an orthographic box 300.26 blocks either side of the camera plus 64 blocks along its forward way, and
-// dims the light by min(1, max(f, 0.6)), f the share of its filter's taps no cloud covers (FINDINGS-RE
-// section 51.2). Surfaces and the water's sun glint take 9 taps across, the air 4. Java's clouds are not
-// in Iris's shadow pass, so the cells of Java's cloud texture are read where the way to the light
-// crosses the slab, on Bedrock's grid, which Java draws its clouds on while this pack draws (section 64):
-// a texel is a cell of 16 blocks, its rows start at z 0, one whose alpha is 10 or more holds a cloud, and
-// the columns drift by the cells in state(143). A cell's edge fades over `edge` blocks, the filter's taps
-// across at the layer's texel.
-uniform sampler2D cloudCells;
-
-const float CLOUD_CELL = 16.0;
-const float CLOUD_THICKNESS = 4.0;
+// Java's clouds (cloud_cells.glsl), as they shade the sun. Bedrock draws its clouds into a layer of its
+// shadow cascades, an orthographic box 300.26 blocks either side of the camera plus 64 blocks along its
+// forward way, and dims the light by min(1, max(f, 0.6)), f the share of its filter's taps no cloud
+// covers (FINDINGS-RE section 51.2). Surfaces and the water's sun glint take 9 taps across, the air 4.
+// Java's clouds are not in Iris's shadow pass, so the cells of Java's cloud texture are read where the
+// way to the light crosses the slab. A cell's edge fades over `edge` blocks, the filter's taps across at
+// the layer's texel.
 const float CLOUD_SHADE = 0.6;
 const float CLOUD_LAYER_HALF_WIDTH = 300.26;
 const float CLOUD_LAYER_AHEAD = 64.0;
@@ -167,13 +162,9 @@ float airCloudEdge() {
     return state(156);
 }
 
-float cloudCellAt(ivec2 cell, ivec2 size) {
-    return texelFetch(cloudCells, ivec2(mod(vec2(cell), vec2(size))), 0).a >= 10.0 / 255.0 ? 1.0 : 0.0;
-}
-
 float cloudCover(vec2 worldXZ, float edge) {
     ivec2 size = textureSize(cloudCells, 0);
-    vec2 cell = vec2(worldXZ.x / CLOUD_CELL + state(143), worldXZ.y / CLOUD_CELL) - 0.5;
+    vec2 cell = cloudGrid(worldXZ) - 0.5;
     vec2 corner = floor(cell);
     vec2 across = clamp((fract(cell) - 0.5) * CLOUD_CELL / max(edge, 1e-3) + 0.5, 0.0, 1.0);
     ivec2 at = ivec2(corner);
@@ -190,7 +181,7 @@ float cloudShadeAt(vec3 playerPosition, vec3 world, vec3 towardLight, int sample
     if (!cloudsShade() || towardLight.y <= 1e-3) return 1.0;
     vec2 across = (mat3(shadowModelView) * (playerPosition - viewForward() * CLOUD_LAYER_AHEAD)).xy;
     if (max(abs(across.x), abs(across.y)) > CLOUD_LAYER_HALF_WIDTH) return 1.0;
-    float bottom = state(144);
+    float bottom = cloudBottom();
     float top = bottom + CLOUD_THICKNESS;
     if (world.y >= top) return 1.0;
     float from = max(bottom, world.y);

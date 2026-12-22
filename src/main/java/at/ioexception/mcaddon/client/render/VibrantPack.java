@@ -62,7 +62,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER + 4;
+    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER + 11;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -75,7 +75,10 @@ public final class VibrantPack {
     private static final int WATER_LIGHT_SLOT = 123;
     /** Where the shadow cascades start, four floats each: view depth reached, bias, slope bias, taps. */
     private static final int CASCADE_SLOT = 126;
-    /** Whether clouds shade the sun, then their drift, the height of their bottom and their edge. */
+    /**
+     * Whether clouds shade the sun, then their drift and the height of their bottom while Java draws
+     * them, and the edge of their shadow.
+     */
     private static final int CLOUD_SHADOW_SLOT = 142;
     /** Where the fog `PlayerFog` painted starts and ends, in blocks, nothing where it painted none. */
     private static final int PAINTED_FOG_SLOT = 146;
@@ -89,6 +92,10 @@ public final class VibrantPack {
     private static final int WATER_BIOMES_SLOT = MOTE_SLOT + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER;
     /** 1 while the sky rows hold Bedrock's End sky ({@link EndSky}), then Java's star brightness. */
     private static final int END_SKY_SLOT = WATER_BIOMES_SLOT + 2;
+    /** What the sky probe holds of Java's stars and moon, {@link ProbeSky#slots}. */
+    private static final int PROBE_SKY_SLOT = END_SKY_SLOT + 2;
+    /** 1 while Java draws clouds, then how far across they reach in blocks. */
+    private static final int CLOUDS_DRAWN_SLOT = PROBE_SKY_SLOT + 5;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -238,7 +245,8 @@ public final class VibrantPack {
      * ({@link CloudLight#colour}) and the distance a cloud fogs by ({@link CloudLight#fogReach}), each
      * shadow cascade of {@link ShadowQuality} with its bias in blocks and its box, Java's clouds as
      * they shade the sun, the fog distances {@link PlayerFog#painted}, the motes' layers, whether the
-     * sky rows hold the End's sky and Java's star brightness.
+     * sky rows hold the End's sky and Java's star brightness, what the sky probe holds of the stars and
+     * the moon ({@link ProbeSky#slots}), and whether Java draws clouds and how far they reach.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -300,9 +308,14 @@ public final class VibrantPack {
             Float clouds = Platform.cloudHeight(client, camera, 1);
             // Bedrock's clouds cast no shadow while the sun is below the horizon, the moon's light included.
             boolean sunUp = Math.cos(Math.toRadians(CameraSkyLight.sunAngle())) > 0;
+            if (clouds != null) {
+                float drift = CloudGrid.driftCells(client.level.getGameTime());
+                slots.put(CLOUD_SHADOW_SLOT + 1, new float[] {drift, clouds});
+                slots.put(CLOUDS_DRAWN_SLOT, new float[] {1, client.options.cloudRange().get() * 16f});
+            }
             if (clouds != null && VibrantVisuals.SUN_SHADOWS.on() && sunUp) {
-                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, CloudGrid.driftCells(client.level.getGameTime()), clouds,
-                    shadowQuality.cloudEdge()});
+                slots.put(CLOUD_SHADOW_SLOT, 1);
+                slots.put(CLOUD_SHADOW_SLOT + 3, shadowQuality.cloudEdge());
                 slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
             }
         }
@@ -333,6 +346,7 @@ public final class VibrantPack {
             for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
         }
         slots.put(END_SKY_SLOT + 1, camera.attributeProbe().getValue(EnvironmentAttributes.STAR_BRIGHTNESS, 1f));
+        slots.put(PROBE_SKY_SLOT, ProbeSky.slots(client, camera));
         Vector3f airAmbient = CameraSkyLight.airAmbient(client.level, camera);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
         slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());
@@ -406,6 +420,7 @@ public final class VibrantPack {
             MadeImages.register(CAUSTICS, new NativeImage(NativeImage.Format.RGBA, 1, 1, true));
         }
         if (MadeImages.pixels(BRDF_TABLE) == null) MadeImages.register(BRDF_TABLE, brdfTable());
+        ProbeSky.placeholders();
     }
 
     private static NativeImage brdfTable() {

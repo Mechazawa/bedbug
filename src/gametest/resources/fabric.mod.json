@@ -183,6 +183,7 @@
       "at.ioexception.mcaddon.clientgametest.LightFlickerClientGameTest",
       "at.ioexception.mcaddon.clientgametest.LitFromBehindClientGameTest",
       "at.ioexception.mcaddon.clientgametest.MidnightClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.SkyProbeClientGameTest",
       "at.ioexception.mcaddon.clientgametest.EndSkyClientGameTest",
       "at.ioexception.mcaddon.clientgametest.RainFogClientGameTest",
       "at.ioexception.mcaddon.clientgametest.DarkRoomClientGameTest",
