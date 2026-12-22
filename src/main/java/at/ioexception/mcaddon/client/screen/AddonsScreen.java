@@ -25,6 +25,7 @@ import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -331,7 +332,7 @@ public final class AddonsScreen extends ColumnScreen {
 
         if (removable && row.expanded()) {
             Button remove = widgetBelow(Button.builder(Component.translatable("mcaddon.addons.remove"),
-                    button -> askToRemove(addon.converted().displayName(), entry))
+                    button -> askToRemove(addon))
                 .size(AddonRow.REMOVE_WIDTH, BUTTON_HEIGHT).build(), row.removeTop());
             remove.setX(left() + row.removeLeft());
         }
@@ -339,7 +340,26 @@ public final class AddonsScreen extends ColumnScreen {
         skip(row.getHeight() + AddonRow.GAP);
     }
 
-    private void askToRemove(String name, String entry) {
+    /** Asks before removing, naming the other add-ons that leave with this one. */
+    private void askToRemove(AddonEntry addon) {
+        String entry = addon.converted().pack().origin();
+        Set<String> taken;
+        try {
+            taken = PendingUpdates.removal(McAddonPaths.addons(), entry);
+        } catch (IOException failure) {
+            McAddon.LOGGER.error("Could not read {} to remove {}.", McAddonPaths.addons(), entry, failure);
+            return;
+        }
+        List<String> others = AddonEntry.loaded().stream()
+            .filter(other -> !other.converted().root().equals(addon.converted().root())
+                && taken.contains(other.converted().pack().origin()))
+            .map(other -> other.converted().displayName())
+            .toList();
+        MutableComponent message = Component.translatable("mcaddon.addons.remove.message");
+        if (!others.isEmpty()) {
+            message.append(" ").append(Component.translatable("mcaddon.addons.remove.also",
+                String.join(", ", others)));
+        }
         Platform.setScreen(new ConfirmScreen(yes -> {
             if (yes) {
                 try {
@@ -349,8 +369,7 @@ public final class AddonsScreen extends ColumnScreen {
                 }
             }
             Platform.setScreen(this);
-        }, Component.translatable("mcaddon.addons.remove.title", name),
-            Component.translatable("mcaddon.addons.remove.message"),
+        }, Component.translatable("mcaddon.addons.remove.title", addon.converted().displayName()), message,
             Component.translatable("mcaddon.addons.remove"), CommonComponents.GUI_CANCEL));
     }
 

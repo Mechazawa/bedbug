@@ -4692,8 +4692,10 @@ are switched in Create World or Edit World. No Bedrock wording for that was foun
 this mod's own.
 
 **Remove** is in an open row outside a world. It queues the entry (`PendingUpdates.remove`, a marker in
-`.mcaddon/removing/`) with any entry holding only packs of the same add-on, and drops an update waiting
-for one of them. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
+`.mcaddon/removing/`) with every entry of `PendingUpdates.removal`: one holding a pack of an entry
+already taken, or a file of one kind of pack that the other kind links to through its manifest
+dependencies and that nothing staying depends on. It drops an update waiting for one of them, and the
+confirm screen names the other add-ons that go. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
 entries to `.mcaddon/replaced/`. The entry is not moved while the game runs, because a pack folder is
 read where it is and `ServedArchives` copies an installed archive from `addons/` for a joining client.
 

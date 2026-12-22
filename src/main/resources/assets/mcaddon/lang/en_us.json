@@ -143,6 +143,7 @@
   "mcaddon.addons.remove": "Remove",
   "mcaddon.addons.remove.title": "Remove %s?",
   "mcaddon.addons.remove.message": "It stays loaded until you close the game. At the next start Bedbug moves it out of the addons folder.",
+  "mcaddon.addons.remove.also": "This also removes: %s.",
   "mcaddon.addons.removing": "Removed the next time you start the game.",
   "mcaddon.drop.title": "Install Add-Ons",
   "mcaddon.drop.confirm": "Do you want to install these add-ons?",

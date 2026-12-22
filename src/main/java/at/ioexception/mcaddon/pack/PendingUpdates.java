@@ -7,9 +7,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -37,23 +42,63 @@ public final class PendingUpdates {
         Files.writeString(pending.resolve(target.getFileName() + REPLACES), replaces, StandardCharsets.UTF_8);
     }
 
-    /**
-     * Queues the entry `entry` of `addons/` for removal at the next start, with every other entry that
-     * holds nothing but packs of the same add-on, which would otherwise be loaded in its place. An
-     * update waiting for one of them is dropped.
-     */
+    /** Queues every entry of {@link #removal} to be removed at the next start and drops its waiting updates. */
     public static void remove(Path cache, Path addons, String entry) throws IOException {
-        Map<Path, Set<UUID>> headers = BundledAddons.headers(addons);
-        Set<UUID> removed = headers.getOrDefault(addons.resolve(entry), Set.of());
         Path removing = cache.resolve("removing");
         Files.createDirectories(removing);
-        for (Map.Entry<Path, Set<UUID>> other : headers.entrySet()) {
-            String name = other.getKey().getFileName().toString();
-            boolean copy = !other.getValue().isEmpty() && removed.containsAll(other.getValue());
-            if (!copy && !name.equals(entry)) continue;
+        for (String name : removal(addons, entry)) {
             if (!removing(cache, name)) Files.createFile(removing.resolve(name));
             forgetUpdate(cache.resolve("pending"), name);
         }
+    }
+
+    /**
+     * The entries of `addons/` that removing `entry` takes with it: each holding a pack that one of
+     * them holds too, such as an older copy, and each holding the other half of one, a resource or a
+     * behaviour pack in a file of its own that nothing staying behind depends on.
+     */
+    public static Set<String> removal(Path addons, String entry) throws IOException {
+        Map<String, List<PackManifest>> entries = new LinkedHashMap<>();
+        try (Stream<Path> listed = Files.list(addons)) {
+            listed.sorted().forEach(path ->
+                entries.put(path.getFileName().toString(), BundledAddons.manifests(path)));
+        }
+        Set<String> taken = new LinkedHashSet<>(List.of(entry));
+        List<String> found;
+        do {
+            found = entries.keySet().stream()
+                .filter(name -> !taken.contains(name) && goesWith(name, taken, entries))
+                .toList();
+            taken.addAll(found);
+        } while (!found.isEmpty());
+        return taken;
+    }
+
+    private static boolean goesWith(String name, Set<String> taken, Map<String, List<PackManifest>> entries) {
+        List<PackManifest> other = entries.get(name);
+        List<PackManifest> going = taken.stream().flatMap(one -> entries.getOrDefault(one, List.of()).stream())
+            .toList();
+        Set<UUID> uuids = uuids(other);
+        if (!Collections.disjoint(uuids, uuids(going))) return true;
+        boolean oneHalf = other.stream().map(PendingUpdates::isResources).distinct().count() == 1;
+        boolean linked = oneHalf && other.stream().anyMatch(half -> going.stream()
+            .anyMatch(pack -> isResources(pack) != isResources(half) && (needs(pack, half) || needs(half, pack))));
+        return linked && entries.entrySet().stream()
+            .filter(staying -> !staying.getKey().equals(name) && !taken.contains(staying.getKey()))
+            .flatMap(staying -> staying.getValue().stream())
+            .noneMatch(staying -> other.stream().anyMatch(half -> needs(staying, half)));
+    }
+
+    private static Set<UUID> uuids(List<PackManifest> manifests) {
+        return manifests.stream().map(PackManifest::uuid).collect(Collectors.toSet());
+    }
+
+    private static boolean isResources(PackManifest manifest) {
+        return manifest.has(PackManifest.ModuleType.RESOURCES);
+    }
+
+    private static boolean needs(PackManifest pack, PackManifest needed) {
+        return pack.packDependencies().stream().anyMatch(one -> one.uuid().equals(needed.uuid()));
     }
 
     /** Whether the entry of `addons/` is removed at the next start. */

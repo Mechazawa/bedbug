@@ -50,8 +50,10 @@ reason. Press **Install** to install, or **Cancel**.
 
 Outside a world, open the **Add-Ons** screen (the button beside the search box of the world list),
 click an add-on to open its row, and press **Remove**. The add-on stays loaded until you close the
-game. At the next start Bedbug moves it out of `addons/`, together with older copies of it, and keeps
-it in `.mcaddon/replaced/`. A removed Showcase or Tour is not installed again. You can also delete the
+game. At the next start Bedbug moves it out of `addons/` and keeps it in `.mcaddon/replaced/`. Older
+copies of it go too, and so does its other half when the resource pack and the behaviour pack are
+separate files. A file holding more than one add-on goes as a whole. The question names each other
+add-on that goes. A removed Showcase or Tour is not installed again. You can also delete the
 file from `addons/` while the game is closed.
 
 ## Example add-ons
