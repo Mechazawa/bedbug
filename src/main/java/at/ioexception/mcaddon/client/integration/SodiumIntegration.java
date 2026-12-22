@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.integration;
 
 //? if >=26 {
+import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.GraphicsMode;
 import at.ioexception.mcaddon.client.render.IrisPackSwitch;
 import at.ioexception.mcaddon.client.render.OptionChoice;
@@ -8,6 +9,7 @@ import at.ioexception.mcaddon.client.render.PackNeed;
 import at.ioexception.mcaddon.client.render.PaperDoll;
 import at.ioexception.mcaddon.client.render.VibrantOptions;
 import at.ioexception.mcaddon.client.render.VibrantPack;
+import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.ConfigState;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
@@ -24,11 +26,12 @@ import net.minecraft.resources.Identifier;
  * the Bedbug Vibrant shader pack is greyed out while Iris draws with another or none, and asked again
  * each time the screen opens. Every Vibrant Visuals option but Graphics Mode is greyed out while the
  * page has Graphics Mode at Classic. Use Bedbug Vibrant is a box to tick, since Sodium labels an
- * external button "Open".
+ * external button "Open". Retry Downloads is an external button, since it opens the download screen.
  */
 public final class SodiumIntegration implements ConfigEntryPoint {
     public static final Identifier PAPER_DOLL = id("paper_doll");
     public static final Identifier USE_VIBRANT_PACK = id("use_vibrant_pack");
+    public static final Identifier RETRY_DOWNLOADS = id("retry_downloads");
     private static final Identifier GRAPHICS_MODE = id("graphics_mode");
 
     @Override
@@ -44,7 +47,12 @@ public final class SodiumIntegration implements ConfigEntryPoint {
                 }, VibrantPack::chosen)
                 .setStorageHandler(() -> { })
                 .setEnabledProvider(state -> VibrantPack.irisLoaded() && !VibrantPack.chosen(),
-                    ConfigState.UPDATE_ON_REBUILD)));
+                    ConfigState.UPDATE_ON_REBUILD))
+                .addOption(builder.createExternalButtonOption(RETRY_DOWNLOADS)
+                    .setName(Component.translatable(VibrantOptions.RETRY_DOWNLOADS))
+                    .setTooltip(Component.translatable(VibrantOptions.RETRY_DOWNLOADS + ".tooltip"))
+                    .setScreenConsumer(DownloadProgressScreen::retryFailed)
+                    .setEnabledProvider(state -> MojangDownload.anyFailed(), ConfigState.UPDATE_ON_REBUILD)));
         for (VibrantOptions.Group group : VibrantOptions.GROUPS) {
             OptionGroupBuilder options = builder.createOptionGroup().setName(Component.translatable(group.key()));
             group.rows().forEach(row -> options.addOption(option(builder, row)));
