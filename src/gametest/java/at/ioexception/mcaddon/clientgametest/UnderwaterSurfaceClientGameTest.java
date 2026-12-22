@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.Reflections;
+import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -14,15 +15,18 @@ import net.minecraft.world.phys.Vec3;
  * reflecting the pool as the frame shows it.
  *
  * A spectator floats just under the surface of a pool of red concrete flooded to its rim, under the
- * open sky, facing the pool's end wall two and a half blocks off. The test pack's water is murky, so
- * everything is read within a few blocks. The wall is read with `tp:dusk` pushed, whose water fog ends
- * at 32 blocks, and with `tp:silt`, whose water fog ends at 2 blocks and states a red fog colour
- * Bedrock does not read: the nearer end fogs the wall toward the teal sky under water, so it is less
- * red. The surface a block and a half ahead is then seen from below at a low angle, past Snell's
- * window, where nothing comes through it. Under High its reflection finds the red wall just below it,
- * so it is redder than under Low, which reflects the sky probe alone. That reflection is the wall as
- * the frame shows it, fogged and dimmed by the water, so it adds only a share of the red the wall
- * shows seen directly.
+ * open sky, facing the pool's end wall of shroomlight two and a half blocks off, once the sky's colour
+ * under water has settled. The test pack's water is murky, so everything is read within a few blocks,
+ * and the wall glows so that the share of it the surface reflects stands several steps of eight bits
+ * clear of the probe: a wall of red concrete lit by the teal sky under water reflects one or two.
+ *
+ * The wall is read with `tp:dusk` pushed, whose water fog ends at 32 blocks, and with `tp:silt`,
+ * whose water fog ends at 2 blocks and states a red fog colour Bedrock does not read: the nearer end
+ * fogs the wall toward the teal sky under water, so it is less red. The surface a block and a half
+ * ahead is then seen from below at a low angle, past Snell's window, where nothing comes through it.
+ * Under High its reflection finds the wall just below it, so it is redder than under Low, which
+ * reflects the sky probe alone. That reflection is the wall as the frame shows it, fogged and dimmed
+ * by the water, so it adds only a share of the red the wall shows seen directly.
  */
 public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTest {
     private static final int FLOOR = Stage.FLOOR;
@@ -36,6 +40,8 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
     private static final float PINNED_SECONDS = 10;
     /** The spectator's feet, so its eyes stand 0.3 blocks under the surface. */
     private static final double FEET = FLOOR + 0.88 - 0.3 - 1.62;
+    /** Ticks for the sky's colour under water to settle once the eyes are under (`UnderwaterSky`). */
+    private static final int UNDER_WATER_TICKS = 16 * 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -49,6 +55,7 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
             world.getServer().runCommand("fillbiome 28 100 -16 56 136 16 minecraft:plains");
             world.getServer().runCommand("fill 30 " + (FLOOR - 5) + " -12 52 " + FLOOR + " 12 minecraft:red_concrete");
             world.getServer().runCommand("fill 31 " + (FLOOR - 4) + " -11 51 " + FLOOR + " 9 minecraft:water");
+            world.getServer().runCommand("fill 38 " + (FLOOR - 4) + " 10 44 " + FLOOR + " 10 minecraft:shroomlight");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, true);
                 Platform.hideHud(client, true);
@@ -56,6 +63,10 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
             world.getServer().runCommand("tp @a 41.5 " + FEET + " 7.5");
             context.waitFor(client -> client.player.getZ() == 7.5);
             Worlds.waitForChunks(world);
+            // The sky's colour under water eases by the seconds the frames draw, so how far it has come
+            // depends on the renderer's pace until it settles.
+            Worlds.waitForClient(context, client -> UnderwaterSky.settled(), UNDER_WATER_TICKS,
+                () -> "the sky's colour under water never settled.");
 
             Vec3 wall = new Vec3(41.5, FLOOR + 0.6, 9.95);
             world.getServer().runCommand("bedrock fog @a push tp:dusk far");
@@ -90,7 +101,7 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
                 + " further toward the teal sky under water.");
             Assert.that(red(reflecting) - red(probeOnly) >= REFLECTED, () -> "the surface seen from below is "
                 + Integer.toHexString(reflecting & 0xFFFFFF) + " under High and " + Integer.toHexString(probeOnly
-                & 0xFFFFFF) + " under Low, though under High it reflects the red pool under it.");
+                & 0xFFFFFF) + " under Low, though under High it reflects the glowing wall under it.");
             double added = linearRed(reflecting) - linearRed(probeOnly);
             Assert.that(added <= linearRed(wallSeen) * REFLECTED_SHARE, () -> "the surface's reflection adds "
                 + added + " red in linear light, where the wall it reflects shows " + linearRed(wallSeen)
