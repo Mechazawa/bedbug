@@ -258,6 +258,10 @@ takes under 4, and the `client` job starts its clients half a minute in (the com
 build cache) and runs three shards of about 19 minutes each on Mesa's software renderer, about 52
 minutes of client test classes in all. The largest is SunShadowsClientGameTest, at about 15, which
 holds a shard nearly to itself. Two shards on the same runner take about 25 minutes.
+A client test that fails on the cluster and passes on a desktop GPU usually depends on the renderer's
+pace or precision. Run it locally on Mesa's software renderer, which reproduces the cluster's results,
+by putting `__GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe` in front of
+`./gradlew`; the client's log then names `Mesa` as its driver.
 `census` runs against the `bedrock-samples` the cache holds, or clones today's when it holds none, so
 it can fail on a name Mojang added after the copy in your `scratchpad/`.
 
