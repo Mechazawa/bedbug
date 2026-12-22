@@ -1,5 +1,11 @@
 package at.ioexception.mcaddon.util;
 
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.annotations.JsonAdapter;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -9,6 +15,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -25,6 +32,7 @@ import java.util.Set;
  *
  * @param args what fills the pattern, each a string or another of these
  */
+@JsonAdapter(LangText.FromJson.class)
 public record LangText(String key, List<Object> args) {
     private static final Map<String, String> ENGLISH = english("/assets/mcaddon/lang/en_us.json");
 
@@ -59,6 +67,17 @@ public record LangText(String key, List<Object> args) {
         return new LangText(key, args.stream().map(arg -> from.equals(arg) ? (Object) to : arg).toList());
     }
 
+    /** Reads an argument that is an object back as a nested text, which Gson would leave as a map. */
+    static final class FromJson implements JsonDeserializer<LangText> {
+        @Override
+        public LangText deserialize(JsonElement json, Type type, JsonDeserializationContext context) {
+            JsonObject text = json.getAsJsonObject();
+            return new LangText(text.get("key").getAsString(), text.getAsJsonArray("args").asList().stream()
+                .map(arg -> arg.isJsonObject() ? context.deserialize(arg, LangText.class) : (Object) arg.getAsString())
+                .toList());
+        }
+    }
+
     private String pattern() {
         return ENGLISH.getOrDefault(key, key);
     }
@@ -67,7 +86,7 @@ public record LangText(String key, List<Object> args) {
         try (InputStream stream = LangText.class.getResourceAsStream(resource);
              Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             Map<String, String> patterns = new HashMap<>();
-            com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().entrySet()
+            JsonParser.parseReader(reader).getAsJsonObject().entrySet()
                 .forEach(entry -> patterns.put(entry.getKey(), entry.getValue().getAsString()));
             return Map.copyOf(patterns);
         } catch (IOException error) {
