@@ -8095,7 +8095,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   reads a still room of 49 torches over 40 frames: before, 96 % of its pixels moved by over 1 % (by
   up to 290 % on OpenGL and 550 % on Vulkan), and none since. `lightList` holds 4095 lights, and a
   light past that is left out in whatever order the pass met it. `shaders.properties` sets
-  `shadow.culling = distance`: Iris's default culling keeps only the sections that can cast a sun
+  `shadow.culling = false` (Iris's spelling of distance culling): Iris's default culling keeps only the sections that can cast a sun
   shadow into the view, so the lights listed and the blocks marked as stopping them followed the
   camera. Measured in the owner's castle at render distance 20 on an RTX 3060 under Vulkan, 854 by
   480, every Vibrant Visuals part on: 64.5 and 68.8 frames a second with both changes, 66.6 without
@@ -8130,7 +8130,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   shadow atlas: the voxel walk stands for the atlas, so a slab, a stair or a fence stops light as a
   whole block and the cutout stage (leaves, glass, flowers) stops none; the answer is the block's
   middle's and holds for the whole block, where Bedrock's is as coarse as its froxel grid. Only
-  blocks the shadow pass draws stop light, which under `shadow.culling = distance` is every section
+  blocks the shadow pass draws stop light, which under `shadow.culling = false` (Iris's spelling of distance culling) is every section
   within the shadow distance, the whole grid. Measured on an RTX 3060 at 854 by 480 (a GL timer round `GameRenderer.renderLevel`, two
   rounds of 200 ticks) in a closed room of 25 torches beside 25 pillars in `tp:haze` at Ultra fog:
   Standard 2.6 ms of GPU time a frame, Volumetric Lights 11.7 ms and Point Lights 12.3 ms, against
