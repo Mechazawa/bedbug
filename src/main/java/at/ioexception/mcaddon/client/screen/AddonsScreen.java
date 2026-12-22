@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.state.WorldAddonList;
+import at.ioexception.mcaddon.util.LangText;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.ChatFormatting;
@@ -186,7 +187,7 @@ public final class AddonsScreen extends ColumnScreen {
         card(null, List.of(new Card.Line(Component.translatable("mcaddon.addons.drop_hint"), Card.WHITE)), false,
             List.of(Button.builder(Component.translatable("mcaddon.addons.open_folder"),
                 button -> Platform.openFolder(McAddonPaths.addons())).build()));
-        List<String> problems = ActiveAddons.installed().packs().problems();
+        List<LangText> problems = ActiveAddons.installed().packs().problems();
         if (!problems.isEmpty()) card(null, problemLines(problems), true, List.of());
     }
 
@@ -207,17 +208,20 @@ public final class AddonsScreen extends ColumnScreen {
      * What could not be loaded from the addons folder: the folder, then a line per problem with the
      * name of the file it is about in bold.
      */
-    private static List<Card.Line> problemLines(List<String> problems) {
+    private static List<Card.Line> problemLines(List<LangText> problems) {
         List<String> entries = entriesOf(McAddonPaths.addons());
         List<Card.Line> lines = new ArrayList<>();
         lines.add(new Card.Line(Component.translatable("mcaddon.addons.problems",
             McAddonPaths.shown(McAddonPaths.addons())), Card.RED));
-        problems.forEach(problem -> lines.add(new Card.Line(entries.stream()
-            .filter(entry -> problem.startsWith(entry + " "))
-            .max(Comparator.comparingInt(String::length))
-            .map(entry -> Component.empty().append(Component.literal(entry).withStyle(ChatFormatting.BOLD))
-                .append(problem.substring(entry.length())))
-            .orElseGet(() -> Component.literal(problem)), Card.WHITE)));
+        problems.forEach(problem -> {
+            // A sibling makes the card wrap the line by its styles, and a line with none wraps a path
+            // between its folders.
+            boolean named = !problem.args().isEmpty() && entries.contains(problem.args().get(0));
+            Component line = named
+                ? Component.empty().append(problem.component(Set.of((String) problem.args().get(0))))
+                : problem.component();
+            lines.add(new Card.Line(line, Card.WHITE));
+        });
         return lines;
     }
 

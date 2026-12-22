@@ -57,12 +57,12 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
         Compatibility opened = context.computeOnClient(client ->
             ((AddonReportScreen) Platform.currentScreen()).report());
         Assert.that(opened.name().equals("Test Add-On 1.0.0")
-                && opened.verdict().sentence().equals(expected.verdict().sentence()),
-            () -> "The report opened reads \"" + opened.name() + ": " + opened.verdict().sentence()
-                + "\", where the test pack's own reads \"" + expected.verdict().sentence() + "\".");
+                && opened.verdict().sentence().english().equals(expected.verdict().sentence().english()),
+            () -> "The report opened reads \"" + opened.name() + ": " + opened.verdict().sentence().english()
+                + "\", where the test pack's own reads \"" + expected.verdict().sentence().english() + "\".");
 
         List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
-        Assert.that(shown.get(1).startsWith(opened.verdict().sentence()),
+        Assert.that(shown.get(1).startsWith(opened.verdict().sentence().english()),
             "The verdict does not open the card under the title: " + shown);
         Assert.that(shown.contains("Looks"), "The test pack's report has no Looks heading: " + shown);
         Assert.that(shown.contains("Show details") && shown.stream().noneMatch(line -> line.contains("x1")),

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.sync;
 
+import net.minecraft.network.chat.Component;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -18,14 +19,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OutgoingTest {
     private static final long MINUTE = 60_000;
 
-    private final List<String> refused = new ArrayList<>();
+    private final List<Component> refused = new ArrayList<>();
     private final Outgoing outgoing = new Outgoing(new AddonManifest("1", List.of()), new Outgoing.Link() {
         @Override
         public void send(Transfer.Piece piece) {
         }
 
         @Override
-        public void refuse(String reason) {
+        public void refuse(Component reason) {
             refused.add(reason);
         }
 
@@ -63,7 +64,7 @@ class OutgoingTest {
                 }
 
                 @Override
-                public void refuse(String reason) {
+                public void refuse(Component reason) {
                     held.add(Thread.holdsLock(transfers[index]));
                 }
 

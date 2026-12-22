@@ -44,7 +44,7 @@ class NoteKindTest {
         assertEquals(NoteKind.Group.SOUNDS,
             NoteKind.of("client biome minecraft:ambient_sounds underwater_loop").group());
         assertEquals(NoteKind.Group.SOUNDS, NoteKind.of("MusicOptions.fade").group());
-        assertEquals("Some mob sounds are silent.", NoteKind.of("entity sound roar").text());
+        assertEquals("Some mob sounds are silent.", NoteKind.of("entity sound roar").text().english());
     }
 
     @Test

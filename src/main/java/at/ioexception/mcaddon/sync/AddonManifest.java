@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.sync;
 
+import at.ioexception.mcaddon.util.LangText;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 
@@ -89,30 +90,26 @@ public record AddonManifest(String modVersion, List<Entry> entries) {
      * @param held       the archives the client already holds
      * @param free       the bytes free where the client keeps what it receives
      */
-    public Optional<String> refusal(String ownVersion, Set<String> held, long free) {
+    public Optional<LangText> refusal(String ownVersion, Set<String> held, long free) {
         if (!modVersion.equals(ownVersion)) {
-            return Optional.of("This server runs Bedbug " + modVersion + " and you run Bedbug " + ownVersion
-                + ". Install Bedbug " + modVersion + " to join it. Get it at https://modrinth.com/mod/bedbug");
+            return Optional.of(LangText.of("mcaddon.join.version", modVersion, ownVersion));
         }
         if (entries.size() > MAX_ARCHIVES) {
-            return Optional.of("This server asks for " + entries.size() + " add-ons, more than the " + MAX_ARCHIVES
-                + " a client takes.");
+            return Optional.of(LangText.of("mcaddon.join.too_many", entries.size(), MAX_ARCHIVES));
         }
         List<Entry> missing = toFetch(held);
         Optional<Entry> oversized = missing.stream().filter(entry -> entry.size() > MAX_ARCHIVE).findFirst();
         if (oversized.isPresent()) {
-            return Optional.of("The server's add-on " + oversized.get().name() + " is "
-                + megabytes(oversized.get().size()) + ", more than the " + megabytes(MAX_ARCHIVE)
-                + " a client downloads.");
+            return Optional.of(LangText.of("mcaddon.join.too_large", oversized.get().name(),
+                megabytes(oversized.get().size()), megabytes(MAX_ARCHIVE)));
         }
         long total = missing.stream().mapToLong(Entry::size).sum();
         if (total > MAX_TOTAL) {
-            return Optional.of("The server's add-ons come to " + megabytes(total) + ", more than the "
-                + megabytes(MAX_TOTAL) + " a client downloads to join.");
+            return Optional.of(LangText.of("mcaddon.join.total_too_large", megabytes(total), megabytes(MAX_TOTAL)));
         }
         if (total > free - FREE_MARGIN) {
-            return Optional.of("The server's add-ons come to " + megabytes(total) + " and this disk has "
-                + megabytes(Math.max(0, free - FREE_MARGIN)) + " to spare.");
+            return Optional.of(LangText.of("mcaddon.join.disk", megabytes(total),
+                megabytes(Math.max(0, free - FREE_MARGIN))));
         }
         return Optional.empty();
     }

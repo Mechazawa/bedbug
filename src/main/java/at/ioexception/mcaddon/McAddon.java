@@ -67,7 +67,7 @@ public final class McAddon implements ModInitializer {
 
         packs = PackDiscovery.scan();
         packs.report().forEach(LOGGER::debug);
-        packs.problems().forEach(LOGGER::warn);
+        packs.problems().forEach(problem -> LOGGER.warn(problem.english()));
 
         ActiveAddons.onActivate(at.ioexception.mcaddon.server.EntityPropertySync::follow);
         ActiveAddons.install(AddonPacks.convert(packs));

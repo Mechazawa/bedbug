@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.report;
 
+import at.ioexception.mcaddon.util.LangText;
 import net.minecraft.ChatFormatting;
 
 /**
@@ -7,9 +8,10 @@ import net.minecraft.ChatFormatting;
  *
  * @param brief the sentence's few words, in lower case
  */
-public record Verdict(Level level, String sentence, String brief) {
+public record Verdict(Level level, LangText sentence, LangText brief) {
     /** Above this many notes the verdict stops calling them small. */
     static final int SMALL = 10;
+    private static final String KEY = "mcaddon.report.verdict.";
 
     public enum Level {
         WORKS(ChatFormatting.GREEN, 0xFF55FF55),
@@ -50,26 +52,24 @@ public record Verdict(Level level, String sentence, String brief) {
 
         /** The worst thing these facts say, which alone names the reason. */
         public Verdict verdict() {
-            if (!active) return new Verdict(Level.OFF, "Off in this world.", "off in this world");
-            if (scriptStart != null && !ownContent) {
-                return new Verdict(Level.BROKEN, "Does not work: its script did not start.",
-                    "does not work: its script did not start");
-            }
-            if (scriptStart != null) {
-                return new Verdict(Level.MOSTLY, "Mostly works: its script did not start.",
-                    "mostly works: its script did not start");
-            }
+            if (!active) return of(Level.OFF, "off");
+            if (scriptStart != null && !ownContent) return of(Level.BROKEN, "script_broken");
+            if (scriptStart != null) return of(Level.MOSTLY, "script_missing");
             if (scriptErrors > 0) {
-                String times = scriptErrors == 1 ? "once" : scriptErrors + " times";
-                return new Verdict(Level.MOSTLY, "Mostly works: its script stopped " + times + " with an error.",
-                    "mostly works: script errors");
+                LangText sentence = scriptErrors == 1 ? LangText.of(KEY + "errors_once")
+                    : LangText.of(KEY + "errors_many", scriptErrors);
+                return new Verdict(Level.MOSTLY, sentence, LangText.of(KEY + "errors.brief"));
             }
             Level level = notes > 0 || newerEngine ? Level.NOTES : Level.WORKS;
-            if (notes == 0) return new Verdict(level, "Works.", "works");
-            String brief = "works, " + notes + (notes == 1 ? " note" : " notes");
-            if (notes > SMALL) return new Verdict(level, "Works, with " + notes + " things ignored.", brief);
-            return new Verdict(level, notes == 1 ? "Works. 1 small thing is ignored."
-                : "Works. " + notes + " small things are ignored.", brief);
+            if (notes == 0) return of(level, "works");
+            LangText brief = notes == 1 ? LangText.of(KEY + "note.brief", notes)
+                : LangText.of(KEY + "notes.brief", notes);
+            if (notes > SMALL) return new Verdict(level, LangText.of(KEY + "many", notes), brief);
+            return new Verdict(level, LangText.of(KEY + (notes == 1 ? "note" : "notes"), notes), brief);
+        }
+
+        private static Verdict of(Level level, String name) {
+            return new Verdict(level, LangText.of(KEY + name), LangText.of(KEY + name + ".brief"));
         }
     }
 }

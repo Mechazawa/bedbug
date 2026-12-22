@@ -49,14 +49,14 @@ class AddonManifestTest {
 
     @Test
     void refusesAnotherBuildOfThisModNamingBoth() {
-        String refusal = manifest(entry(ONE, 10, true)).refusal("0.2.0", Set.of(), FREE).orElseThrow();
+        String refusal = manifest(entry(ONE, 10, true)).refusal("0.2.0", Set.of(), FREE).orElseThrow().english();
         assertTrue(refusal.contains("0.1.0") && refusal.contains("0.2.0"), refusal);
     }
 
     @Test
     void refusesAnArchiveOverTheLimitAndNamesIt() {
         String refusal = manifest(entry(ONE, AddonManifest.MAX_ARCHIVE + 1, true))
-            .refusal("0.1.0", Set.of(), FREE).orElseThrow();
+            .refusal("0.1.0", Set.of(), FREE).orElseThrow().english();
         assertTrue(refusal.contains("Pack " + ONE.substring(0, 4)), refusal);
     }
 

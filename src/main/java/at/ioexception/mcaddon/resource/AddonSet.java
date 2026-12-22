@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.convert.FunctionNames;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.LangText;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
@@ -93,7 +94,7 @@ public record AddonSet(PackSet packs, List<ConvertedPack> converted, FunctionNam
      */
     public AddonSet plus(AddonSet added) {
         List<BedrockPack> every = Stream.concat(packs.packs().stream(), added.packs().packs().stream()).toList();
-        List<String> problems = Stream.concat(packs.problems().stream(), added.packs().problems().stream()).toList();
+        List<LangText> problems = Stream.concat(packs.problems().stream(), added.packs().problems().stream()).toList();
         return new AddonSet(new PackSet(every, problems),
             Stream.concat(converted.stream(), added.converted().stream()).toList(), added.functions());
     }

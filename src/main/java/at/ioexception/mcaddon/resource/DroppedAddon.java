@@ -11,6 +11,7 @@ import at.ioexception.mcaddon.pack.PendingUpdates;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonRegistry;
 import at.ioexception.mcaddon.script.ScriptHost;
+import at.ioexception.mcaddon.util.LangText;
 import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
@@ -79,11 +80,11 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
     private static DroppedAddon readOne(Path source, Map<UUID, BedrockPack> installed, Set<UUID> seen) {
         String file = source.getFileName().toString();
         String name = McAddonPaths.free(McAddonPaths.addons(), file).getFileName().toString();
-        List<String> problems = new ArrayList<>();
+        List<LangText> problems = new ArrayList<>();
         List<BedrockPack> packs = PackDiscovery.read(source, name, problems);
         if (packs.isEmpty()) {
             return problems.isEmpty() ? refused(source, "mcaddon.drop.refused.kind")
-                : refused(source, "mcaddon.drop.refused.because", problems.get(0).replace(name, file));
+                : refused(source, "mcaddon.drop.refused.because", problems.get(0).replacing(name, file).component());
         }
         if (packs.stream().anyMatch(pack -> seen.contains(pack.manifest().uuid()))) {
             return new DroppedAddon(source, name, packs, Verdict.REFUSED,
