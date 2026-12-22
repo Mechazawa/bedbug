@@ -38,6 +38,14 @@ public final class Incoming {
 
         /** Turns the server down, with what the player reads. */
         void refuse(LangText reason);
+
+        /** Told as the download starts and after each piece written. */
+        default void progress(Progress progress) {
+        }
+    }
+
+    /** How far a download is: the archives held whole and the bytes held, of those it fetches. */
+    public record Progress(int done, int count, long held, long size) {
     }
 
     private final AddonManifest manifest;
@@ -46,6 +54,9 @@ public final class Incoming {
     private final Consumer<AddonManifest> whole;
     private final Map<String, ReceivedArchives.Sink> sinks = new HashMap<>();
     private boolean failed;
+    private int fetching;
+    private long size;
+    private long held;
 
     /** @param whole what to do once every archive the manifest lists is held */
     public Incoming(AddonManifest manifest, ReceivedArchives received, Link link, Consumer<AddonManifest> whole) {
@@ -79,6 +90,10 @@ public final class Incoming {
             fail(LangText.of("mcaddon.join.no_room", failure.getMessage()));
             return;
         }
+        fetching = sinks.size();
+        size = missing.stream().mapToLong(AddonManifest.Entry::size).sum();
+        this.held = sinks.values().stream().mapToLong(ReceivedArchives.Sink::held).sum();
+        link.progress(progress());
         link.want(sinks.entrySet().stream()
             .map(sink -> new Transfer.Wanted(sink.getKey(), sink.getValue().held()))
             .toList());
@@ -97,9 +112,12 @@ public final class Incoming {
             return;
         }
         try {
+            long before = sink.held();
             boolean done = sink.accept(piece.offset(), piece.data());
+            held += sink.held() - before;
             link.acknowledge(new Transfer.Wanted(piece.sha256(), sink.held()));
             if (done) sinks.remove(piece.sha256());
+            link.progress(progress());
         } catch (IOException failure) {
             fail(LangText.of("mcaddon.join.damaged", failure.getMessage()));
             return;
@@ -108,6 +126,10 @@ public final class Incoming {
             McAddon.LOGGER.info("Received {} add-ons from the server.", manifest.entries().size());
             whole.accept(manifest);
         }
+    }
+
+    private Progress progress() {
+        return new Progress(fetching - sinks.size(), fetching, held, size);
     }
 
     private void fail(LangText reason) {

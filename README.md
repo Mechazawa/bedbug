@@ -117,6 +117,9 @@ OpenGL.
 
 ![The install screen with a card for the dropped Bedbug Showcase add-on](docs/images/install-card.jpg)
 
+To remove an add-on, open **Add-Ons** beside the search box of the world list, open its row and press
+**Remove**. See [Removing an add-on](docs/packs.md#removing-an-add-on).
+
 You can also put add-ons in `addons/` before you start the game. `.mcaddon`, `.mcpack` and unpacked
 pack folders all work.
 
@@ -210,6 +213,7 @@ before it builds the first stage in a world.
 ## Servers and LAN
 
 Install Bedbug on the server and on every client. Put the add-ons in the server's `addons/` only.
+The client's Bedbug version must match the server's.
 
 A joining client gets the server's add-ons during the join, with no restart, and plays with exactly
 those for the visit. Its own add-ons come back when it leaves. A world opened to LAN gives its

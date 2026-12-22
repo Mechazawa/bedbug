@@ -46,6 +46,16 @@ reason. Press **Install** to install, or **Cancel**.
   installed, installs with a warning, as it would from `addons/`.
 - On a server, add-ons cannot be installed. The server gives you its add-ons.
 
+## Removing an add-on
+
+Outside a world, open the **Add-Ons** screen (the button beside the search box of the world list),
+click an add-on to open its row, and press **Remove**. The add-on stays loaded until you close the
+game. At the next start Bedbug moves it out of `addons/` and keeps it in `.mcaddon/replaced/`. Older
+copies of it go too, and so does its other half when the resource pack and the behaviour pack are
+separate files. A file holding more than one add-on goes as a whole. The question names each other
+add-on that goes. A removed Showcase or Tour is not installed again. You can also delete the
+file from `addons/` while the game is closed.
+
 ## Example add-ons
 
 Each release attaches three add-ons built from this repository. They are written here from nothing
@@ -88,8 +98,8 @@ when an add-on is installed, so a game with no add-ons leaves its worlds as they
 - Bedbug never adds an add-on to a saved world by itself, as in Bedrock. When you open a saved
   world that has not used an installed add-on before, or a world with no list, the world's add-on
   list opens first, with a note that the world has not used these add-ons before. The new add-ons
-  are off. Turn on the ones you want, or press **Turn All On**, then press **Done**, and the world
-  opens. The Showcase and the Tour that come with Bedbug are not asked about: they stay off until you
+  are off. Turn on the ones you want, or press **Turn All On**, then press **Open World**, and the
+  world opens. **Cancel** or Escape go back to the world list and change nothing. The Showcase and the Tour that come with Bedbug are not asked about: they stay off until you
   turn them on in Edit World or in the world's pause menu.
 - A dedicated server uses the list of the world `level-name` names. It sends an add-on that is off
   to joining players as inactive. Nobody can answer a question there, so a server world with no
@@ -99,7 +109,10 @@ when an add-on is installed, so a game with no add-ons leaves its worlds as they
 The Add-Ons screen in the pause menu of a single player world has an **On** or **Off** switch on
 each row. A change is saved in the world at once and applies the next time the world opens. Press
 **Reopen World** to save, leave and open the world again at once with the change. On a server you do
-not host, the screen only shows which add-ons the server plays.
+not host, the screen only shows which add-ons the server plays. Yours come back when you leave.
+
+When a file in `addons/` could not be loaded, a notice on the title screen says so, and the Add-Ons
+screen says why.
 
 To choose the add-ons of a world:
 

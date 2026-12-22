@@ -1,8 +1,10 @@
 package at.ioexception.mcaddon.client.screen;
 
 import at.ioexception.mcaddon.client.AddonInstall;
+import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.WorldAddons;
 import at.ioexception.mcaddon.pack.McAddonPaths;
+import at.ioexception.mcaddon.pack.PendingUpdates;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -13,11 +15,18 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -40,13 +49,16 @@ import java.util.stream.Stream;
  * Open it with `new AddonsScreen(parent)`; Done goes back to `parent`. In a single player world this
  * client hosts each row has a switch writing the world's add-on list at once, which the world plays
  * the next time it opens, and Reopen World saves, leaves and opens it again at once. On a server
- * the client does not host each row reads On or Off as the server plays it and nothing switches.
- * Outside a world a line over the rows names Edit World as the place to switch them. Create World and Edit World
+ * the client does not host each row reads On or Off as the server plays it, a line says they are the
+ * server's, and nothing switches. Outside a world a line over the rows names Create World and Edit
+ * World as the places to switch them, and an open row has a Remove button, which queues the add-on's
+ * entry in `addons/` for removal at the next start. Create World and Edit World
  * open it with a switch on each row over the world's add-on list: Create World plays the choice once
  * Done is pressed, and Edit World writes each switch into the world's list at once and activates
  * nothing. A row Edit World turned off says what leaves the world with it. A saved world whose list
  * leaves an installed add-on unnamed opens it the same way before the world loads, with a button
- * turning every add-on on, and Open World writes the list and opens the world.
+ * turning every add-on on. Open World writes the list and opens the world, and Cancel or Escape go
+ * back to the world list with nothing written.
  *
  * Under the rows are the drop hint with the button opening the addons folder, and a red card of the
  * files in that folder that could not be loaded, so the add-ons come first in a small window.
@@ -60,11 +72,15 @@ public final class AddonsScreen extends ColumnScreen {
     private static final Identifier GEAR = Platform.id("mcaddon", "textures/gui/gear.png");
     private static final Identifier GEAR_OFF = Platform.id("mcaddon", "textures/gui/gear_off.png");
     private static final Identifier INFO = Platform.id("mcaddon", "textures/gui/info.png");
+    private static final int LIST_BUTTON_WIDTH = 80;
+    private static final int LIST_BUTTON_GAP = 6;
+    private static final SystemToast.SystemToastId PROBLEMS = new SystemToast.SystemToastId(10000L);
+    private static boolean problemsReported;
 
     private final Mode mode;
     /** The world whose list Edit World switches, or null. */
     private final Path world;
-    /** What Done runs for a world opening with this list, or null. */
+    /** What Open World runs for a world opening with this list, or null. */
     private final Runnable open;
     private WorldAddonList initial;
     private WorldAddonList chosen;
@@ -118,29 +134,70 @@ public final class AddonsScreen extends ColumnScreen {
     }
 
     /**
-     * Puts an Add-Ons button on the pause menu, in the row of the button that leaves the world, which
-     * moves down a row to make room.
+     * Puts the Add-Ons button on the pause menu and the world list, and says on the first title screen
+     * of a start that something in the addons folder could not be loaded.
      */
-    public static void addToPauseMenu() {
+    public static void register() {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!(screen instanceof PauseScreen)) return;
-
-            //? if >=26 {
-            List<AbstractWidget> buttons = Screens.getWidgets(screen);
-            //?} else {
-            /*List<AbstractWidget> buttons = Screens.getButtons(screen);
-            *///?}
-            buttons.stream()
-                .filter(Button.class::isInstance)
-                .max(Comparator.comparingInt(AbstractWidget::getY))
-                .ifPresent(leave -> {
-                    buttons.add(Button.builder(Component.translatable("mcaddon.addons.button"),
-                            button -> Platform.setScreen(AddonsScreen.of(screen)))
-                        .bounds(leave.getX(), leave.getY(), leave.getWidth(), BUTTON_HEIGHT)
-                        .build());
-                    leave.setY(leave.getY() + ROW_HEIGHT);
-                });
+            if (screen instanceof PauseScreen) addToPauseMenu(screen);
+            if (screen instanceof SelectWorldScreen) addToWorldList(screen);
+            if (screen instanceof TitleScreen) reportProblems(client);
         });
+    }
+
+    /** The button goes in the row of the button that leaves the world, which moves down a row. */
+    private static void addToPauseMenu(Screen screen) {
+        List<AbstractWidget> buttons = widgetsOf(screen);
+        buttons.stream()
+            .filter(Button.class::isInstance)
+            .max(Comparator.comparingInt(AbstractWidget::getY))
+            .ifPresent(leave -> {
+                buttons.add(Button.builder(Component.translatable("mcaddon.addons.button"),
+                        button -> Platform.setScreen(AddonsScreen.of(screen)))
+                    .bounds(leave.getX(), leave.getY(), leave.getWidth(), BUTTON_HEIGHT)
+                    .build());
+                leave.setY(leave.getY() + ROW_HEIGHT);
+            });
+    }
+
+    /**
+     * The button goes beside the search box. A resize lays the world list out again with its widgets
+     * kept, so the button already there is moved.
+     */
+    private static void addToWorldList(Screen screen) {
+        List<AbstractWidget> widgets = widgetsOf(screen);
+        Component label = Component.translatable("mcaddon.addons.button");
+        widgets.stream().filter(EditBox.class::isInstance).findFirst().ifPresent(search -> {
+            AbstractWidget addons = widgets.stream()
+                .filter(widget -> widget instanceof Button && widget.getMessage().equals(label))
+                .findFirst()
+                .orElseGet(() -> {
+                    Button added = Button.builder(label, button -> Platform.setScreen(AddonsScreen.of(screen)))
+                        .build();
+                    widgets.add(added);
+                    return added;
+                });
+            int x = search.getX() + search.getWidth() + LIST_BUTTON_GAP;
+            addons.setRectangle(Math.min(LIST_BUTTON_WIDTH, screen.width - x - LIST_BUTTON_GAP), search.getHeight(),
+                x, search.getY());
+        });
+    }
+
+    private static List<AbstractWidget> widgetsOf(Screen screen) {
+        //? if >=26 {
+        return Screens.getWidgets(screen);
+        //?} else {
+        /*return Screens.getButtons(screen);
+        *///?}
+    }
+
+    private static void reportProblems(Minecraft client) {
+        int problems = ActiveAddons.installed().packs().problems().size();
+        if (problemsReported || problems == 0) return;
+        problemsReported = true;
+        SystemToast.add(Platform.toasts(client), PROBLEMS, Component.translatable("mcaddon.addons.button"),
+            problems == 1 ? Component.translatable("mcaddon.addons.problem_toast")
+                : Component.translatable("mcaddon.addons.problems_toast", problems));
     }
 
     @Override
@@ -164,8 +221,9 @@ public final class AddonsScreen extends ColumnScreen {
         } else if (mode == Mode.IN_WORLD && chosen != null) {
             text(Component.translatable("mcaddon.addons.in_world_hint").getString(), Card.YELLOW);
             skip(AddonRow.GAP);
-        } else if (chosen == null && !onServer()) {
-            text(Component.translatable("mcaddon.addons.switch_hint").getString(), Card.GREY);
+        } else if (chosen == null) {
+            text(Component.translatable(onServer() ? "mcaddon.addons.server_hint" : "mcaddon.addons.switch_hint")
+                .getString(), Card.GREY);
             skip(AddonRow.GAP);
         }
         addons.forEach(this::show);
@@ -244,8 +302,15 @@ public final class AddonsScreen extends ColumnScreen {
         if (saved && !addon.active() && addon.converted().addsDimension()) {
             warnings.add(new Card.Line(Component.translatable("mcaddon.addons.dimension_warning"), Card.YELLOW));
         }
+        String entry = addon.converted().pack().origin();
+        boolean removing = PendingUpdates.removing(McAddonPaths.cache(), entry);
+        if (removing) {
+            warnings.add(new Card.Line(Component.translatable("mcaddon.addons.removing"), Card.YELLOW));
+        }
+        boolean removable = mode == Mode.IN_WORLD && world == null && !onServer() && !removing
+            && Files.exists(McAddonPaths.addons().resolve(entry));
         AddonRow row = widget(new AddonRow(left(), WIDTH, font, addon, icons.of(root.resolve("pack.png")),
-            opened.contains(root), switchable, warnings, () -> {
+            opened.contains(root), switchable, removable, warnings, () -> {
                 if (!opened.remove(root)) opened.add(root);
                 rebuildWidgets();
             }));
@@ -269,7 +334,47 @@ public final class AddonsScreen extends ColumnScreen {
         report.setX(settings.getX() + IconButton.SIZE + 2);
         report.setTooltip(Tooltip.create(Component.translatable("mcaddon.addons.report")));
 
+        if (removable && row.expanded()) {
+            Button remove = widgetBelow(Button.builder(Component.translatable("mcaddon.addons.remove"),
+                    button -> askToRemove(addon))
+                .size(AddonRow.REMOVE_WIDTH, BUTTON_HEIGHT).build(), row.removeTop());
+            remove.setX(left() + row.removeLeft());
+        }
+
         skip(row.getHeight() + AddonRow.GAP);
+    }
+
+    /** Asks before removing, naming the other add-ons that leave with this one. */
+    private void askToRemove(AddonEntry addon) {
+        String entry = addon.converted().pack().origin();
+        Set<String> taken;
+        try {
+            taken = PendingUpdates.removal(McAddonPaths.addons(), entry);
+        } catch (IOException failure) {
+            McAddon.LOGGER.error("Could not read {} to remove {}.", McAddonPaths.addons(), entry, failure);
+            return;
+        }
+        List<String> others = AddonEntry.loaded().stream()
+            .filter(other -> !other.converted().root().equals(addon.converted().root())
+                && taken.contains(other.converted().pack().origin()))
+            .map(other -> other.converted().displayName())
+            .toList();
+        MutableComponent message = Component.translatable("mcaddon.addons.remove.message");
+        if (!others.isEmpty()) {
+            message.append(" ").append(Component.translatable("mcaddon.addons.remove.also",
+                String.join(", ", others)));
+        }
+        Platform.setScreen(new ConfirmScreen(yes -> {
+            if (yes) {
+                try {
+                    PendingUpdates.remove(McAddonPaths.cache(), McAddonPaths.addons(), entry);
+                } catch (IOException failure) {
+                    McAddon.LOGGER.error("Could not queue {} for removal.", entry, failure);
+                }
+            }
+            Platform.setScreen(this);
+        }, Component.translatable("mcaddon.addons.remove.title", addon.converted().displayName()), message,
+            Component.translatable("mcaddon.addons.remove"), CommonComponents.GUI_CANCEL));
     }
 
     /** `On` in green or `Off`, so a switch shows its state at a glance. */
@@ -313,14 +418,16 @@ public final class AddonsScreen extends ColumnScreen {
     }
 
     /**
-     * A world opening with this list opens from a button saying so, in place of Done. A hosted world
+     * A world opening with this list opens from a button saying so or is left with Cancel, in place of
+     * Done. A hosted world
      * whose list no longer matches what it plays can be reopened at once beside Done.
      */
     @Override
     List<Button> footer() {
         if (mode == Mode.FIRST_OPEN) {
-            return List.of(Button.builder(Component.translatable("mcaddon.addons.open_world"), button -> onClose())
-                .build());
+            return List.of(
+                Button.builder(Component.translatable("mcaddon.addons.open_world"), button -> openWorld()).build(),
+                Button.builder(CommonComponents.GUI_CANCEL, button -> onClose()).build());
         }
         if (mode != Mode.IN_WORLD || world == null) return super.footer();
         Button reopen = Button.builder(Component.translatable("mcaddon.addons.reopen_world"), button -> reopen())
@@ -341,15 +448,25 @@ public final class AddonsScreen extends ColumnScreen {
         Platform.openWorld(levelId);
     }
 
-    /** Create World plays a changed choice as it is shown again, and a world opening takes its list and opens. */
+    private void openWorld() {
+        Platform.setScreen(parent);
+        chosen.write(world);
+        open.run();
+    }
+
+    /**
+     * Create World plays a changed choice as it is shown again. A world that was opening is not
+     * opened, and the player is put back on the world list.
+     */
     @Override
     public void onClose() {
+        if (mode == Mode.FIRST_OPEN) {
+            Platform.setScreen(parent instanceof SelectWorldScreen ? parent : new SelectWorldScreen(new TitleScreen()));
+            return;
+        }
         super.onClose();
         if (mode == Mode.CREATE_WORLD && !chosen.equals(initial)) {
             WorldAddons.choose((CreateWorldScreen) parent, chosen);
-        } else if (mode == Mode.FIRST_OPEN) {
-            chosen.write(world);
-            open.run();
         }
     }
 

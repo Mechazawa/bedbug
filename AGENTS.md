@@ -222,6 +222,15 @@ server game tests and the censuses on a GitHub-hosted `ubuntu-latest` runner, wh
 being public makes free. The cluster side is `gitops/infra/arc` in `homelab-gitops`, whose README
 holds the limits.
 
+**Every released version's client is started.** A mixin whose target a Minecraft version no longer
+has stops that version's client, and often before the title screen. `MixinAuditClientGameTest` calls
+Mixin's audit, which loads every class any mixin targets, so it also catches a screen no test opens.
+`client-start.yml` runs that one class for each version in `RELEASED` (read from `release.yml`) on
+GitHub-hosted runners, under Xvfb and Mesa, on pushes to `ci/**`, on pull requests and as the job
+`release.yml` needs before it builds. The unit and server game tests cannot see a client mixin. By
+hand, with that version active:
+`./gradlew :26.4:runClientGameTest -PclientTests=MixinAuditClientGameTest -PclientShards=1`.
+
 Two more workflows scan the repository, on GitHub-hosted runners. `scorecard.yml` runs OpenSSF Scorecard
 weekly and on every push to master, publishes the result to the Scorecard viewer behind the README badge
 and uploads the SARIF to code scanning. `codeql.yml` runs CodeQL weekly, on pushes to master and on pull
@@ -4401,7 +4410,7 @@ Vulkan on 26.3.
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
-**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open".
+**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open". Retry Downloads is an external button there, since it opens the download screen.
 
 **Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Use Bedbug Vibrant, Keep My Pack). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
 
@@ -4497,8 +4506,9 @@ because nobody there can answer a question: a client asks first, as the next par
 unless the player does. `AddonSession.holdOpen` reads the world's list (an empty one where the file
 is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installed add-on is unnamed,
 it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
-has not used them, and returns true so the open waits. Open World (or Escape) writes the list and runs
-the open again, which then finds every add-on named and goes on as below. Create World keeps its
+has not used them, and returns true so the open waits. Open World writes the list and runs
+the open again, which then finds every add-on named and goes on as below. Cancel and Escape write
+nothing and go back to the world list. Create World keeps its
 own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
 deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and
 reads the world and the file back, then opens it again through the test API, which would wait
@@ -4596,6 +4606,11 @@ client side is `client.AddonSession`. Archives arrive in `.mcaddon/received/` (`
 unpack into `.mcaddon/extracted/<sha256>/` and convert into a directory ending in the first eight
 digits of the digest.
 
+**The connecting screen says what a join is doing** (`AddonSession.status`, through
+`ConnectScreenInvoker`): the download from `Incoming.Link.progress`, then "Converting add-ons" and
+"Loading add-ons". Conversion stops the client thread, so it starts `TICKS_TO_DRAW` client ticks
+after its line is set, which lets a frame draw it. 1.20.1's login link reports no progress.
+
 **The log lines `verify.py` reads stay as they are:** `Received N add-ons from the server.`,
 `Activated the server's add-on set of N add-ons.`, `Restored the installed add-on set.` and the
 refusal `The server's copy of <add-on> cannot replace yours without a restart.`
@@ -4679,12 +4694,24 @@ manifest again: `addons-reshaped` holds a later release of `sv` whose crate has 
 `ConvertedPack`, active when the active set holds its converted directory). `AddonsScreen.of(parent)`
 is the way in from the pause menu and Mod Menu, and `forNewWorld` and `forWorld` put an On/Off switch
 over each row for Create World and Edit World; `AddonOptionsScreen`, Mod Menu's config screen,
-opens from a button of its own; `addToPauseMenu` puts the button on the pause menu through Fabric's `ScreenEvents`, in the
+opens from a button of its own; `register` puts the button on the pause menu through Fabric's `ScreenEvents`, in the
 row of the lowest button, which it moves down a row. The three screens extend `ColumnScreen`, a
-heading, a `ScrollingColumn` and a Done button that goes back to the parent.
+heading, a `ScrollingColumn` and a Done button that goes back to the parent. `register` also puts the
+button beside the world list's search box, where a resize lays the list out again with its widgets
+kept and Fabric raises `AFTER_INIT` again, so the button is moved and not added twice, and shows one
+toast on the first title screen of a start when `ActiveAddons.installed()` has problems.
 Outside a world, and on a server the client does not host, `of` shows the rows without switches: on a
-server they read what the server plays, and elsewhere a line over them says add-ons are switched in
-Edit World. No Bedrock wording for that was found, so the line is this mod's own.
+server they read what the server plays and a line says so, and elsewhere a line over them says add-ons
+are switched in Create World or Edit World. No Bedrock wording for that was found, so the lines are
+this mod's own.
+
+**Remove** is in an open row outside a world. It queues the entry (`PendingUpdates.remove`, a marker in
+`.mcaddon/removing/`) with every entry of `PendingUpdates.removal`: one holding a pack of an entry
+already taken, or a file of one kind of pack that the other kind links to through its manifest
+dependencies and that nothing staying depends on. It drops an update waiting for one of them, and the
+confirm screen names the other add-ons that go. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
+entries to `.mcaddon/replaced/`. The entry is not moved while the game runs, because a pack folder is
+read where it is and `ServedArchives` copies an installed archive from `addons/` for a joining client.
 
 **In a single player world the client hosts, the pause menu's list switches that world's list.** `of`
 reads the world's `WorldAddonList` (every installed add-on named, unnamed ones off) and writes each
@@ -5285,7 +5312,7 @@ this way names its source as read from the Bedrock client, with the client versi
 
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth and `tools/release/curseforge.py` to upload each jar to CurseForge (project 1876063, `bedbug`).
 **Write the version's section of `CHANGELOG.md` before tagging.** The release takes its notes from that section (`tools/release/changelog.py`), on GitHub, on Modrinth and on CurseForge as the version's changelog, and the release fails when the section is missing. Write what a player sees change, grouped under headings, and leave out tests, tools and code structure unless they change what a player gets.
-**`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** A new Minecraft version stays out of it while only release candidates exist; once Mojang releases it, set `deps.minecraft` to the release in its `gradle.properties`, add it to `RELEASED` and to the switched test steps of `release.yml`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
+**`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** The `client-start` job starts a client of each of them and nothing is published when one fails. A new Minecraft version stays out of it while only release candidates exist; once Mojang releases it, set `deps.minecraft` to the release in its `gradle.properties`, add it to `RELEASED` and to the switched test steps of `release.yml`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
 **A release that touches rendering, lighting, colour grading, the sky, water or the shader pack is
 tagged only after a capture.** Run `tools/capture/capture.py --against <the last release's capture>
 --fetch-references` on 26.2, look at every picture, read the moves `against.md` marks, and tag only
@@ -6940,11 +6967,16 @@ player agrees (`client.download`):
   is taken), as `42.1 of 170.0 MB, 8.3 MB/s, 24 %, 15 s left`. Agreeing opens
   `client/screen/DownloadProgressScreen`, a row per download with its name, a bar and that line, and
   Play while it downloads and Cancel; once all are done it says Done and its Done button puts the
-  files to use (the block materials reload the resources then); a failure is named in red, with Retry
+  files to use (the block materials reload the resources then). While Graphics Mode is Classic it also
+  offers Turn On Vibrant Visuals, which does what Done does and chooses the mode; without Iris a line
+  says Vibrant Visuals needs it for most effects. A failure is named in red, with Retry
   and Not now. Cancel turns the options off; a file is written whole or not at all. Asking again while
   a download runs, from the settings or the title screen, opens that screen. Toasts show the same
   line only while the screen is not open, and the option's tooltip shows it too. **Retry Downloads**
-  in the Vibrant Visuals options appears after a failure. Each outcome is one `INFO` line. The
+  in the Vibrant Visuals options appears after a failure; on Sodium's page it is a button that is
+  greyed out while nothing has failed. A failure reaches the player as a sentence
+  (`resource.DownloadFailure.describe`: connection, HTTP status, checksum, disk, archive, else "see
+  the log") and the log as a `WARN` with the exception. Success is one `INFO` line. The
   User-Agent is `Bedbug/<version>` and nothing else of the player is sent.
 - **The default visuals.** `src/main/resources/mcaddon/default_visuals.tsv` names the commit and, per
   file, its path, SHA-256 and size. `python3 tools/mojang/default_visuals.py` writes it from
@@ -6966,7 +6998,8 @@ player agrees (`client.download`):
   under `raw/<commit>/` and archives under `zip/<commit>`. `DownloadConsentClientGameTest` runs a
   server on 127.0.0.1 there, serving the staged files and the staged block materials as one archive,
   and asserts that Not now sends nothing, that Download opens the progress screen counting megabytes,
-  and that it ends with Done for both and Done puts the block materials into the resources. It saves
+  and that it ends with Done for both, and that Turn On Vibrant Visuals chooses the mode and puts the
+  block materials into the resources. It saves
   `screenshots/download-consent`, `download-progress` and `download-done` in its run directory.
 
 **How they enter.** `VibrantSettings.of(packs, folder)` puts `ConvertedPack.mojangs(folder, packs)`

@@ -10,9 +10,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.impl.client.gametest.threading.ThreadingImpl;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.GenericMessageScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
@@ -27,6 +30,9 @@ import java.util.List;
  * behaviour for vanilla. The player presses Turn All On with the pointer, which turns every add-on on
  * and leaves Bedrock behaviour for vanilla off, and presses Open World, and the world opens playing the test
  * add-on with the choice written. Opened again, the world asks nothing.
+ *
+ * Before that, Cancel and Escape each leave the list for the world list with nothing written, and the
+ * world list carries an Add-Ons button beside its search box, clear of it also in a small window.
  */
 public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest {
     private static final String NAMESPACE = "tp";
@@ -43,6 +49,40 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
             .startsWith("Bedrock behaviour for vanilla")).mapToInt(AbstractWidget::getY).findFirst().orElseThrow();
         int allOn = allOnButton().getY();
         return allOn < lastRow && lastRow < vanilla;
+    }
+
+    private static void open(ClientGameTestContext context, Path root) {
+        context.runOnClient(client -> client.createWorldOpenFlows()
+            .openWorld(root.getFileName().toString(), () -> { }));
+        context.waitForScreen(AddonsScreen.class);
+    }
+
+    private static void backOnTheWorldList(ClientGameTestContext context, Path root, String left) {
+        context.waitForScreen(SelectWorldScreen.class);
+        Assert.that(context.computeOnClient(client -> client.level == null),
+            left + " opened the world.");
+        Assert.that(!Files.exists(root.resolve("data").resolve("mcaddon-addons.json")),
+            left + " wrote the world's add-on list.");
+    }
+
+    /** The button is there once and clear of the search box, also after the window shrinks. */
+    private static void theWorldListOpensTheAddOns(ClientGameTestContext context) {
+        context.runOnClient(client -> Platform.currentScreen().resize(320, 240));
+        Assert.that(context.computeOnClient(client -> {
+            List<AbstractWidget> widgets = Platform.currentScreen().children().stream()
+                .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList();
+            List<AbstractWidget> buttons = widgets.stream()
+                .filter(widget -> widget.getMessage().getString().equals("Add-Ons")).toList();
+            AbstractWidget search = widgets.stream().filter(EditBox.class::isInstance).findFirst().orElseThrow();
+            return buttons.size() == 1 && buttons.getFirst().getX() >= search.getX() + search.getWidth()
+                && buttons.getFirst().getX() + buttons.getFirst().getWidth() <= 320;
+        }), "The world list does not have one Add-Ons button beside its search box.");
+        context.runOnClient(client -> Platform.currentScreen()
+            .resize(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
+        AddonRows.click(context, "Add-Ons");
+        context.waitForScreen(AddonsScreen.class);
+        AddonRows.click(context, "Done");
+        context.waitForScreen(SelectWorldScreen.class);
     }
 
     private static AbstractWidget allOnButton() {
@@ -68,9 +108,16 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
         }
 
         AddonSet before = ActiveAddons.active();
-        context.runOnClient(client -> client.createWorldOpenFlows()
-            .openWorld(root.getFileName().toString(), () -> { }));
-        context.waitForScreen(AddonsScreen.class);
+        open(context, root);
+        AddonRows.click(context, "Cancel");
+        backOnTheWorldList(context, root, "Cancel");
+        theWorldListOpensTheAddOns(context);
+
+        open(context, root);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        backOnTheWorldList(context, root, "Escape");
+
+        open(context, root);
         Assert.that(context.computeOnClient(client -> Platform.currentScreen().children().stream()
                 .filter(AbstractWidget.class::isInstance)
                 .map(widget -> ((AbstractWidget) widget).getMessage().getString())

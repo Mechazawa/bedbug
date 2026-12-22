@@ -59,8 +59,15 @@ public final class AddonSyncClientGameTest implements FabricClientGameTest {
 
         try (TestDedicatedServerContext server = Worlds.server(context)) {
             Path archive = served(server);
+            // An earlier test's join may have left the archive here, and then nothing would download.
+            delete(archive);
+            ConnectStatuses.clear();
             try (var connection = server.connect()) {
                 Worlds.waitForChunks(connection);
+                Assert.that(ConnectStatuses.inOrder(List.of("mcaddon.join.downloading", "mcaddon.join.converting",
+                        "mcaddon.join.loading")),
+                    "The connecting screen did not tell of the download, the conversion and the load: "
+                        + ConnectStatuses.shown());
                 Assert.that(Files.isRegularFile(archive), "The served add-on is not in the client's cache at "
                     + archive + ".");
                 joined(context, server);
@@ -177,6 +184,14 @@ public final class AddonSyncClientGameTest implements FabricClientGameTest {
             if (entity.entityTags().contains("served")) return entity;
         }
         throw new AssertionError("sv:drifter never reached the server's world.");
+    }
+
+    private static void delete(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
+        }
     }
 
     private static FileTime modified(Path file) {

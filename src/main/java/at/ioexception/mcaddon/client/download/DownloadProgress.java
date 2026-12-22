@@ -1,5 +1,7 @@
 package at.ioexception.mcaddon.client.download;
 
+import net.minecraft.network.chat.Component;
+
 import java.util.Locale;
 
 /**
@@ -9,7 +11,7 @@ import java.util.Locale;
  * @param sampledBytes the bytes held at the last speed sample
  * @param sampledAt    the time of that sample, in nanoseconds
  */
-public record DownloadProgress(Phase phase, long held, long total, double bytesPerSecond, String reason,
+public record DownloadProgress(Phase phase, long held, long total, double bytesPerSecond, Component reason,
     long sampledBytes, long sampledAt) {
     /** How long a change of speed takes to show two thirds of itself, in seconds. */
     static final double SMOOTHING_SECONDS = 3;
@@ -23,7 +25,7 @@ public record DownloadProgress(Phase phase, long held, long total, double bytesP
         return new DownloadProgress(phase, 0, 0, 0, null, 0, 0);
     }
 
-    public static DownloadProgress failed(String reason) {
+    public static DownloadProgress failed(Component reason) {
         return new DownloadProgress(Phase.FAILED, 0, 0, 0, reason, 0, 0);
     }
 
