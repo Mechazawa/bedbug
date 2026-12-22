@@ -16,7 +16,8 @@
       },
       "minecraft:destructible_by_mining": {
         "seconds_to_destroy": 1.0
-      }
+      },
+      "minecraft:light_dampening": 0
     }
   }
 }

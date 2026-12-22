@@ -41,7 +41,8 @@ import org.joml.Vector3f;
  * stone two torches stand two blocks west of a veil and a cloth, mirrored about the plane between the
  * panels, so each panel takes the same light. Under Point Lights the veil's east face takes over the
  * cloth's the light from behind `SurfaceLight` gives it from both torches; under Standard the two read
- * alike.
+ * alike, and under Point Lights too once a wall of stone stands across the room between the torches and
+ * the panels.
  */
 public final class SubsurfaceClientGameTest implements FabricClientGameTest {
     private static final int AFTERNOON = 9000;
@@ -174,14 +175,18 @@ public final class SubsurfaceClientGameTest implements FabricClientGameTest {
             Assert.near(points.lit() / points.wanted(), 1, POINT_TOLERANCE, "the green tp:veil's east face lets"
                 + " through from the torches behind it under Point Lights, " + points.lit() + " over tp:cloth's,"
                 + " against the " + points.wanted() + " SurfaceLight gives it");
+            Assert.that(Math.abs(points.walled()) < points.wanted() * ROOFED, () -> "under Point Lights, with a wall"
+                + " of stone between it and the torches, tp:veil's east face shows " + points.walled()
+                + " over tp:cloth's.");
         }
     }
 
     /**
      * The veil's east face over the cloth's in the closed room, under Point Lights and under Standard,
+     * then under Point Lights with a wall of stone across the room between the torches and the panels,
      * and what SurfaceLight gives the veil's from behind under Point Lights.
      */
-    private record PointReading(double lit, double standard, double wanted) {
+    private record PointReading(double lit, double standard, double walled, double wanted) {
     }
 
     private static PointReading pointLights(ClientGameTestContext context, TestSingleplayerContext world, int floor) {
@@ -208,6 +213,13 @@ public final class SubsurfaceClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD));
         double standard = BlockPbrClientGameTest.ungraded(context, veilEast).y
             - BlockPbrClientGameTest.ungraded(context, clothEast).y;
+        world.getServer().runCommand("fill " + (ROOM_TORCH + 1) + " " + floor + " -2 " + (ROOM_TORCH + 1) + " "
+            + (floor + 4) + " 5 minecraft:stone");
+        Worlds.waitForChunks(world);
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.POINT_LIGHTS));
+        double walled = BlockPbrClientGameTest.ungraded(context, veilEast).y
+            - BlockPbrClientGameTest.ungraded(context, clothEast).y;
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD));
 
         Vector3f normal = new Vector3f(1, 0, 0);
         Vector3f view = towards(eye, veilEast);
@@ -220,7 +232,7 @@ public final class SubsurfaceClientGameTest implements FabricClientGameTest {
             float light = SurfaceLight.pointLight(TORCH, distance) * TORCH_GREEN / SurfaceLight.DIRECT;
             wanted += light * direct(normal, view, toward.normalize(), new SurfaceLight.Scattering(1, 1));
         }
-        return new PointReading(lit, standard, wanted);
+        return new PointReading(lit, standard, walled, wanted);
     }
 
     /** Stands the player at the point and hands back where their eyes are. */

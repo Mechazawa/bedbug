@@ -39,8 +39,8 @@ const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex8Format = RGB16F;
 const vec4 colortex8ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 // The cracks of a block being mined, which gbuffers_damagedblock lays down for the composite pass to
-// multiply the lit scene by. White leaves the pixel as it is.
-const int colortex9Format = RGB8;
+// multiply the lit scene by, with their distance in alpha. White leaves the pixel as it is.
+const int colortex9Format = RGBA16F;
 const vec4 colortex9ClearColor = vec4(1.0, 1.0, 1.0, 1.0);
 // Rain and snow, which gbuffers_weather lays down for the composite pass to fog and lay over the frame.
 const int colortex10Format = RGBA16F;

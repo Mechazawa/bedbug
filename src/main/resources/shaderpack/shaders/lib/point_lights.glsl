@@ -57,13 +57,18 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 sour
 // light. Under Point Lights+ that is the voxel walk from a twentieth of a block inside the face, which
 // leaves the texel's own block out: a block of the grid stops light whole and is a block thick, so any
 // other block on the way lets nothing through, and none lets all of it through. Under Point Lights,
-// which shades nothing, all of it comes through. The face's block light measures the side the face
-// looks out on, so it gates the front and leaves the light from behind to the fade by distance.
+// which shades nothing, all of it comes through. The light from behind is gated by Java's block light
+// too, against the point half a block behind the face: Java's light reaches the face round the texel's
+// own block, so up to BACK_SLACK levels short of a straight line through it, and from behind a wall
+// it reaches far shorter or not at all.
+const float BACK_SLACK = 4.0;
+
 vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float subsurface, float blockLevel,
     bool shadowed) {
     ivec3 cell;
     int count = lightsAround(at + normal / 16.0, cell);
     vec3 front = at + normal * 0.5;
+    vec3 back = at - normal * 0.5;
     vec3 lit = vec3(0.0);
     for (int i = 0; i < count; i++) {
         vec3 toward;
@@ -76,7 +81,12 @@ vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer,
         if (fade <= 0.0 || !any(greaterThan(light, vec3(0.0)))) continue;
         float reaches = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
         if (shadowed && reaches > 0.0 && !pointLightReaches(at + face / 20.0, source)) reaches = 0.0;
-        float through = subsurface > 0.0 && shadowed && !pointLightReaches(at - face / 20.0, source) ? 0.0 : 1.0;
+        float through = 0.0;
+        if (subsurface > 0.0) {
+            vec3 behind = abs(vec3(source) + 0.5 - back);
+            through = clamp(blockLevel + BACK_SLACK - (emission - (behind.x + behind.y + behind.z)), 0.0, 1.0);
+            if (shadowed && through > 0.0 && !pointLightReaches(at - face / 20.0, source)) through = 0.0;
+        }
         if (reaches <= 0.0 && subsurface <= 0.0) continue;
         lit += surface_direct(albedo, normal, view, toward, mer, light * fade, reaches, vec2(subsurface, through));
     }

@@ -7762,17 +7762,21 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   Lights+ `Tp` is the voxel walk (`pointLightReaches`) from a twentieth of a block inside the face,
   which leaves the texel's own block out. A block of the grid stops light whole and is a block thick,
   which `1 - smoothstep(t)` takes to nothing, so `Tp` is 1 or 0. Under Point Lights, which shades
-  nothing, `Tp` is 1. The block light gate measures the side the face looks out on, so it applies to
-  the front and the specular alone; the back term takes the fade by distance only. Gated as the front,
-  a torch two blocks behind a veil gave its east face a tenth of the light from behind, where Java's
-  light reached that face round the panel two levels short. The air has no
+  nothing, `Tp` is 1. The block light gate of the front measures the side the face looks out on;
+  gated that way, a torch two blocks behind a veil gave its east face a tenth of the light from
+  behind, where Java's light reached that face round the panel two levels short. Decided here, so a
+  light does not pass a wall under Point Lights: the back term takes the face's block light against
+  the point half a block behind the face, with a slack of four levels (`BACK_SLACK`), whole from four
+  levels short of a straight line through the texel and nothing from five; behind a wall Java's light
+  reaches the face far shorter or not at all. The air has no
   scattering term (91.1). **Translucent blocks scatter too** (91.3, below).
   `SubsurfaceClientGameTest` reads `tp:veil` (a panel two pixels thick scattering all it takes) and
   `tp:cloth` (none) lit from behind by the afternoon sun, against `SurfaceLight`, and under a stone roof
   that lets nothing through; `tp:frost` and `tp:glaze` (whole blended cubes of the veil's green at half
-  alpha, scattering all and none) the same way, against what the glaze's west face takes from the sun;
+  alpha with a `light_dampening` of nothing, as glass, scattering all and none) the same way, against what the glaze's west face takes from the sun;
   and the veil and the cloth in a closed room with two torches behind them under Point Lights, against
-  `SurfaceLight.pointLight`, and under Standard, where they read alike.
+  `SurfaceLight.pointLight`, under Standard, where they read alike, and under Point Lights again with a
+  wall of stone between the torches and the panels, where they read alike too.
 - **Blended and emissive materials and masked passes keep Java's render types**, as Bedrock's
   deferred pass draws only opaque and alpha tested geometry.
 - **A combined layer may be written as values** (`[m, e, r]`, `[m, e, r, s]`, `#RRGGBB`,
@@ -8340,12 +8344,17 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   with no vertex colour, and a texel under half alpha dropped. The scene then goes through the bloom,
   the local exposure and the grade like any pixel. Java's `destroy_stage_*` hold the same two greys,
   61 and 155 out of 255, as Bedrock's. Iris draws Java's crumbling pass after the deferred pass, so
-  `gbuffers_damagedblock` writes the texel whole to `colortex9` (blending off, cleared to white), and
-  the composite pass multiplies the pixel's linear light by it before the indirect specular and the
-  glint, and the air's in-scatter over the pixel by it as well. `CrackClientGameTest` reads blue
+  `gbuffers_damagedblock` writes the texel whole to `colortex9` (blending off, cleared to white), its
+  distance in alpha, and the composite pass multiplies the pixel's linear light by it before the
+  indirect specular and the glint, and the air's in-scatter over the pixel by it as well. Bedrock's
+  crack writes depth before its translucent chunks are drawn, so a translucent face is not drawn where a
+  crack texel lies on it or in front of it: the composite pass leaves the translucent layer out of a
+  pixel whose crack lies no further than the layer, and mining ice or glass shows the scene behind it
+  cracked. `CrackClientGameTest` reads blue
   terracotta in a closed room lit by a light block (no sky, so no reflection laid over the crack),
   plain and at the last destroy stage, and asks that every pixel the cracks change keeps, in each
-  channel, one of the greys of `destroy_stage_9`'s texels at half alpha or more, and that both show.
+  channel, one of the greys of `destroy_stage_9`'s texels at half alpha or more, and that both show;
+  then the same of the terracotta behind a cracked `tp:glaze`, against the terracotta with no glaze.
 - **Neither the heightmap's strength nor Bedrock's edge map form is drawn.** Bedrock scales a
   heightmap's slopes by `clamp(2 - min(w15 - w13, w15), 0, 1)` of its texture set record, and reads a
   heightmap texel whose channels differ as four edge slopes (flag 16, FINDINGS-RE sections 53.4, 53.6
@@ -8460,7 +8469,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   covers anything but a water surface, then lays the layer over it (`layOver`), fogged toward the sky
   and seen through the air at its own distance; the weather comes after it. A layer further off than a
   water surface is laid under the water first, as the frame behind the water. A cloud clears the
-  layer behind it. Decided here: the layer is blended in linear light, as Bedrock blends in its HDR
+  layer behind it. Whatever `gbuffer_fragment.glsl` draws after the translucent terrain (a translucent
+  held item, which falls back to `gbuffers_textured_lit`, the block outline, the world border, an alpha
+  tested particle; by `renderStage`) covers the layer by its alpha, through a blend of
+  `ZERO ONE_MINUS_SRC_ALPHA` on `colortex12` and `colortex13` for `gbuffers_textured_lit`,
+  `gbuffers_textured`, `gbuffers_basic` and `gbuffers_particles`. Iris reads a buffer blend by the name
+  of the program file that drew, so a fallback takes it. At any earlier stage they write nothing there. Decided here: the layer is blended in linear light, as Bedrock blends in its HDR
   target, also for Java's colours without Bedrock's light; under water the layer is not used and the
   two programs blend into the frame as before, which `composite` fogs at the nearest surface; a screen
   space reflection reads the frame without the layer, so glass is not reflected.
