@@ -115,8 +115,8 @@ public final class CrackClientGameTest implements FabricClientGameTest {
                 if (grey >= 0) {
                     atGrey[grey]++;
                 } else if (stray == null) {
-                    stray = "(" + x + ", " + y + ") from " + Arrays.toString(before) + " to "
-                        + Arrays.toString(after);
+                    stray = "(" + x + ", " + y + ") from " + Arrays.toString(before) + " (uncracked "
+                        + Arrays.toString(plain.sceneAt(x, y)) + ") to " + Arrays.toString(after);
                 }
             }
         }

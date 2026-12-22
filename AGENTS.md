@@ -7785,7 +7785,8 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `SubsurfaceClientGameTest` reads `tp:veil` (a panel two pixels thick scattering all it takes) and
   `tp:cloth` (none) lit from behind by the afternoon sun, against `SurfaceLight`, and under a stone roof
   that lets nothing through; `tp:frost` and `tp:glaze` (whole blended cubes of the veil's green at half
-  alpha with a `light_dampening` of nothing, as glass, scattering all and none) the same way, against what the glaze's west face takes from the sun;
+  alpha with a `light_dampening` of nothing, as glass, scattering all and none) the same way, against
+  what the glaze's west face takes from the sun;
   and the veil and the cloth in a closed room with two torches behind them under Point Lights, against
   `SurfaceLight.pointLight`, under Standard, where they read alike, and under Point Lights again with a
   wall of stone between the torches and the panels, where they read alike too.
@@ -8361,12 +8362,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   indirect specular and the glint, and the air's in-scatter over the pixel by it as well. Bedrock's
   crack writes depth before its translucent chunks are drawn, so a translucent face is not drawn where a
   crack texel lies on it or in front of it: the composite pass leaves the translucent layer out of a
-  pixel whose crack lies no further than the layer, and mining ice or glass shows the scene behind it
+  pixel whose crack stands short of the surface behind the layer, and mining ice or glass shows the scene behind it
   cracked. `CrackClientGameTest` reads blue
   terracotta in a closed room lit by a light block (no sky, so no reflection laid over the crack),
   plain and at the last destroy stage, and asks that every pixel the cracks change keeps, in each
   channel, one of the greys of `destroy_stage_9`'s texels at half alpha or more, and that both show;
-  then the same of the terracotta behind a cracked `tp:glaze`, against the terracotta with no glaze.
+  then the same of the terracotta behind a cracked `tp:glaze`, against the terracotta with no glaze. The
+  glaze states no collision box, since Java's ambient occlusion darkens a face behind a block whose
+  collision shape is whole.
 - **Neither the heightmap's strength nor Bedrock's edge map form is drawn.** Bedrock scales a
   heightmap's slopes by `clamp(2 - min(w15 - w13, w15), 0, 1)` of its texture set record, and reads a
   heightmap texel whose channels differ as four edge slopes (flag 16, FINDINGS-RE sections 53.4, 53.6

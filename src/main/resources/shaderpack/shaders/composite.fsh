@@ -498,10 +498,13 @@ void shade() {
         }
     }
     // Bedrock draws a crack before the translucent blocks and writes its depth, so a translucent face is
-    // not drawn where a crack texel lies on it or in front of it (FINDINGS-RE 84.1).
+    // not drawn where a crack texel lies on it or in front of it (FINDINGS-RE 84.1). A crack lies there
+    // when it stands short of the surface behind the translucent layer.
     vec4 crackTexel = texture(colortex9, texcoord);
+    float behindDistance = behindDepth < 1.0
+        ? length(playerPositionOf(viewPositionAt(texcoord, behindDepth))) : far * 4.0;
     if (layered && !translucentLaid && any(lessThan(crackTexel.rgb, vec3(1.0)))
-        && crackTexel.a <= translucentDistanceOf(translucentLayer) + 0.05) {
+        && crackTexel.a < behindDistance - 0.05) {
         translucentLayer = vec4(0.0);
         layered = false;
         nearestDepth = behindDepth;
