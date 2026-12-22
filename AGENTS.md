@@ -4335,21 +4335,23 @@ of a tick during a flash and reads the test pack's 6 lux green flash back, and `
 holds the waveform and the fade.
 
 **Under Bedbug Vibrant the flash is the End's directional light** (FINDINGS-RE 92.4, read from the
-Bedrock client 1.26.65.1): Bedrock lights End surfaces with the flash as it lights the overworld with
-the sun, through the same deferred shading and its cascaded shadows from the flash's direction, and its
-air scatters the flash. `DirectionalLightSkyLightHeuristicToggles` is off in the End, so no sky light
-cuts it. In `Level.END`, `VibrantPack` writes the flash (`EndSky.flash`: its colour, its lux over 100
-and the direction Java's flash stands in) as the directional light, nothing between flashes or where no
-pack states a flash, and slot 221 (`endFlashLight()`), under which `sunReach`, `sunThrough` and
-`sunLightAt` take no sky light into account and the air scatters it whatever the camera's sky light.
-`shaders.properties` sets Iris's `endFlashShadows`, which in the End turns the shadow map and
-`shadowLightPosition` to Java's flash direction, the same one `EndSky.flash` gives. While the pack
-draws with Bedrock's light, `EndFlash.light` takes Java's raise back off the lightmap, which then lights
-only what the pack does not relight. Not drawn: Bedrock holds the shadow direction at 10 degrees above
-the horizon for a flash lower than that, which Iris's shadow turn does not. `EndSkyClientGameTest`
-reads a white concrete floor under the flash held at its peak, 60 degrees up: in the open it gains the
-albedo times the flash colour times its lux times the cosine over pi, and in the shadow a stone slab
-casts from the flash's side it gains nothing.
+Bedrock client 1.26.65.1): Bedrock lights End surfaces with the flash as it lights the overworld with the
+sun, through the same deferred shading and its cascaded shadows from the flash's direction, and its air
+scatters the flash. `DirectionalLightSkyLightHeuristicToggles` is off in the End, so no sky light cuts
+it. In `Level.END`, where a pack states a flash for the camera's biome, `VibrantPack` writes the flash
+(`EndSky.flash`: its colour, its lux over 100 and the direction Java's flash stands in) as the
+directional light, nothing between flashes, and slot 221 (`endFlashLight()`), under which `sunReach`,
+`sunThrough` and `sunLightAt` take no sky light into account, as does the water's `waterSkyGate`, and the
+air scatters it whatever the camera's sky light. With no stated flash, `VibrantPack` writes no flash
+light, the sky light cut holds and Java's raise stays on the lightmap. `shaders.properties` sets Iris's
+`endFlashShadows`, which in the End turns the shadow map and `shadowLightPosition` to Java's flash
+direction, the same one `EndSky.flash` gives, whether or not a pack states a flash. While the pack draws
+with Bedrock's light, `EndFlash.light` takes, for a stated flash, Java's raise back off the lightmap,
+which then lights only what the pack does not relight. Not drawn: Bedrock holds the shadow direction at
+10 degrees above the horizon for a flash lower than that, which Iris's shadow turn does not.
+`EndSkyClientGameTest` reads a white concrete floor under the flash held at its peak, 60 degrees up: in
+the open it gains the albedo times the flash colour times its lux times the cosine over pi, and in the
+shadow a stone slab casts from the flash's side it gains nothing.
 
 `emissive.desaturation` of the whole-world collection is written into the glowing copy of every
 texture set the pack converts (`TextureSet.emissiveLayer`): each glowing texel mixed that far toward
@@ -7852,9 +7854,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   says, the level read as the floor of sixteen times its coordinate so a level of nothing is never
   rounded up. Under Sun Shadows the sun's light is the light map at full sky light wherever the shadow map
   lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
-  texel's sky light, the only measure of how open a place is without a shadow map. In the End the
-  directional light is the End flash, which neither rule cuts (see "The End flash and emissive
-  desaturation").
+  texel's sky light, the only measure of how open a place is without a shadow map. In the End, where a
+  pack states a flash, the directional light is the End flash, which neither rule cuts (see "The End
+  flash and emissive desaturation").
 - **The ambient light is Bedrock's deferred one, read from the Bedrock client 1.26.65.1**, the same
   `surface_ambient` of the PBR section (see "Vibrant Visuals: PBR" for the terms and the lux to
   linear light mapping): `max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)` lux times

@@ -44,10 +44,11 @@ vec4 waterLightCell(sampler2D light, ivec3 cell) {
 }
 
 // Nothing where the block at a place has no sky light, which Bedrock's
-// DirectionalLightSkyLightHeuristicToggles keeps the sun out of, else everything.
+// DirectionalLightSkyLightHeuristicToggles keeps the sun out of, else everything. It keeps the End
+// flash out of no block.
 float waterSkyGate(sampler2D light, vec3 place) {
     vec4 cell = waterLightCell(light, ivec3(floor(place)));
-    return cell.a > 0.5 && cell.r <= 0.0 ? 0.0 : 1.0;
+    return !endFlashLight() && cell.a > 0.5 && cell.r <= 0.0 ? 0.0 : 1.0;
 }
 
 // Whether the sun reaches a place: walked toward it block by block, nothing where a block on the

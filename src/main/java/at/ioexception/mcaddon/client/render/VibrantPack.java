@@ -23,9 +23,11 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 import org.joml.Vector3f;
 
 import java.io.IOException;
@@ -311,12 +313,12 @@ public final class VibrantPack {
                 slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
             }
         }
-        if (client.level.dimension() == Level.END) {
+        Holder<Biome> biome = client.level.getBiome(camera.blockPosition());
+        if (client.level.dimension() == Level.END && VibrantSettings.active().flashes().of(biome) != null) {
             // Bedrock lights the End by its flash as the directional light, shadowed and with no sky
             // light cut (FINDINGS-RE 92.4). Iris turns the shadow map to the flash in the End
             // (endFlashShadows), so shadowLightPosition is the flash's direction.
-            LightingDefinition.Orbital flash = EndSky.flash(client.level, client.level.getBiome(camera.blockPosition()),
-                1);
+            LightingDefinition.Orbital flash = EndSky.flash(client.level, biome, 1);
             float brightness = flash.intensity() / SurfaceLight.SUN_LUX;
             slots.put(10, new float[] {flash.colour()[0] * brightness * (float) Math.PI,
                 flash.colour()[1] * brightness * (float) Math.PI, flash.colour()[2] * brightness * (float) Math.PI});

@@ -55,19 +55,20 @@ public final class EndFlash {
 
     /**
      * Lays the flash of the camera biome's lighting over a lightmap Java has already raised by its
-     * own flash. While the Bedbug Vibrant pack lights the End with Bedrock's light, the flash is its
-     * directional light (`VibrantPack`), so Java's raise is taken back off.
+     * own flash. While the Bedbug Vibrant pack lights the End with Bedrock's light, a stated flash is
+     * its directional light (`VibrantPack`), so Java's raise is taken back off. A biome with no stated
+     * flash keeps Java's.
      *
      * @param javaRaise what Java added to the sky light factor for this flash
      */
     public static void light(LightmapRenderState state, ClientLevel level, Holder<Biome> biome, float javaRaise) {
+        LightingDefinition.Flash flash = VibrantSettings.active().flashes().of(biome);
+        if (flash == null || javaRaise <= 0) return;
+
         if (level.dimension() == Level.END && VibrantPack.drawsBedrockLight()) {
             state.skyFactor -= javaRaise;
             return;
         }
-        LightingDefinition.Flash flash = VibrantSettings.active().flashes().of(biome);
-        if (flash == null || javaRaise <= 0) return;
-
         float sky = state.skyFactor - javaRaise;
         float thrown = javaRaise * flash.illuminance() / LightingDefinition.Flash.MOJANG_LUX;
         float total = sky + thrown;

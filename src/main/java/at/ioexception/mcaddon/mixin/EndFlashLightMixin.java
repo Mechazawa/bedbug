@@ -26,7 +26,8 @@ public abstract class EndFlashLightMixin {
         float intensity = flash.getIntensity(partialTicks);
         boolean bossFog = at.ioexception.mcaddon.platform.Platform.bossWorldFog(client);
         at.ioexception.mcaddon.client.render.EndFlash.light(state, client.level,
-            client.level.getBiome(client.getCameraEntity().blockPosition()), bossFog ? intensity / 3 : intensity);
+            client.level.getBiome(at.ioexception.mcaddon.platform.Platform.mainCamera(client).blockPosition()),
+            bossFog ? intensity / 3 : intensity);
     }
     //?}
 }
