@@ -40,7 +40,7 @@ public abstract class ItemLockCreativeMixin {
     //? if >=26.4 {
     /*@Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true)
     private void mcaddon$keepLocked(SlotWidget widget, int slotId, int button, ContainerInput input,
-            CallbackInfo info) {
+        CallbackInfo info) {
         if (mcaddon$refuses(widget == null ? null : widget.slot(), slotId, button, input)) info.cancel();
     }
     *///?} else {
