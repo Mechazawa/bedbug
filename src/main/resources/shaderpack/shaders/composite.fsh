@@ -25,6 +25,10 @@
 //   near each step that no block shuts off from it. Each step holds only the share of its air the
 //   distance fog leaves there, so no air lies past the fog's end.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
+// - With the eye out of water, the translucent blocks and blended particles over all of it, fogged and
+//   seen through the air at their own distance, as Bedrock fogs them in their own fragment and blends
+//   them over a frame fogged at its own depth (FINDINGS-RE section 91.4). What lies behind them is
+//   fogged once, at the depth before them; one behind a water surface is laid under the water.
 // - Rain and snow over all of it, fogged and seen through the air at their own distance.
 // - Under water, the motes Bedrock's weather pass draws suspended in the water ahead of the camera, in
 //   front of the first surface the pixel's ray meets.
@@ -41,6 +45,8 @@ uniform sampler2D colortex8;
 uniform sampler2D colortex9;
 uniform sampler2D colortex10;
 uniform sampler2D colortex11;
+uniform sampler2D colortex12;
+uniform sampler2D colortex13;
 uniform sampler2D depthtex1;
 uniform sampler2D javaLightmap;
 uniform mat4 gbufferModelView;
@@ -460,10 +466,51 @@ float fogShare = 0.0;
 // The crack texel over the pixel, white where no block is being mined, which shade() sets.
 vec3 crack = vec3(1.0);
 
+// The depth shade() fogged and lit the pixel at: the depth before the translucent layer wherever that
+// layer covers anything but a water surface, which shade() sets.
+float sceneDepth = 1.0;
+
+// The translucent blocks and blended particles over the pixel (colortex12), and whether shade() laid
+// them under a water surface in front of them already.
+vec4 translucentLayer = vec4(0.0);
+bool translucentLaid = false;
+
+float translucentDistanceOf(vec4 layer) {
+    return texture(colortex13, texcoord).r / max(layer.a, 1e-4);
+}
+
 void shade() {
     colour = texture(colortex0, texcoord);
-    float depth = texture(depthtex0, texcoord).r;
+    float nearestDepth = texture(depthtex0, texcoord).r;
     float behindDepth = texture(depthtex1, texcoord).r;
+    vec4 water = texture(colortex5, texcoord);
+    bool surface = partOn(PART_WATER) && water.a > 0.5;
+    translucentLayer = texture(colortex12, texcoord);
+    bool layered = translucentLayer.a > 0.0;
+    // A water surface keeps its own depth. The layer lies behind it where it is further off than the
+    // surface, which the water then covers as it covers anything under it.
+    if (layered && surface) {
+        float surfaceDistance = length(playerPositionOf(viewPositionAt(texcoord, nearestDepth)));
+        if (translucentDistanceOf(translucentLayer) >= surfaceDistance - 0.05) {
+            colour.rgb = encodeSrgb(mix(decodeSrgb(colour.rgb), translucentLayer.rgb / translucentLayer.a,
+                translucentLayer.a));
+            translucentLaid = true;
+        }
+    }
+    // Bedrock draws a crack before the translucent blocks and writes its depth, so a translucent face is
+    // not drawn where a crack texel lies on it or in front of it (FINDINGS-RE 84.1). A crack lies there
+    // when it stands short of the surface behind the translucent layer.
+    vec4 crackTexel = texture(colortex9, texcoord);
+    float behindDistance = behindDepth < 1.0
+        ? length(playerPositionOf(viewPositionAt(texcoord, behindDepth))) : far * 4.0;
+    if (layered && !translucentLaid && any(lessThan(crackTexel.rgb, vec3(1.0)))
+        && crackTexel.a < behindDistance - 0.05) {
+        translucentLayer = vec4(0.0);
+        layered = false;
+        nearestDepth = behindDepth;
+    }
+    float depth = layered && !surface ? behindDepth : nearestDepth;
+    sceneDepth = depth;
     vec3 player = playerPositionOf(viewPositionAt(texcoord, depth));
     vec3 direction = normalize(player);
     float reach = waterReach();
@@ -472,8 +519,6 @@ void shade() {
     bool underwater = isEyeInWater == 1;
     // The water the camera is in, and a water surface gbuffers_water drew where its place has water.
     bool cameraWater = partOn(PART_WATER) && waterStated();
-    vec4 water = texture(colortex5, texcoord);
-    bool surface = partOn(PART_WATER) && water.a > 0.5;
 
     vec4 surfaceAlbedo = texture(colortex1, texcoord);
     // The cracks of a block being mined (gbuffers_damagedblock) multiply the lit scene by their texel,
@@ -648,20 +693,17 @@ vec3 luxOfShown(vec3 shown) {
     return genericUncurve(decodeSrgb(shown), genericCurveNumbers(), genericCrossSaturation()) / referenceExposure();
 }
 
-// Rain and snow (gbuffers_weather) laid over the frame shade() handed on, as Bedrock's weather pass
-// blends them over its frame: each drop fogged toward the sky in its direction by Java's fog distances
-// at its own distance, and the air between the eye and it over that. Under water they are laid on
-// as they are.
-void layWeather() {
-    vec4 weather = texture(colortex10, texcoord);
-    if (weather.a <= 0.0) return;
-    vec3 lit = weather.rgb / weather.a;
+// A layer of premultiplied linear light `layer` whose distance from the eye is `distance` laid over the
+// frame shade() handed on, as Bedrock's forward passes blend over its frame: fogged toward the sky in
+// its direction by Java's fog distances at its own distance, and the air between the eye and it over
+// that. Under water it is laid on as it is.
+void layOver(vec4 layer, float distance) {
+    vec3 lit = layer.rgb / layer.a;
     if (isEyeInWater != 0) {
-        colour.rgb = gradeReadsScene() ? shownOfLux(mix(luxOfShown(colour.rgb), lit / SURFACE_PER_LUX, weather.a))
-            : encodeSrgb(mix(decodeSrgb(colour.rgb), lit, weather.a));
+        colour.rgb = gradeReadsScene() ? shownOfLux(mix(luxOfShown(colour.rgb), lit / SURFACE_PER_LUX, layer.a))
+            : encodeSrgb(mix(decodeSrgb(colour.rgb), lit, layer.a));
         return;
     }
-    float distance = texture(colortex11, texcoord).r / weather.a;
     vec3 direction = normalize(playerPositionOf(viewPositionAt(texcoord, 0.5)));
     float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
     float fog = distanceFog(direction * distance);
@@ -671,18 +713,21 @@ void layWeather() {
     vec3 scattered = airScattered(direction, alongRay, distance / alongRay, transmittance);
     if (!gradeReadsScene()) {
         vec3 shown = decodeSrgb(mix(encodeSrgb(lit), fogTarget, fog)) * transmittance + scattered;
-        colour.rgb = encodeSrgb(max(mix(decodeSrgb(colour.rgb), shown, weather.a), 0.0));
+        colour.rgb = encodeSrgb(max(mix(decodeSrgb(colour.rgb), shown, layer.a), 0.0));
         return;
     }
     vec3 shownLit = sceneShown(encodeSrgb(max(lit * transmittance + scattered, 0.0)));
     vec3 fogged = transmittance < 1.0 ? airOverShown(fogTarget, transmittance, scattered) : fogTarget;
-    colour.rgb = shownOfLux(mix(luxOfShown(colour.rgb), luxOfShown(mix(shownLit, fogged, fog)), weather.a));
+    colour.rgb = shownOfLux(mix(luxOfShown(colour.rgb), luxOfShown(mix(shownLit, fogged, fog)), layer.a));
 }
 
 void main() {
     shade();
-    if (gradeReadsScene() && !handedOn && texture(depthtex0, texcoord).r < 1.0) {
+    if (gradeReadsScene() && !handedOn && sceneDepth < 1.0) {
         colour.rgb = mix(sceneShown(colour.rgb), colour.rgb, fogShare);
     }
-    layWeather();
+    if (translucentLayer.a > 0.0 && !translucentLaid) layOver(translucentLayer, translucentDistanceOf(translucentLayer));
+    // Rain and snow (gbuffers_weather), each drop at its own distance.
+    vec4 weather = texture(colortex10, texcoord);
+    if (weather.a > 0.0) layOver(weather, texture(colortex11, texcoord).r / weather.a);
 }

@@ -18,6 +18,11 @@ import net.minecraft.world.phys.Vec3;
  * fogged by about a seventh, and one 44 blocks off by seven eighths, so the far wall shows the fog
  * colour where the near one stays dark. Iris hands the pack its own copy of the game's fog, which in
  * rain holds Java's default of 0 to 1024 blocks, so a pack reading that copy drew both walls dark.
+ *
+ * Then a wall of `tp:glaze`, half clear, stands three blocks ahead across both. Bedrock fogs a
+ * translucent block in its own fragment and blends it over a frame already fogged at its own depth, so
+ * each black wall keeps its fog behind the glaze and the far one still shows brighter. Fogged at the
+ * glaze's depth, three blocks off, both walls behind it showed equally dark.
  */
 public final class RainFogClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 400;
@@ -28,6 +33,10 @@ public final class RainFogClientGameTest implements FabricClientGameTest {
     private static final int FAR = 44;
     /** How much brighter the far wall shows than the near one, in sRGB levels of luminance. */
     private static final double LEAST_LIFT = 40;
+    /** The glaze stands this far ahead of the player, inside the fog's start. */
+    private static final int GLAZE = 3;
+    /** How much brighter the far wall shows through the glaze, which covers half of what lies behind it. */
+    private static final double LEAST_LIFT_THROUGH_GLAZE = 15;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -64,6 +73,19 @@ public final class RainFogClientGameTest implements FabricClientGameTest {
                 () -> "in rain a black wall " + FAR + " blocks off shows " + Integer.toHexString(far & 0xFFFFFF)
                 + " and one " + NEAR + " blocks off " + Integer.toHexString(near & 0xFFFFFF)
                 + ": the far wall took too little of the rain fog.");
+
+            world.getServer().runCommand("fill -10 " + (floor + 1) + " " + GLAZE + " 12 " + (floor + 4) + " " + GLAZE
+                + " tp:glaze");
+            Worlds.waitForChunks(world);
+            int nearThrough = shaders.pixelAt(new Vec3(-6, floor + 2.5, NEAR));
+            int farThrough = shaders.pixelAt(new Vec3(7, floor + 2.5, FAR));
+            world.getServer().runCommand("fill -10 " + (floor + 1) + " " + GLAZE + " 12 " + (floor + 4) + " " + GLAZE
+                + " minecraft:air");
+            Assert.that(VibrantShaders.luminance(farThrough) - VibrantShaders.luminance(nearThrough)
+                >= LEAST_LIFT_THROUGH_GLAZE, () -> "through tp:glaze " + GLAZE + " blocks off the black wall " + FAR
+                + " blocks off shows " + Integer.toHexString(farThrough & 0xFFFFFF) + " and the one " + NEAR
+                + " blocks off " + Integer.toHexString(nearThrough & 0xFFFFFF)
+                + ": what lies behind the glaze was not fogged at its own distance.");
 
             world.getServer().runCommand("weather clear");
             context.runOnClient(client -> Platform.hideHud(client, false));

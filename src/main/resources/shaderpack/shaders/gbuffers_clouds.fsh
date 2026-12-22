@@ -9,7 +9,8 @@
 // composite pass hands a bright underside to the grade at its own lux. colortex1's alpha marks the
 // pixel a cloud and its red holds the share the composite pass fogs it by. Otherwise the clouds keep
 // Java's colour. Java draws the clouds after the translucent terrain, so a cloud also clears the water
-// surface gbuffers_water left in colortex5 behind it, or the composite pass draws that water over it.
+// surface gbuffers_water left in colortex5 behind it, or the composite pass draws that water over it,
+// and the translucent blocks and particles behind it in colortex12 and colortex13.
 
 #include "/lib/state.glsl"
 #include "/lib/transfer.glsl"
@@ -34,10 +35,12 @@ in vec3 viewNormal;
 in vec3 worldNormal;
 in vec3 viewPosition;
 
-/* RENDERTARGETS: 0,1,5 */
+/* RENDERTARGETS: 0,1,5,12,13 */
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 mark;
 layout(location = 2) out vec4 waterSurfaceOut;
+layout(location = 3) out vec4 translucent;
+layout(location = 4) out vec4 translucentDistance;
 
 void main() {
     vec4 java = texture(gtexture, uv) * tint;
@@ -45,6 +48,8 @@ void main() {
     colour = java;
     mark = vec4(0.0);
     waterSurfaceOut = vec4(0.0);
+    translucent = vec4(0.0);
+    translucentDistance = vec4(0.0);
     if (!partOn(PART_SUN_SHADOWS) && !partOn(PART_PBR)) return;
 
     mat3 toWorld = mat3(gbufferModelViewInverse);

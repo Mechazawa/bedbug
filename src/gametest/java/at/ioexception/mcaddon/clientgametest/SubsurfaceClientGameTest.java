@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.render.BlockLightQuality;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -27,6 +28,21 @@ import org.joml.Vector3f;
  *
  * The roof also stands between the veil and the sun. A block of stone lets nothing through, so the
  * veil's east face is then no brighter than the cloth's.
+ *
+ * Bedrock's forward pass scatters light in a translucent block the same way (FINDINGS-RE section 91.3).
+ * `tp:frost` and `tp:glaze` are whole cubes of the same green at half alpha, drawn blended, floating so
+ * no occlusion darkens them, and only the frost scatters. Neither stands in the shadow map, so the sun
+ * comes through the frost whole. The frost's east face shows over the glaze's what `SurfaceLight` gives
+ * a face lit from behind, read against what the glaze's west face loses under the roof, which is what
+ * it takes from the sun in front. Both are seen at the cubes' alpha over the same sky. Under the roof
+ * the frost shows no more than the glaze.
+ *
+ * A point light takes the wrap and the back term as the sun does (section 91.1). In a closed room of
+ * stone two torches stand two blocks west of a veil and a cloth, mirrored about the plane between the
+ * panels, so each panel takes the same light. Under Point Lights the veil's east face takes over the
+ * cloth's the light from behind `SurfaceLight` gives it from both torches; under Standard the two read
+ * alike, and under Point Lights too once a wall of stone stands across the room between the torches and
+ * the panels.
  */
 public final class SubsurfaceClientGameTest implements FabricClientGameTest {
     private static final int AFTERNOON = 9000;
@@ -45,6 +61,19 @@ public final class SubsurfaceClientGameTest implements FabricClientGameTest {
     private static final double TOLERANCE = 0.2;
     /** What the veil may show over the cloth under the roof, as a share of what it shows in the open. */
     private static final double ROOFED = 0.1;
+    /** The emission and the colour's green of a torch, as a point light. */
+    private static final float TORCH = 14;
+    private static final float TORCH_GREEN = 0xE3 / 255f;
+    /**
+     * What the veil's light from behind the torches may miss Bedrock's arithmetic by: Java draws a
+     * torch's light from its block's middle, a little off the flame, and the panel's texels are lit at
+     * the middle of their cell under blocky shadows.
+     */
+    private static final double POINT_TOLERANCE = 0.3;
+    /** The room's west wall, and where its panels and torches stand along X. */
+    private static final int ROOM_WEST = 14;
+    private static final int ROOM_PANEL = 20;
+    private static final int ROOM_TORCH = 18;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -58,6 +87,8 @@ public final class SubsurfaceClientGameTest implements FabricClientGameTest {
             int floor = Stage.FLOOR + 1;
             world.getServer().runCommand("setblock 0 " + floor + " -2 tp:veil");
             world.getServer().runCommand("setblock 0 " + floor + " -5 tp:cloth");
+            world.getServer().runCommand("setblock 0 " + (floor + 1) + " 2 tp:frost");
+            world.getServer().runCommand("setblock 0 " + (floor + 1) + " 5 tp:glaze");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
@@ -74,15 +105,30 @@ public final class SubsurfaceClientGameTest implements FabricClientGameTest {
             Vector3f clothBehind = BlockPbrClientGameTest.ungraded(context, clothEast);
             Vec3 westEye = stand(context, world, -3.5, floor, -3);
             Vector3f clothFront = BlockPbrClientGameTest.ungraded(context, clothWest);
+            Vec3 frostEast = new Vec3(1.01, floor + 1.5, 2.5);
+            Vec3 glazeEast = new Vec3(1.01, floor + 1.5, 5.5);
+            Vec3 cubeEye = stand(context, world, 3.5, floor, 4);
+            Vector3f frostBehind = BlockPbrClientGameTest.ungraded(context, frostEast);
+            Vector3f glazeBehind = BlockPbrClientGameTest.ungraded(context, glazeEast);
+            Vec3 glazeWest = new Vec3(-0.01, floor + 1.5, 5.5);
+            Vec3 cubeWestEye = stand(context, world, -3.5, floor, 4);
+            Vector3f glazeFront = BlockPbrClientGameTest.ungraded(context, glazeWest);
 
             // High enough in the west to leave the panels' sky light and the camera's alone.
-            world.getServer().runCommand("fill -10 " + (floor + 10) + " -8 -5 " + (floor + 10) + " 1 minecraft:stone");
+            world.getServer().runCommand("fill -10 " + (floor + 10) + " -8 -5 " + (floor + 10) + " 7 minecraft:stone");
             Worlds.waitForChunks(world);
             Vector3f clothShaded = BlockPbrClientGameTest.ungraded(context, clothWest);
             stand(context, world, 3.5, floor, -3);
             Vector3f veilRoofed = BlockPbrClientGameTest.ungraded(context, veilEast);
             Vector3f clothRoofed = BlockPbrClientGameTest.ungraded(context, clothEast);
+            stand(context, world, 3.5, floor, 4);
+            Vector3f frostRoofed = BlockPbrClientGameTest.ungraded(context, frostEast);
+            Vector3f glazeRoofed = BlockPbrClientGameTest.ungraded(context, glazeEast);
+            stand(context, world, -3.5, floor, 4);
+            Vector3f glazeShaded = BlockPbrClientGameTest.ungraded(context, glazeWest);
             float sunAngle = context.computeOnClient(client -> CameraSkyLight.sunAngle());
+
+            PointReading points = pointLights(context, world, floor);
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
@@ -109,7 +155,84 @@ public final class SubsurfaceClientGameTest implements FabricClientGameTest {
             double roofed = veilRoofed.y - clothRoofed.y;
             Assert.that(roofed < through * ROOFED, () -> "with a roof of stone between it and the sun tp:veil's east"
                 + " face still shows " + roofed + " over tp:cloth's, against " + through + " in the open.");
+
+            double frostThrough = frostBehind.y - glazeBehind.y;
+            double glazeSunlit = glazeFront.y - glazeShaded.y;
+            double frostWanted = direct(new Vector3f(1, 0, 0), towards(cubeEye, frostEast), light,
+                new SurfaceLight.Scattering(1, 1)) / direct(new Vector3f(-1, 0, 0), towards(cubeWestEye, glazeWest),
+                light, SurfaceLight.Scattering.NONE);
+            Assert.near(frostThrough / glazeSunlit / frostWanted, 1, TOLERANCE, "the green tp:frost's east face lets"
+                + " through from the afternoon sun behind it, over what tp:glaze's west face takes from the sun ("
+                + frostThrough + " over " + glazeSunlit + "), against the " + frostWanted + " SurfaceLight gives a"
+                + " translucent cube that lets all of it through");
+            double frostRoofedThrough = frostRoofed.y - glazeRoofed.y;
+            Assert.that(frostRoofedThrough < frostThrough * ROOFED, () -> "with a roof of stone between it and the"
+                + " sun tp:frost's east face still shows " + frostRoofedThrough + " over tp:glaze's, against "
+                + frostThrough + " in the open.");
+
+            Assert.that(Math.abs(points.standard()) < points.wanted() * ROOFED, () -> "under Standard, which draws"
+                + " no point lights, tp:veil's east face shows " + points.standard() + " over tp:cloth's.");
+            Assert.near(points.lit() / points.wanted(), 1, POINT_TOLERANCE, "the green tp:veil's east face lets"
+                + " through from the torches behind it under Point Lights, " + points.lit() + " over tp:cloth's,"
+                + " against the " + points.wanted() + " SurfaceLight gives it");
+            Assert.that(Math.abs(points.walled()) < points.wanted() * ROOFED, () -> "under Point Lights, with a wall"
+                + " of stone between it and the torches, tp:veil's east face shows " + points.walled()
+                + " over tp:cloth's.");
         }
+    }
+
+    /**
+     * The veil's east face over the cloth's in the closed room, under Point Lights and under Standard,
+     * then under Point Lights with a wall of stone across the room between the torches and the panels,
+     * and what SurfaceLight gives the veil's from behind under Point Lights.
+     */
+    private record PointReading(double lit, double standard, double walled, double wanted) {
+    }
+
+    private static PointReading pointLights(ClientGameTestContext context, TestSingleplayerContext world, int floor) {
+        world.getServer().runCommand("time set midnight");
+        world.getServer().runCommand("fill " + ROOM_WEST + " " + (floor - 1) + " -3 " + (ROOM_WEST + 10) + " "
+            + (floor + 5) + " 6 minecraft:stone hollow");
+        // A block up, with nothing under them, so no occlusion darkens the panels' faces, and the torches
+        // on posts at their height.
+        int raised = floor + 1;
+        world.getServer().runCommand("setblock " + ROOM_PANEL + " " + raised + " 0 tp:veil");
+        world.getServer().runCommand("setblock " + ROOM_PANEL + " " + raised + " 3 tp:cloth");
+        for (int torchZ : new int[] {0, 3}) {
+            world.getServer().runCommand("setblock " + ROOM_TORCH + " " + floor + " " + torchZ + " minecraft:stone");
+            world.getServer().runCommand("setblock " + ROOM_TORCH + " " + raised + " " + torchZ + " minecraft:torch");
+        }
+        Worlds.waitForChunks(world);
+        Vec3 veilEast = new Vec3(ROOM_PANEL + 9.2 / 16, raised + 0.5, 0.5);
+        Vec3 clothEast = new Vec3(ROOM_PANEL + 9.2 / 16, raised + 0.5, 3.5);
+        Vec3 eye = stand(context, world, ROOM_WEST + 8.5, floor, 2);
+
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.POINT_LIGHTS));
+        double lit = BlockPbrClientGameTest.ungraded(context, veilEast).y
+            - BlockPbrClientGameTest.ungraded(context, clothEast).y;
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD));
+        double standard = BlockPbrClientGameTest.ungraded(context, veilEast).y
+            - BlockPbrClientGameTest.ungraded(context, clothEast).y;
+        world.getServer().runCommand("fill " + (ROOM_TORCH + 1) + " " + floor + " -2 " + (ROOM_TORCH + 1) + " "
+            + (floor + 4) + " 5 minecraft:stone");
+        Worlds.waitForChunks(world);
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.POINT_LIGHTS));
+        double walled = BlockPbrClientGameTest.ungraded(context, veilEast).y
+            - BlockPbrClientGameTest.ungraded(context, clothEast).y;
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD));
+
+        Vector3f normal = new Vector3f(1, 0, 0);
+        Vector3f view = towards(eye, veilEast);
+        double wanted = 0;
+        for (double torchZ : new double[] {0.5, 3.5}) {
+            Vector3f toward = new Vector3f((float) (ROOM_TORCH + 0.5 - veilEast.x), 0,
+                (float) (torchZ - veilEast.z));
+            float distance = toward.length();
+            // direct() lights by SurfaceLight.DIRECT of its light, which pointLight already carries.
+            float light = SurfaceLight.pointLight(TORCH, distance) * TORCH_GREEN / SurfaceLight.DIRECT;
+            wanted += light * direct(normal, view, toward.normalize(), new SurfaceLight.Scattering(1, 1));
+        }
+        return new PointReading(lit, standard, walled, wanted);
     }
 
     /** Stands the player at the point and hands back where their eyes are. */

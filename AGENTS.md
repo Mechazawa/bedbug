@@ -7760,16 +7760,36 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `D = (1 + w)^2`, the diffuse cosine is `shadow mix(max(NL, 0), max((NL + w) / D, 0), s)` under
   `1 - F`, plus `T s max((w - NL) / D, 0)` under neither. The engine's contribution and falloff scale
   are 1; no pack sets them. `T` (`sunThrough` in `shadow.glsl`) is read off Iris's one map
-  (`shadowtex1`, hardware filtering off) at the receiver's light depth after the normal offset with no
-  bias: per texel of a bilinear gather `1 - smoothstep(0, 1, t)`, t the occluder's thickness in blocks
-  (`4 / |shadowProjection[2][2]|` a unit of map depth), over the taps of the cascade `shadowCascade`
-  picks, one under blocky shadows. It is 1 outside the map and without Sun Shadows, takes no fade and
+  (`shadowtex1`, hardware filtering off) at the receiver's light depth after the snap and the normal
+  offset with no bias: per texel of a bilinear gather `1 - smoothstep(0, 1, t)`, t the occluder's
+  thickness in blocks (`4 / |shadowProjection[2][2]|` a unit of map depth), at the shadow's own tap
+  positions over the taps of the first cascade whose box holds the point (`shadowCascade`). Under
+  blocky shadows that is one gather, still mixed over its four texels where the shadow compares one
+  (FINDINGS-RE 91.2). It is 1 outside the map and without Sun Shadows, takes no fade and
   no cloud shade, and both terms are 0 where the sky light is nothing. A scattering texel takes no
   face test in `sunReach`, as the wrap reaches past edge-on and Bedrock lets the shadow map decide.
-  Decided here: point lights and the translucent pass (`gbuffers_water`, which reads no texture set)
-  draw no subsurface scattering. `SubsurfaceClientGameTest` reads `tp:veil` (a panel two pixels thick
-  scattering all it takes) and `tp:cloth` (none) lit from behind by the afternoon sun, against
-  `SurfaceLight`, and under a stone roof that lets nothing through.
+  **Point lights take the same wrap and back term** (FINDINGS-RE 91.1, `pointLit`), the back term
+  outside `1 - F` as the sun's, under every Block Light Quality that lights surfaces. Bedrock reads its
+  transmission `Tp` off the light's cube shadow atlas. Decided here, as Bedbug has none: under Point
+  Lights+ `Tp` is the voxel walk (`pointLightReaches`) from a twentieth of a block inside the face,
+  which leaves the texel's own block out. A block of the grid stops light whole and is a block thick,
+  which `1 - smoothstep(t)` takes to nothing, so `Tp` is 1 or 0. Under Point Lights, which shades
+  nothing, `Tp` is 1. The block light gate of the front measures the side the face looks out on;
+  gated that way, a torch two blocks behind a veil gave its east face a tenth of the light from
+  behind, where Java's light reached that face round the panel two levels short. Decided here, so a
+  light does not pass a wall under Point Lights: the back term takes the face's block light against
+  the point half a block behind the face, with a slack of four levels (`BACK_SLACK`), whole from four
+  levels short of a straight line through the texel and nothing from five; behind a wall Java's light
+  reaches the face far shorter or not at all. The air has no
+  scattering term (91.1). **Translucent blocks scatter too** (91.3, below).
+  `SubsurfaceClientGameTest` reads `tp:veil` (a panel two pixels thick scattering all it takes) and
+  `tp:cloth` (none) lit from behind by the afternoon sun, against `SurfaceLight`, and under a stone roof
+  that lets nothing through; `tp:frost` and `tp:glaze` (whole blended cubes of the veil's green at half
+  alpha with a `light_dampening` of nothing, as glass, scattering all and none) the same way, against
+  what the glaze's west face takes from the sun;
+  and the veil and the cloth in a closed room with two torches behind them under Point Lights, against
+  `SurfaceLight.pointLight`, under Standard, where they read alike, and under Point Lights again with a
+  wall of stone between the torches and the panels, where they read alike too.
 - **Blended and emissive materials and masked passes keep Java's render types**, as Bedrock's
   deferred pass draws only opaque and alpha tested geometry.
 - **A combined layer may be written as values** (`[m, e, r]`, `[m, e, r, s]`, `#RRGGBB`,
@@ -8309,7 +8329,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   particle pass hands the lighting a normal of nothing, so every direct term comes out nothing and a
   blended particle takes Bedrock's ambient light and its texture set's glow alone (FINDINGS-RE sections
   70.5 to 70.7). Iris draws it after the deferred pass. Its fog and the air over it are the composite
-  pass's, at the depth behind it, as for any translucent geometry; the ambient specular, which Bedrock
+  pass's, at its own distance, as for any translucent geometry (see "A translucent block and a blended particle are fogged at their own depth"); the ambient specular, which Bedrock
   measured below its noise, is not added. No client game test reads a blended particle, because none of
   Java's stays still long enough to read.
 - **A pack's block texture no texture set describes is lit facing up on every face.** Bedrock gives a
@@ -8317,9 +8337,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   or subsurface (FINDINGS-RE sections 53.4, 54.2 and 55.5). The conversion gives every texture
   `terrain_texture.json` names and no set describes an `_n` whose red and green are nothing
   (`TextureSet.undescribed`), which no normal map holds, and `gbuffer_fragment.glsl` turns such a texel's
-  normal to the world's up. Iris's default `_s` already reads as the rest of that surface. Decided here:
-  only a pack's own blocks are marked. Which of the game's own blocks Bedrock leaves without a set is not
-  known (FINDINGS-RE 53.14), so the game's blocks keep the face's own normal. `BlockPbrClientGameTest`
+  normal to the world's up. Iris's default `_s` already reads as the rest of that surface. Only a pack's
+  own blocks are marked: every vanilla block texture Bedrock's pack stack names has a texture set
+  (FINDINGS-RE 95.3), so the game's blocks keep the face's own normal. `BlockPbrClientGameTest`
   reads `tp:bare` in the morning sun.
 - **The enchantment glint is lit as the surface under it.** Bedrock adds the square of the glint to the
   albedo before the albedo is decoded (FINDINGS-RE section 65.7). Iris draws Java's glint after the
@@ -8337,12 +8357,19 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   with no vertex colour, and a texel under half alpha dropped. The scene then goes through the bloom,
   the local exposure and the grade like any pixel. Java's `destroy_stage_*` hold the same two greys,
   61 and 155 out of 255, as Bedrock's. Iris draws Java's crumbling pass after the deferred pass, so
-  `gbuffers_damagedblock` writes the texel whole to `colortex9` (blending off, cleared to white), and
-  the composite pass multiplies the pixel's linear light by it before the indirect specular and the
-  glint, and the air's in-scatter over the pixel by it as well. `CrackClientGameTest` reads blue
+  `gbuffers_damagedblock` writes the texel whole to `colortex9` (blending off, cleared to white), its
+  distance in alpha, and the composite pass multiplies the pixel's linear light by it before the
+  indirect specular and the glint, and the air's in-scatter over the pixel by it as well. Bedrock's
+  crack writes depth before its translucent chunks are drawn, so a translucent face is not drawn where a
+  crack texel lies on it or in front of it: the composite pass leaves the translucent layer out of a
+  pixel whose crack stands short of the surface behind the layer, and mining ice or glass shows the scene behind it
+  cracked. `CrackClientGameTest` reads blue
   terracotta in a closed room lit by a light block (no sky, so no reflection laid over the crack),
   plain and at the last destroy stage, and asks that every pixel the cracks change keeps, in each
-  channel, one of the greys of `destroy_stage_9`'s texels at half alpha or more, and that both show.
+  channel, one of the greys of `destroy_stage_9`'s texels at half alpha or more, and that both show;
+  then the same of the terracotta behind a cracked `tp:glaze`, against the terracotta with no glaze. The
+  glaze states no collision box, since Java's ambient occlusion darkens a face behind a block whose
+  collision shape is whole.
 - **Neither the heightmap's strength nor Bedrock's edge map form is drawn.** Bedrock scales a
   heightmap's slopes by `clamp(2 - min(w15 - w13, w15), 0, 1)` of its texture set record, and reads a
   heightmap texel whose channels differ as four edge slopes (flag 16, FINDINGS-RE sections 53.4, 53.6
@@ -8430,18 +8457,44 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   forward pass has none. Under PBR the texture set gives the normal, the metalness, the roughness and
   the glow, read as `gbuffer_fragment.glsl` reads them; otherwise the block is a rough dielectric. The
   ambient specular is added while Sun Shadows or PBR is on, as `composite` adds it to an opaque
-  surface. The blend weights all of it by the texel's alpha, as Bedrock's does. Iris draws these
+  surface. A texel with a subsurface share takes the sun's wrap and its light from behind as the
+  deferred pass gives it (`sunThrough` for `T`), with the metalness kept beside the share, as the
+  forward pass keeps both (FINDINGS-RE 91.3). Translucent blocks draw nothing in the shadow pass
+  (`shadow_water`), so one is never its own occluder for `T`; whether Bedrock draws them into its
+  cascades is open (91.9). Under PBR a pack block texture no texture set describes faces the world's
+  up, as on an opaque block (91.5, `TextureSet.undescribed`, which marks every texture
+  `terrain_texture.json` names); the game's own blocks keep their face's normal, since every vanilla
+  block texture has a set (95.3). The blend weights all of it by the texel's alpha, as Bedrock's does. Iris draws these
   blocks after `deferred`, over a frame already lit with Bedrock's light, so ice, glass and water
   with Water off once took Java's light map: at night ice stood several times brighter than the
   ground beside it and the exposure lifted it into a saturated blue glow. Point lights do not reach
   them. `CloudCoverClientGameTest` reads ice over white concrete at midnight no brighter than the bare
   concrete beside it, and `ReflectionsClientGameTest` reads `tp:pane`, the mirror's metal at half
   alpha in a blended material, over black concrete at noon: 60 steps bluer than red, where the rough
-  dielectric with no ambient specular gave 15. Not drawn: Bedrock fogs a translucent block and lays
-  the air over it before the blend, where `composite` fogs the frame at the nearest surface,
-  translucent or not; a block with no texture set lit with world up (FINDINGS-RE 54.2), which waits on
-  which blocks carry no set; and a tint-masked block drawn opaque, since which blocks Bedrock's
-  mesher masks is not read (54.7).
+  dielectric with no ambient specular gave 15. Not drawn: a material instance's `alpha_masked_tint`
+  (95.4), which only an opaque block can state and the converter does not read; Bedrock gives no
+  vanilla block the mask.
+- **A translucent block and a blended particle are fogged at their own depth** (FINDINGS-RE 91.4).
+  Bedrock fogs such a fragment and lays the air over it before the blend, over a frame its deferred
+  pass already fogged at its own depth, so what lies behind glass is fogged once. With the eye out of
+  water `gbuffers_water` (every translucent block but a water surface it draws) and
+  `gbuffers_particles_translucent` write apart from the frame, as the weather does: premultiplied
+  linear light into `colortex12` and the distance weighted the same way into `colortex13`, with or
+  without Bedrock's light. `composite` fogs and lights the frame at `depthtex1` wherever that layer
+  covers anything but a water surface, then lays the layer over it (`layOver`), fogged toward the sky
+  and seen through the air at its own distance; the weather comes after it. A layer further off than a
+  water surface is laid under the water first, as the frame behind the water. A cloud clears the
+  layer behind it. Whatever `gbuffer_fragment.glsl` draws after the translucent terrain (a translucent
+  held item, which falls back to `gbuffers_textured_lit`, the block outline, the world border, an alpha
+  tested particle; by `renderStage`) covers the layer by its alpha, through a blend of
+  `ZERO ONE_MINUS_SRC_ALPHA` on `colortex12` and `colortex13` for `gbuffers_textured_lit`,
+  `gbuffers_textured`, `gbuffers_basic` and `gbuffers_particles`. Iris reads a buffer blend by the name
+  of the program file that drew, so a fallback takes it. At any earlier stage they write nothing there. Decided here: the layer is blended in linear light, as Bedrock blends in its HDR
+  target, also for Java's colours without Bedrock's light; under water the layer is not used and the
+  two programs blend into the frame as before, which `composite` fogs at the nearest surface; a screen
+  space reflection reads the frame without the layer, so glass is not reflected.
+  `RainFogClientGameTest` reads two black walls 20 and 44 blocks off in a rain fog through a wall of
+  `tp:glaze` three blocks ahead: the far wall still shows its fog through the glaze.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`)
 is read off `WaterPrepass`, `DeferredWater` and the
@@ -8630,7 +8683,7 @@ pack lights with Bedrock's light (`bedrockLight`): the texel decoded by the 2.2 
 facing, no shadow and neither the place's nor the camera's sky light. Otherwise they keep Java's
 colours. The program writes them apart from the frame, blended as premultiplied linear light into
 `colortex10` and their distance weighted the same way into `colortex11`, and the composite pass
-(`layWeather`) fogs them toward the sky in their direction by Java's fog distances at their own
+(`layOver`) fogs them toward the sky in their direction by Java's fog distances at their own
 distance, lays the air between the eye and them over that, and only then lays them over the frame, as
 Bedrock blends its weather over a frame the volume already took. Java draws its own rain and snow
 quads, so their shape, speed and reach stay Java's. The block light `B` is that at the top of the drop's
