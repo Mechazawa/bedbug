@@ -419,6 +419,12 @@ def veil(x: int, y: int) -> tuple[int, int, int, int]:
     return VEIL_GREEN
 
 
+# `tp:frost` is the veil's green half clear and drawn blended, a whole cube whose texture set scatters
+# all the light it takes, the way Bedrock's ice does, and `tp:glaze` is the same cube scattering none.
+def frost(x: int, y: int) -> tuple[int, int, int, int]:
+    return (*VEIL_GREEN[:3], 128)
+
+
 # The texels the vane's texture draws: an L standing in column 1 from row 1 to row 5 and running along
 # row 5 to column 3, on an otherwise clear eight by eight field. The vane's texture mesh is built
 # from exactly these, so `TextureMeshClientGameTest` names the same seven.
@@ -503,6 +509,8 @@ TEXTURES = (
     ("textures/blocks/veil_normal.png", 16, glint_normal),
     ("textures/blocks/cloth.png", 16, veil),
     ("textures/blocks/cloth_normal.png", 16, glint_normal),
+    ("textures/blocks/frost.png", 16, frost),
+    ("textures/blocks/glaze.png", 16, frost),
     ("textures/entity/glint.png", 64, glint),
     ("textures/entity/glint_normal.png", 64, glint_normal),
     ("textures/entity/tailor_base.png", 64, tailor_base),

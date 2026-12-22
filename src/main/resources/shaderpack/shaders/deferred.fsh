@@ -47,6 +47,12 @@ const int colortex10Format = RGBA16F;
 const vec4 colortex10ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex11Format = R16F;
 const vec4 colortex11ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+// Translucent blocks and blended particles, which gbuffers_water and gbuffers_particles_translucent lay
+// down the same way for the composite pass to fog and lay over the frame.
+const int colortex12Format = RGBA16F;
+const vec4 colortex12ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const int colortex13Format = R16F;
+const vec4 colortex13ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 */
 
 uniform sampler2D colortex0;
@@ -116,7 +122,7 @@ void main() {
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     if (points) {
         lit += pointLit(cameraPosition + player - vec3(voxelOrigin(cameraPosition)), toWorld * face, linearAlbedo,
-            toWorld * normal, -normalize(player), mer, surface.z * 16.0 - 0.5,
+            toWorld * normal, -normalize(player), mer, subsurface, surface.z * 16.0 - 0.5,
             blockLightQuality() == BLOCK_LIGHT_SHADOWED);
     }
 #endif

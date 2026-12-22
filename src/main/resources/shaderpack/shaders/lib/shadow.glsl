@@ -270,12 +270,14 @@ float sunReach(vec3 playerPosition, vec3 worldFace, vec3 worldNormal, vec3 towar
 }
 
 // How much of the directional light coming from behind a texel passes through what lies between it and
-// the light, as Bedrock's subsurface scattering reads its cascades (FINDINGS-RE section 52.3): at the
-// receiver's light depth after the normal offset and with no depth bias, each texel of a bilinear
-// gather lets through 1 - smoothstep(0, 1, t) of it, t being the occluder's thickness in blocks, so
-// nothing passes a block or more. As many gathers as the cascade's filter takes compares, one under
-// blocky shadows, and the mean of them. Not faded with distance, no cloud shade, all of it outside the
-// map and without Sun Shadows, and none where the sky light is nothing.
+// the light, as Bedrock's subsurface scattering reads its cascades (FINDINGS-RE sections 52.3 and 91.2):
+// at the receiver's light depth after the snap and the normal offset and with no depth bias, each texel
+// of a bilinear gather lets through 1 - smoothstep(0, 1, t) of it, t being the occluder's thickness in
+// blocks, so nothing passes a block or more. As many gathers as the filter of the first cascade whose
+// box holds the point takes compares, at the shadow's own tap positions, and the mean of them. Under
+// blocky shadows that is one gather, still mixed bilinearly over its four texels where the shadow
+// compares one. Not faded with distance, no cloud shade, all of it outside the map and without Sun
+// Shadows, and none where the sky light is nothing.
 float sunThroughTexel(ivec2 texel, float receiver, float blocksPerDepth) {
     ivec2 clamped = clamp(texel, ivec2(0), ivec2(shadowMapResolution - 1));
     float occluder = texelFetch(shadowtex1, clamped, 0).r;

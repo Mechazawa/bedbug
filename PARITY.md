@@ -59,9 +59,9 @@ ambiguous, so a cloud there can still move their numbers.
 - **Bedrock's fog eases in slowly.** About 1 % a frame, so the hidden game at about one frame a
   second takes minutes to settle (81). A Bedrock pair with an add-on fog has to wait that long before
   it is shot; pair 22's Bedrock picture should be taken again.
-- **Subsurface scattering (52.3).** Whether point lights apply the wrap or the back term, whether the
-  light through a block takes the shadow's taps, and whether translucent blocks (ice, glass) read the
-  subsurface share.
+- **Subsurface scattering (91.9).** Whether translucent blocks are drawn into the sun's cascades, so
+  whether a pane is its own occluder for the light through it. Bedbug's point light transmission is
+  its voxel walk, a whole block at a time.
 - **The water fog (71.4, 71.8).** The second depth factor `f2` is left out, as its source was not
   found, and the colour factor `m` the target is multiplied by is not identified.
 - **The sky probe (67).** Clouds and stars are not drawn into the probe, and the moon's core is lit
@@ -70,12 +70,9 @@ ambiguous, so a cloud there can still move their numbers.
   taken as the same picture; it was not compared texel by texel. Java's cloud range option still
   decides how far the clouds reach.
 - **Materials (53.6, 53.14, 66.9).** The heightmap strength and the edge map form are not drawn,
-  because what words 13 and 15 hold and which texture sets carry the edge flag are open. Which vanilla
-  blocks have no texture set is open, so only add-on blocks are lit with world up.
+  because what words 13 and 15 hold and which texture sets carry the edge flag are open.
 - **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn.
-- **Translucent blocks (54.5, 54.7).** Fog and air are laid at the nearest surface, not before the
-  translucent blend; a translucent add-on block with no texture set is not lit with world up; which
-  translucent blocks are tint masked is not read.
+- **Translucent blocks (95.4).** A material instance's `alpha_masked_tint` is not read.
 - **The fog easing (81.3).** Whether Bedrock eases the fog and air per frame or per second is open.
 - **The caustics (82.5).** The texture matches Bedrock's measures, but Bedrock's dark cells read a
   little cleaner and its dashes a little brighter. Its cell interiors hold fewer exact zeros (.28
@@ -102,6 +99,4 @@ These stay close approximations. Do not spend time on them unless the platform c
 
 ## Left out on purpose
 
-- Subsurface scattering for point lights and for translucent blocks, until the research answers the
-  questions above.
 - Bedrock's ray traced mode, beyond the voxel reflections Bedbug has.
