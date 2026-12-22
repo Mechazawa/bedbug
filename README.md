@@ -45,7 +45,7 @@ Vibrant Visuals is a graphics mode next to Java's own, with Bedrock's quality se
   packs and Bedrock's own block materials.
 - **Reflections** of the sky and of what is on screen. Bedbug adds a **Ray Traced** level of its own,
   beyond Bedrock's: it traces the blocks round you, so water and metal also reflect what is off screen.
-- **Point lights** from torches, lanterns and other blocks that give light. **Point Lights+** also
+- **Point lights** from torches, candles, lanterns, end rods and sea pickles, with their soul, redstone and copper kinds. **Point Lights+** also
   lets solid blocks cast their shadows.
 - **Colour grading** with Bedrock's auto exposure and tone mapping.
 - Bedrock's **sky scattering**, with its sunsets and glow round the sun.
@@ -122,7 +122,7 @@ pack folders all work.
 
 ```
 .minecraft/
-  mods/mcaddon-<version>.jar
+  mods/bedbug-<version>+<minecraft>.jar
   addons/My Add-On.mcaddon
 ```
 
@@ -134,8 +134,8 @@ Bedbug caches converted packs in `.mcaddon/`. Deleting that folder costs one slo
 | 26.3 | 25 | Supported |
 | 26.2 | 25 | Supported |
 | 26.1.2 | 25 | Supported |
-| 1.21.1 | 21 | Built from the same source, no new work for now |
-| 1.20.1 | 21 | Built from the same source, no new work for now |
+| 1.21.1 | 21 | Source only, with no released jar and no new work for now |
+| 1.20.1 | 21 | Source only, with no released jar and no new work for now |
 
 Each version has its own jar.
 

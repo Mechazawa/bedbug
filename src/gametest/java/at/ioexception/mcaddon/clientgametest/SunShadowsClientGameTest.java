@@ -25,7 +25,7 @@ import java.util.stream.IntStream;
  * least {@link #UNDERSIDE_SHADE}, where the two take much the same sky ambient. Across the edge of
  * the shadow the ground steps a cell at a time, as Bedrock lights each cell of a face at its middle,
  * the cells being the 32 a block the test pack's blocky `shadows/global.json` states, or the player's
- * Shadow Texel Size of 16 once it overrides the pack's. Two points of one 32nd of a block are
+ * Blocky Shadow Detail of 16 once it overrides the pack's. Two points of one 32nd of a block are
  * as bright as each other, and the edge steps at an odd 32nd at 32 cells and at an even one at 16.
  *
  * In first person the player's own body shades the ground at their feet, as Bedrock draws it into a
@@ -224,7 +224,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
 
     /**
      * Reads the ground across the eastern edge of a platform's shadow at two points in each 32nd of a
-     * block, with Shadow Texel Size at 16 and the override `overridden`, which gives `texels`.
+     * block, with Blocky Shadow Detail at 16 and the override `overridden`, which gives `texels`.
      * The platform stands at the height that puts the edge within a quarter cell of an odd 32nd of a
      * block, so a face lit at the middle of each 32nd steps there and one lit at the middle of each
      * 16th steps at an even 32nd. Every point is read in one frame centred on the edge, and again in

@@ -22,7 +22,7 @@ Vibrant Visuals is a graphics mode next to Java's own. Set **Graphics Mode** to 
 - **PBR materials**: normal maps, metal, roughness and glow, from add-on texture sets, Java resource packs with labPBR maps, and Bedrock's own block materials.
 - **Reflections** of the sky and of what is on screen. Bedbug adds a **Ray Traced** level of its own,
   beyond Bedrock's: it traces the blocks round you, so water and metal also reflect what is off screen.
-- **Point lights** from torches, lanterns and other blocks that give light. **Point Lights+** also lets solid blocks cast their shadows.
+- **Point lights** from torches, candles, lanterns, end rods and sea pickles, with their soul, redstone and copper kinds. **Point Lights+** also lets solid blocks cast their shadows.
 - **Colour grading** with Bedrock's auto exposure and tone mapping.
 - Bedrock's **sky scattering**, with its sunsets and glow round the sun.
 
