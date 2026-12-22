@@ -74,8 +74,9 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
         AtomicInteger requests = new AtomicInteger();
         HttpServer server = serve(listed, served, materialsList.commit(), archive, requests);
         System.setProperty("mcaddon.downloadSource", "http://127.0.0.1:" + server.getAddress().getPort());
-        ShaderChoice before = ShaderChoice.clear(context);
+        ShaderChoice before = ShaderChoice.current(context);
         try {
+            before.clear(context);
             context.runOnClient(client -> GraphicsMode.OPTION.set(GraphicsMode.CLASSIC));
             context.runOnClient(client -> {
                 DownloadConsent.forget();
@@ -158,12 +159,15 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
      * Vibrant Visuals on asks nothing.
      */
     private record ShaderChoice(Optional<String> pack, boolean enabled) {
-        static ShaderChoice clear(ClientGameTestContext context) {
+        static ShaderChoice current(ClientGameTestContext context) {
             if (!VibrantPack.irisLoaded()) return new ShaderChoice(Optional.empty(), false);
-            ShaderChoice before = context.computeOnClient(
+            return context.computeOnClient(
                 client -> new ShaderChoice(IrisIntegration.chosenPack(), IrisIntegration.shadersEnabled()));
+        }
+
+        void clear(ClientGameTestContext context) {
+            if (!VibrantPack.irisLoaded()) return;
             context.runOnClient(client -> IrisIntegration.choose(Optional.empty(), false));
-            return before;
         }
 
         /** Puts the mode the tests start in back, and then what Iris drew with. */

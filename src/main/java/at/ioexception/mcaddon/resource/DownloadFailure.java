@@ -4,7 +4,7 @@ import net.minecraft.network.chat.Component;
 
 import java.io.EOFException;
 import java.io.IOException;
-import java.nio.file.FileSystemException;
+import java.nio.file.AccessDeniedException;
 import java.util.Objects;
 import java.util.stream.Stream;
 import java.util.zip.ZipException;
@@ -63,9 +63,9 @@ public final class DownloadFailure extends IOException {
         if (cause instanceof ZipException || cause instanceof EOFException) {
             return Component.translatable("mcaddon.download.error.archive");
         }
+        if (cause instanceof AccessDeniedException) return Component.translatable("mcaddon.download.error.denied");
         // A full disk ends a write in a plain IOException with the system's message.
-        boolean disk = cause instanceof FileSystemException
-            || cause.getMessage() != null && cause.getMessage().contains("No space left");
-        return disk ? Component.translatable("mcaddon.download.error.disk") : null;
+        boolean full = cause.getMessage() != null && cause.getMessage().contains("No space left");
+        return full ? Component.translatable("mcaddon.download.error.disk") : null;
     }
 }

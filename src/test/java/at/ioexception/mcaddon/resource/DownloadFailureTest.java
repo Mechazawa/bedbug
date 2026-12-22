@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.NoSuchFileException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -20,7 +21,8 @@ class DownloadFailureTest {
     void findsTheKnownReasonUnderItsWrappers() {
         assertEquals("mcaddon.download.error.checksum",
             key(new UncheckedIOException(DownloadFailure.checksum("a.json"))));
-        assertEquals("mcaddon.download.error.disk", key(new IOException(new AccessDeniedException("folder"))));
+        assertEquals("mcaddon.download.error.denied", key(new IOException(new AccessDeniedException("folder"))));
+        assertEquals("mcaddon.download.error.other", key(new NoSuchFileException("folder")));
         assertEquals("mcaddon.download.error.disk", key(new IOException("No space left on device")));
         assertEquals("mcaddon.download.error.other", key(new IllegalStateException("surprise")));
     }
