@@ -7,10 +7,14 @@
 // the surface behind it in its place: a lead, drawn untextured, then shows only its shadow. LIT and
 // UNTEXTURED are tested with `#if defined`, because Iris lists a macro tested with `#ifdef` as a
 // setting on the pack's settings screen. An untextured program takes Java's light map, as Java's
-// lead does.
+// lead does. Drawn after the translucent terrain (a translucent held item, the block outline, the
+// world border, an alpha tested particle), a fragment also covers the translucent layer behind it by its alpha
+// (`blend.<program>.colortex12` in shaders.properties), which the composite pass otherwise lays over
+// it; at any other stage it writes nothing there.
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
 uniform float alphaTestRef;
+uniform int renderStage;
 #include "/lib/common.glsl"
 #if defined LIT
 #include "/lib/surface.glsl"
@@ -27,17 +31,27 @@ in vec3 worldNormal;
 in vec3 viewPosition;
 
 #if defined LIT
-/* RENDERTARGETS: 0,1,2,3,4 */
+/* RENDERTARGETS: 0,1,2,3,4,12,13 */
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 albedoOut;
 layout(location = 2) out vec4 surfaceOut;
 layout(location = 3) out vec4 materialOut;
 layout(location = 4) out vec4 emissiveOut;
+layout(location = 5) out vec4 translucentCover;
+layout(location = 6) out vec4 translucentDistanceCover;
 #else
-/* RENDERTARGETS: 0,1 */
+/* RENDERTARGETS: 0,1,12,13 */
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 albedoOut;
+layout(location = 2) out vec4 translucentCover;
+layout(location = 3) out vec4 translucentDistanceCover;
 #endif
+
+bool afterTranslucentTerrain() {
+    return renderStage == MC_RENDER_STAGE_HAND_TRANSLUCENT || renderStage == MC_RENDER_STAGE_OUTLINE
+        || renderStage == MC_RENDER_STAGE_DEBUG || renderStage == MC_RENDER_STAGE_WORLD_BORDER
+        || renderStage == MC_RENDER_STAGE_TRIPWIRE || renderStage == MC_RENDER_STAGE_PARTICLES;
+}
 
 void main() {
 #if defined UNTEXTURED
@@ -46,6 +60,8 @@ void main() {
     vec4 albedo = texture(gtexture, uv) * tint;
 #endif
     if (albedo.a < alphaTestRef) discard;
+    translucentCover = vec4(0.0, 0.0, 0.0, afterTranslucentTerrain() ? albedo.a : 0.0);
+    translucentDistanceCover = translucentCover;
 #if defined LIT
     // The fire on a burning entity, whose vertex colour FlameMarkMixin gives an alpha of 254: Bedrock
     // draws it alpha tested at half, with no texture set, so it glows whole and is fully rough.

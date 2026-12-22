@@ -2,6 +2,7 @@
 
 #include "/lib/state.glsl"
 uniform mat4 gbufferModelViewInverse;
+#include "/lib/cloud_cells.glsl"
 #include "/lib/shadow.glsl"
 
 uniform sampler2D gtexture;

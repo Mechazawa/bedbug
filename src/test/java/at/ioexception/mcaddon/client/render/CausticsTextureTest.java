@@ -14,8 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Bedbug's own caustics texture against the measures FINDINGS-RE section 82.2 takes of Bedrock's:
- * its spread, its cells, how broken its lines are and how its frames change over the loop. Every
+ * Bedbug's own caustics texture against the measures FINDINGS-RE sections 82 and 94 take of
+ * Bedrock's: its spread, its cells, how broken its lines are, the runs of its dots, where its darkest
+ * texels lie, its slow swell, no favoured axis, and how its frames change over the loop. Every
  * frame wraps at its edges, as the texture is read.
  */
 class CausticsTextureTest {
@@ -45,24 +46,25 @@ class CausticsTextureTest {
         return Arrays.stream(frames).flatMap(Arrays::stream).flatMapToDouble(Arrays::stream).toArray();
     }
 
-    /** The frame blurred by a Gaussian of sigma 2 that wraps. */
-    private static double[][] blurred(double[][] frame) {
-        double[] kernel = IntStream.rangeClosed(-6, 6)
-            .mapToDouble(offset -> Math.exp(-offset * offset / 8.0)).toArray();
+    /** The frame blurred by a Gaussian of `sigma` that wraps. */
+    private static double[][] blurred(double[][] frame, int sigma) {
+        int reach = 3 * sigma;
+        double[] kernel = IntStream.rangeClosed(-reach, reach)
+            .mapToDouble(offset -> Math.exp(-offset * offset / (2.0 * sigma * sigma))).toArray();
         double total = Arrays.stream(kernel).sum();
         double[][] across = IntStream.range(0, size).mapToObj(row -> IntStream.range(0, size)
             .mapToDouble(column -> IntStream.range(0, kernel.length)
-                .mapToDouble(index -> kernel[index] * at(frame, row, column + index - 6)).sum() / total).toArray())
+                .mapToDouble(index -> kernel[index] * at(frame, row, column + index - reach)).sum() / total).toArray())
             .toArray(double[][]::new);
         return IntStream.range(0, size).mapToObj(row -> IntStream.range(0, size)
             .mapToDouble(column -> IntStream.range(0, kernel.length)
-                .mapToDouble(index -> kernel[index] * at(across, row + index - 6, column)).sum() / total).toArray())
+                .mapToDouble(index -> kernel[index] * at(across, row + index - reach, column)).sum() / total).toArray())
             .toArray(double[][]::new);
     }
 
     /** The texels no texel within two of them in either way is darker than: Bedrock's cell count. */
     private static long cells(double[][] frame) {
-        double[][] field = blurred(frame);
+        double[][] field = blurred(frame, 2);
         return IntStream.range(0, size * size).filter(index -> {
             int row = index / size;
             int column = index % size;
@@ -195,10 +197,9 @@ class CausticsTextureTest {
 
     /**
      * On the ridge (the top 20 % of the field blurred 3 by 3), Bedrock's texels correlate 0.26 with the
-     * next texel along the local line, and its runs of texels over its 90th percentile stepped along
-     * the line are 1.77 long by FINDINGS-RE 82.5's reading. That reading gives Bedbug's earlier two
-     * textures 2.02 and 1.50 where this one gives them 1.72 and 1.43, which puts Bedrock's at 1.58
-     * here. Both say whether the dots of a line line up along it.
+     * next texel along the local line, and its runs of texels over its 90th percentile, stepped along
+     * the line from a ridge texel whose texel one step back is not bright, are 1.575 long (FINDINGS-RE
+     * 94.1): 0.127 of them three or four long and under 0.012 five or more.
      */
     @Test
     void itsDotsLineUpAlongTheLinesAsBedrocksDo() {
@@ -216,6 +217,8 @@ class CausticsTextureTest {
         long pairs = 0;
         long runLength = 0;
         long runs = 0;
+        long middling = 0;
+        long longRuns = 0;
         for (int index = 0; index < frames.length; index++) {
             double[][] frame = frames[index];
             int[][] steps = lineSteps(frame);
@@ -238,6 +241,8 @@ class CausticsTextureTest {
                         }
                         runLength += length;
                         runs++;
+                        if (length == 3 || length == 4) middling++;
+                        if (length >= 5) longRuns++;
                     }
                 }
             }
@@ -246,6 +251,97 @@ class CausticsTextureTest {
         double along = covariance / Math.sqrt((sumAa / pairs - Math.pow(sumA / pairs, 2))
             * (sumBb / pairs - Math.pow(sumB / pairs, 2)));
         assertEquals(0.26, along, 0.05);
-        assertEquals(1.58, runLength / (double) runs, 0.08);
+        assertEquals(1.575, runLength / (double) runs, 0.05);
+        assertEquals(0.127, middling / (double) runs, 0.03);
+        assertTrue(longRuns / (double) runs < 0.02, "runs of five or more " + longRuns / (double) runs);
+    }
+
+    private static double pairCorrelation(int dy, int dx) {
+        double sumA = 0;
+        double sumB = 0;
+        double sumAa = 0;
+        double sumBb = 0;
+        double sumAb = 0;
+        long pairs = 0;
+        for (double[][] frame : frames) {
+            for (int row = 0; row < size; row++) {
+                for (int column = 0; column < size; column++) {
+                    double here = frame[row][column];
+                    double next = at(frame, row + dy, column + dx);
+                    sumA += here;
+                    sumB += next;
+                    sumAa += here * here;
+                    sumBb += next * next;
+                    sumAb += here * next;
+                    pairs++;
+                }
+            }
+        }
+        double covariance = sumAb / pairs - (sumA / pairs) * (sumB / pairs);
+        return covariance / Math.sqrt((sumAa / pairs - Math.pow(sumA / pairs, 2))
+            * (sumBb / pairs - Math.pow(sumB / pairs, 2)));
+    }
+
+    /** Bedrock's texels correlate 0.266 with the next to the right and 0.289 with the next below (94.5). */
+    @Test
+    void itFavoursNeitherRowsNorColumns() {
+        double right = pairCorrelation(0, 1);
+        double down = pairCorrelation(1, 0);
+        assertTrue(Math.abs(right - down) <= 0.04, "right " + right + ", down " + down);
+    }
+
+    /**
+     * Bedrock's frame carries a slow swell of brightness: blurred by a Gaussian of sigma 4 a frame
+     * varies by 0.148 of its mean, and the frame's own mean by 0.073 over the loop (94.3).
+     */
+    @Test
+    void itsLightSwellsSlowlyAsBedrocksDoes() {
+        double[] means = Arrays.stream(frames).mapToDouble(frame -> Arrays.stream(frame)
+            .flatMapToDouble(Arrays::stream).average().orElseThrow()).toArray();
+        double loopMean = Arrays.stream(means).average().orElseThrow();
+        double drift = Math.sqrt(Arrays.stream(means).map(mean -> (mean - loopMean) * (mean - loopMean))
+            .average().orElseThrow()) / loopMean;
+        assertEquals(0.073, drift, 0.02);
+        double swell = Arrays.stream(frames).mapToDouble(frame -> {
+            double[] field = Arrays.stream(blurred(frame, 4)).flatMapToDouble(Arrays::stream).toArray();
+            double mean = Arrays.stream(field).average().orElseThrow();
+            return Math.sqrt(Arrays.stream(field).map(value -> (value - mean) * (value - mean))
+                .average().orElseThrow()) / mean;
+        }).average().orElseThrow();
+        assertEquals(0.148, swell, 0.03);
+    }
+
+    /**
+     * Bedrock's darkest texels lie beside its lines: 0.372 of the texels two from a line (Chebyshev)
+     * are nothing, against 0.142 four or more from one (94.2).
+     */
+    @Test
+    void itsDarkestTexelsLieBesideTheLines() {
+        double[] sorted = Arrays.stream(texels()).sorted().toArray();
+        double line = sorted[(int) (0.88 * (sorted.length - 1))];
+        long[] zeros = new long[3];
+        long[] counts = new long[3];
+        for (double[][] frame : frames) {
+            for (int row = 0; row < size; row++) {
+                for (int column = 0; column < size; column++) {
+                    int distance = 4;
+                    for (int dy = -3; dy <= 3; dy++) {
+                        for (int dx = -3; dx <= 3; dx++) {
+                            if (at(frame, row + dy, column + dx) > line) {
+                                distance = Math.min(distance, Math.max(Math.abs(dy), Math.abs(dx)));
+                            }
+                        }
+                    }
+                    int band = distance == 2 ? 0 : distance == 3 ? 1 : distance == 4 ? 2 : -1;
+                    if (band < 0) continue;
+                    counts[band]++;
+                    if (Math.round(frame[row][column] * 255) == 0) zeros[band]++;
+                }
+            }
+        }
+        double[] shares = IntStream.range(0, 3).mapToDouble(band -> zeros[band] / (double) counts[band]).toArray();
+        assertEquals(0.372, shares[0], 0.05);
+        assertEquals(0.283, shares[1], 0.05);
+        assertEquals(0.142, shares[2], 0.05);
     }
 }

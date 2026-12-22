@@ -6,12 +6,12 @@ import net.minecraft.client.OptionInstance;
  * Bedrock's Volumetric Fog Quality. Any level but Off draws the volumetric air, which only the Bedbug
  * Vibrant shader pack does. The level is the number of depth slices its march takes, Bedrock's PC
  * `depth_slices` (High has fewer than Medium there, over tiles a quarter the size), with the share of
- * a shadow filter's width the air takes, its `shadow_pcf_scale`: 0.25 at Medium, 0.5 at High and 1 at
- * Ultra (FINDINGS-RE section 59.7). Low takes Medium's share, which nothing read states.
+ * a shadow filter's width the air takes, its `shadow_pcf_scale`: 0.125 at Low, 0.25 at Medium, 0.5 at
+ * High and 1 at Ultra (FINDINGS-RE sections 59.7 and 89.1).
  */
 public enum VolumetricFogQuality implements OptionChoice {
     OFF("off", 0, 0),
-    LOW("low", 32, 0.25f),
+    LOW("low", 32, 0.125f),
     MEDIUM("medium", 64, 0.25f),
     HIGH("high", 48, 0.5f),
     ULTRA("ultra", 96, 1);

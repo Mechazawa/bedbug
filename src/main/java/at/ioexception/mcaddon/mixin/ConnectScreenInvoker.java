@@ -1,0 +1,13 @@
+package at.ioexception.mcaddon.mixin;
+
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.network.chat.Component;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Invoker;
+
+/** The line under the connecting screen's title, which only the login writes. */
+@Mixin(ConnectScreen.class)
+public interface ConnectScreenInvoker {
+    @Invoker("updateStatus")
+    void mcaddon$updateStatus(Component status);
+}

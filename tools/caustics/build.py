@@ -7,14 +7,22 @@ bends parallel sunlight coming straight down; each ray is followed to a floor be
 it lands, so the light gathers into bright, branching lines over dim gaps. The light is gathered four
 times finer than a texel, blurred by a fraction of a texel, and each texel takes the value at its own
 middle: a line thinner than a texel is caught where it crosses a texel's middle and missed where it
-passes beside it, so it reads as a chain of dots and short dashes along its own way. The values are
+passes beside it, so it reads as a chain of dots and short dashes along its own way.
+
+Two things a single sheet of rays does not give are laid over the gathered light. The light reaching
+the floor is not even: a broad, slow swell of brightness over a quarter to a half of the tile drifts
+round the loop, and the whole frame brightens and dims a little from frame to frame, so lines and
+floor rise and fall together. And light scattered in the water lifts the middle of each cell, while
+the band right beside a line, which the line drew its light from, stays dark. The values are then
 mapped onto the spread of Bedrock's own texture and written as a vertical strip of square frames, the
 layout a pack's own caustics texture has.
 
 What the texture is fitted to is Bedrock's own, measured in `scratchpad/bedrock-re/FINDINGS-RE.md`
-of the main checkout, sections 19.4, 82.2 and 82.5: its spread, its cells of about 9.5 texels with no
-one wavelength, its one texel lines broken into dots that still line up along each line, and frames
-half a loop apart that do not correlate. `measure.py` beside this script takes the same measures.
+of the main checkout, sections 19.4, 82.2, 82.5 and 94: its spread, its cells of about 9.5 texels
+with no one wavelength, its one texel lines broken into dots that still line up along each line, the
+runs of those dots, where the darkest texels lie in a cell, the slow envelope, no favoured axis, and
+frames half a loop apart that do not correlate. `measure.py` beside this script takes the same
+measures.
 
     python3 tools/caustics/build.py            # writes the texture into the mod's resources
     python3 tools/caustics/build.py --out /tmp/caustics.png
@@ -36,9 +44,22 @@ FRAMES = 64
 SIZE = 32
 # How much finer than a texel the light is gathered, and how far it is blurred there, in fine cells.
 FINE = 4
-BLUR = 0.7
+BLUR = 0.68
 # Water's index of refraction.
 WATER = 1.33
+# The swell of light over the tile as (kx, ky, turns over the loop): the eight longest waves the tile
+# holds, at an amplitude falling as 1 / |k|, mostly one turn over the loop so the swell is gone half
+# a loop on, with two of them at two turns so it does not come back turned over either.
+SWELL = [(1, 0, 1), (0, 1, 1), (1, 1, 2), (1, -1, -2), (2, 0, 1), (0, 2, 1), (2, 1, 1), (1, 2, 1)]
+# How many frames the whole frame's brightness holds before it wanders on.
+FLICKER_FRAMES = 1.5
+# The share of the scattered light at each Chebyshev distance from a line (0, 1, 2, ... 6 and over):
+# none at the line and in the two texels beside it, the whole of it in the middle of a cell.
+SCATTERED = [0.0, 0.0, 0.0, 0.5, 0.8, 1.0, 1.0]
+# The scattered light lies in soft patches: a noise blurred by this many texels, with the part under
+# this many of its standard deviations below its mean left dark.
+SCATTER_BLUR = 1.5
+SCATTER_GATE = -0.81
 # Bedrock's spread (FINDINGS-RE 19.4 and 82.2) as (share of texels at or under, value): exactly 0
 # for 17.9 %, the first levels falling from there, then its quartiles and upper percentiles.
 SPREAD = [(0.179, 0.0), (0.243, 1 / 255), (0.293, 2 / 255), (0.338, 3 / 255), (0.377, 4 / 255),
@@ -51,7 +72,9 @@ def waves(seed: int, count: int, lowest: float, highest: float,
     tile, so it tiles, from `lowest` to `highest` and at random headings, so no one wavelength or way
     stands out; an amplitude falling as the wavelength's power `slope`; and a whole number of turns over
     the loop, so it loops. One turn and two are mixed: waves of one turn alone would be the same field
-    turned over half a loop on, and of two alone the same field again."""
+    turned over half a loop on, and of two alone the same field again. Each wave has a twin a quarter
+    turn from it, at its own phase and pace, so the rows and the columns of the texture hold the same
+    light."""
     random = np.random.default_rng(seed)
     chosen: dict[tuple[int, int], tuple[int, int, float, int, float]] = {}
     while len(chosen) < count:
@@ -63,7 +86,9 @@ def waves(seed: int, count: int, lowest: float, highest: float,
         amplitude = random.uniform(0.5, 1.0) / math.hypot(kx, ky) ** slope
         turns = int(random.choice([-2, -1, -1, 1, 1, 2]))
         chosen[(kx, ky)] = (kx, ky, amplitude, turns, float(random.uniform(0, 2 * math.pi)))
-    return list(chosen.values())
+    twins = [(-ky, kx, amplitude, int(random.choice([-2, -1, -1, 1, 1, 2])), float(random.uniform(0, 2 * math.pi)))
+             for kx, ky, amplitude, _, _ in chosen.values()]
+    return list(chosen.values()) + twins
 
 
 def light(frame: int, field: list, depth: float, starts: np.ndarray) -> np.ndarray:
@@ -101,6 +126,49 @@ def blurred(image: np.ndarray, sigma: float) -> np.ndarray:
     return sum(weight * np.roll(across, offset, axis=0) for offset, weight in zip(offsets, kernel))
 
 
+def swell(seed: int, strength: float, flicker: float) -> np.ndarray:
+    """The share of the light that reaches each texel of each frame: `SWELL`'s waves summed to a
+    standard deviation of one, and a random walk of the frame's brightness that loops, both raised as
+    exponents so the light is scaled and never goes below nothing."""
+    random = np.random.default_rng(seed)
+    across = (np.arange(SIZE) + 0.5) / SIZE
+    x, y = np.meshgrid(across, across)
+    time = 2 * math.pi * np.arange(FRAMES)[:, None, None] / FRAMES
+    field = sum(np.cos(2 * math.pi * (kx * x + ky * y) + turns * time + random.uniform(0, 2 * math.pi))
+                / math.hypot(kx, ky) for kx, ky, turns in SWELL)
+    steps = random.standard_normal(FRAMES)
+    offsets = np.minimum(np.arange(FRAMES), FRAMES - np.arange(FRAMES))
+    kernel = np.exp(-offsets ** 2 / (2 * FLICKER_FRAMES ** 2))
+    walk = np.real(np.fft.ifft(np.fft.fft(steps) * np.fft.fft(kernel)))
+    return np.exp(strength * field / field.std() + flicker * ((walk - walk.mean()) / walk.std())[:, None, None])
+
+
+def line_distance(lines: np.ndarray) -> np.ndarray:
+    """The Chebyshev distance of each texel from the nearest line texel, held at the last of
+    `SCATTERED`."""
+    far = len(SCATTERED) - 1
+    distance = np.full(lines.shape, far)
+    grown = lines
+    for step in range(far):
+        distance[grown & (distance == far)] = step
+        grown = np.max([np.roll(np.roll(grown, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)], axis=0)
+    return distance
+
+
+def scattered(frames: np.ndarray, seed: int, strength: float) -> np.ndarray:
+    """The light with the scattered light added, `strength` times each frame's mean at its most:
+    `SCATTERED` by the distance from the frame's top 12 % of texels, its lines, in soft patches."""
+    random = np.random.default_rng(seed)
+    share = np.array(SCATTERED)
+    lifted = []
+    for frame in frames:
+        noise = blurred(random.standard_normal(frame.shape), SCATTER_BLUR)
+        patches = np.maximum(noise / noise.std() - SCATTER_GATE, 0)
+        distance = line_distance(frame > np.quantile(frame, 0.88))
+        lifted.append(frame + strength * frame.mean() * share[distance] * patches / patches.mean())
+    return np.stack(lifted)
+
+
 def mapped(gathered: np.ndarray) -> np.ndarray:
     """Each texel as the value Bedrock's spread holds at the middle of the share of texels with as
     much light or less, so the histogram is Bedrock's."""
@@ -119,18 +187,23 @@ def mapped(gathered: np.ndarray) -> np.ndarray:
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--out", type=Path, default=TARGET)
-    parser.add_argument("--depth", type=float, default=0.028, help="the floor's depth in tiles")
-    parser.add_argument("--rays", type=float, default=80.0, help="rays a texel")
-    parser.add_argument("--waves", type=int, default=24)
-    parser.add_argument("--lowest", type=float, default=2.5, help="the fewest crests a wave puts across a tile")
-    parser.add_argument("--highest", type=float, default=10.0, help="the most crests a wave puts across a tile")
-    parser.add_argument("--slope", type=float, default=1.7)
-    parser.add_argument("--seed", type=int, default=3)
+    parser.add_argument("--depth", type=float, default=0.0293, help="the floor's depth in tiles")
+    parser.add_argument("--rays", type=float, default=120.0, help="rays a texel")
+    parser.add_argument("--waves", type=int, default=10, help="waves, each with a twin a quarter turn from it")
+    parser.add_argument("--lowest", type=float, default=3.0, help="the fewest crests a wave puts across a tile")
+    parser.add_argument("--highest", type=float, default=8.4, help="the most crests a wave puts across a tile")
+    parser.add_argument("--slope", type=float, default=1.65)
+    parser.add_argument("--seed", type=int, default=16)
+    parser.add_argument("--swell", type=float, default=0.103, help="the swell's strength, as an exponent")
+    parser.add_argument("--flicker", type=float, default=0.035, help="the frame brightness's, as an exponent")
+    parser.add_argument("--scatter", type=float, default=0.33, help="the scattered light, in frame means")
     arguments = parser.parse_args()
 
     field = waves(arguments.seed, arguments.waves, arguments.lowest, arguments.highest, arguments.slope)
     starts = np.random.default_rng(arguments.seed + 1).random((2, int(SIZE * SIZE * arguments.rays)))
     gathered = np.stack([light(frame, field, arguments.depth, starts) for frame in range(FRAMES)])
+    gathered *= swell(arguments.seed + 2, arguments.swell, arguments.flicker)
+    gathered = scattered(gathered, arguments.seed + 3, arguments.scatter)
     texels = np.round(mapped(gathered) * 255) / 255
     print(f"caustics: zero {(texels == 0).mean():.3f}, mean {texels.mean():.4f}, median {np.median(texels):.4f}, "
           f"q99 {np.quantile(texels, 0.99):.3f}, max {texels.max():.3f}")

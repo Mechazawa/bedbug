@@ -1,0 +1,7 @@
+{
+  "format_version": "1.16.100",
+  "minecraft:texture_set": {
+    "color": "frost",
+    "metalness_emissive_roughness_subsurface": [0, 0, 255, 255]
+  }
+}

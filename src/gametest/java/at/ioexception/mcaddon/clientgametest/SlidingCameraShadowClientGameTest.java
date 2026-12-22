@@ -31,7 +31,7 @@ import java.util.stream.Stream;
 public final class SlidingCameraShadowClientGameTest implements FabricClientGameTest {
     private static final int STEPS = 60;
     private static final double STEP = 0.13;
-    /** The shadow cells a block across, Shadow Texel Size's least. */
+    /** The shadow cells a block across, Blocky Shadow Detail's least. */
     private static final int CELLS = 4;
     /** How far the camera stands south of the rows of slabs, and how high over the floor. */
     private static final double CAMERA_SOUTH = 22;

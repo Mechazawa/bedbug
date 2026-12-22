@@ -145,7 +145,7 @@ public final class AddonFormScreen extends Screen {
 
     private static Component heading(JsonObject description) {
         String heading = Json.text(description, "title", "");
-        return Component.literal(heading.isBlank() ? "Add-on" : heading);
+        return Component.literal(heading.isBlank() ? "Add-On" : heading);
     }
 
     private List<JsonObject> elements() {

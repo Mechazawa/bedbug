@@ -1,7 +1,9 @@
 package at.ioexception.mcaddon.client.screen;
 
 import at.ioexception.mcaddon.report.Compatibility;
+import at.ioexception.mcaddon.report.NoteKind;
 import at.ioexception.mcaddon.report.Verdict;
+import at.ioexception.mcaddon.util.LangText;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -42,17 +44,17 @@ public final class AddonReportScreen extends ColumnScreen {
     @Override
     protected void fill() {
         List<Card.Line> lines = new ArrayList<>();
-        lines.add(new Card.Line(Component.literal(report.verdict().sentence()), report.verdict().level().colour()));
-        String contents = report.contents().sentence();
-        if (!contents.isEmpty()) lines.add(new Card.Line(Component.literal(contents), Card.GREY));
-        report.problems().forEach(problem -> lines.add(new Card.Line(Component.literal(problem), PROBLEM)));
+        lines.add(new Card.Line(report.verdict().sentence().component(), report.verdict().level().colour()));
+        LangText contents = report.contents().sentence();
+        if (contents != null) lines.add(new Card.Line(contents.component(), Card.GREY));
+        report.problems().forEach(problem -> lines.add(new Card.Line(problem.component(), PROBLEM)));
         card(null, lines, report.verdict().level() == Verdict.Level.BROKEN, List.of());
 
-        Map<String, List<Compatibility.Notice>> groups = report.notices().stream()
+        Map<NoteKind.Group, List<Compatibility.Notice>> groups = report.notices().stream()
             .collect(Collectors.groupingBy(Compatibility.Notice::group, LinkedHashMap::new, Collectors.toList()));
         groups.forEach((group, notices) -> {
-            heading(group);
-            notices.forEach(notice -> bullet(notice.text(), Card.WHITE));
+            heading(group.title().component().getString());
+            notices.forEach(notice -> bullet(notice.text().component().getString(), Card.WHITE));
         });
         if (report.details().isEmpty()) return;
 

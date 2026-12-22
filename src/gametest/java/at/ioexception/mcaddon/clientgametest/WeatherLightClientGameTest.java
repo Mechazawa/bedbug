@@ -29,6 +29,10 @@ import java.util.Arrays;
  * then give the share the drops cover and that scale, and the blue has to follow. Lit by Java's light
  * map, as every translucent draw with no program of its own is, the rain took the light map's near
  * white, which leaves its drops less than half as blue against their red.
+ *
+ * The block light of a drop is that at the top of its column (FINDINGS-RE section 93.1). At midnight,
+ * light blocks on the floor, the top of the columns in view, light the rain over them. Light blocks
+ * floating by the camera, 17 blocks over the floor, leave the column tops dark, and so the rain.
  */
 public final class WeatherLightClientGameTest implements FabricClientGameTest {
     private static final int WALL = 9;
@@ -36,6 +40,13 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
     private static final int RAIN_TICKS = 140;
     /** How far the blue may miss, as a share of the drops' own blue. */
     private static final float TOLERANCE = 0.1f;
+    /** The height of the floating light blocks, too far over the floor to light it. */
+    private static final int HIGH = Stage.FLOOR + 18;
+    private static final int LIT_REACH = 12;
+    /** How many times the light a drop over a lit column top adds to the frame the dark one's. */
+    private static final float LIT_GAIN = 3;
+    /** How much of the lit gain floating lights may add to the rain over dark column tops. */
+    private static final float FLOATING_SHARE = 0.2f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -78,6 +89,8 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
                     texel[0][2] * sky.z + texel[1][2] * directional.z};
             });
 
+            blockLight(context, world);
+
             world.getServer().runCommand("weather clear");
             world.getServer().runCommand("gamerule advance_weather true");
             world.getServer().runCommand("gamerule advance_time true");
@@ -102,6 +115,56 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
                 + "came out at " + rainy[2] + " where drops lit by Bedrock's weather light give " + blue + " (from "
                 + Arrays.toString(clear) + " to " + Arrays.toString(rainy) + ").");
         }
+    }
+
+    private static void blockLight(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("weather clear");
+        world.getServer().runCommand("time set midnight");
+        world.getServer().runCommand("fill -" + LIT_REACH + " " + Stage.FLOOR + " -" + LIT_REACH + " " + LIT_REACH + " "
+            + Stage.FLOOR + " " + (WALL - 1) + " minecraft:black_concrete");
+        world.getServer().runCommand("fill -8 " + Stage.FLOOR + " " + WALL + " 8 " + (HIGH + 10) + " " + WALL
+            + " minecraft:black_concrete");
+        context.waitFor(client -> client.level.getRainLevel(1) <= 0, RAIN_TICKS);
+        context.runOnClient(client -> WeatherWeights.settle());
+        float[] clear = gains(context, world);
+
+        world.getServer().runCommand("weather rain");
+        context.waitFor(client -> client.level.getRainLevel(1) >= 1, RAIN_TICKS);
+        context.runOnClient(client -> WeatherWeights.settle());
+        float[] rainy = gains(context, world);
+
+        float dark = rainy[0] - clear[0];
+        float lit = rainy[1] - clear[1];
+        float darkHigh = rainy[2] - clear[2];
+        float floating = rainy[3] - clear[3];
+        Assert.that(lit > LIT_GAIN * Math.max(dark, 0), () -> "rain over lit column tops added " + lit
+            + " to the frame's green, against " + dark + " over dark ones.");
+        Assert.that(floating - darkHigh < FLOATING_SHARE * lit, () -> "rain by floating lights over dark column"
+            + " tops added " + floating + " to the frame's green, against " + darkHigh + " with no lights and "
+            + lit + " over lit tops.");
+    }
+
+    /**
+     * The frame's green with no light and with light blocks on the floor, seen from the floor, then with
+     * no light and with light blocks floating round the camera {@link #HIGH} up.
+     */
+    private static float[] gains(ClientGameTestContext context, TestSingleplayerContext world) {
+        float[] green = new float[4];
+        int[] heights = {Stage.FLOOR + 1, HIGH};
+        for (int view = 0; view < heights.length; view++) {
+            int height = heights[view];
+            world.getServer().runCommand("tp @a 0.5 " + (view == 0 ? height : height - 1) + " 0.5 0 0");
+            for (int lit = 0; lit < 2; lit++) {
+                String lights = "fill -" + LIT_REACH + " " + height + " -" + LIT_REACH + " " + LIT_REACH + " "
+                    + height + " " + LIT_REACH;
+                if (lit == 1) world.getServer().runCommand(lights + " minecraft:light[level=15] replace minecraft:air");
+                Worlds.waitForChunks(world);
+                context.waitTicks(20);
+                green[2 * view + lit] = averaged(context)[1];
+                if (lit == 1) world.getServer().runCommand(lights + " minecraft:air replace minecraft:light");
+            }
+        }
+        return green;
     }
 
     /** The scene light of the middle half of the frame, each channel averaged over {@link #FRAMES} frames. */

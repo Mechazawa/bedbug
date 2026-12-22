@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.util.LangText;
 import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackOrder;
@@ -78,7 +79,7 @@ public final class ServedArchivesGameTests {
             ReceivedArchives received = ReceivedArchives.inCache();
             Files.createDirectories(received.directory());
             Files.copy(zipped, received.archive(sha256), StandardCopyOption.REPLACE_EXISTING);
-            List<String> problems = new ArrayList<>();
+            List<LangText> problems = new ArrayList<>();
             List<BedrockPack> packs = received.read(sha256, "dormant-probe.mcaddon", problems);
             AddonRegistry.ensureRegistered(AddonPacks.convert(PackOrder.sort(packs, problems)));
             //? if >=26 {

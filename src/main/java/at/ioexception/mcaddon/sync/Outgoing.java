@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.sync;
 
 import at.ioexception.mcaddon.McAddon;
 
+import at.ioexception.mcaddon.util.LangText;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.file.Path;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import net.minecraft.network.chat.Component;
 
 /**
  * One client's transfer of the server's add-ons, as the server sees it.
@@ -39,7 +41,7 @@ public final class Outgoing {
         void send(Transfer.Piece piece);
 
         /** Ends the connection with a message the player reads. */
-        void refuse(String reason);
+        void refuse(Component reason);
 
         /** Lets the join go on. */
         void done();
@@ -71,7 +73,7 @@ public final class Outgoing {
             for (Transfer.Wanted one : wanted) {
                 if (manifest.entries().stream().noneMatch(entry -> entry.sha256().equals(one.sha256()))
                     || ServedArchives.file(one.sha256()) == null || !served.add(one.sha256())) {
-                    finish(false, "The client asked for an add-on this server does not hand out.");
+                    refuse("unasked");
                     return;
                 }
                 queue.add(one);
@@ -89,7 +91,20 @@ public final class Outgoing {
     }
 
     public void ready(Transfer.Ready ready) {
-        locked(() -> finish(ready.ok(), ready.reason()));
+        locked(() -> {
+            if (ready.ok()) {
+                finish(null);
+            } else if (ready.reason().isBlank()) {
+                refuse("not_loaded");
+            } else {
+                finish(Component.literal(ready.reason()));
+            }
+        });
+    }
+
+    /** Ends the transfer for a client that cannot take part in it, with what it reads. */
+    public void turnAway(Component reason) {
+        locked(() -> finish(reason));
     }
 
     /** Disconnects a client that stopped making progress, and answers whether this transfer is over. */
@@ -98,7 +113,7 @@ public final class Outgoing {
             boolean sending = !requested || inFlight > 0 || !queue.isEmpty()
                 || current != null && current.offset() < size;
             if (sending && now - heard > QUIET_MILLIS || now - started > WHOLE_MILLIS) {
-                finish(false, "The add-on transfer from this server stopped making progress.");
+                refuse("stalled");
             }
         });
         synchronized (this) {
@@ -121,11 +136,15 @@ public final class Outgoing {
         if (told != null) told.run();
     }
 
-    private void finish(boolean ok, String reason) {
+    private void refuse(String why) {
+        finish(LangText.of("mcaddon.join.server." + why).component());
+    }
+
+    /** Ends the transfer, with why the client is turned away or null when its join goes on. */
+    private void finish(Component refusal) {
         if (finished) return;
         finished = true;
-        String message = reason == null || reason.isBlank() ? "The server's add-ons could not be loaded." : reason;
-        verdict = ok ? link::done : () -> link.refuse(message);
+        verdict = refusal == null ? link::done : () -> link.refuse(refusal);
     }
 
     private void pump() {
@@ -153,7 +172,7 @@ public final class Outgoing {
             in.readFully(data);
         } catch (IOException failure) {
             McAddon.LOGGER.error("Could not read {} to send it.", file, failure);
-            locked(() -> finish(false, "The server could not read one of its own add-ons."));
+            locked(() -> refuse("unreadable"));
             return;
         }
         link.send(new Transfer.Piece(piece.sha256(), piece.offset(), data));

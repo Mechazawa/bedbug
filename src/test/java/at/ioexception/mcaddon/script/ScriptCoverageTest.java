@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.script;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.util.Json;
+import at.ioexception.mcaddon.util.LangText;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -32,13 +33,13 @@ class ScriptCoverageTest {
 
         coverage.failed("Error: thrown on purpose", "Error: thrown on purpose\n    at <anonymous> (file:///"
             + SECOND + "/scripts/main.js:4)\n    at file:///minecraft_server.js:10");
-        coverage.didNotStart(first, "SyntaxError: unexpected token");
+        coverage.didNotStart(first, LangText.of("mcaddon.report.start.error", "SyntaxError: unexpected token"));
 
         assertEquals(1, coverage.notes(second).errors());
         assertEquals("Error: thrown on purpose", coverage.notes(second).lastError());
         assertNull(coverage.notes(second).startFailure());
         assertEquals(0, coverage.notes(first).errors());
-        assertEquals("SyntaxError: unexpected token", coverage.notes(first).startFailure());
+        assertEquals("SyntaxError: unexpected token", coverage.notes(first).startFailure().english());
         assertTrue(coverage.report(first).get(0).startsWith("The script did not start"));
     }
 

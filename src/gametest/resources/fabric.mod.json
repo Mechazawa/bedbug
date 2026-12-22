@@ -84,6 +84,7 @@
       "at.ioexception.mcaddon.gametest.RevenantGameTests"
     ],
     "fabric-client-gametest": [
+      "at.ioexception.mcaddon.clientgametest.MixinAuditClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WorldClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WorldAddonsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CreateWorldAddonsClientGameTest",
@@ -183,6 +184,7 @@
       "at.ioexception.mcaddon.clientgametest.LightFlickerClientGameTest",
       "at.ioexception.mcaddon.clientgametest.LitFromBehindClientGameTest",
       "at.ioexception.mcaddon.clientgametest.MidnightClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.SkyProbeClientGameTest",
       "at.ioexception.mcaddon.clientgametest.EndSkyClientGameTest",
       "at.ioexception.mcaddon.clientgametest.RainFogClientGameTest",
       "at.ioexception.mcaddon.clientgametest.DarkRoomClientGameTest",

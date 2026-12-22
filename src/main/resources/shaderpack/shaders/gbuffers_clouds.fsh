@@ -9,13 +9,15 @@
 // composite pass hands a bright underside to the grade at its own lux. colortex1's alpha marks the
 // pixel a cloud and its red holds the share the composite pass fogs it by. Otherwise the clouds keep
 // Java's colour. Java draws the clouds after the translucent terrain, so a cloud also clears the water
-// surface gbuffers_water left in colortex5 behind it, or the composite pass draws that water over it.
+// surface gbuffers_water left in colortex5 behind it, or the composite pass draws that water over it,
+// and the translucent blocks and particles behind it in colortex12 and colortex13.
 
 #include "/lib/state.glsl"
 #include "/lib/transfer.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
 #include "/lib/cloud_light.glsl"
+#include "/lib/cloud_face.glsl"
 
 uniform sampler2D gtexture;
 uniform sampler2D javaLightmap;
@@ -33,10 +35,12 @@ in vec3 viewNormal;
 in vec3 worldNormal;
 in vec3 viewPosition;
 
-/* RENDERTARGETS: 0,1,5 */
+/* RENDERTARGETS: 0,1,5,12,13 */
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 mark;
 layout(location = 2) out vec4 waterSurfaceOut;
+layout(location = 3) out vec4 translucent;
+layout(location = 4) out vec4 translucentDistance;
 
 void main() {
     vec4 java = texture(gtexture, uv) * tint;
@@ -44,6 +48,8 @@ void main() {
     colour = java;
     mark = vec4(0.0);
     waterSurfaceOut = vec4(0.0);
+    translucent = vec4(0.0);
+    translucentDistance = vec4(0.0);
     if (!partOn(PART_SUN_SHADOWS) && !partOn(PART_PBR)) return;
 
     mat3 toWorld = mat3(gbufferModelViewInverse);
@@ -53,15 +59,8 @@ void main() {
     vec3 normal = normalize(cross(dFdx(player), dFdy(player)));
     if (dot(normal, way) > 0.0) normal = -normal;
     vec3 light = normalize(toWorld * shadowLightPosition);
-    float thickness = cloudThroughSlab(world, way);
-    float lightDepth = cloudThroughSlab(world + way * thickness * 0.5, light);
-
-    vec3 fullSky = skyLightAt(15.5 / 16.0);
-    vec3 face = cloudColour() * cloudShade(normal);
-    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
     // The directional light in lux, Java's full sky light standing for SURFACE_SUN_LUX.
-    vec3 direct = cloudDirect(face, normal, -way, light, fullSky * SURFACE_SUN_LUX, thickness, lightDepth);
-    vec3 lit = face * surface_ambient(ambient, 1.0, vec3(0.0)) + direct * SURFACE_PER_LUX;
+    vec3 lit = cloudFaceLight(world, way, normal, light, skyLightAt(15.5 / 16.0) * SURFACE_SUN_LUX);
     colour = vec4(encodeSrgb(max(lit, 0.0)), 1.0);
     // Bedrock fogs a cloud from 0.9 of its reach, 960 blocks in clear weather, over one more reach.
     float fog = clamp(length(viewPosition) / cloudFogReach() - 0.9, 0.0, 1.0);

@@ -3,6 +3,26 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.19
+
+### Fixes
+- The Minecraft 26.1.2 build starts again. Since v1.8.0 it stopped with an error before the title
+  screen.
+
+## v1.8.18
+
+### Fixes
+- The Minecraft 26.4 build starts again. From v1.8.10 to v1.8.16 it stopped with an error before the title
+  screen.
+
+### Settings
+- The Vibrant Visuals option tooltips are shorter and say what you see, whether the look comes from
+  Bedrock's own files or from an add-on. Block Light Quality explains each level on its own line.
+- "Shadow Texel Size" and "Override Add-on Texels" are now "Blocky Shadow Detail" and "Ignore Add-On
+  Shadow Detail". Your saved settings stay as they were.
+- Video Settings and the Mod Menu screen group the Vibrant Visuals options under Quality and
+  Advanced headings, as Sodium's page does.
+
 ## v1.8.16
 
 ### Vibrant Visuals

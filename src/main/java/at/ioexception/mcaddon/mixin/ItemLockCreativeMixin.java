@@ -3,6 +3,9 @@ package at.ioexception.mcaddon.mixin;
 //? if >=26 {
 import at.ioexception.mcaddon.item.ItemLock;
 import net.minecraft.client.Minecraft;
+//? if >=26.4 {
+/*import net.minecraft.client.gui.components.inventory.SlotWidget;
+*///?}
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -34,10 +37,18 @@ public abstract class ItemLockCreativeMixin {
     @Shadow
     private Slot destroyItemSlot;
 
+    //? if >=26.4 {
+    /*@Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true)
+    private void mcaddon$keepLocked(SlotWidget widget, int slotId, int button, ContainerInput input,
+        CallbackInfo info) {
+        if (mcaddon$refuses(widget == null ? null : widget.slot(), slotId, button, input)) info.cancel();
+    }
+    *///?} else {
     @Inject(method = "slotClicked", at = @At("HEAD"), cancellable = true)
     private void mcaddon$keepLocked(Slot slot, int slotId, int button, ContainerInput input, CallbackInfo info) {
         if (mcaddon$refuses(slot, slotId, button, input)) info.cancel();
     }
+    //?}
 
     @Unique
     private boolean mcaddon$refuses(Slot slot, int slotId, int button, ContainerInput input) {

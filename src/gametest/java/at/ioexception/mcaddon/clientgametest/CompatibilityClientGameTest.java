@@ -41,7 +41,7 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
             new AddonReportScreen(null, Compatibility.decode(clean.encode()))));
         context.waitForScreen(AddonReportScreen.class);
         List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
-        Assert.that(shown.equals(List.of("Clean Add-On 1.0.0: compatibility",
+        Assert.that(shown.equals(List.of("Clean Add-On 1.0.0 Compatibility",
                 "Works. Adds 1 mob, 1 item, 1 block and 1 sound.", "Done")),
             "A clean add-on's report shows more than its verdict and contents: " + shown);
         context.runOnClient(client -> Platform.currentScreen().onClose());
@@ -57,12 +57,12 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
         Compatibility opened = context.computeOnClient(client ->
             ((AddonReportScreen) Platform.currentScreen()).report());
         Assert.that(opened.name().equals("Test Add-On 1.0.0")
-                && opened.verdict().sentence().equals(expected.verdict().sentence()),
-            () -> "The report opened reads \"" + opened.name() + ": " + opened.verdict().sentence()
-                + "\", where the test pack's own reads \"" + expected.verdict().sentence() + "\".");
+                && opened.verdict().sentence().english().equals(expected.verdict().sentence().english()),
+            () -> "The report opened reads \"" + opened.name() + ": " + opened.verdict().sentence().english()
+                + "\", where the test pack's own reads \"" + expected.verdict().sentence().english() + "\".");
 
         List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
-        Assert.that(shown.get(1).startsWith(opened.verdict().sentence()),
+        Assert.that(shown.get(1).startsWith(opened.verdict().sentence().english()),
             "The verdict does not open the card under the title: " + shown);
         Assert.that(shown.contains("Looks"), "The test pack's report has no Looks heading: " + shown);
         Assert.that(shown.contains("Show details") && shown.stream().noneMatch(line -> line.contains("x1")),

@@ -29,6 +29,11 @@ import java.util.TreeSet;
  * are at least half opaque (61 and 155 out of 255, Bedrock's own), and both greys have to show. A crack
  * that darkens the albedo instead, or doubles the texel as Java's crumbling blend does, keeps other
  * shares, and turns the brighter grey into a brightening.
+ *
+ * Then a half clear `tp:glaze` takes the terracotta's place, with the terracotta a block behind it. Bedrock
+ * draws the crack before the translucent blocks and writes its depth, so where a crack texel lies on the
+ * glaze the glaze is not drawn and the terracotta behind keeps a crack grey of its own light, read against
+ * the terracotta with no glaze in front.
  */
 public final class CrackClientGameTest implements FabricClientGameTest {
     /** The pixels either way of the middle of the frame the reading covers. */
@@ -67,40 +72,64 @@ public final class CrackClientGameTest implements FabricClientGameTest {
             crack(world, LAST_STAGE);
             UngradedFrame.Frame cracked = settled(context);
             crack(world, -1);
+
+            world.getServer().runCommand("setblock " + BLOCK.getX() + " " + BLOCK.getY() + " " + (BLOCK.getZ() + 1)
+                + " minecraft:blue_terracotta");
+            world.getServer().runCommand("setblock " + BLOCK.getX() + " " + BLOCK.getY() + " " + BLOCK.getZ()
+                + " minecraft:air");
+            Worlds.waitForChunks(world);
+            UngradedFrame.Frame behind = settled(context);
+            world.getServer().runCommand("setblock " + BLOCK.getX() + " " + BLOCK.getY() + " " + BLOCK.getZ()
+                + " tp:glaze");
+            Worlds.waitForChunks(world);
+            UngradedFrame.Frame glazed = settled(context);
+            crack(world, LAST_STAGE);
+            UngradedFrame.Frame crackedGlaze = settled(context);
+            crack(world, -1);
             world.getServer().runCommand("gamerule advance_time true");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
 
-            int changed = 0;
-            int[] atGrey = new int[greys.length];
-            String stray = null;
-            for (int down = -REACH; down <= REACH; down++) {
-                for (int across = -REACH; across <= REACH; across++) {
-                    int x = plain.width() / 2 + across;
-                    int y = plain.height() / 2 + down;
-                    float[] before = plain.sceneAt(x, y);
-                    float[] after = cracked.sceneAt(x, y);
-                    if (Math.abs(luminance(after) / luminance(before) - 1) < CHANGED) continue;
-                    changed++;
-                    int grey = greyOf(before, after, greys);
-                    if (grey >= 0) {
-                        atGrey[grey]++;
-                    } else if (stray == null) {
-                        stray = "(" + x + ", " + y + ") from " + Arrays.toString(before) + " to "
-                            + Arrays.toString(after);
-                    }
+            assertCracked("the blue terracotta", plain, plain, cracked, greys);
+            assertCracked("the terracotta behind a cracked tp:glaze", behind, glazed, crackedGlaze, greys);
+        }
+    }
+
+    /**
+     * Every pixel of `cracked` that differs from `plain` keeps one crack grey of the light `lit` shows there in
+     * every channel, and both greys show.
+     */
+    private static void assertCracked(String what, UngradedFrame.Frame lit, UngradedFrame.Frame plain,
+        UngradedFrame.Frame cracked, double[] greys) {
+        int changed = 0;
+        int[] atGrey = new int[greys.length];
+        String stray = null;
+        for (int down = -REACH; down <= REACH; down++) {
+            for (int across = -REACH; across <= REACH; across++) {
+                int x = plain.width() / 2 + across;
+                int y = plain.height() / 2 + down;
+                float[] before = lit.sceneAt(x, y);
+                float[] after = cracked.sceneAt(x, y);
+                if (Math.abs(luminance(after) / luminance(plain.sceneAt(x, y)) - 1) < CHANGED) continue;
+                changed++;
+                int grey = greyOf(before, after, greys);
+                if (grey >= 0) {
+                    atGrey[grey]++;
+                } else if (stray == null) {
+                    stray = "(" + x + ", " + y + ") from " + Arrays.toString(before) + " (uncracked "
+                        + Arrays.toString(plain.sceneAt(x, y)) + ") to " + Arrays.toString(after);
                 }
             }
-            String where = stray;
-            int cracks = changed;
-            Assert.that(where == null, () -> "a pixel the cracks change keeps a share of its light that is no crack"
-                + " grey of " + Arrays.toString(greys) + " in every channel, at " + where + ", so the crack does not"
-                + " multiply the lit scene by its texel once.");
-            for (int grey = 0; grey < greys.length; grey++) {
-                int count = atGrey[grey];
-                double share = greys[grey];
-                Assert.that(count > 20, () -> "only " + count + " of the " + cracks + " pixels the cracks change keep "
-                    + share + " of their light.");
-            }
+        }
+        String where = stray;
+        int cracks = changed;
+        Assert.that(where == null, () -> "a pixel of " + what + " the cracks change keeps a share of its light"
+            + " that is no crack grey of " + Arrays.toString(greys) + " in every channel, at " + where
+            + ", so the crack does not multiply the lit scene by its texel once.");
+        for (int grey = 0; grey < greys.length; grey++) {
+            int count = atGrey[grey];
+            double share = greys[grey];
+            Assert.that(count > 20, () -> "only " + count + " of the " + cracks + " pixels of " + what
+                + " the cracks change keep " + share + " of their light.");
         }
     }
 

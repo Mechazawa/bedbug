@@ -15,11 +15,11 @@ vec3 skyLightAt(float skyCoord) {
     return directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, skyCoord))), full);
 }
 
-// The sun or the moon a surface at `skyCoord` takes. Under Sun Shadows the shadow map decides where it
-// reaches, and it reaches there whole, as Bedrock's sun does. Without them the sky light is all that
-// says how open a place is.
+// The sun, the moon or the End flash a surface at `skyCoord` takes. Under Sun Shadows the shadow map
+// decides where it reaches, and it reaches there whole, as Bedrock's sun does. Without them the sky
+// light is all that says how open a place is, except for the End flash, which no sky light cuts.
 vec3 sunLightAt(float skyCoord) {
-    return skyLightAt(partOn(PART_SUN_SHADOWS) ? 15.5 / 16.0 : skyCoord);
+    return skyLightAt(partOn(PART_SUN_SHADOWS) || endFlashLight() ? 15.5 / 16.0 : skyCoord);
 }
 
 // Bedrock's ambient light (surface_ambient). `lightCoord` is the light map coordinate as the face's

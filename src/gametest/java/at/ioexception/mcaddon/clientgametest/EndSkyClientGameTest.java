@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,6 +30,13 @@ import java.io.UncheckedIOException;
  * waveform halfway through the flash times 6 over Mojang's 3, and every pixel of the patch takes that
  * many times its light between flashes, whatever the texture holds there. Java draws its own flash
  * quad over that patch, which Bedrock does not draw.
+ *
+ * The flash is also the directional light of the End's surfaces, shadowed by the shadow map, which Iris
+ * turns to the flash. With Sun Shadows on, a spectator looks straight down at a white concrete floor 10
+ * blocks below, first at a point the shadow of a stone slab two blocks up falls on from the flash's side
+ * (south, 60 degrees up) and then at a point in the open, each with the flash held off and at its peak.
+ * In the open the flash adds the albedo times its colour times its lux times the cosine over pi, the
+ * diffuse term Bedrock's deferred shading gives a rough surface; in the shadow it adds nothing.
  */
 public final class EndSkyClientGameTest implements FabricClientGameTest {
     private static final int[] ZENITH = {30, 20, 50};
@@ -42,6 +50,16 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 600;
     /** Iris builds the End's pipeline again once the client stands there. */
     private static final int SETTLE = 40;
+    /** The flash colour the test pack's End lighting states. */
+    private static final int[] FLASH_COLOUR = {80, 200, 120};
+    /** Where the floor's top lies, and the two points of it read: one the slab shades, one in the open. */
+    private static final double FLOOR = 100;
+    private static final Vec3 SHADED = new Vec3(300.5, FLOOR, 303);
+    private static final Vec3 OPEN = new Vec3(300.5, FLOOR, 297.5);
+    private static final int FLOOR_PATCH = 6;
+    private static final float FLOOR_TOLERANCE = 0.15f;
+    /** How much of the open floor's gain the shaded floor may take. */
+    private static final float SHADED_SHARE = 0.1f;
 
     private static volatile boolean held;
 
@@ -75,18 +93,21 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
             held = true;
             context.runOnClient(client -> flash(client, 0));
             context.waitTicks(SETTLE);
-            float[][] dark = patch(UngradedFrame.next(context));
+            float[][] dark = patch(UngradedFrame.next(context), PATCH);
             context.runOnClient(client -> flash(client, 1));
             context.waitTicks(SETTLE);
-            float[][] lit = patch(UngradedFrame.next(context));
+            float[][] lit = patch(UngradedFrame.next(context), PATCH);
+            float[][] floor = floor(context, world);
             held = false;
             context.runOnClient(client -> {
+                VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false);
                 VibrantParts.set(VibrantVisuals.PBR, false);
                 Platform.hideHud(client, false);
             });
 
-            float[] texture = context.computeOnClient(EndSkyClientGameTest::meanTexture);
+            float[] texture = context.computeOnClient(client ->
+                meanTexture(client, "textures/environment/end_sky.png"));
             for (int channel = 0; channel < 3; channel++) {
                 float zenith = (float) Math.pow(ZENITH[channel] / 255.0, 2.2);
                 float wanted = zenith * texture[channel];
@@ -107,10 +128,59 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
                     + " End sky overhead during a flash 60 degrees up is " + measured + " times its light between"
                     + " flashes, where the rayleigh term lights it " + ratio + " times.");
             }
+
+            float[] albedo = context.computeOnClient(client ->
+                meanTexture(client, "textures/block/white_concrete.png"));
+            float peakLux = LightingDefinition.Flash.waveform(LightingDefinition.Flash.PEAK) * FLASH_LUX
+                / LightingDefinition.Flash.MOJANG_LUX;
+            float facing = (float) Math.sin(Math.toRadians(FLASH_UP));
+            for (int channel = 0; channel < 3; channel++) {
+                float shadedGain = floor[1][channel] - floor[0][channel];
+                float openGain = floor[3][channel] - floor[2][channel];
+                float wanted = (float) (albedo[channel] * FLASH_COLOUR[channel] / 255f * peakLux * facing / Math.PI);
+                int shown = channel;
+                Assert.that(Math.abs(openGain / wanted - 1) <= FLOOR_TOLERANCE, () -> "channel " + shown + " of the"
+                    + " open End floor gains " + openGain + " lux from the flash at its peak, where its diffuse term"
+                    + " gives " + wanted + ".");
+                Assert.that(shadedGain <= SHADED_SHARE * openGain, () -> "channel " + shown + " of the End floor in"
+                    + " the shadow the flash casts gains " + shadedGain + " lux from the flash, where the open floor"
+                    + " gains " + openGain + ".");
+            }
         }
     }
 
-    /** Holds the End flash at `intensity` of Java's, 60 degrees above the northern horizon. */
+    /**
+     * The mean scene light of the shaded floor point with the flash off and at its peak, then of the open
+     * point the same way.
+     */
+    private static float[][] floor(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand(
+            "execute in minecraft:the_end run fill 292 99 292 308 99 308 minecraft:white_concrete");
+        world.getServer().runCommand("execute in minecraft:the_end run fill 299 102 304 301 102 306 minecraft:stone");
+        world.getServer().runCommand("gamemode spectator @a");
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+        // Java's flash rises through its peak while its intensity reaches sin(pi x the peak's share).
+        float peak = (float) Math.sin(Math.PI * LightingDefinition.Flash.PEAK);
+        float[][] read = new float[4][];
+        Vec3[] points = {SHADED, OPEN};
+        for (int point = 0; point < points.length; point++) {
+            Vec3 under = points[point];
+            world.getServer().runCommand("execute in minecraft:the_end run tp @a " + under.x + " " + (FLOOR + 10)
+                + " " + under.z + " 0 90");
+            Worlds.waitForClient(context, client -> client.player.position().distanceToSqr(under.x, FLOOR + 10,
+                under.z) < 0.01, PATIENCE, () -> "the spectator never stood over the End floor at " + under + ".");
+            for (int lit = 0; lit < 2; lit++) {
+                float intensity = lit * peak;
+                context.runOnClient(client -> flash(client, intensity));
+                context.waitTicks(SETTLE);
+                float[][] channels = patch(UngradedFrame.next(context), FLOOR_PATCH);
+                read[point * 2 + lit] = new float[] {mean(channels[0]), mean(channels[1]), mean(channels[2])};
+            }
+        }
+        return read;
+    }
+
+    /** Holds the End flash at `intensity` of Java's, 60 degrees above the southern horizon. */
     private static void flash(Minecraft client, float intensity) {
         EndFlashAccessor flash = (EndFlashAccessor) client.level.endFlashState();
         flash.mcaddon$setIntensity(intensity);
@@ -119,14 +189,14 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
         flash.mcaddon$setYAngle(0);
     }
 
-    /** Each channel's scene light across a square in the middle of the frame. */
-    private static float[][] patch(UngradedFrame.Frame frame) {
-        float[][] channels = new float[3][PATCH * PATCH];
-        for (int down = 0; down < PATCH; down++) {
-            for (int across = 0; across < PATCH; across++) {
-                float[] scene = frame.sceneAt(frame.width() / 2 - PATCH / 2 + across,
-                    frame.height() / 2 - PATCH / 2 + down);
-                for (int channel = 0; channel < 3; channel++) channels[channel][down * PATCH + across] = scene[channel];
+    /** Each channel's scene light across a square `size` pixels wide in the middle of the frame. */
+    private static float[][] patch(UngradedFrame.Frame frame, int size) {
+        float[][] channels = new float[3][size * size];
+        for (int down = 0; down < size; down++) {
+            for (int across = 0; across < size; across++) {
+                float[] scene = frame.sceneAt(frame.width() / 2 - size / 2 + across,
+                    frame.height() / 2 - size / 2 + down);
+                for (int channel = 0; channel < 3; channel++) channels[channel][down * size + across] = scene[channel];
             }
         }
         return channels;
@@ -138,9 +208,9 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
         return (float) (sum / values.length);
     }
 
-    /** The mean of the End sky texture's texels in linear light, channel by channel. */
-    private static float[] meanTexture(Minecraft client) {
-        Identifier texture = Identifier.withDefaultNamespace("textures/environment/end_sky.png");
+    /** The mean of a texture's texels in linear light, channel by channel. */
+    private static float[] meanTexture(Minecraft client, String path) {
+        Identifier texture = Identifier.withDefaultNamespace(path);
         try (InputStream in = client.getResourceManager().open(texture);
              NativeImage image = NativeImage.read(in)) {
             double[] sums = new double[3];

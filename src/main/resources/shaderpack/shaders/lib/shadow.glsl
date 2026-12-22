@@ -6,7 +6,8 @@
 // light's frame. The centre stands on that lattice for the coarsest ring, and so for every ring: a
 // point 1/8 of a block apart in the light's frame, which moves the centre by whole texels as the
 // camera moves and leaves every shadow where it was. The shader including this declares
-// gbufferModelViewInverse first (screen.glsl does), whose third column is the camera's back.
+// gbufferModelViewInverse first (screen.glsl does), whose third column is the camera's back, and
+// cloud_cells.glsl.
 //
 // An Iris that draws shadow cascades (IRIS_FEATURE_SHADOW_CASCADES, asked for in shaders.properties)
 // draws Bedrock's four cascades instead, each into a tile of 2048 texels of the map with its own
@@ -221,19 +222,13 @@ float shadowFade(float viewDepth) {
     return smoothstep(shadowDistance - 8.0, shadowDistance, viewDepth);
 }
 
-// Java's clouds, as they shade the sun. Bedrock draws its clouds into a layer of its shadow cascades,
-// an orthographic box 300.26 blocks either side of the camera plus 64 blocks along its forward way, and
-// dims the light by min(1, max(f, 0.6)), f the share of its filter's taps no cloud covers (FINDINGS-RE
-// section 51.2). Surfaces and the water's sun glint take 9 taps across, the air 4. Java's clouds are not
-// in Iris's shadow pass, so the cells of Java's cloud texture are read where the way to the light
-// crosses the slab, on Bedrock's grid, which Java draws its clouds on while this pack draws (section 64):
-// a texel is a cell of 16 blocks, its rows start at z 0, one whose alpha is 10 or more holds a cloud, and
-// the columns drift by the cells in state(143). A cell's edge fades over `edge` blocks, the filter's taps
-// across at the layer's texel.
-uniform sampler2D cloudCells;
-
-const float CLOUD_CELL = 16.0;
-const float CLOUD_THICKNESS = 4.0;
+// Java's clouds (cloud_cells.glsl), as they shade the sun. Bedrock draws its clouds into a layer of its
+// shadow cascades, an orthographic box 300.26 blocks either side of the camera plus 64 blocks along its
+// forward way, and dims the light by min(1, max(f, 0.6)), f the share of its filter's taps no cloud
+// covers (FINDINGS-RE section 51.2). Surfaces and the water's sun glint take 9 taps across, the air 4.
+// Java's clouds are not in Iris's shadow pass, so the cells of Java's cloud texture are read where the
+// way to the light crosses the slab. A cell's edge fades over `edge` blocks, the filter's taps across at
+// the layer's texel.
 const float CLOUD_SHADE = 0.6;
 const float CLOUD_LAYER_HALF_WIDTH = 300.26;
 const float CLOUD_LAYER_AHEAD = 64.0;
@@ -250,13 +245,9 @@ float airCloudEdge() {
     return state(156);
 }
 
-float cloudCellAt(ivec2 cell, ivec2 size) {
-    return texelFetch(cloudCells, ivec2(mod(vec2(cell), vec2(size))), 0).a >= 10.0 / 255.0 ? 1.0 : 0.0;
-}
-
 float cloudCover(vec2 worldXZ, float edge) {
     ivec2 size = textureSize(cloudCells, 0);
-    vec2 cell = vec2(worldXZ.x / CLOUD_CELL + state(143), worldXZ.y / CLOUD_CELL) - 0.5;
+    vec2 cell = cloudGrid(worldXZ) - 0.5;
     vec2 corner = floor(cell);
     vec2 across = clamp((fract(cell) - 0.5) * CLOUD_CELL / max(edge, 1e-3) + 0.5, 0.0, 1.0);
     ivec2 at = ivec2(corner);
@@ -273,7 +264,7 @@ float cloudShadeAt(vec3 playerPosition, vec3 world, vec3 towardLight, int sample
     if (!cloudsShade() || towardLight.y <= 1e-3) return 1.0;
     vec2 across = (mat3(shadowModelView) * (playerPosition - viewForward() * CLOUD_LAYER_AHEAD)).xy;
     if (max(abs(across.x), abs(across.y)) > CLOUD_LAYER_HALF_WIDTH) return 1.0;
-    float bottom = state(144);
+    float bottom = cloudBottom();
     float top = bottom + CLOUD_THICKNESS;
     if (world.y >= top) return 1.0;
     float from = max(bottom, world.y);
@@ -334,7 +325,8 @@ float airVisibility(vec3 playerPosition, float viewDepth, vec3 world, vec3 towar
 }
 
 // How much of the directional light reaches a surface point, as Bedrock's deferred shading decides it:
-// none where its sky light is nothing (DirectionalLightSkyLightHeuristicToggles), and under Sun Shadows
+// none where its sky light is nothing (DirectionalLightSkyLightHeuristicToggles) unless the light is
+// the End flash, and under Sun Shadows
 // none on a face turned from the light and otherwise what the shadow map and the clouds let through.
 // A level of L sits at (L + 0.5) / 16 of `skyCoord`, so the floor of sixteen times it is the level
 // whatever the target's rounding. The sun moves in the plane across east and west, so a face looking north or
@@ -346,7 +338,7 @@ float airVisibility(vec3 playerPosition, float viewDepth, vec3 world, vec3 towar
 float sunReach(vec3 playerPosition, vec3 worldFace, vec3 worldNormal, vec3 towardLight, float viewDepth,
     float skyCoord, vec3 world, bool scatters) {
     const float FACE_EDGE_ON = 1e-3;
-    if (floor(skyCoord * 16.0) <= 0.0) return 0.0;
+    if (!endFlashLight() && floor(skyCoord * 16.0) <= 0.0) return 0.0;
     if (!partOn(PART_SUN_SHADOWS)) return 1.0;
     if (!scatters && dot(worldFace, towardLight) <= -FACE_EDGE_ON) return 0.0;
     return sunVisibility(playerPosition, worldNormal, towardLight, viewDepth, blockyShadows())
@@ -354,12 +346,15 @@ float sunReach(vec3 playerPosition, vec3 worldFace, vec3 worldNormal, vec3 towar
 }
 
 // How much of the directional light coming from behind a texel passes through what lies between it and
-// the light, as Bedrock's subsurface scattering reads its cascades (FINDINGS-RE section 52.3): at the
-// receiver's light depth after the normal offset and with no depth bias, each texel of a bilinear
-// gather lets through 1 - smoothstep(0, 1, t) of it, t being the occluder's thickness in blocks, so
-// nothing passes a block or more. As many gathers as the cascade's filter takes compares, one under
-// blocky shadows, and the mean of them. Not faded with distance, no cloud shade, all of it outside the
-// map and without Sun Shadows, and none where the sky light is nothing.
+// the light, as Bedrock's subsurface scattering reads its cascades (FINDINGS-RE sections 52.3 and 91.2):
+// at the receiver's light depth after the snap and the normal offset and with no depth bias, each texel
+// of a bilinear gather lets through 1 - smoothstep(0, 1, t) of it, t being the occluder's thickness in
+// blocks, so nothing passes a block or more. As many gathers as the filter of the first cascade whose
+// box holds the point takes compares, at the shadow's own tap positions, and the mean of them. Under
+// blocky shadows that is one gather, still mixed bilinearly over its four texels where the shadow
+// compares one. Not faded with distance, no cloud shade, all of it outside the map and without Sun
+// Shadows, and none where the sky light is nothing. Under shadow cascades the texels read stay in the
+// cascade's tile.
 float sunThroughTexel(ivec2 texel, float receiver, float blocksPerDepth, ivec4 tile) {
     ivec2 clamped = clamp(texel, tile.xy, tile.zw);
     float occluder = texelFetch(shadowtex1, clamped, 0).r;
@@ -367,7 +362,7 @@ float sunThroughTexel(ivec2 texel, float receiver, float blocksPerDepth, ivec4 t
 }
 
 float sunThrough(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float skyCoord) {
-    if (floor(skyCoord * 16.0) <= 0.0) return 0.0;
+    if (!endFlashLight() && floor(skyCoord * 16.0) <= 0.0) return 0.0;
     if (!partOn(PART_SUN_SHADOWS)) return 1.0;
     float nl = max(-dot(worldNormal, towardLight), 0.0);
     vec3 offset = playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl);
