@@ -13,6 +13,6 @@ in vec2 texcoord;
 layout(location = 0) out vec4 colour;
 
 void main() {
-    vec3 frame = texture(colortex0, texcoord).rgb;
+    vec3 frame = texelFetch(colortex0, ivec2(gl_FragCoord.xy), 0).rgb;
     colour = frameEncoded() ? encodeFrame(frame) : vec4(frame, 1.0);
 }
