@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
+import at.ioexception.mcaddon.mixin.ConnectScreenInvoker;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackOrder;
@@ -18,6 +19,8 @@ import at.ioexception.mcaddon.sync.Incoming;
 import at.ioexception.mcaddon.sync.Transfer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -47,6 +50,13 @@ public final class AddonSession {
      */
     private static final long SLOW_JOIN_SECONDS = FabricLoader.getInstance().isDevelopmentEnvironment()
         ? Long.getLong("mcaddon.slowJoin", 0L) : 0L;
+
+    /** Client ticks a status stands before work that stops the client thread, so a frame shows it. */
+    private static final int TICKS_TO_DRAW = 3;
+
+    /** The ticks left until `drawn` completes. */
+    private static int ticksToDraw;
+    private static CompletableFuture<Void> drawn;
 
     private static CompletableFuture<Void> settled = CompletableFuture.completedFuture(null);
 
@@ -80,6 +90,8 @@ public final class AddonSession {
     private static final class Visit {
         private final java.util.function.Consumer<Transfer.Ready> answer;
         private volatile boolean closed;
+        /** Set once every archive is held, after which the download has nothing more to tell. */
+        private volatile boolean downloaded;
 
         Visit(java.util.function.Consumer<Transfer.Ready> answer) {
             this.answer = answer;
@@ -116,6 +128,13 @@ public final class AddonSession {
                     @Override
                     public void ready(Transfer.Ready ready) {
                         visit.ready(ready.ok(), ready.reason());
+                    }
+
+                    @Override
+                    public void progress(Incoming.Progress progress) {
+                        Platform.schedule(() -> {
+                            if (!visit.closed && !visit.downloaded) downloading(progress);
+                        });
                     }
                 });
             });
@@ -174,6 +193,11 @@ public final class AddonSession {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT
             .register((handler, client) -> ended());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (drawn != null && --ticksToDraw <= 0) {
+                CompletableFuture<Void> shown = drawn;
+                drawn = null;
+                shown.complete(null);
+            }
             if (client.getConnection() == null) {
                 leaveIfEnded();
                 registerWaiting();
@@ -330,6 +354,7 @@ public final class AddonSession {
     }
 
     private static void enter(AddonManifest manifest, Visit visit) {
+        visit.downloaded = true;
         leaveIfEnded();
         if (SLOW_JOIN_SECONDS > 0) {
             McAddon.LOGGER.info("Waiting {} seconds before activating the server's add-ons.", SLOW_JOIN_SECONDS);
@@ -361,23 +386,48 @@ public final class AddonSession {
             return nothing;
         }
 
+        status(Component.translatable("mcaddon.join.converting"));
+        ticksToDraw = TICKS_TO_DRAW;
+        drawn = new CompletableFuture<>();
+        return drawn.thenCompose(ignored -> replace(manifest, visit, wanted.size()));
+    }
+
+    private static CompletableFuture<Void> replace(AddonManifest manifest, Visit visit, int count) {
+        CompletableFuture<Void> nothing = CompletableFuture.completedFuture(null);
+        if (visit.closed) return nothing;
         PackSet active = packsOf(manifest, true);
         PackSet dormant = packsOf(manifest, false);
         List<BedrockPack> every = new ArrayList<>(active.packs());
         every.addAll(dormant.packs());
-        String clash = AddonRegistry.conflict(new PackSet(every, List.of())).orElse(null);
+        PackSet served = new PackSet(every, List.of());
+        String clash = AddonRegistry.conflict(served).orElse(null);
         if (clash != null) {
-            visit.ready(false, "The server's copy of " + clash + " cannot replace yours without a restart. "
-                + "Remove or replace it in addons/ and start the game again.");
+            String remedy = AddonRegistry.inTheWay(served, ActiveAddons.installed().packs())
+                .map(file -> "Remove or replace " + file + " in addons/ and start the game again.")
+                .orElse("The game still holds the copy from an earlier join. Restart the game, then join again.");
+            visit.ready(false, "The server's copy of " + clash + " cannot replace yours without a restart. " + remedy);
             return nothing;
         }
 
         visiting = true;
         if (!dormant.packs().isEmpty()) AddonRegistry.ensureRegistered(AddonPacks.convert(dormant));
         AddonSet set = AddonPacks.convert(active);
+        status(Component.translatable("mcaddon.join.loading"));
         ActiveAddons.activate(set);
-        McAddon.LOGGER.info("Activated the server's add-on set of {} add-ons.", wanted.size());
+        McAddon.LOGGER.info("Activated the server's add-on set of {} add-ons.", count);
         return Minecraft.getInstance().reloadResourcePacks().thenRun(() -> visit.ready(true, ""));
+    }
+
+    private static void downloading(Incoming.Progress progress) {
+        status(Component.translatable("mcaddon.join.downloading", progress.done(), progress.count(),
+            AddonManifest.wholeMegabytes(progress.held()), AddonManifest.wholeMegabytes(progress.size())));
+    }
+
+    /** Writes on the connecting screen what the join is doing, where that screen is up. */
+    private static void status(Component status) {
+        if (Platform.currentScreen() instanceof ConnectScreen screen) {
+            ((ConnectScreenInvoker) screen).mcaddon$updateStatus(status);
+        }
     }
 
     /** The packs inside the manifest's archives of one kind, from the installed copy where there is one. */

@@ -118,6 +118,11 @@ public record AddonManifest(String modVersion, List<Entry> entries) {
     }
 
     static String megabytes(long bytes) {
-        return (bytes + (1 << 20) - 1 >> 20) + " MB";
+        return wholeMegabytes(bytes) + " MB";
+    }
+
+    /** A byte count in megabytes, a part of one counting as one. */
+    public static long wholeMegabytes(long bytes) {
+        return bytes + (1 << 20) - 1 >> 20;
     }
 }

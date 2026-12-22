@@ -39,6 +39,9 @@ public final class AddonSyncRefusalClientGameTest implements FabricClientGameTes
             String shown = context.computeOnClient(client -> Worlds.screen(client).getNarrationMessage().getString());
             Assert.that(shown.contains("The server's copy of Served Add-On cannot replace yours"),
                 "The refusal does not name the add-on. The screen says: " + shown);
+            Assert.that(shown.contains("Restart the game, then join again.") && !shown.contains("in addons/"),
+                "The refusal of a copy no file in addons/ holds does not ask for a restart alone. The screen "
+                    + "says: " + shown);
             Assert.that(context.computeOnClient(client -> client.level == null),
                 "The client entered the world of a server whose add-on it refused.");
             Assert.that(server.computeOnServer(minecraft -> minecraft.getPlayerList().getPlayerCount() == 0),

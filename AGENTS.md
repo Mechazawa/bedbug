@@ -4605,6 +4605,11 @@ client side is `client.AddonSession`. Archives arrive in `.mcaddon/received/` (`
 unpack into `.mcaddon/extracted/<sha256>/` and convert into a directory ending in the first eight
 digits of the digest.
 
+**The connecting screen says what a join is doing** (`AddonSession.status`, through
+`ConnectScreenInvoker`): the download from `Incoming.Link.progress`, then "Converting add-ons" and
+"Loading add-ons". Conversion stops the client thread, so it starts `TICKS_TO_DRAW` client ticks
+after its line is set, which lets a frame draw it. 1.20.1's login link reports no progress.
+
 **The log lines `verify.py` reads stay as they are:** `Received N add-ons from the server.`,
 `Activated the server's add-on set of N add-ons.`, `Restored the installed add-on set.` and the
 refusal `The server's copy of <add-on> cannot replace yours without a restart.`

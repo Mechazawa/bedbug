@@ -186,5 +186,8 @@
   "mcaddon.settings.value": "%s: %s",
   "mcaddon.settings.on": "On",
   "mcaddon.settings.off": "Off",
-  "mcaddon.form.submit": "Submit"
+  "mcaddon.form.submit": "Submit",
+  "mcaddon.join.downloading": "Getting the server's add-ons: %s of %s, %s of %s MB",
+  "mcaddon.join.converting": "Converting add-ons",
+  "mcaddon.join.loading": "Loading add-ons"
 }
