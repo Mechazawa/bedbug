@@ -188,6 +188,11 @@ public final class PlayerFog {
         easedLevel = client.level;
     }
 
+    /** The seconds of real time between the last two drawn frames. */
+    public static float frameSeconds() {
+        return frameSeconds;
+    }
+
     /** The volumetric air as the frame draws it, eased toward {@link #air}, or null while the fog is off. */
     public static Volumetric.Volume easedAir() {
         return easedAir;
@@ -253,7 +258,6 @@ public final class PlayerFog {
      * The share of its distances the water fog keeps with the eye at `eyeHeight`, read from the Bedrock
      * client 1.26.65.1: `1 - d / 60`, `d` being how far the eye's block lies under where the camera went
      * in (or under the sea, where that lies higher), whole for no depth and a third from 40 blocks down.
-     * The client scales it by a second share whose source was not found, which is left out here.
      */
     static float depthShare(float wentUnderAt, double eyeHeight) {
         float depth = wentUnderAt - (float) Math.floor(eyeHeight);

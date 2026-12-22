@@ -56,6 +56,11 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     public record Flash(float illuminance, float red, float green, float blue) {
         /** The lux of Mojang's own End flash, whose light peaks at 1 lux. */
         public static final float MOJANG_LUX = 3;
+        /**
+         * Java's own End flash, for a collection that states none: the lux its raise of the lightmap
+         * stands for, in the End's sky light colour (#ac60cd).
+         */
+        public static final Flash JAVA = new Flash(MOJANG_LUX, 172, 96, 205);
         /** Where in a flash its light peaks, as a share of the flash. */
         public static final float PEAK = 0.1215f;
         /** The sine of 5 degrees, the height under which a flash's light fades to nothing. */

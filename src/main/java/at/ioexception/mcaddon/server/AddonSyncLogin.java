@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.sync.AddonManifest;
 import at.ioexception.mcaddon.sync.Outgoing;
 import at.ioexception.mcaddon.sync.ServedArchives;
 import at.ioexception.mcaddon.sync.Transfer;
+import at.ioexception.mcaddon.util.LangText;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.ServerLoginConnectionEvents;
@@ -61,9 +62,9 @@ public final class AddonSyncLogin {
                 }
 
                 @Override
-                public void refuse(String reason) {
+                public void refuse(Component reason) {
                     RUNNING.remove(handler);
-                    handler.disconnect(Component.literal(reason));
+                    handler.disconnect(reason);
                     released.complete(null);
                 }
 
@@ -86,9 +87,8 @@ public final class AddonSyncLogin {
                     if (ServedArchives.manifest().entries().isEmpty()) {
                         login.outgoing().ready(new Transfer.Ready(true, ""));
                     } else {
-                        login.outgoing().ready(new Transfer.Ready(false, "This server uses Bedrock add-ons. "
-                            + "Install the Bedbug mod " + McAddon.VERSION
-                            + " to join it. Get it at https://modrinth.com/mod/bedbug"));
+                        login.outgoing().turnAway(
+                            LangText.of("mcaddon.join.needs_mod", McAddon.VERSION).component());
                     }
                     return;
                 }

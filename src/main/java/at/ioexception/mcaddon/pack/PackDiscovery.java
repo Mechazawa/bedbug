@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.pack;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.util.Json;
 
+import at.ioexception.mcaddon.util.LangText;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,15 +23,17 @@ public final class PackDiscovery {
 
     public static PackSet scan() {
         Path addons = McAddonPaths.addons();
+        // Before the carried add-ons, so one the player removed is not updated back into `addons/`.
+        PendingUpdates.applyRemovals(McAddonPaths.cache(), addons);
         BundledAddons.install(addons, McAddonPaths.cache());
         PendingUpdates.apply(McAddonPaths.cache(), addons);
         List<BedrockPack> packs = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        List<LangText> problems = new ArrayList<>();
 
         try {
             Files.createDirectories(addons);
         } catch (IOException error) {
-            problems.add("Could not create " + addons + ": " + error.getMessage());
+            problems.add(LangText.of("mcaddon.pack.problem.create_folder", addons, error.getMessage()));
             return PackOrder.sort(packs, problems);
         }
 
@@ -50,11 +53,11 @@ public final class PackDiscovery {
     }
 
     /** Null where the directory could not be listed, which is not the same as holding no packs. */
-    private static List<Path> sortedEntries(Path addons, List<String> problems) {
+    private static List<Path> sortedEntries(Path addons, List<LangText> problems) {
         try (Stream<Path> entries = Files.list(addons)) {
             return entries.sorted().toList();
         } catch (IOException error) {
-            problems.add("Could not list " + addons + ": " + error.getMessage());
+            problems.add(LangText.of("mcaddon.pack.problem.list_folder", addons, error.getMessage()));
             return null;
         }
     }
@@ -63,7 +66,7 @@ public final class PackDiscovery {
      * The packs one entry of `addons/` holds, a folder or an archive, reported under `origin`, or none
      * for a file of any other kind.
      */
-    public static List<BedrockPack> read(Path entry, String origin, List<String> problems) {
+    public static List<BedrockPack> read(Path entry, String origin, List<LangText> problems) {
         List<BedrockPack> packs = new ArrayList<>();
         String name = origin.toLowerCase(java.util.Locale.ROOT);
         try {
@@ -72,9 +75,9 @@ public final class PackDiscovery {
             } else if (Archives.isArchive(entry)) {
                 packs.addAll(readArchive(entry, Archives.sha256(entry), origin, problems));
             } else if (name.endsWith(".mcworld")) {
-                problems.add(origin + " is a Bedrock world, not an add-on. Bedbug loads add-ons only.");
+                problems.add(LangText.of("mcaddon.pack.problem.world", origin));
             } else if (name.endsWith(".mctemplate")) {
-                problems.add(origin + " is a Bedrock world template, not an add-on. Bedbug loads add-ons only.");
+                problems.add(LangText.of("mcaddon.pack.problem.world_template", origin));
             }
         } catch (IOException | RuntimeException unreadable) {
             McAddon.LOGGER.warn("Could not read {}: {}", origin, unreadable.toString());
@@ -83,8 +86,8 @@ public final class PackDiscovery {
         return packs;
     }
 
-    private static String notAnAddOn(String origin) {
-        return origin + " is not a valid add-on file. Download it again.";
+    private static LangText notAnAddOn(String origin) {
+        return LangText.of("mcaddon.pack.problem.invalid", origin);
     }
 
     /**
@@ -92,7 +95,7 @@ public final class PackDiscovery {
      * read and the other entry is named as a copy that is ignored; of two copies of one version, the
      * first by name is read.
      */
-    static List<BedrockPack> newestCopies(List<BedrockPack> packs, List<String> problems) {
+    static List<BedrockPack> newestCopies(List<BedrockPack> packs, List<LangText> problems) {
         java.util.Map<java.util.UUID, BedrockPack> newest = new java.util.HashMap<>();
         packs.forEach(pack -> newest.merge(pack.manifest().uuid(), pack,
             (held, other) -> other.manifest().version().compareTo(held.manifest().version()) > 0 ? other : held));
@@ -102,10 +105,10 @@ public final class PackDiscovery {
         ignored.forEach((origin, pack) -> {
             BedrockPack kept = newest.get(pack.manifest().uuid());
             problems.add(pack.manifest().version().equals(kept.manifest().version())
-                ? "%s is a second copy of %s %s, which %s holds, and is ignored.".formatted(origin,
-                    pack.displayName(), pack.manifest().version(), kept.origin())
-                : "%s is an older copy of %s (version %s) and is ignored. %s holds version %s.".formatted(origin,
-                    pack.displayName(), pack.manifest().version(), kept.origin(), kept.manifest().version()));
+                ? LangText.of("mcaddon.pack.problem.second_copy", origin, pack.displayName(),
+                    pack.manifest().version(), kept.origin())
+                : LangText.of("mcaddon.pack.problem.older_copy", origin, pack.displayName(),
+                    pack.manifest().version(), kept.origin(), kept.manifest().version()));
             McAddon.LOGGER.warn("Ignored {}, a copy of {} beside {}.", origin, pack.displayName(), kept.origin());
         });
         return packs.stream().filter(pack -> !ignored.containsKey(pack.origin())).toList();
@@ -116,7 +119,7 @@ public final class PackDiscovery {
      *
      * @param origin the name the archive is reported under
      */
-    public static List<BedrockPack> readArchive(Path archive, String sha256, String origin, List<String> problems)
+    public static List<BedrockPack> readArchive(Path archive, String sha256, String origin, List<LangText> problems)
         throws IOException {
         List<BedrockPack> packs = new ArrayList<>();
         collect(Archives.extract(archive, sha256, McAddonPaths.cache()), origin, sha256, packs, problems);
@@ -124,7 +127,7 @@ public final class PackDiscovery {
     }
 
     private static void collect(Path root, String origin, String archive, List<BedrockPack> packs,
-        List<String> problems) throws IOException {
+        List<LangText> problems) throws IOException {
         List<Path> manifests;
         try (Stream<Path> walk = Files.walk(root, MANIFEST_SEARCH_DEPTH)) {
             manifests = walk.filter(path -> path.getFileName().toString().equals("manifest.json"))
@@ -133,7 +136,9 @@ public final class PackDiscovery {
         }
 
         if (manifests.isEmpty()) {
-            problems.add(archive == null ? origin + " holds no pack: it has no manifest.json." : notAnAddOn(origin));
+            problems.add(archive == null
+                ? LangText.of("mcaddon.pack.problem.no_manifest", origin)
+                : notAnAddOn(origin));
             return;
         }
 
@@ -144,22 +149,22 @@ public final class PackDiscovery {
             BedrockPack pack = new BedrockPack(manifestFile.getParent(), manifest, origin, archive);
             if (pack.role() == PackRole.OTHER) {
                 problems.add(manifest.has(PackManifest.ModuleType.WORLD_TEMPLATE)
-                    ? origin + " is a Bedrock world template, not an add-on. Bedbug loads add-ons only."
-                    : origin + " holds " + pack.displayName() + ", which is not a resource pack or a behaviour pack.");
+                    ? LangText.of("mcaddon.pack.problem.world_template", origin)
+                    : LangText.of("mcaddon.pack.problem.other_role", origin, pack.displayName()));
                 continue;
             }
             packs.add(pack);
         }
     }
 
-    private static PackManifest readManifest(Path file, String origin, List<String> problems) {
+    private static PackManifest readManifest(Path file, String origin, List<LangText> problems) {
         try {
             PackManifest manifest = PackManifest.tryFrom(Json.parseObject(file));
-            if (manifest == null) problems.add(origin + " has a manifest.json without a usable header uuid.");
+            if (manifest == null) problems.add(LangText.of("mcaddon.pack.problem.no_uuid", origin));
             return manifest;
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.warn("Could not read the manifest of {}: {}", origin, error.toString());
-            problems.add(origin + " has a manifest.json that is not valid JSON. Download it again.");
+            problems.add(LangText.of("mcaddon.pack.problem.bad_json", origin));
             return null;
         }
     }

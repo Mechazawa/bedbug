@@ -269,7 +269,13 @@ bool endSkyDrawn() {
     return state(219) > 0.5;
 }
 
-// Java's star brightness, which Bedrock's StarsColor stands at: 0.5 on a clear night.
-float starBrightness() {
+// Bedrock's StarsColor (StarsColour), 0.5 on a clear night and nothing by day or in full rain.
+float starsColour() {
     return state(220);
+}
+
+// Whether the directional light is the End flash (VibrantPack). Bedrock cuts no flash where the sky
+// light is nothing (DirectionalLightSkyLightHeuristicToggles is off in the End).
+bool endFlashLight() {
+    return state(221) > 0.5;
 }

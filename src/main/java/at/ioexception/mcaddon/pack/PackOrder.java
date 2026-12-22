@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.pack;
 
 import at.ioexception.mcaddon.script.ScriptHost;
 
+import at.ioexception.mcaddon.util.LangText;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,15 +26,15 @@ public final class PackOrder {
     private PackOrder() {
     }
 
-    public static PackSet sort(List<BedrockPack> packs, List<String> problems) {
+    public static PackSet sort(List<BedrockPack> packs, List<LangText> problems) {
         Set<UUID> known = new HashSet<>();
         for (BedrockPack pack : packs) known.add(pack.manifest().uuid());
 
         for (BedrockPack pack : packs) {
             pack.manifest().moduleDependencies().stream()
                 .filter(dependency -> !dependency.optional() && !ScriptHost.provides(dependency.moduleName()))
-                .forEach(dependency -> problems.add(pack.displayName() + " needs the script module "
-                    + dependency.moduleName() + ", which Bedbug does not provide. Its script may not load."));
+                .forEach(dependency -> problems.add(LangText.of("mcaddon.pack.problem.script_module",
+                    pack.displayName(), dependency.moduleName())));
         }
 
         List<BedrockPack> ordered = new ArrayList<>(packs.size());
@@ -43,7 +44,7 @@ public final class PackOrder {
         return new PackSet(List.copyOf(ordered), List.copyOf(problems));
     }
 
-    private static List<BedrockPack> withinRole(List<BedrockPack> packs, Set<UUID> known, List<String> problems) {
+    private static List<BedrockPack> withinRole(List<BedrockPack> packs, Set<UUID> known, List<LangText> problems) {
         Map<UUID, BedrockPack> byUuid = new HashMap<>();
         for (BedrockPack pack : packs) byUuid.put(pack.manifest().uuid(), pack);
 
@@ -54,8 +55,8 @@ public final class PackOrder {
                 if (byUuid.containsKey(dependency.uuid())) {
                     required.add(dependency.uuid());
                 } else if (!known.contains(dependency.uuid())) {
-                    problems.add(pack.displayName() + " needs a pack that is not installed (uuid "
-                        + dependency.uuid() + ", version " + dependency.version() + ").");
+                    problems.add(LangText.of("mcaddon.pack.problem.missing_pack", pack.displayName(),
+                        dependency.uuid(), dependency.version()));
                 }
             }
             waitingOn.put(pack.manifest().uuid(), required);
@@ -81,8 +82,8 @@ public final class PackOrder {
                 .filter(pack -> !sorted.contains(pack))
                 .sorted(Comparator.comparing(BedrockPack::displayName))
                 .toList();
-            problems.add("Dependency cycle between " + remaining.stream().map(BedrockPack::displayName).toList()
-                + "; loading them in name order");
+            problems.add(LangText.of("mcaddon.pack.problem.cycle",
+                remaining.stream().map(BedrockPack::displayName).toList()));
             sorted.addAll(remaining);
         }
         return sorted;

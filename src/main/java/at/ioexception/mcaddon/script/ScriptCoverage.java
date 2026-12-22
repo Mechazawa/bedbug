@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.script;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.server.CommandReport;
+import at.ioexception.mcaddon.util.LangText;
 import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.PolyglotException;
 
@@ -49,7 +50,7 @@ public final class ScriptCoverage implements CommandReport {
     }
 
     /** The pack's script did not start, for this reason. Nothing of it runs. */
-    public synchronized void didNotStart(BedrockPack pack, String reason) {
+    public synchronized void didNotStart(BedrockPack pack, LangText reason) {
         byPack.computeIfAbsent(pack, any -> new Tally()).startFailure = reason;
     }
 
@@ -122,7 +123,7 @@ public final class ScriptCoverage implements CommandReport {
      * @param startFailure  why it did not start, or null when it started
      */
     public record Notes(List<String> members, List<String> missingSounds, List<String> commands,
-        String startFailure, int errors, String lastError) {
+        LangText startFailure, int errors, String lastError) {
     }
 
     /** What no pack's script can be held to, which may have come from any of them. */
@@ -168,7 +169,7 @@ public final class ScriptCoverage implements CommandReport {
         private final Map<String, Integer> missingSounds = new LinkedHashMap<>();
         private final Map<String, String> failedCommands = new LinkedHashMap<>();
         private final Map<String, String> refusedCommands = new LinkedHashMap<>();
-        private String startFailure;
+        private LangText startFailure;
         private int errors;
         private String lastError;
 
@@ -212,7 +213,7 @@ public final class ScriptCoverage implements CommandReport {
                 lines.add(0, "The script stopped " + (errors == 1 ? "once" : errors + " times")
                     + " with an error. The last: " + lastError);
             }
-            if (startFailure != null) lines.add(0, "The script did not start: " + startFailure);
+            if (startFailure != null) lines.add(0, "The script did not start: " + startFailure.english());
 
             // Listed after the verdict rather than among the gaps: a command the game read and then
             // declined is the game answering, and counting it would make a pack that asks about an

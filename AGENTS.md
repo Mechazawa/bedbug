@@ -222,6 +222,15 @@ server game tests and the censuses on a GitHub-hosted `ubuntu-latest` runner, wh
 being public makes free. The cluster side is `gitops/infra/arc` in `homelab-gitops`, whose README
 holds the limits.
 
+**Every released version's client is started.** A mixin whose target a Minecraft version no longer
+has stops that version's client, and often before the title screen. `MixinAuditClientGameTest` calls
+Mixin's audit, which loads every class any mixin targets, so it also catches a screen no test opens.
+`client-start.yml` runs that one class for each version in `RELEASED` (read from `release.yml`) on
+GitHub-hosted runners, under Xvfb and Mesa, on pushes to `ci/**`, on pull requests and as the job
+`release.yml` needs before it builds. The unit and server game tests cannot see a client mixin. By
+hand, with that version active:
+`./gradlew :26.4:runClientGameTest -PclientTests=MixinAuditClientGameTest -PclientShards=1`.
+
 Two more workflows scan the repository, on GitHub-hosted runners. `scorecard.yml` runs OpenSSF Scorecard
 weekly and on every push to master, publishes the result to the Scorecard viewer behind the README badge
 and uploads the SARIF to code scanning. `codeql.yml` runs CodeQL weekly, on pushes to master and on pull
@@ -1810,9 +1819,8 @@ transition from its start gives 5.92 and the transition alone 9.01.
 Bedrock client 1.26.65.1, FINDINGS-RE 71.5 and 71.8). Its distances, the transition's included, keep
 `1 - d / 60` of themselves, `d` being how far the eye's block lies under the height the camera went
 in at (or the sea, where that lies higher), whole for no depth and a third from 40 blocks down
-(`PlayerFog.depthShare`). The client multiplies in a second share whose source was not found, left
-out here. The fog is then held inside `E = R - clamp(R / 2, 48, 160) + 36` (196 blocks at a render
-distance of 320) as the air is held inside `R`, its start at no more than
+(`PlayerFog.depthShare`). The fog is then held inside `E = R - clamp(R / 2, 48, 160) + 36` (196 blocks
+at a render distance of 320) as the air is held inside `R`, its start at no more than
 `E - clamp((E - 40) / 2, 4, 96)`. `FogClientGameTest.depth` reads the fog in a column of water, at its
 top and thirty blocks down.
 
@@ -4310,29 +4318,48 @@ intensity of 0.6, and reads both back.
 ## The End flash and emissive desaturation
 
 `directional_lights.flash` in a `lighting/` file is the light of the End flash (Microsoft's lighting
-customisation page: "the flash section, which contains properties for the End light flash"). Java's
-flash raises the lightmap's sky light factor by its intensity, a third of it under a boss's world fog,
-in white (`LightmapRenderStateExtractor.extract`). `EndFlashLightMixin` hands that raise to
-`client/render/EndFlash.light`, which reads the flash of the lighting collection the camera's biome
-names: the client biome's `minecraft:lighting_identifier`, Java's five End biomes taking
-`minecraft:end_lighting` as Bedrock's one End biome does, anything else `minecraft:default_lighting`.
-Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 74.2 to 74.5), the flash is the
-directional light: its colour as the file's bytes over 255, undecoded, from a direction above the
-horizon held for the flash, its lux `min(1, height / sin 5 degrees)` times a waveform that rises as
-`1 - (1 - p / 0.1215)^2` to a peak of 1 at 0.1215 of the way through and falls after it
-(`LightingDefinition.Flash.waveform`: Bedrock's median readings to halfway, in straight lines, then
-`0.4 (1 - p) + 0.2 (1 - p)^2`, fitted). Mojang's own `end_lighting` states 3 lux and its light peaks at
-1 lux. Decided here, as the scale of `flash.illuminance` is not read off the client: a flash's light
-is the waveform times its lux over 3 (`Flash.light`). Java's flash keeps its own timing (an interval
-of 30 seconds, 5 to 19 seconds long) and its direction, and Bedrock's waveform is laid over that time
+customisation page: "the flash section, which contains properties for the End light flash"). Java's flash
+raises the lightmap's sky light factor by its intensity, a third of it under a boss's world fog, in the
+dimension's sky light colour, #ac60cd in the End (`LightmapRenderStateExtractor.extract`).
+`EndFlashLightMixin` hands that raise to `client/render/EndFlash.light`, which reads the flash of the
+lighting collection the camera's biome names: the client biome's `minecraft:lighting_identifier`, Java's
+five End biomes taking `minecraft:end_lighting` as Bedrock's one End biome does, anything else
+`minecraft:default_lighting`. Decided here: with no stated flash the End takes a 3 lux flash of Java's
+End sky light colour, Java's own (`Flash.JAVA`), which leaves Java's lightmap as it is and lights Bedbug
+Vibrant's End surfaces. Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 74.2 to 74.5), the
+flash is the directional light: its colour as the file's bytes over 255, undecoded, from a direction
+above the horizon held for the flash, its lux `min(1, height / sin 5 degrees)` times a waveform that
+rises as `1 - (1 - p / 0.1215)^2` to a peak of 1 at 0.1215 of the way through and falls after it
+(`LightingDefinition.Flash.waveform`: Bedrock's median readings to halfway, in straight lines, then `0.4
+(1 - p) + 0.2 (1 - p)^2`, fitted). Mojang's own `end_lighting` states 3 lux and its light peaks at 1 lux.
+Decided here, as the scale of `flash.illuminance` is not read off the client: a flash's light is the
+waveform times its lux over 3 (`Flash.light`). Java's flash keeps its own timing (an interval of 30
+seconds, 5 to 19 seconds long) and its direction, and Bedrock's waveform is laid over that time
 (`EndSky.progress` reads how far through the flash Java's sine is). Java's raise of the lightmap stands
 for the flash Mojang's 3 lux throw, so a flash raises the factor by Java's raise times its lux over 3,
-and the sky light colour becomes the attribute's colour and the flash's weighed by how much of the
-factor each gives. Bedrock's sky ambient `w` follows the flash too (`0.25 (G + 0.02)`, unfaded), which
-is not drawn: Java's End has no sky light for the ambient to reach. A collection that states only a
-flash is not reported as one a biome names. `LightingClientGameTest` extracts a lightmap at the start
-of a tick during a flash and reads the test pack's 6 lux green flash back, and `LightingDefinitionTest`
-holds the waveform and the fade.
+and the sky light colour becomes the attribute's colour and the flash's weighed by how much of the factor
+each gives. Bedrock's sky ambient `w` follows the flash too (`0.25 (G + 0.02)`, unfaded), which is not
+drawn: Java's End has no sky light for the ambient to reach. A collection that states only a flash is not
+reported as one a biome names. `LightingClientGameTest` extracts a lightmap at the start of a tick during
+a flash and reads the test pack's 6 lux green flash back, and `LightingDefinitionTest` holds the waveform
+and the fade.
+
+**Under Bedbug Vibrant the flash is the End's directional light** (FINDINGS-RE 92.4, read from the
+Bedrock client 1.26.65.1): Bedrock lights End surfaces with the flash as it lights the overworld with the
+sun, through the same deferred shading and its cascaded shadows from the flash's direction, and its air
+scatters the flash. `DirectionalLightSkyLightHeuristicToggles` is off in the End, so no sky light cuts
+it. In `Level.END`, `VibrantPack` writes the flash (`EndSky.flash`: its colour, its lux over 100 and the
+direction Java's flash stands in) as the directional light, nothing between flashes, and slot 221
+(`endFlashLight()`), under which `sunReach`, `sunThrough` and `sunLightAt` take no sky light into
+account, as does the water's `waterSkyGate`, and the air scatters it whatever the camera's sky light.
+`shaders.properties` sets Iris's `endFlashShadows`, which in the End turns the shadow map and
+`shadowLightPosition` to Java's flash direction, the same one `EndSky.flash` gives. While the pack draws
+with Bedrock's light, `EndFlash.light` takes Java's raise back off the lightmap, which then lights only
+what the pack does not relight. Not drawn: Bedrock holds the shadow direction at 10 degrees above the
+horizon for a flash lower than that, which Iris's shadow turn does not. `EndSkyClientGameTest` reads a
+white concrete floor under the flash held at its peak, 60 degrees up: in the open it gains the albedo
+times the flash colour times its lux times the cosine over pi, and in the shadow a stone slab casts from
+the flash's side it gains nothing.
 
 `emissive.desaturation` of the whole-world collection is written into the glowing copy of every
 texture set the pack converts (`TextureSet.emissiveLayer`): each glowing texel mixed that far toward
@@ -4394,14 +4421,14 @@ Vulkan on 26.3.
 | Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows Ultra, volumetric fog Medium and reflections High, Visuals every quality to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | Performance is PC tier 3's Performance, the preset Bedrock 1.26.65.1 ran on the owner's machine (FINDINGS-RE section 59.1); Bedrock ranks the device, which Java cannot |
 | Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the cascades read by view depth, each with its bias, slope bias and filter taps (slots 56, 126 to 141), and the cloud shadow's edge | `cascade_range`, `cascade_bias`, `cascade_slope_bias`, `cascade_pcf_width` (capped at 9 as Bedrock's shader is) and `cloud_shadow_pcf_width` of `shadow_configuration.pc.*.json`; Off is Bedbug's own |
 | Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights, Point Lights+ | point lights in the air only, in the air and on surfaces, or also shaded by opaque blocks on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ is Bedbug's own drawing of Bedrock's point light shadows, which Bedrock's PC presets never choose; Point Lights++ is left out |
-| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57), and the air's cloud shadow edge takes `shadow_pcf_scale` 0.25, 0.25, 0.5 and 1 of the cloud filter's width (slot 156) | `depth_slices` and `shadow_pcf_scale` of `volumetric_fog_configuration.pc.*.json` (FINDINGS-RE section 59.7); Low's scale is not read and takes Medium's; tile size left out |
+| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57), and the air's cloud shadow edge takes `shadow_pcf_scale` 0.125, 0.25, 0.5 and 1 of the cloud filter's width (slot 156) | `depth_slices` and `shadow_pcf_scale` of `volumetric_fog_configuration.pc.*.json` (FINDINGS-RE sections 59.7 and 89.1); tile size left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Blocky Shadow Detail, Ignore Add-On Shadow Detail | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Volumetric Fog, Water and PBR Shading are drawn by the Bedbug Vibrant pack alone | Bedbug's own |
 | Download Default Visuals, Download Block Materials (`MojangDownload`) | On, Off (off until the player agrees) | fetch Mojang's own water, sky, lighting, grading and fog files and lay them under the add-ons, and Mojang's block texture sets as labPBR maps (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
-**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open".
+**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open". Retry Downloads is an external button there, since it opens the download screen.
 
 **Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Use Bedbug Vibrant, Keep My Pack). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
 
@@ -4497,8 +4524,9 @@ because nobody there can answer a question: a client asks first, as the next par
 unless the player does. `AddonSession.holdOpen` reads the world's list (an empty one where the file
 is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installed add-on is unnamed,
 it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
-has not used them, and returns true so the open waits. Open World (or Escape) writes the list and runs
-the open again, which then finds every add-on named and goes on as below. Create World keeps its
+has not used them, and returns true so the open waits. Open World writes the list and runs
+the open again, which then finds every add-on named and goes on as below. Cancel and Escape write
+nothing and go back to the world list. Create World keeps its
 own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
 deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and
 reads the world and the file back, then opens it again through the test API, which would wait
@@ -4596,6 +4624,11 @@ client side is `client.AddonSession`. Archives arrive in `.mcaddon/received/` (`
 unpack into `.mcaddon/extracted/<sha256>/` and convert into a directory ending in the first eight
 digits of the digest.
 
+**The connecting screen says what a join is doing** (`AddonSession.status`, through
+`ConnectScreenInvoker`): the download from `Incoming.Link.progress`, then "Converting add-ons" and
+"Loading add-ons". Conversion stops the client thread, so it starts `TICKS_TO_DRAW` client ticks
+after its line is set, which lets a frame draw it. 1.20.1's login link reports no progress.
+
 **The log lines `verify.py` reads stay as they are:** `Received N add-ons from the server.`,
 `Activated the server's add-on set of N add-ons.`, `Restored the installed add-on set.` and the
 refusal `The server's copy of <add-on> cannot replace yours without a restart.`
@@ -4679,12 +4712,24 @@ manifest again: `addons-reshaped` holds a later release of `sv` whose crate has 
 `ConvertedPack`, active when the active set holds its converted directory). `AddonsScreen.of(parent)`
 is the way in from the pause menu and Mod Menu, and `forNewWorld` and `forWorld` put an On/Off switch
 over each row for Create World and Edit World; `AddonOptionsScreen`, Mod Menu's config screen,
-opens from a button of its own; `addToPauseMenu` puts the button on the pause menu through Fabric's `ScreenEvents`, in the
+opens from a button of its own; `register` puts the button on the pause menu through Fabric's `ScreenEvents`, in the
 row of the lowest button, which it moves down a row. The three screens extend `ColumnScreen`, a
-heading, a `ScrollingColumn` and a Done button that goes back to the parent.
+heading, a `ScrollingColumn` and a Done button that goes back to the parent. `register` also puts the
+button beside the world list's search box, where a resize lays the list out again with its widgets
+kept and Fabric raises `AFTER_INIT` again, so the button is moved and not added twice, and shows one
+toast on the first title screen of a start when `ActiveAddons.installed()` has problems.
 Outside a world, and on a server the client does not host, `of` shows the rows without switches: on a
-server they read what the server plays, and elsewhere a line over them says add-ons are switched in
-Edit World. No Bedrock wording for that was found, so the line is this mod's own.
+server they read what the server plays and a line says so, and elsewhere a line over them says add-ons
+are switched in Create World or Edit World. No Bedrock wording for that was found, so the lines are
+this mod's own.
+
+**Remove** is in an open row outside a world. It queues the entry (`PendingUpdates.remove`, a marker in
+`.mcaddon/removing/`) with every entry of `PendingUpdates.removal`: one holding a pack of an entry
+already taken, or a file of one kind of pack that the other kind links to through its manifest
+dependencies and that nothing staying depends on. It drops an update waiting for one of them, and the
+confirm screen names the other add-ons that go. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
+entries to `.mcaddon/replaced/`. The entry is not moved while the game runs, because a pack folder is
+read where it is and `ServedArchives` copies an installed archive from `addons/` for a joining client.
 
 **In a single player world the client hosts, the pause menu's list switches that world's list.** `of`
 reads the world's `WorldAddonList` (every installed add-on named, unnamed ones off) and writes each
@@ -5285,7 +5330,7 @@ this way names its source as read from the Bedrock client, with the client versi
 
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth and `tools/release/curseforge.py` to upload each jar to CurseForge (project 1876063, `bedbug`).
 **Write the version's section of `CHANGELOG.md` before tagging.** The release takes its notes from that section (`tools/release/changelog.py`), on GitHub, on Modrinth and on CurseForge as the version's changelog, and the release fails when the section is missing. Write what a player sees change, grouped under headings, and leave out tests, tools and code structure unless they change what a player gets.
-**`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** A new Minecraft version stays out of it while only release candidates exist; once Mojang releases it, set `deps.minecraft` to the release in its `gradle.properties`, add it to `RELEASED` and to the switched test steps of `release.yml`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
+**`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** The `client-start` job starts a client of each of them and nothing is published when one fails. A new Minecraft version stays out of it while only release candidates exist; once Mojang releases it, set `deps.minecraft` to the release in its `gradle.properties`, add it to `RELEASED` and to the switched test steps of `release.yml`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
 **A release that touches rendering, lighting, colour grading, the sky, water or the shader pack is
 tagged only after a capture.** Run `tools/capture/capture.py --against <the last release's capture>
 --fetch-references` on 26.2, look at every picture, read the moves `against.md` marks, and tag only
@@ -6087,6 +6132,15 @@ draws it: a card with the verdict, `Contents.sentence()` and the problems, then 
 group with its notes as a list (the counts stay in the text form), `AddonRow` shows a verdict worse than "works" in red under the name, `/mcaddon` gives it as
 one chat line per add-on, and the game's start logs `logLine()` once per add-on at `INFO`; the old
 register goes to `DEBUG`.
+
+**A sentence a player reads is a key of `en_us.json`, carried as `util.LangText`** (the key and what
+fills it). `component()` translates it, with the English as the fallback, so a player without the
+mod reads English; `english()` is for the log, the console and tests. The report crosses the network as
+these keys, and so do the problems of `PackSet` and the reasons a join is refused. The English comes from
+the mod's `en_us.json` on every side, so no sentence is written in Java. A client that refuses a server
+sends the English, and `ConnectionReasonMixin` swaps it for the translation when the server ends the
+connection with it (`sync.JoinRefusal`), which works against a server of any version. The `details`
+lines, `/mcaddon packs|entities|scripts` and the log stay English.
 
 **What a gap name means to a player is `report/NoteKind`.** Gap names are written at about eighty
 places, so `NoteKind.of` reads a name by its first words, the first matching rule deciding, into a
@@ -6931,11 +6985,16 @@ player agrees (`client.download`):
   is taken), as `42.1 of 170.0 MB, 8.3 MB/s, 24 %, 15 s left`. Agreeing opens
   `client/screen/DownloadProgressScreen`, a row per download with its name, a bar and that line, and
   Play while it downloads and Cancel; once all are done it says Done and its Done button puts the
-  files to use (the block materials reload the resources then); a failure is named in red, with Retry
+  files to use (the block materials reload the resources then). While Graphics Mode is Classic it also
+  offers Turn On Vibrant Visuals, which does what Done does and chooses the mode; without Iris a line
+  says Vibrant Visuals needs it for most effects. A failure is named in red, with Retry
   and Not now. Cancel turns the options off; a file is written whole or not at all. Asking again while
   a download runs, from the settings or the title screen, opens that screen. Toasts show the same
   line only while the screen is not open, and the option's tooltip shows it too. **Retry Downloads**
-  in the Vibrant Visuals options appears after a failure. Each outcome is one `INFO` line. The
+  in the Vibrant Visuals options appears after a failure; on Sodium's page it is a button that is
+  greyed out while nothing has failed. A failure reaches the player as a sentence
+  (`resource.DownloadFailure.describe`: connection, HTTP status, checksum, disk, archive, else "see
+  the log") and the log as a `WARN` with the exception. Success is one `INFO` line. The
   User-Agent is `Bedbug/<version>` and nothing else of the player is sent.
 - **The default visuals.** `src/main/resources/mcaddon/default_visuals.tsv` names the commit and, per
   file, its path, SHA-256 and size. `python3 tools/mojang/default_visuals.py` writes it from
@@ -6957,7 +7016,8 @@ player agrees (`client.download`):
   under `raw/<commit>/` and archives under `zip/<commit>`. `DownloadConsentClientGameTest` runs a
   server on 127.0.0.1 there, serving the staged files and the staged block materials as one archive,
   and asserts that Not now sends nothing, that Download opens the progress screen counting megabytes,
-  and that it ends with Done for both and Done puts the block materials into the resources. It saves
+  and that it ends with Done for both, and that Turn On Vibrant Visuals chooses the mode and puts the
+  block materials into the resources. It saves
   `screenshots/download-consent`, `download-progress` and `download-done` in its run directory.
 
 **How they enter.** `VibrantSettings.of(packs, folder)` puts `ConvertedPack.mojangs(folder, packs)`
@@ -7390,15 +7450,20 @@ dragon fight lays a boss fog under which Java draws no sky pass, so the test sta
 
 ## Vibrant Visuals: the stars
 
-Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 56.4 and 56.6), a star is its alpha, 178 to
-254 out of 255 per star, times `StarsColor`, added to the sky with no texture and no in-scatter, and
-dimmed by the air's transmittance like the sky behind it. `StarsColor` was read at 0.5 on a clear
-night. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way. Decided
-here: Java's `STAR_BRIGHTNESS`, which is 0.5 on a clear night and falls with the day and the rain,
-stands for `StarsColor` (state slot 220), Java's star positions and sizes stay, and each star's alpha is
-a hash of its index in Java's star buffer. Java adds a star onto the sky already drawn, so the program
-hands on the sky with the star less the sky alone. `MidnightClientGameTest` finds the stars of a
-midnight frame in scene light and reads the middle one between the faintest and the brightest star.
+Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 56.4, 56.6 and 92.3), a star is its alpha,
+178 to 254 out of 255 per star, times `StarsColor`, added to the sky with no texture and no in-scatter,
+and dimmed by the air's transmittance like the sky behind it. `bedrock.StarsColour` is `StarsColor`:
+`0.5 s^2`, `s = clamp((0.25 - 2 cos a) (1 - L), 0, 1)`, `a` the sun's angle and `L` the rain level. The
+rain part is fitted to samples taken as rain started and stopped (medium confidence), and Bedrock draws
+no stars in steady rain. `VibrantPack` writes it into state slot 220 in a dimension with the overworld's
+sky. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way. Decided
+here: Java's star positions and sizes stay, turned by Java's `STAR_ANGLE`, which vanilla keys as its
+`SUN_ANGLE`, as Bedrock turns its sphere by the sun's angle. Java draws its stars whenever its own star
+brightness is over nothing, which holds whenever `StarsColor` does. Each star's alpha is a hash of its
+index in Java's star buffer. Java adds a star onto the sky already drawn, so the program hands on the
+sky with the star less the sky alone. `MidnightClientGameTest` finds the stars of a frame in scene light
+at midnight, under light rain and at 13000, and reads the middle one between the faintest and the
+brightest star.
 
 ## Vibrant Visuals: the sun's disc
 
@@ -7608,19 +7673,24 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   hills' to a thousandth (FINDINGS-RE 38.2). Decided here: where no fog states a water block, the
   water fog colour Java gives that place's biome stands for it; and weather changes nothing, since its
   effect on `D` was not reproducible in Bedrock.
-  The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick: the fog
-  colour, the water fog's own (FINDINGS-RE 71.4), is set at once on the first tick in water, where its
-  target is the transition's start colour, moves `1 - 0.3^t` of the way over `t` seconds while the eye
-  stays in water and holds in the air, and `b` moves through two first-order filters in
-  series at 2.1 and then 1.21 a second (each tick moves the pair as the continuous filters would, since
-  Bedrock runs them every frame, scaled by the frame time). `w` follows its target through two filters
-  in series each drawn frame (`GameRendererFrameMixin`, at the head of `renderLevel`), with no regard to
-  the frame time, as Bedrock's does (read from the Bedrock client 1.26.65.1, FINDINGS-RE 61.3): the
-  first moves 0.1 of its gap to the target, the second 0.167446 of its gap to the first. Its target is
-  the one the last client tick took, and the pack's state image takes it as it stands at each tick. In the air `b` keeps following the
-  eye's light while `w` holds its last value from the water. As the eye goes under, the eased colour is
-  shown times `min(1, 0.2 + 0.024 n)`, `n` the game ticks since the first tick in water, so it is whole
-  after 34 ticks; the ramp counts ticks, so a game running slow stretches it. Still open in pair 21s (the
+  The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick and
+  each drawn frame (`GameRendererFrameMixin`, at the head of `renderLevel`). Read from the Bedrock
+  client 1.26.65.1 (FINDINGS-RE sections 61.3, 71.4 and 90). `b` is the camera's brightness: each
+  game tick it moves a tenth of the way to its target, from nothing. With the eye in water, lava or
+  powder snow the target is the `b` of the eye's light above; in the air it is 1, and in the End `b`
+  is 1 at once. The fog colour times `b` is what the colour follows: set at once on the first tick in
+  water, where the fog colour is the transition's start colour, then `1 - 0.3^t` of the way over `t`
+  seconds of drawn frames while the eye stays in water, and held in the air. `w` follows its target
+  through two filters in series each drawn frame, with no regard to the frame time, as Bedrock's
+  does: the first moves 0.1 of its gap to the target, the second 0.167446 of its gap to the first.
+  Its target is the one the last client tick took, and holds in the air. The pack's state image takes
+  the colour as it stands at each tick. The colour is shown times `min(1, 0.2 + 0.48 x)`, `x` being
+  Bedrock's water vision timer: it gains 0.05 a tick in water up to 10 and loses 0.5 a tick out of
+  water, and entering does not reset it. From a dry start the colour is whole after 34 ticks, and a
+  dip that follows a short time out of water starts part of the way up. The ramp counts ticks, so a
+  game running slow stretches it. Decided here: `b` is taken at its newest tick value, where Bedrock
+  draws between its last two ticks.
+  Still open in pair 21s (the
   aquifer under a shaft, eye at sky level 5), whose frame stands about 8 under Bedrock's in every
   channel: the water's ambient in-scatter there is Bedrock's (`Sky.rgb Sky.w s / (4 pi)` at the
   camera's raw level, 0.3125, with no per-cell sky samples, as read from the Bedrock client), and the
@@ -7850,7 +7920,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   says, the level read as the floor of sixteen times its coordinate so a level of nothing is never
   rounded up. Under Sun Shadows the sun's light is the light map at full sky light wherever the shadow map
   lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
-  texel's sky light, the only measure of how open a place is without a shadow map.
+  texel's sky light, the only measure of how open a place is without a shadow map. In the End the
+  directional light is the End flash, which neither rule cuts (see "The End flash and emissive
+  desaturation").
 - **The ambient light is Bedrock's deferred one, read from the Bedrock client 1.26.65.1**, the same
   `surface_ambient` of the PBR section (see "Vibrant Visuals: PBR" for the terms and the lux to
   linear light mapping): `max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)` lux times
@@ -8018,8 +8090,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   across the light takes no cloud shadow. A cell's edge fades over the filter's taps across, a texel
   of that layer each: 9 (`cloud_shadow_pcf_width` held to 9, slot 145) on a surface and on the water's
   sun glint, and `round(s width)` held to 9 in the air and the water's volume (slot 156), `s` the
-  Volumetric Fog Quality's `shadow_pcf_scale`: 4 at Medium, 8 at High and 9 at Ultra with Ultra's
-  shadows (FINDINGS-RE section 59.7). Bedrock's
+  Volumetric Fog Quality's `shadow_pcf_scale`: 1 at Low, 4 at Medium, 8 at High and 9 at Ultra with
+  Ultra's shadows (FINDINGS-RE sections 59.7 and 89.1). Bedrock's
   water extinction, caustics multiplier and ambient terms read no shadow; the caustics multiply a
   direct light the clouds already dimmed. `CloudShadowClientGameTest` reads white ground under a cloud
   and beside it in the grade's scene light. Water casts none
@@ -8035,8 +8107,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Iris's `firstPersonCamera` holds. The fragment's place is worked out from `gl_FragCoord` through
   `shadowLightViewAcross`, because the map's rings bend a varying carried across a large triangle. A
   player of the usual size fits inside the box in any standing pose, so the cut shows on a player
-  scaled up, or lying down under a high sun. Decided here, as Java has one map: the cut part of the
-  body casts into no other map, where Bedrock may draw it into its cascades; FINDINGS does not say.
+  scaled up, or lying down under a high sun. The cut part of the body casts into no other map, as
+  Bedrock draws its first-person body into the player layer alone and into no cascade. In third person
+  `firstPersonCamera` does not hold, so the body casts uncut, as Bedrock's does into its cascades
+  (FINDINGS-RE section 93.2).
   `SunShadowsClientGameTest` reads the ground where the shadow of the player's hips falls at noon at
   0.76 of its brightness with the player a spectator, and, for a player scaled to three times the
   size under a morning sun, the ground under the shadow of the chest at 0.77 and under the shadow of
@@ -8073,8 +8147,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   with Sun Shadows on and 1 with it off, so light shafts need both options, times the clouds' shade.
   Bedrock's volume reads its cascades with an N.L of one, so with no normal offset and its cascade's
   bias alone, which the march takes by the step's view depth. Decided here: Bedrock filters each
-  froxel over `clamp(round(s width), 1, 9)` taps across, `s` the `shadow_pcf_scale` above ((4, 2, 1, 1)
-  at Medium, (8, 4, 2, 2) at High, (9, 8, 4, 4) at Ultra with Ultra's shadows), and keeps 0.92 of the last frame,
+  froxel over `clamp(round(s width), 1, 9)` taps across, `s` the `shadow_pcf_scale` above (1 at Low,
+  (4, 2, 1, 1) at Medium, (8, 4, 2, 2) at High, (9, 8, 4, 4) at Ultra with Ultra's shadows), and keeps 0.92 of the last frame,
   which a march per pixel cannot afford, so a step takes one compare and its ordered offsets spread
   the samples over the pixels around. The water's volume reads the shadow the same way, and a water
   surface reads it as a surface facing up. The directional radiance and the ambient
@@ -8104,7 +8178,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   reads a still room of 49 torches over 40 frames: before, 96 % of its pixels moved by over 1 % (by
   up to 290 % on OpenGL and 550 % on Vulkan), and none since. `lightList` holds 4095 lights, and a
   light past that is left out in whatever order the pass met it. `shaders.properties` sets
-  `shadow.culling = distance`: Iris's default culling keeps only the sections that can cast a sun
+  `shadow.culling = false` (Iris's spelling of distance culling): Iris's default culling keeps only the sections that can cast a sun
   shadow into the view, so the lights listed and the blocks marked as stopping them followed the
   camera. Measured in the owner's castle at render distance 20 on an RTX 3060 under Vulkan, 854 by
   480, every Vibrant Visuals part on: 64.5 and 68.8 frames a second with both changes, 66.6 without
@@ -8139,7 +8213,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   shadow atlas: the voxel walk stands for the atlas, so a slab, a stair or a fence stops light as a
   whole block and the cutout stage (leaves, glass, flowers) stops none; the answer is the block's
   middle's and holds for the whole block, where Bedrock's is as coarse as its froxel grid. Only
-  blocks the shadow pass draws stop light, which under `shadow.culling = distance` is every section
+  blocks the shadow pass draws stop light, which under `shadow.culling = false` (Iris's spelling of distance culling) is every section
   within the shadow distance, the whole grid. Measured on an RTX 3060 at 854 by 480 (a GL timer round `GameRenderer.renderLevel`, two
   rounds of 200 ticks) in a closed room of 25 torches beside 25 pillars in `tp:haze` at Ultra fog:
   Standard 2.6 ms of GPU time a frame, Volumetric Lights 11.7 ms and Point Lights 12.3 ms, against
@@ -8508,20 +8582,30 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   shipped here, so Bedbug draws one of its own in the same shape (`OWN_CAUSTICS`,
   `textures/misc/caustics.png`), made by `tools/caustics/build.py` the physical way: a wave height
   field that tiles a two block square and loops over the 64 frames bends sunlight coming straight
-  down, and the rays are counted where they land, four times finer than a texel, blurred by 0.7 of
+  down, and the rays are counted where they land, four times finer than a texel, blurred by 0.68 of
   those cells, and each texel takes the value at its own middle. A fold thinner than a texel is caught
   where it crosses a texel's middle and missed beside it, so a line reads as dots and short dashes
-  that still line up along it, as Bedrock's do (FINDINGS-RE 82.3 and 82.5). The 24 waves have random
-  headings and 2.5 to 10 crests a tile, so no one wavelength stands out, and one or two turns over the
-  loop mixed, so the field neither turns over nor comes back half a loop on. The values are mapped
-  onto Bedrock's spread by their share of texels (19.4 and 82.2: 17.9 % exactly 0, median 0.031, q99
-  0.522, max 0.976). Decided here, since Bedrock's own generator is not known: the depth of 0.028
-  tiles, the wave numbers and the sampling, fitted to sections 82.2 and 82.5, whose measures
-  `tools/caustics/measure.py` takes again. `CausticsTextureTest` holds the spread, the cells a frame
-  (11.3 in Bedrock), the broken lines (49 % of line texels with under two line neighbours), the runs
-  of line texels along rows and columns (1.31 texels), the dots lining up along the line (0.26 with
-  the next texel along it), and the change over the loop (0.91 next frame, 0
-  half a loop on). A point of the floor
+  that still line up along it, as Bedrock's do (FINDINGS-RE 82.3 and 82.5). The 10 waves have random
+  headings and 3 to 8.4 crests a tile, each with a twin a quarter turn from it, so rows and columns
+  hold the same light (94.5), and one or two turns over the loop mixed, so the field neither turns
+  over nor comes back half a loop on. Two things Bedrock's texture shows and a sheet of rays does not
+  give are laid over the gathered light (94.3 and 94.2): a slow multiplicative swell of the eight
+  longest waves the tile holds, mostly one turn over the loop, with a looping drift of the frame's
+  brightness, so lines and floor rise and fall together; and scattered light in soft patches that
+  lifts the middle of each cell from three texels off a line, so the zeros gather in the band two
+  texels from a line. The values are then mapped onto Bedrock's spread by their share of texels (19.4
+  and 82.2: 17.9 % exactly 0, median 0.031, q99 0.522, max 0.976). Decided here, since Bedrock's own
+  generator is not known: the depth of 0.0293 tiles, the wave numbers, the sampling, the swell and the
+  scattered light, fitted to sections 82 and 94, whose measures `tools/caustics/measure.py` takes
+  again. `CausticsTextureTest` holds the spread, the cells a frame (11.3 in Bedrock), the broken lines
+  (49 % of line texels with under two line neighbours), the runs of line texels along rows and columns
+  (1.31 texels), the dots lining up along the line (0.26 with the next texel along it, and the bright
+  runs along the ridge of 94.1: 1.575 long, 0.127 three or four long), the zeros by distance from a
+  line (0.372, 0.283 and 0.142 at two, three and four or more), the swell (0.148 of a frame's mean at
+  sigma 4, the frame mean drifting by 0.073), the two axes alike (within 0.04), and the change over
+  the loop (0.91 next frame, 0 half a loop on). Still apart from Bedrock: its brightest values belong
+  to the longest bright pieces (94.4, a piece of two or three peaks at a median of 86 and 108, Bedbug's
+  at about 105 and 116), and it has fewer, longer runs (37.4 a frame against 42.7). A point of the floor
   under water is mostly dimmed and lit up only where a line crosses it. `VibrantWaterClientGameTest`
   reads the floor at 441 points a fifth of a block apart on 26.2 and 26.3 alike. It measures the dim
   floor by the darkest tenth of the points, since one frame in a loaded run read a single point
@@ -8573,15 +8657,19 @@ colours. The program writes them apart from the frame, blended as premultiplied 
 (`layOver`) fogs them toward the sky in their direction by Java's fog distances at their own
 distance, lays the air between the eye and them over that, and only then lays them over the frame, as
 Bedrock blends its weather over a frame the volume already took. Java draws its own rain and snow
-quads, so their shape, speed and reach stay Java's. Decided here: the block light `B` is Java's block
-light at the drop as `surface_block_light` gives it, at Bedrock's 5.625 lux. Bedrock reads
-`intensity x 0.4/63 x nibble x 5.625` from an occlusion map whose block light was nothing in every
-capture, so its scale is not known, and fades it over 10.2 blocks over the map's height, which Java's
-drops, drawn only over open ground, never reach far. `WeatherLightClientGameTest` averages the frame
+quads, so their shape, speed and reach stay Java's. The block light `B` is that at the top of the drop's
+column, whole up to half a block over it and faded out over the next 10.2 blocks
+(`1 - clamp((y - 0.5 - H) 25/255, 0, 1)`, FINDINGS-RE sections 63.7 and 93.1), at Bedrock's 5.625 lux.
+`client/render/WeatherColumns` holds the columns of 64 blocks a side round the camera, as Bedrock's
+occlusion map does, written each tick it rains: `H`, Java's `MOTION_BLOCKING` height, and the block
+light there, which `surface_block_light` reads into Bedrock's warm curve. Decided here: `y` is the
+height of each fragment of Java's tall quads, where Bedrock takes a drop's head, and Bedrock's loss of
+level 1 to its quantiser is left out. `WeatherLightClientGameTest` averages the frame
 over a black wall at noon in clear weather and in full rain. A drop's share of a pixel is the same in
 every channel, so red and green give the share the drops cover and the scale of Java's rain texture
 lit by Bedrock's light, and the blue has to follow within a tenth of the drops' own blue. Lit by Java's
-light map, it missed by a seventh of the frame's blue.
+light map, it missed by a seventh of the frame's blue. At midnight it reads rain over lit column tops
+against rain over dark ones, with and without light blocks floating 17 blocks over them.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
