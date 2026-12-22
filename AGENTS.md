@@ -4410,7 +4410,7 @@ Vulkan on 26.3.
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
-**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open".
+**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open". Retry Downloads is an external button there, since it opens the download screen.
 
 **Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Use Bedbug Vibrant, Keep My Pack). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
 
@@ -6940,11 +6940,16 @@ player agrees (`client.download`):
   is taken), as `42.1 of 170.0 MB, 8.3 MB/s, 24 %, 15 s left`. Agreeing opens
   `client/screen/DownloadProgressScreen`, a row per download with its name, a bar and that line, and
   Play while it downloads and Cancel; once all are done it says Done and its Done button puts the
-  files to use (the block materials reload the resources then); a failure is named in red, with Retry
+  files to use (the block materials reload the resources then). While Graphics Mode is Classic it also
+  offers Turn On Vibrant Visuals, which does what Done does and chooses the mode; without Iris a line
+  says Vibrant Visuals needs it for most effects. A failure is named in red, with Retry
   and Not now. Cancel turns the options off; a file is written whole or not at all. Asking again while
   a download runs, from the settings or the title screen, opens that screen. Toasts show the same
   line only while the screen is not open, and the option's tooltip shows it too. **Retry Downloads**
-  in the Vibrant Visuals options appears after a failure. Each outcome is one `INFO` line. The
+  in the Vibrant Visuals options appears after a failure; on Sodium's page it is a button that is
+  greyed out while nothing has failed. A failure reaches the player as a sentence
+  (`resource.DownloadFailure.describe`: connection, HTTP status, checksum, disk, archive, else "see
+  the log") and the log as a `WARN` with the exception. Success is one `INFO` line. The
   User-Agent is `Bedbug/<version>` and nothing else of the player is sent.
 - **The default visuals.** `src/main/resources/mcaddon/default_visuals.tsv` names the commit and, per
   file, its path, SHA-256 and size. `python3 tools/mojang/default_visuals.py` writes it from
@@ -6966,7 +6971,8 @@ player agrees (`client.download`):
   under `raw/<commit>/` and archives under `zip/<commit>`. `DownloadConsentClientGameTest` runs a
   server on 127.0.0.1 there, serving the staged files and the staged block materials as one archive,
   and asserts that Not now sends nothing, that Download opens the progress screen counting megabytes,
-  and that it ends with Done for both and Done puts the block materials into the resources. It saves
+  and that it ends with Done for both, and that Turn On Vibrant Visuals chooses the mode and puts the
+  block materials into the resources. It saves
   `screenshots/download-consent`, `download-progress` and `download-done` in its run directory.
 
 **How they enter.** `VibrantSettings.of(packs, folder)` puts `ConvertedPack.mojangs(folder, packs)`

@@ -12,8 +12,8 @@ only where it changes what a player gets.
 ## v1.8.18
 
 ### Fixes
-- The Minecraft 26.4 build starts again. From v1.8.10 to v1.8.16 it stopped with an error before
-  the title screen.
+- The Minecraft 26.4 build starts again. From v1.8.10 to v1.8.16 it stopped with an error before the title
+  screen.
 
 ### Settings
 - The Vibrant Visuals option tooltips are shorter and say what you see, whether the look comes from
