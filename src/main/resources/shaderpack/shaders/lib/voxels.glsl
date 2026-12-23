@@ -20,7 +20,7 @@ ivec3 voxelOrigin(vec3 camera) {
 }
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-uniform usampler3D voxelSampler;
+layout(r32ui) uniform uimage3D voxels;
 
 const int VOXEL_STEPS = 96;
 
@@ -68,7 +68,7 @@ vec4 traceVoxels(vec3 start, vec3 direction, out vec3 entered, out float travell
             entered = vec3(0.0, 0.0, -float(stepTo.z));
         }
         if (any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, VOXEL_GRID))) break;
-        vec4 block = unpackVoxel(texelFetch(voxelSampler, cell, 0).r);
+        vec4 block = unpackVoxel(imageLoad(voxels, cell).r);
         if (block.a > 0.25) return block;
     }
     return vec4(0.0);

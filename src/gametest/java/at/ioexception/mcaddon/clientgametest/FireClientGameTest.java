@@ -44,6 +44,9 @@ public final class FireClientGameTest implements FabricClientGameTest {
         List.of(VibrantVisuals.COLOUR_GRADING, VibrantVisuals.PBR, VibrantVisuals.SUN_SHADOWS);
     private static final Identifier FIRE = Identifier.withDefaultNamespace("textures/block/fire_1.png");
     private static final int TEXELS = 16;
+    /** The burning frames read with stone in hand, and the ticks between them. */
+    private static final int BURNING_READS = 4;
+    private static final int BURNING_READ_TICKS = 5;
     /** Bedrock's box, in blocks from the eye: its corners across, and its walls' top, floor, width and height. */
     private static final double CORNER = 1.0;
     private static final double TOP = 0.2;
@@ -59,9 +62,17 @@ public final class FireClientGameTest implements FabricClientGameTest {
     private static final int GREEN = 8;
     private static final int BLUE = 0;
 
+    // Bedbug Vibrant draws Bedrock's fire box and the burning entity's glowing fire from 26.2
+    // (ScreenEffectFireMixin, FlameMarkMixin); before it Java's fire stands.
+    //? if >=26.2 {
+    private static final boolean BEDROCK_FIRE = true;
+    //?} else {
+    /*private static final boolean BEDROCK_FIRE = false;
+    *///?}
+
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (!VibrantShaders.available()) return;
+        if (!VibrantShaders.available() || !BEDROCK_FIRE) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
              VibrantShaders _ = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
@@ -113,7 +124,10 @@ public final class FireClientGameTest implements FabricClientGameTest {
         return new int[][] {plain, burning};
     }
 
-    /** Over the white wall with a block of stone in hand: no display, the display, and burning with it. */
+    /**
+     * Over the white wall with a block of stone in hand: no display, the display, and then burning with it
+     * over {@link #BURNING_READS} frames.
+     */
     private static int[][] handFrames(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("fill -4 " + Stage.FLOOR + " " + WALL_Z + " 4 " + (Stage.FLOOR + 6) + " "
             + WALL_Z + " minecraft:white_concrete");
@@ -124,10 +138,18 @@ public final class FireClientGameTest implements FabricClientGameTest {
         context.waitTicks(5);
         int[] held = frame(context);
         burn(context, world, true);
-        int[] burning = frame(context);
+        // The fire is animated, and a frame of it can leave the bottom of the view nearly clear, so it is
+        // read over several frames of the animation.
+        int[][] frames = new int[2 + BURNING_READS][];
+        frames[0] = bare;
+        frames[1] = held;
+        for (int read = 0; read < BURNING_READS; read++) {
+            if (read > 0) context.waitTicks(BURNING_READ_TICKS);
+            frames[2 + read] = frame(context);
+        }
         burn(context, world, false);
         Stage.emptyHand(context, world);
-        return new int[][] {bare, held, burning};
+        return frames;
     }
 
     /** The frames of Java's fire texture, each its texels row by row, ARGB. */
@@ -241,7 +263,6 @@ public final class FireClientGameTest implements FabricClientGameTest {
     private static void assertHandInFront(int[][] frames) {
         int[] bare = frames[0];
         int[] held = frames[1];
-        int[] burning = frames[2];
         int width = bare[0];
         int height = bare[1];
         int[] opaque = new int[TEXELS * TEXELS];
@@ -253,7 +274,10 @@ public final class FireClientGameTest implements FabricClientGameTest {
         for (int down = height * 4 / 5; down < height; down++) {
             for (int across = width * 3 / 4; across < width; across++) {
                 if (!covers(opaque, across, down, width, height)) continue;
-                boolean burnt = burnt(held, burning, across, down);
+                boolean burnt = false;
+                for (int read = 2; read < frames.length && !burnt; read++) {
+                    burnt = burnt(held, frames[read], across, down);
+                }
                 if (changed(bare, held, across, down)) {
                     hand++;
                     if (burnt) handChanged++;

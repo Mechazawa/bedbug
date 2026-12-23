@@ -100,7 +100,7 @@ vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 no
     edge = vec2(pow(edge.x, SSR_EDGE_EXPONENT * screen.x / screen.y), pow(edge.y, SSR_EDGE_EXPONENT));
     float edgeFade = (1.0 - edge.x) * (1.0 - edge.y);
     float distanceFade = 1.0 - smoothstep(SSR_DISTANCE_FADE_START, 1.0, travelled / float(max(steps, 1)));
-    float facingFade = clamp(1.0 - dot(fromOctahedral(texture(faces, hit.xy).xy), direction), 0.0, 1.0);
+    float facingFade = clamp(1.0 - dot(fromOctahedral(texelFetch(faces, ivec2(hit.xy * screen), 0).xy), direction), 0.0, 1.0);
     float roughnessFade = 1.0 - (max(roughness, SSR_ROUGHNESS_FADE_START) - SSR_ROUGHNESS_FADE_START)
         / (SSR_ROUGHNESS_CUTOFF - SSR_ROUGHNESS_FADE_START);
     return vec3(hit.xy, clamp(min(min(edgeFade, distanceFade), min(facingFade, roughnessFade)), 0.0, 1.0));

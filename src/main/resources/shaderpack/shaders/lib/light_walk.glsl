@@ -2,7 +2,7 @@
 // Needs voxels.glsl first.
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-uniform usampler3D lightStopSampler;
+layout(r8ui) uniform readonly uimage3D lightStops;
 
 // The most block faces a walk toward a light crosses: a light reaches 15 blocks, so a straight line to
 // it crosses no more than 27 faces.
@@ -31,7 +31,7 @@ bool pointLightReaches(vec3 from, ivec3 source) {
             cell.z += stepTo.z;
         }
         if (cell == source || any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, VOXEL_GRID))) return true;
-        if (texelFetch(lightStopSampler, cell, 0).r != 0u) return false;
+        if (imageLoad(lightStops, cell).r != 0u) return false;
     }
     return true;
 }

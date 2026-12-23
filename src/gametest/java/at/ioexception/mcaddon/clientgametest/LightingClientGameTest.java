@@ -65,10 +65,11 @@ public final class LightingClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("execute in minecraft:the_end run forceload add 96 -16 112 16");
             world.getServer().runCommand("execute in minecraft:the_end run fill 98 48 -2 102 48 2 minecraft:obsidian");
             world.getServer().runCommand("execute in minecraft:the_end run tp @a 100.5 49 0.5");
-            // The client can hold the End's flash before the chunk carrying the End's biome arrives.
+            // The client can hold the End's flash before the chunk carrying the End's biome arrives, and the
+            // flash takes the biome at the camera, which moves to the player only as a frame is drawn.
             Worlds.waitForClient(context, client -> client.level.endFlashState() != null
-                    && client.level.getBiome(client.getCameraEntity().blockPosition()).is(Biomes.THE_END), PATIENCE,
-                () -> "the player was sent to the End and the client has no End flash or no End biome under it.");
+                    && client.level.getBiome(Worlds.camera(client).blockPosition()).is(Biomes.THE_END), PATIENCE,
+                () -> "the player was sent to the End and the client has no End flash or no End biome at the camera.");
             float[] read = context.computeOnClient(LightingClientGameTest::extract);
             float sky = read[0];
             float raise = read[1] * LUX_SHARE;

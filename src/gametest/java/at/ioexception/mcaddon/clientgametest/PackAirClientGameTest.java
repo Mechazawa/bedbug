@@ -46,7 +46,9 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (!VibrantShaders.available()) return;
+        // The air adds a few thousandths of linear light to a black wall, under a step of the eight bit
+        // frame 26.1.2 hands on.
+        if (!VibrantShaders.available() || !VibrantShaders.SCENE_LIGHT_PAST_ONE) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
              VibrantShaders _ = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);

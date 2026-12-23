@@ -136,7 +136,18 @@ public final class FogClientGameTest implements FabricClientGameTest {
         long under = context.computeOnClient(client -> client.level.getGameTime());
         float wentIn = context.computeOnClient(FogClientGameTest::entry);
 
-        context.waitTicks(40);
+        // The fog moves once a drawn frame, toward the transition at the frame's own count of seconds, so
+        // a slow renderer's long frames carry it further than a smooth follow would. It is followed the
+        // same way here, frame by frame as each tick shows the seconds counted.
+        float counted = context.computeOnClient(client -> PlayerFog.secondsUnderWater());
+        double followed = followedGladeEnd(counted);
+        for (int tick = 0; tick < 40; tick++) {
+            context.waitTick();
+            float now = context.computeOnClient(client -> PlayerFog.secondsUnderWater());
+            followed += (1 - Math.pow(0.3, now - counted)) * (gladeEnd(now) - followed);
+            counted = now;
+        }
+        float followedEnd = (float) followed;
         float[] read = context.computeOnClient(client -> new float[] {Worlds.fog(client).environmentalEnd,
             PlayerFog.secondsUnderWater(), client.level.getGameTime() - under,
             depthShare(wentIn, Platform.cameraPosition().y)});
@@ -144,7 +155,7 @@ public final class FogClientGameTest implements FabricClientGameTest {
         Assert.that(read[2] == 0, () -> "the game time moved " + read[2] + " ticks while the ticks were frozen.");
         Assert.that(read[1] > 0.5f, () -> "the camera was under water for " + read[1]
             + " seconds of real time over 40 client ticks with the game time frozen.");
-        float expected = read[3] * followedGladeEnd(read[1]);
+        float expected = read[3] * followedEnd;
         Assert.near(read[0], expected, FOLLOW_TOLERANCE, "where the water fog ends " + read[1]
             + " seconds after the camera went under, following tp:fog_glade's transition at 0.3 of its gap a"
             + " second (the transition alone puts it at "
@@ -165,8 +176,8 @@ public final class FogClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Where the drawn water fog ends `seconds` after the camera went under: it starts at the transition's
-     * start and keeps `0.3^dt` of its gap to the transition over each `dt` seconds.
+     * Where the drawn water fog ends `seconds` after the camera went under, followed smoothly: it starts
+     * at the transition's start and keeps `0.3^dt` of its gap to the transition over each `dt` seconds.
      */
     private static float followedGladeEnd(float seconds) {
         double step = 1e-3;

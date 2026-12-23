@@ -30,6 +30,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+# The main checkout's scratchpad, where the Bedrock pictures are kept, also when this runs in a worktree.
+SCRATCH = Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT,
+                              capture_output=True, text=True, check=True).stdout.strip()).parent / "scratchpad"
 sys.path.insert(0, str(HERE))
 
 import pairs
@@ -49,7 +52,7 @@ def digest(file: Path) -> str:
 
 def bedrock_picture(name: str, baseline: dict) -> Path | None:
     """The picture the baseline was measured against, else the newest one; a copy made later never stands in."""
-    found = list((ROOT / "scratchpad" / "pairs").glob(f"*/bedrock/{name}.png"))
+    found = list((SCRATCH / "pairs").glob(f"*/bedrock/{name}.png"))
     wanted = baseline.get(name, {}).get("bedrock")
     if wanted:
         return next((file for file in found if digest(file) == wanted), None)
@@ -147,7 +150,7 @@ def main() -> int:
     if not arguments.skip_shoot and not arguments.world:
         parser.error("--world is required unless --skip-shoot is given")
 
-    out = (arguments.out or ROOT / "scratchpad" / "pairs" / f"gate-{datetime.date.today().isoformat()}").resolve()
+    out = (arguments.out or SCRATCH / "pairs" / f"gate-{datetime.date.today().isoformat()}").resolve()
     out.mkdir(parents=True, exist_ok=True)
     wanted = arguments.only.split(",") if arguments.only else None
     baseline = json.loads(arguments.baseline.read_text()) if arguments.baseline.exists() else {}

@@ -1,3 +1,4 @@
+import java.lang.management.ManagementFactory
 import java.util.Properties
 import java.security.MessageDigest
 
@@ -428,7 +429,11 @@ fun clientCommand(run: JavaExec, properties: List<String>, directory: File): Lis
             .apply { isAccessible = true }.invoke(run)
     }
     val classpath = if (jvm.any { it.startsWith("@") }) listOf() else listOf("-cp", run.classpath.asPath)
-    val launch = listOf(run.javaLauncher.get().executablePath.asFile.absolutePath) + jvm + classpath
+    // A JVM given no heap size takes a quarter of the memory it sees, which inside a container is the
+    // container's limit: three clients on a 20 GiB runner pod then outgrew the pod and were killed. A
+    // client out of heap ends at once rather than wedging until the job's timeout.
+    val heap = listOf("-Xmx${clientHeapGib()}G", "-XX:+ExitOnOutOfMemoryError")
+    val launch = listOf(run.javaLauncher.get().executablePath.asFile.absolutePath) + jvm + heap + classpath
     // `-PgraphicsApi=vulkan` or `opengl` picks the game's graphics backend. Fabric's client game tests
     // put the in-game option back to Default, which tries OpenGL first up to 26.3 and Vulkan first from
     // 26.4, so the launch argument is the one way to choose.
@@ -474,9 +479,35 @@ fun clientFailure(output: File, test: String): String? {
     val exception = Regex("^[\\w.$]+(Exception|Error)\\b")
     val afterStart = lines.dropWhile { "Client game test started: $test" !in it }
     return lines.firstOrNull { "CLIENT GAME TEST HANG" in it }
+        ?: lines.firstOrNull { "Terminating due to java.lang.OutOfMemoryError" in it }
         ?: lines.firstOrNull { Regex("^#\\s+SIG[A-Z]+ \\(").containsMatchIn(it) }?.removePrefix("#")?.trim()
         ?: afterStart.dropWhile { "Client gametests failed" !in it }.firstOrNull { exception.containsMatchIn(it) }
         ?: afterStart.firstOrNull { exception.containsMatchIn(it) }
+}
+
+/**
+ * A test client's heap in GiB, `-PclientHeap=<GiB>`. A shard of the whole suite measured up to 3.2 GB
+ * of heap in use, and 3 GB ran out on the cluster's runners.
+ */
+fun clientHeapGib(): Int = project.findProperty("clientHeap")?.toString()?.toInt() ?: 5
+
+/**
+ * The memory a test client takes beside its heap: Mesa's software renderer, its buffers and the JVM's
+ * native memory, which measured about 3.5 GB per client on the cluster's runners.
+ */
+val CLIENT_NATIVE_MIB = 3584L
+
+fun clientMemoryMib(): Long = clientHeapGib() * 1024L + CLIENT_NATIVE_MIB
+
+/**
+ * How many test clients the memory this build sees holds: the cgroup's limit where it sets one, as a
+ * runner pod does, else the machine's memory. A client past it got the whole pod killed mid-run.
+ */
+fun clientsMemoryHolds(): Int {
+    val limit = File("/sys/fs/cgroup/memory.max").takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
+    val total = limit ?: (ManagementFactory.getOperatingSystemMXBean()
+        as com.sun.management.OperatingSystemMXBean).totalMemorySize
+    return (total / (clientMemoryMib() shl 20)).toInt().coerceAtLeast(1)
 }
 
 project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
@@ -487,11 +518,15 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
     run.systemProperty("mcaddon.clientHangMinutes", project.findProperty("clientHangMinutes")?.toString() ?: "3")
     val base = project.layout.buildDirectory.dir("run/clientGameTest")
     val single = project.findProperty("clientShard")?.toString()
-    val count = single?.substringAfter('/')?.toInt()
-        ?: project.findProperty("clientShards")?.toString()?.toInt() ?: 2
+    val asked = project.findProperty("clientShards")?.toString()?.toInt() ?: 2
+    val count = single?.substringAfter('/')?.toInt() ?: minOf(asked, clientsMemoryHolds())
     val only = single?.substringBefore('/')?.toInt()
     actions.clear()
     doLast {
+        if (single == null && count < asked) {
+            logger.lifecycle("Running $count clients, not $asked: the memory this build sees holds $count at " +
+                "${clientMemoryMib()} MiB each.")
+        }
         val baseDirectory = base.get().asFile
         prepareClientRun(baseDirectory)
 

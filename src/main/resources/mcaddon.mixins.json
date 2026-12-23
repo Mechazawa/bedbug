@@ -127,6 +127,8 @@
     "ClientTickMixin",
     "EntityRenderDistanceMixin",
     "SodiumEntityCullingMixin",
+    "IrisSamplerRecordAccessor",
+    "SamplerBindingMixin",
     "SodiumCornerLightMixin",
     "PlayerEffectsMixin",
     "EndFlashLightMixin",
