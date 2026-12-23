@@ -7856,6 +7856,10 @@ use is Bedbug Vibrant. 26.1.2 has no sixteen bit format to read
 it back into, so there slot 46 stays nothing and the bands stay. `CaveLightClientGameTest` reads a gray concrete floor down a
 graded dark cave: no pixel differs by more than 6 percent from the next, where the eight bit hand-over
 made steps of 16 percent.
+On 26.1.2 a test reading the frame through `UngradedFrame` gets those eight bits, stopped at one. A
+test, or the part of one, that reads light past one or a share of light under a step of eight bits
+returns there through `VibrantShaders.SCENE_LIGHT_PAST_ONE`, which is false before 26.2, with the
+reason beside it.
 
 **Vibrant Visuals needs this pack.** The volumetric fog, the water, PBR, sun shadows, reflections
 and block lights are drawn only while Iris draws with it (`VibrantPack.drawing`); with another shader
