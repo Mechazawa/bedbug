@@ -23,7 +23,6 @@ out vec2 uv;
 out vec4 tint;
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-layout(r32ui) uniform uimage3D voxels;
 layout(r32ui) uniform uimage2D lightList;
 layout(r32ui) uniform uimage3D lightSeen;
 layout(r8ui) uniform uimage3D lightStops;

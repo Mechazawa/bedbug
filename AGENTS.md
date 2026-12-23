@@ -8256,6 +8256,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   as much ungated), then a lantern in open view 56 blocks down a closed tunnel, whose air takes 2.0
   times the scene light under Volumetric Lights that it takes under Standard. In the cave of the
   Bedrock pairs' scene 09, the walls the rock's lights lit stay as dark as Bedrock draws them.
+  **Every program reads the pack's integer images with `imageLoad`, never through a sampler.** Iris
+  caches which sampler object each texture unit holds and skips binding none where its cache already
+  says none, while Minecraft binds its own sampler objects with `glBindSampler` past that cache. On
+  26.1.2 Minecraft leaves a `NEAREST_MIPMAP_LINEAR` sampler on units 0 to 3, which Iris hands the
+  samplers of `shadowcomp1`. An integer texture under that filter is incomplete, so Mesa's llvmpipe
+  read it as a 1 by 1 by 1 texture of nothing: whichever of `lightStopSampler` and `lightCellSampler`
+  sat on such a unit read nothing, and the air took either no point light or one through every wall,
+  depending on the shader's text. NVIDIA's driver reads the texture whatever the filter.
   Decided where Mojang publishes nothing:
   - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
     Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's

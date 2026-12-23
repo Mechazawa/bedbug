@@ -1,4 +1,7 @@
 #version 330 compatibility
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+#extension GL_ARB_shader_image_load_store : require
+#endif
 
 // Lights what the opaque programs drew the way Bedrock's deferred shading does while the player has
 // Sun Shadows, PBR or Point Lights on: with the sun's or the moon's shadow under Sun Shadows, by the
