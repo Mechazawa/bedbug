@@ -262,6 +262,24 @@ A client test that fails on the cluster and passes on a desktop GPU usually depe
 pace or precision. Run it locally on Mesa's software renderer, which reproduces the cluster's results,
 by putting `__GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe` in front of
 `./gradlew`; the client's log then names `Mesa` as its driver.
+Where that still passes and the cluster fails, run the test inside the runner image itself, which
+carries the cluster's Mesa (25.2.8) and sets `LIBGL_ALWAYS_SOFTWARE=1`, `SDL_VIDEO_FORCE_EGL=1` and
+`ALSOFT_DRIVERS=null`. The worktree is mounted at its own path, so Loom's caches in it stay valid. The
+container needs a Gradle home of its own, a copy of `~/.gradle/caches/modules-2`, `~/.gradle/wrapper` and
+`~/.gradle/jdks`: one shared with the host's daemons waits forever on their locks. `xvfb-run` waits for
+a signal that never comes as another user, so the display is started by hand:
+
+```bash
+W=$PWD G=~/.cache/bedbug-ci-gradle    # G: the copied Gradle home
+docker run --rm --user $(id -u):$(id -g) -e HOME=/tmp -e GRADLE_USER_HOME=$G -e LP_NUM_THREADS=6 \
+  --memory=20g --cpus=12 -v $W:$W -v $G:$G -w $W --entrypoint bash ghcr.io/mechazawa/arc-runner-gl:latest \
+  -c 'Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp & sleep 2; DISPLAY=:99 ./gradlew --no-daemon \
+      :26.2:runClientGameTest -PclientTests=<Class> -PclientShards=1' > <log> 2>&1
+```
+
+`--memory=20g --cpus=12` and `LP_NUM_THREADS=6` are the runner pod's limits and its two clients' share of
+its CPUs. A shard's classes, in the order the cluster ran them, are its `output.log`'s `Client game test
+started` lines, which `-PclientTests` takes in that order.
 `census` runs against the `bedrock-samples` the cache holds, or clones today's when it holds none, so
 it can fail on a name Mojang added after the copy in your `scratchpad/`.
 

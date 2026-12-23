@@ -14,11 +14,13 @@ import net.minecraft.world.phys.Vec3;
  * water fog's distances toward the sky Bedrock swaps in under water, and the surface seen from below
  * reflecting the pool as the frame shows it.
  *
- * A spectator floats just under the surface of a pool of red concrete flooded to its rim, under the
- * open sky, facing the pool's end wall of shroomlight two and a half blocks off, once the sky's colour
- * under water has settled. The test pack's water is murky, so everything is read within a few blocks,
- * and the wall glows so that the share of it the surface reflects stands several steps of eight bits
- * clear of the probe: a wall of red concrete lit by the teal sky under water reflects one or two.
+ * A spectator floats just under the surface of a pool of shroomlight flooded to its rim, under the
+ * open sky, facing the pool's end wall two and a half blocks off, once the sky's colour under water has
+ * settled. The test pack's water is murky, so everything is read within a few blocks, and the pool
+ * glows so that the share of it the surface reflects stands several steps of eight bits clear of the
+ * probe wherever the reflection lands in it: red concrete lit by the teal sky under water reflects one
+ * or two, and with only the end wall glowing the reflection on the cluster's runners showed none of its
+ * orange.
  *
  * The wall is read with `tp:dusk` pushed, whose water fog ends at 32 blocks, and with `tp:silt`,
  * whose water fog ends at 2 blocks and states a red fog colour Bedrock does not read: the nearer end
@@ -53,9 +55,8 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("fillbiome 28 100 -16 56 136 16 minecraft:plains");
-            world.getServer().runCommand("fill 30 " + (FLOOR - 5) + " -12 52 " + FLOOR + " 12 minecraft:red_concrete");
+            world.getServer().runCommand("fill 30 " + (FLOOR - 5) + " -12 52 " + FLOOR + " 12 minecraft:shroomlight");
             world.getServer().runCommand("fill 31 " + (FLOOR - 4) + " -11 51 " + FLOOR + " 9 minecraft:water");
-            world.getServer().runCommand("fill 38 " + (FLOOR - 4) + " 10 44 " + FLOOR + " 10 minecraft:shroomlight");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, true);
                 Platform.hideHud(client, true);
@@ -95,13 +96,13 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
             });
             world.getServer().runCommand("gamerule advance_time true");
 
-            Assert.that(red(farFog) - red(nearFog) >= FOGGED, () -> "under water a red wall 2.5 blocks off is "
+            Assert.that(red(farFog) - red(nearFog) >= FOGGED, () -> "under water a glowing wall 2.5 blocks off is "
                 + Integer.toHexString(nearFog & 0xFFFFFF) + " with a red water fog ending at 2 blocks and "
                 + Integer.toHexString(farFog & 0xFFFFFF) + " with one ending at 32, though the nearer end fogs it"
                 + " further toward the teal sky under water.");
             Assert.that(red(reflecting) - red(probeOnly) >= REFLECTED, () -> "the surface seen from below is "
                 + Integer.toHexString(reflecting & 0xFFFFFF) + " under High and " + Integer.toHexString(probeOnly
-                & 0xFFFFFF) + " under Low, though under High it reflects the glowing wall under it.");
+                & 0xFFFFFF) + " under Low, though under High it reflects the glowing pool under it.");
             double added = linearRed(reflecting) - linearRed(probeOnly);
             Assert.that(added <= linearRed(wallSeen) * REFLECTED_SHARE, () -> "the surface's reflection adds "
                 + added + " red in linear light, where the wall it reflects shows " + linearRed(wallSeen)
