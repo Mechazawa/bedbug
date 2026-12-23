@@ -35,6 +35,11 @@ only where it changes what a player gets.
   now asks Iris for its shadow culling in a form that Iris accepts.
 - On Minecraft 26.1.2, Reopen World in the pause menu's Add-Ons list opens the world again. Before,
   it stopped on the loading screen.
+- The enchantment glint shows again on Minecraft 26.3 and 26.4 with Bedbug Vibrant.
+- On Minecraft 26.4, water takes the colour of its own biome again where biomes meet.
+- With Mesa drivers, point lights reach the air and no longer shine through walls.
+- Bedbug Vibrant reads its textures with its own filtering everywhere, also where the game had left
+  its own behind.
 
 ## v1.8.19
 
