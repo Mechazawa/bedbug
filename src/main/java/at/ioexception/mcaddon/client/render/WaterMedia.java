@@ -139,9 +139,9 @@ public final class WaterMedia {
 
     /** The water's optics blended across the cells around the camera, or null where no pack states any. */
     public static WaterOptics opticsAround(ClientLevel level, Camera camera) {
-        int quartY = camera.blockPosition().getY() >> 2;
+        int height = camera.blockPosition().getY();
         return WaterOptics.around(camera.position().x, camera.position().z,
-            (cellX, cellZ) -> optics(ColourGrading.biomeOf(level, cellX << 2, quartY, cellZ << 2)));
+            (cellX, cellZ) -> optics(ColourGrading.biomeAt(level, new BlockPos(cellX << 4, height, cellZ << 4))));
     }
 
     /**
