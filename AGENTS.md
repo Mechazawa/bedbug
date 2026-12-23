@@ -8061,7 +8061,19 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   2.17 to 2.23 ms with the rings, on 26.3 at a clock of 1000: each cascade draws the sections its box reaches,
   so the terrain near the camera is drawn into up to four tiles, 883 section draws against 533, and the pass
   is bound by the triangles it draws. Turning Point Lights off, and with it the shadow pass's image writes,
-  changed neither. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
+  changed neither. **Every cascade but the last draws only what the view can read**, where Iris offers it
+  (`shadow.cascadeFit` and `shadow.cascadeLightFacing` in `shaders.properties`): Iris scissors and culls such a
+  cascade to the rectangle of its tile that its slice of the view frustum covers, 12 texels wider, and leaves out
+  the terrain quads whose axis faces away from the light. The texels stay where they are. Iris hands over the
+  drawn part of each tile as `shadowCascadeBounds0` to `3`, and `cascadeHolding` takes a cascade for a point
+  only inside those bounds less 6 texels (`SHADOW_BOUNDS_INSET`, for the filter's taps and the normal offset),
+  so a point outside the view is read in the last cascade, which is drawn whole because its draw gathers the
+  voxel grid and the light list. An Iris that hands no bounds over leaves them at nothing, which is read as the
+  whole tile. A one sided quad along an axis, such as a ladder, casts no shadow in the inner cascades while it
+  faces away from the light. Measured the same way at three yaws at an uncapped frame rate, the pass then took 2.32 to
+  2.39 ms against 2.24 to 2.41 ms for the rings and 3.39 to 3.59 ms with every cascade drawn whole. A timing
+  client sets `inactivityFpsLimit` to Minimized first: at the 10 frames a second Java falls to after ten minutes
+  with no input, the same pass read up to 1 ms slower. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
   128 blocks past the box's half width (`Cascade.depthBlocks`), a lit face at Ultra moving 0.083,
   0.37, 0.79 and 1.33 blocks toward the light. The four cascades write slots 126 to 141 (reach, bias
   in blocks, slope in blocks, taps) and 148 to 155 (the slice's middle and the half width), their

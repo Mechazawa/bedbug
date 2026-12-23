@@ -46,6 +46,14 @@ uniform vec4 shadowCascadeArea0;
 uniform vec4 shadowCascadeArea1;
 uniform vec4 shadowCascadeArea2;
 uniform vec4 shadowCascadeArea3;
+// The part of each cascade's tile Iris drew, its low and high corner from 0 to 1 across the tile. An Iris
+// that draws every tile whole and hands no bounds over leaves them at nothing, which is read as the whole tile.
+uniform vec4 shadowCascadeBounds0;
+uniform vec4 shadowCascadeBounds1;
+uniform vec4 shadowCascadeBounds2;
+uniform vec4 shadowCascadeBounds3;
+// What a filter's taps and the normal offset reach past a point, in texels of a tile; Iris draws 12 past the view.
+const float SHADOW_BOUNDS_INSET = 6.0 / 2048.0;
 
 mat4 cascadeProjection(int cascade) {
     return cascade == 0 ? shadowCascadeProjection0 : cascade == 1 ? shadowCascadeProjection1
@@ -57,12 +65,24 @@ vec4 cascadeArea(int cascade) {
         : cascade == 2 ? shadowCascadeArea2 : shadowCascadeArea3;
 }
 
-// The first cascade whose box holds a point of the player's space, or the count when none does.
+vec4 cascadeBounds(int cascade) {
+    vec4 bounds = cascade == 0 ? shadowCascadeBounds0 : cascade == 1 ? shadowCascadeBounds1
+        : cascade == 2 ? shadowCascadeBounds2 : shadowCascadeBounds3;
+    return bounds.z > bounds.x ? bounds : vec4(0.0, 0.0, 1.0, 1.0);
+}
+
+// The first cascade whose box holds a point of the player's space in the part of its tile that was drawn, or
+// the count when none does.
 int cascadeHolding(vec3 playerPosition) {
     vec4 lightView = shadowModelView * vec4(playerPosition, 1.0);
     for (int cascade = 0; cascade < shadowCascadeCount; cascade++) {
         vec3 clip = (cascadeProjection(cascade) * lightView).xyz;
-        if (all(lessThanEqual(abs(clip), vec3(1.0)))) return cascade;
+        if (any(greaterThan(abs(clip), vec3(1.0)))) continue;
+        vec4 bounds = cascadeBounds(cascade);
+        vec2 within = clip.xy * 0.5 + 0.5;
+        // A cascade drawn whole holds the point up to its edge; one drawn in part only inside what was drawn.
+        if (bounds == vec4(0.0, 0.0, 1.0, 1.0) || (all(greaterThanEqual(within, bounds.xy + SHADOW_BOUNDS_INSET))
+            && all(lessThanEqual(within, bounds.zw - SHADOW_BOUNDS_INSET)))) return cascade;
     }
     return shadowCascadeCount;
 }
