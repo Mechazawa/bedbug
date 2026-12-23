@@ -33,6 +33,11 @@ public final class CameraClientGameTest implements FabricClientGameTest {
 
     private static final Vec3 PLACED = new Vec3(0.5, 100, 0.5);
     private static final Vec3 EASED = new Vec3(0.5, 110, 0.5);
+    /**
+     * The ease's length: long enough that a software renderer drawing a frame every second or two still
+     * draws some on the way, where a frame on either side of a two second ease saw only its ends.
+     */
+    private static final int EASE_SECONDS = 8;
 
     /** Where the armour stand a camera faces stands, out of the way of the player and the camera. */
     private static final Vec3 STAND = new Vec3(0.5, 95, 10.5);
@@ -53,13 +58,13 @@ public final class CameraClientGameTest implements FabricClientGameTest {
                 "the camera's yaw under /camera ... rot 30 45");
 
             world.getServer().runCommand(
-                "bedrock camera @a set minecraft:free ease 2 linear pos 0.5 110 0.5 rot 30 45");
+                "bedrock camera @a set minecraft:free ease " + EASE_SECONDS + " linear pos 0.5 110 0.5 rot 30 45");
             Worlds.waitForClient(context, client -> {
                 double height = position(client).y;
                 return height > PLACED.y + 1 && height < EASED.y - 1;
-            }, PATIENCE, () -> "the camera eases over two seconds from " + PLACED + " to " + EASED
+            }, PATIENCE, () -> "the camera eases over " + EASE_SECONDS + " seconds from " + PLACED + " to " + EASED
                 + " and was never seen between the two.");
-            Worlds.waitForClient(context, client -> at(client, EASED), PATIENCE,
+            Worlds.waitForClient(context, client -> at(client, EASED), PATIENCE + EASE_SECONDS * 20 * 2,
                 () -> "the camera's ease never reached " + EASED + "; it is at "
                     + position(Minecraft.getInstance()) + ".");
 
