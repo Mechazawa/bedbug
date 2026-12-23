@@ -302,8 +302,9 @@ vec3 shownUnderWater(vec3 lit, vec2 at) {
     vec3 player = playerPositionOf(viewPositionAt(at, texture(depthtex1, at).r));
     float distance = length(player);
     vec3 direction = player / max(distance, 1e-4);
-    vec3 direct = texture(colortex6, at).rgb;
-    vec3 normal = mat3(gbufferModelViewInverse) * fromOctahedral(texture(colortex2, at).xy);
+    ivec2 texel = ivec2(at * vec2(viewWidth, viewHeight));
+    vec3 direct = texelFetch(colortex6, texel, 0).rgb;
+    vec3 normal = mat3(gbufferModelViewInverse) * fromOctahedral(texelFetch(colortex2, texel, 0).xy);
     vec3 shown = lit + direct * (causticsMultiplier(cameraPosition + player, normal, frameTimeCounter, caustics()) - 1.0);
     shown = mix(shown, underwaterFog(direction, 1.0), waterFogShare(distance));
     return throughWater(shown, vec3(0.0), direction, distance,
@@ -476,16 +477,16 @@ vec4 translucentLayer = vec4(0.0);
 bool translucentLaid = false;
 
 float translucentDistanceOf(vec4 layer) {
-    return texture(colortex13, texcoord).r / max(layer.a, 1e-4);
+    return texelFetch(colortex13, ivec2(gl_FragCoord.xy), 0).r / max(layer.a, 1e-4);
 }
 
 void shade() {
-    colour = texture(colortex0, texcoord);
+    colour = texelFetch(colortex0, ivec2(gl_FragCoord.xy), 0);
     float nearestDepth = texture(depthtex0, texcoord).r;
     float behindDepth = texture(depthtex1, texcoord).r;
-    vec4 water = texture(colortex5, texcoord);
+    vec4 water = texelFetch(colortex5, ivec2(gl_FragCoord.xy), 0);
     bool surface = partOn(PART_WATER) && water.a > 0.5;
-    translucentLayer = texture(colortex12, texcoord);
+    translucentLayer = texelFetch(colortex12, ivec2(gl_FragCoord.xy), 0);
     bool layered = translucentLayer.a > 0.0;
     // A water surface keeps its own depth. The layer lies behind it where it is further off than the
     // surface, which the water then covers as it covers anything under it.
@@ -500,7 +501,8 @@ void shade() {
     // Bedrock draws a crack before the translucent blocks and writes its depth, so a translucent face is
     // not drawn where a crack texel lies on it or in front of it (FINDINGS-RE 84.1). A crack lies there
     // when it stands short of the surface behind the translucent layer.
-    vec4 crackTexel = texture(colortex9, texcoord);
+    // Fetched at the pixel: a filtered read beside a crack's edge mixes a grey into a near white.
+    vec4 crackTexel = texelFetch(colortex9, ivec2(gl_FragCoord.xy), 0);
     float behindDistance = behindDepth < 1.0
         ? length(playerPositionOf(viewPositionAt(texcoord, behindDepth))) : far * 4.0;
     if (layered && !translucentLaid && any(lessThan(crackTexel.rgb, vec3(1.0)))
@@ -520,16 +522,16 @@ void shade() {
     // The water the camera is in, and a water surface gbuffers_water drew where its place has water.
     bool cameraWater = partOn(PART_WATER) && waterStated();
 
-    vec4 surfaceAlbedo = texture(colortex1, texcoord);
+    vec4 surfaceAlbedo = texelFetch(colortex1, ivec2(gl_FragCoord.xy), 0);
     // The cracks of a block being mined (gbuffers_damagedblock) multiply the lit scene by their texel,
     // once, ahead of the indirect specular, the water and the clouds, as Bedrock's crack pass does
     // (FINDINGS-RE 84.1). The air in front is darkened with it where it is laid on below.
-    crack = texture(colortex9, texcoord).rgb;
+    crack = crackTexel.rgb;
     colour.rgb = encodeSrgb(decodeSrgb(colour.rgb) * crack);
     // The enchantment glint, squared by Java's glint blend (gbuffers_armor_glint). Bedrock adds it to the
     // albedo before the albedo is decoded, so a lit pixel takes it in the light its albedo took; any
     // other pixel takes it as Java adds it.
-    vec3 glint = texture(colortex8, texcoord).rgb;
+    vec3 glint = texelFetch(colortex8, ivec2(gl_FragCoord.xy), 0).rgb;
     if (any(greaterThan(glint, vec3(0.0)))) {
         if (surfaceAlbedo.a > 0.5 && bedrockLight()) {
             vec3 base = decodeGamma(surfaceAlbedo.rgb);
@@ -541,8 +543,8 @@ void shade() {
         }
     }
     if (surfaceAlbedo.a > 0.5 && behindDepth < 1.0 && (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR))) {
-        vec4 surface = texture(colortex2, texcoord);
-        vec4 material = partOn(PART_PBR) ? texture(colortex3, texcoord) : vec4(surface.xy, 0.0, 1.0);
+        vec4 surface = texelFetch(colortex2, ivec2(gl_FragCoord.xy), 0);
+        vec4 material = partOn(PART_PBR) ? texelFetch(colortex3, ivec2(gl_FragCoord.xy), 0) : vec4(surface.xy, 0.0, 1.0);
         vec3 linearAlbedo = decodeGamma(surfaceAlbedo.rgb);
         vec3 block = surface_block_light(lightLevel(surface.z));
         float skyLevel = lightLevel(surface.w);
@@ -557,10 +559,10 @@ void shade() {
         // Caustics multiply the directional light of a lit surface seen through a water surface from
         // above, or seen through no water surface from below one. Light past one passes on, as Bedrock
         // lights a floor under a strong line past it.
-        vec3 direct = texture(colortex6, texcoord).rgb;
+        vec3 direct = texelFetch(colortex6, ivec2(gl_FragCoord.xy), 0).rgb;
         if (behindDepth < 1.0 && surface != underwater && any(greaterThan(direct, vec3(0.0)))) {
             // Bedrock reads the G-buffer's normal, which the texture set's map has tilted.
-            vec4 stored = partOn(PART_PBR) ? texture(colortex3, texcoord) : texture(colortex2, texcoord);
+            vec4 stored = partOn(PART_PBR) ? texelFetch(colortex3, ivec2(gl_FragCoord.xy), 0) : texelFetch(colortex2, ivec2(gl_FragCoord.xy), 0);
             vec3 normal = fromOctahedral(stored.xy);
             float multiplier = causticsMultiplier(cameraPosition + behindPlayer,
                 mat3(gbufferModelViewInverse) * normal, frameTimeCounter, caustics());
@@ -621,7 +623,7 @@ void shade() {
             }
         }
         if (waterFog && !surface) {
-            vec4 lit = texture(colortex2, texcoord);
+            vec4 lit = texelFetch(colortex2, ivec2(gl_FragCoord.xy), 0);
             float skyLevel = surfaceAlbedo.a > 0.5 ? lightLevel(lit.w) : 1.0;
             seen = depth < 1.0 ? mix(seen, underwaterFog(direction, skyLevel), fogged)
                 : underwaterFog(direction, 1.0);
@@ -641,7 +643,7 @@ void shade() {
     // behind it by the share gbuffers_clouds worked out from its distance, as Bedrock fogs a cloud. A
     // cloud and the sky are handed on as the grade reads them here, with the air between the eye and
     // them over them.
-    vec4 cloudMark = texture(colortex1, texcoord);
+    vec4 cloudMark = texelFetch(colortex1, ivec2(gl_FragCoord.xy), 0);
     bool cloud = abs(cloudMark.a - CLOUD_MARK) < 0.1;
     if (cloud || depth >= 1.0 && !(cameraWater && underwater)) {
         handedOn = true;
@@ -728,6 +730,6 @@ void main() {
     }
     if (translucentLayer.a > 0.0 && !translucentLaid) layOver(translucentLayer, translucentDistanceOf(translucentLayer));
     // Rain and snow (gbuffers_weather), each drop at its own distance.
-    vec4 weather = texture(colortex10, texcoord);
-    if (weather.a > 0.0) layOver(weather, texture(colortex11, texcoord).r / weather.a);
+    vec4 weather = texelFetch(colortex10, ivec2(gl_FragCoord.xy), 0);
+    if (weather.a > 0.0) layOver(weather, texelFetch(colortex11, ivec2(gl_FragCoord.xy), 0).r / weather.a);
 }

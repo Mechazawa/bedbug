@@ -258,6 +258,28 @@ takes under 4, and the `client` job starts its clients half a minute in (the com
 build cache) and runs three shards of about 19 minutes each on Mesa's software renderer, about 52
 minutes of client test classes in all. The largest is SunShadowsClientGameTest, at about 15, which
 holds a shard nearly to itself. Two shards on the same runner take about 25 minutes.
+A client test that fails on the cluster and passes on a desktop GPU usually depends on the renderer's
+pace or precision. Run it locally on Mesa's software renderer, which reproduces the cluster's results,
+by putting `__GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe` in front of
+`./gradlew`; the client's log then names `Mesa` as its driver.
+Where that still passes and the cluster fails, run the test inside the runner image itself, which
+carries the cluster's Mesa (25.2.8) and sets `LIBGL_ALWAYS_SOFTWARE=1`, `SDL_VIDEO_FORCE_EGL=1` and
+`ALSOFT_DRIVERS=null`. The worktree is mounted at its own path, so Loom's caches in it stay valid. The
+container needs a Gradle home of its own, a copy of `~/.gradle/caches/modules-2`, `~/.gradle/wrapper` and
+`~/.gradle/jdks`: one shared with the host's daemons waits forever on their locks. `xvfb-run` waits for
+a signal that never comes as another user, so the display is started by hand:
+
+```bash
+W=$PWD G=~/.cache/bedbug-ci-gradle    # G: the copied Gradle home
+docker run --rm --user $(id -u):$(id -g) -e HOME=/tmp -e GRADLE_USER_HOME=$G -e LP_NUM_THREADS=6 \
+  --memory=20g --cpus=12 -v $W:$W -v $G:$G -w $W --entrypoint bash ghcr.io/mechazawa/arc-runner-gl:latest \
+  -c 'Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp & sleep 2; DISPLAY=:99 ./gradlew --no-daemon \
+      :26.2:runClientGameTest -PclientTests=<Class> -PclientShards=1' > <log> 2>&1
+```
+
+`--memory=20g --cpus=12` and `LP_NUM_THREADS=6` are the runner pod's limits and its two clients' share of
+its CPUs. A shard's classes, in the order the cluster ran them, are its `output.log`'s `Client game test
+started` lines, which `-PclientTests` takes in that order.
 `census` runs against the `bedrock-samples` the cache holds, or clones today's when it holds none, so
 it can fail on a name Mojang added after the copy in your `scratchpad/`.
 
@@ -577,7 +599,16 @@ These are the checks it runs, and what each one catches:
   workflow's runner, which `tools/ci/client-test-seconds.py` reads off the start lines of the
   clients' `output.log`: give it artifact directories or `--run <id>` and commit what it writes. A
   26.2 run of the Check workflow writes the file again from its own logs and keeps it in its
-  artifact, so a change that moves a class's time is visible there. Mesa's software renderer starts
+  artifact, so a change that moves a class's time is visible there. Each client's heap is 5 GiB (`-PclientHeap=<GiB>`): a JVM given none
+  takes a quarter of its container's memory, and three such clients outgrew a 20 GiB runner pod, which
+  the kernel then killed mid-run with no log left. A shard of the whole suite measured up to 3.2 GB of
+  heap in use, and 3 GB ran out on the runners. A client out of heap ends at once
+  (`-XX:+ExitOnOutOfMemoryError`), and the task reports its `Terminating due to
+  java.lang.OutOfMemoryError` line. Beside the heap a client holds about 3.5 GB of Mesa's and the JVM's
+  native memory, so the task starts no more clients than the memory the build sees holds at the heap
+  plus 3.5 GiB each: the cgroup's `memory.max` where it sets one, else the machine's. This caps
+  `-PclientShards` too, which is what keeps the Check workflow's three clients to two on a 20 GiB pod,
+  and the task logs it when it runs fewer. Mesa's software renderer starts
   a thread per CPU of the machine, not of the container, so each client is given `LP_NUM_THREADS`
   of the CPUs the build's JVM sees divided by the clients started, unless the environment sets it.
   Every dedicated server a test starts takes a free port
@@ -7232,7 +7263,8 @@ Decided where Mojang publishes nothing:
   holds no water is left out with the others sharing its weight, since Bedrock has no biome without
   water; the cell one further along at the map's edge is held to the map, as Bedrock's is not; and
   how Bedrock fills a cell is not read, so a cell's biome is the one at the top (`MOTION_BLOCKING`)
-  of its lowest corner column, where its water is whole. The water the camera is in takes the cells
+  of its lowest corner column, where its water is whole: the corner block's own biome from 26.4,
+  which keeps a biome per block, and its four block cell's before. The water the camera is in takes the cells
   around the camera, each at the camera's height. A water surface seen from the air takes the cells
   around its own place (`gbuffers_water` and `composite` in the Bedbug Vibrant pack):
   `client/render/WaterBiomes` keeps Bedrock's two inputs as images, the map and a table of each
@@ -7846,6 +7878,10 @@ use is Bedbug Vibrant. 26.1.2 has no sixteen bit format to read
 it back into, so there slot 46 stays nothing and the bands stay. `CaveLightClientGameTest` reads a gray concrete floor down a
 graded dark cave: no pixel differs by more than 6 percent from the next, where the eight bit hand-over
 made steps of 16 percent.
+On 26.1.2 a test reading the frame through `UngradedFrame` gets those eight bits, stopped at one. A
+test, or the part of one, that reads light past one or a share of light under a step of eight bits
+returns there through `VibrantShaders.SCENE_LIGHT_PAST_ONE`, which is false before 26.2, with the
+reason beside it.
 
 **Vibrant Visuals needs this pack.** The volumetric fog, the water, PBR, sun shadows, reflections
 and block lights are drawn only while Iris draws with it (`VibrantPack.drawing`); with another shader
@@ -8241,6 +8277,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   as much ungated), then a lantern in open view 56 blocks down a closed tunnel, whose air takes 2.0
   times the scene light under Volumetric Lights that it takes under Standard. In the cave of the
   Bedrock pairs' scene 09, the walls the rock's lights lit stay as dark as Bedrock draws them.
+  **Every program reads the pack's integer images with `imageLoad`, never through a sampler.** Iris
+  caches which sampler object each texture unit holds and skips binding none where its cache already
+  says none, while Minecraft binds its own sampler objects with `glBindSampler` past that cache. On
+  26.1.2 Minecraft leaves a `NEAREST_MIPMAP_LINEAR` sampler on units 0 to 3, which Iris hands the
+  samplers of `shadowcomp1`. An integer texture under that filter is incomplete, so Mesa's llvmpipe
+  read it as a 1 by 1 by 1 texture of nothing: whichever of `lightStopSampler` and `lightCellSampler`
+  sat on such a unit read nothing, and the air took either no point light or one through every wall,
+  depending on the shader's text. NVIDIA's driver reads the texture whatever the filter.
   Decided where Mojang publishes nothing:
   - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
     Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's
@@ -8348,8 +8392,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `decode(albedo + glint) - decode(albedo)` in the light its albedo took (the lit colour over the decoded
   albedo, per channel), and any other pixel the glint as Java adds it. Decided here: the glint's
   `TileLightColor`, which the findings name without saying what fills it, is taken as one, since the
-  deferred pass already lights the glint. `GlintClientGameTest` reads a glinting helmet at noon and at
-  midnight with the glint held still (`glintSpeed` 0).
+  deferred pass already lights the glint. From 26.3 Java draws the glint inside the surface's own pass
+  (a `GLINT` variant of the entity and item pipelines), which Iris hands to the pack's program as
+  `mc_hasGlint()` and `mc_sampleGlint()` under `IRIS_INLINE_GLINT`, and `gbuffer_fragment.glsl` adds its
+  square to the albedo and the colour there; `gbuffers_armor_glint` then never runs. Java 26.4 draws the
+  undyed overlay layer of leather armour with no glint. `GlintClientGameTest` reads a glinting helmet's
+  dyed layer at noon and at midnight with the glint held still (`glintSpeed` 0).
 - **The cracks of a block being mined multiply the lit scene once.** Read from the Bedrock client
   1.26.65.1 (FINDINGS-RE 84.1): Bedrock draws the crack into its HDR scene colour after the deferred
   lighting and the air laid in front of it, and before the indirect specular, the water, the

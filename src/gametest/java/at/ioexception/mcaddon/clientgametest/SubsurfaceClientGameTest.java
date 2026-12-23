@@ -34,7 +34,9 @@ import org.joml.Vector3f;
  * no occlusion darkens them, and only the frost scatters. Neither stands in the shadow map, so the sun
  * comes through the frost whole. The frost's east face shows over the glaze's what `SurfaceLight` gives
  * a face lit from behind, read against what the glaze's west face loses under the roof, which is what
- * it takes from the sun in front. Both are seen at the cubes' alpha over the same sky. Under the roof
+ * it takes from the sun in front. Both are seen at the cubes' alpha over a wall of black concrete
+ * far behind them, low enough to leave the sun alone: over the sky the frame's shared exponent is the
+ * sky's, and the few hundredths the sun gives a face fell within a step or two of it. Under the roof
  * the frost shows no more than the glaze.
  *
  * A point light takes the wrap and the back term as the sun does (section 91.1). In a closed room of
@@ -89,6 +91,11 @@ public final class SubsurfaceClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("setblock 0 " + floor + " -5 tp:cloth");
             world.getServer().runCommand("setblock 0 " + (floor + 1) + " 2 tp:frost");
             world.getServer().runCommand("setblock 0 " + (floor + 1) + " 5 tp:glaze");
+            // Walls of black concrete behind the cubes as either side's camera sees them.
+            world.getServer().runCommand("fill -13 " + floor + " -10 -13 " + (floor + 4) + " 16"
+                + " minecraft:black_concrete");
+            world.getServer().runCommand("fill 13 " + floor + " -10 13 " + (floor + 4) + " 16"
+                + " minecraft:black_concrete");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);

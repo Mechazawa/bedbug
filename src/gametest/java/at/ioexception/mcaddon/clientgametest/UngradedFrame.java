@@ -13,7 +13,11 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.systems.RenderSystem;
-//?}
+//?} else {
+/*import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.systems.RenderSystem;
+*///?}
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 /**
@@ -95,7 +99,27 @@ public final class UngradedFrame {
         RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(colour, buffer, 0, decode, 0);
         //?}
         //?} else {
-        /*frame = new Frame(1, 1, new float[3]);
+        /*// No frame is encoded before 26.2, which has no sixteen bit format for the grade to read it into.
+        GpuTexture colour = target.getColorTexture();
+        int width = colour.getWidth(0);
+        int height = colour.getHeight(0);
+        int texel = colour.getFormat().pixelSize();
+        GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "mcaddon ungraded frame",
+            GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, (long) width * height * texel);
+        var encoder = RenderSystem.getDevice().createCommandEncoder();
+        encoder.copyTextureToBuffer(colour, buffer, 0, () -> {
+            try (GpuBuffer.MappedView view = encoder.mapBuffer(buffer, true, false)) {
+                float[] pixels = new float[width * height * 3];
+                for (int index = 0; index < width * height; index++) {
+                    int abgr = view.data().getInt(index * texel);
+                    pixels[index * 3] = (abgr & 0xFF) / 255f;
+                    pixels[index * 3 + 1] = (abgr >>> 8 & 0xFF) / 255f;
+                    pixels[index * 3 + 2] = (abgr >>> 16 & 0xFF) / 255f;
+                }
+                frame = new Frame(width, height, pixels);
+            }
+            buffer.close();
+        }, 0);
         *///?}
     }
 }

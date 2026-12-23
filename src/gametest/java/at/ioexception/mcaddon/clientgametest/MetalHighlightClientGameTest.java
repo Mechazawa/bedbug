@@ -33,7 +33,8 @@ public final class MetalHighlightClientGameTest implements FabricClientGameTest 
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (!VibrantShaders.available()) return;
+        // The highlight keeps its hue only where light past one is handed on, which 26.1.2 stops at one.
+        if (!VibrantShaders.available() || !VibrantShaders.SCENE_LIGHT_PAST_ONE) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
              VibrantShaders shaders = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);

@@ -76,6 +76,12 @@ public final class AddonSession {
     /** Set while a world whose add-ons are now active opens again, so its open goes ahead. */
     private static boolean reopening;
 
+    /**
+     * A world asked to open while the client still held the last world's connection or server, run
+     * by the client's tick once it holds neither.
+     */
+    private static Runnable openAfterLeaving;
+
     /** Add-ons installed while a world was open, and what is told once each is registered. */
     private static final List<Installed> WAITING = new ArrayList<>();
 
@@ -210,6 +216,11 @@ public final class AddonSession {
             if (client.getConnection() == null) {
                 leaveIfEnded();
                 registerWaiting();
+                if (openAfterLeaving != null && !client.hasSingleplayerServer()) {
+                    Runnable open = openAfterLeaving;
+                    openAfterLeaving = null;
+                    open.run();
+                }
             }
         });
     }
@@ -276,6 +287,13 @@ public final class AddonSession {
      */
     public static boolean holdOpen(Path world, Runnable open) {
         if (reopening) return false;
+        // A disconnect drops the tasks queued for the client thread, a reload's stages among them, so
+        // nothing is started until the world being left has let go.
+        Minecraft client = Minecraft.getInstance();
+        if (client.getConnection() != null || client.hasSingleplayerServer()) {
+            openAfterLeaving = open;
+            return true;
+        }
         leaveIfEnded();
         registerWaiting();
         AddonSet installed = ActiveAddons.installed();

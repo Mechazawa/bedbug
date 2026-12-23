@@ -1,4 +1,7 @@
 #version 330 compatibility
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+#extension GL_ARB_shader_image_load_store : require
+#endif
 
 // Lights what the opaque programs drew the way Bedrock's deferred shading does while the player has
 // Sun Shadows, PBR or Point Lights on: with the sun's or the moon's shadow under Sun Shadows, by the
@@ -79,7 +82,7 @@ layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 directOut;
 
 void main() {
-    colour = texture(colortex0, texcoord);
+    colour = texelFetch(colortex0, ivec2(gl_FragCoord.xy), 0);
     directOut = vec4(0.0);
     float depth = texture(depthtex0, texcoord).r;
     vec3 viewPosition = viewPositionAt(texcoord, depth);
@@ -91,16 +94,16 @@ void main() {
         colour = vec4(skyLightOf(endSkyRadiance(direction, sky, texel), sky), 1.0);
         return;
     }
-    vec4 albedo = texture(colortex1, texcoord);
+    vec4 albedo = texelFetch(colortex1, ivec2(gl_FragCoord.xy), 0);
     bool pbr = partOn(PART_PBR);
     bool points = partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT;
     if (albedo.a < 0.5 || !bedrockLight()) return;
 
-    vec4 surface = texture(colortex2, texcoord);
-    vec4 material = texture(colortex3, texcoord);
+    vec4 surface = texelFetch(colortex2, ivec2(gl_FragCoord.xy), 0);
+    vec4 material = texelFetch(colortex3, ivec2(gl_FragCoord.xy), 0);
     vec3 face = fromOctahedral(surface.xy);
     vec3 normal = pbr ? fromOctahedral(material.xy) : face;
-    vec2 emissiveSubsurface = texture(colortex4, texcoord).rg;
+    vec2 emissiveSubsurface = texelFetch(colortex4, ivec2(gl_FragCoord.xy), 0).rg;
     // A whole emission comes only from a burning entity's fire (gbuffer_fragment.glsl), which glows
     // with no texture set, so it glows with PBR off too.
     vec3 mer = pbr ? vec3(material.z, emissiveSubsurface.r, material.w)

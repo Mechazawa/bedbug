@@ -151,19 +151,6 @@ public final class ColourGrading {
         return current;
     }
 
-    /**
-     * The biome of one cell four blocks a side. 26.4 keeps a biome per block rather than per cell, so
-     * the block in the middle of the cell answers for it there.
-     */
-    static Holder<Biome> biomeOf(ClientLevel level,
-        int quartX, int quartY, int quartZ) {
-        //? if >=26.4 {
-        /*return level.getBiome(quartX * 4 + 2, quartY * 4 + 2, quartZ * 4 + 2);
-        *///?} else {
-        return level.getNoiseBiome(quartX, quartY, quartZ);
-        //?}
-    }
-
     /** The biome stored at a block: its four block cell's, or from 26.4 the block's own. */
     static Holder<Biome> biomeAt(ClientLevel level, BlockPos block) {
         //? if >=26.4 {

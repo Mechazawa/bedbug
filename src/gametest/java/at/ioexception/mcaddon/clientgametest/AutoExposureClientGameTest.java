@@ -33,6 +33,9 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
     private static final int CHANNEL_TOLERANCE = 3;
     /** Seconds to adapt: Bedrock moves the average `1 - e^-t` of the way in `t` seconds. */
     private static final long ADAPTING_NANOS = 8_000_000_000L;
+    /** How many more reads Java's frame may take to settle, and how near two averages count as settled. */
+    private static final int SETTLING_READS = 20;
+    private static final float SETTLED_AVERAGE = 0.01f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -44,9 +47,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 tp:glade");
             context.runOnClient(client -> Platform.hideHud(client, true));
             Worlds.waitForChunks(world);
-            context.waitTicks(10);
-
-            Frame java = frame(context);
+            Frame java = settled(context);
             Assert.that(java.average() < AutoExposure.MAX_AVERAGE / 2, () -> "the closed room's frame averages "
                 + java.average() + ", too near the top clamp " + AutoExposure.MAX_AVERAGE + " to show the exposure.");
 
@@ -55,7 +56,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
                 () -> "the player stands in tp:glade and the frame is not tone mapped.");
             long start = System.nanoTime();
             context.waitFor(client -> System.nanoTime() - start > ADAPTING_NANOS, 2000);
-            int graded = frame(context).centre();
+            int graded = settled(context).centre();
 
             GradeUniforms grade = context.computeOnClient(client -> ColourGrading.current());
             int exposed = pixel(grade.grade(red(java.centre()), green(java.centre()), blue(java.centre()),
@@ -94,6 +95,25 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
             return new Frame(image.getPixel(middleX, middleY) & 0xFFFFFF, AutoExposureClientGameTest.average(image),
                 new LocalExposure(pyramid).surroundings(u, v), pyramid.bloom(u, v));
         }
+    }
+
+    /**
+     * The frame once two frames ten ticks apart agree: on a slow renderer the light block's light and the
+     * room's sections reach the frame a while after the blocks are set, and the exposure is still on its
+     * way after the seconds given it.
+     */
+    private static Frame settled(ClientGameTestContext context) {
+        Frame last = frame(context);
+        for (int tries = 0; tries < SETTLING_READS; tries++) {
+            context.waitTicks(10);
+            Frame next = frame(context);
+            if (within(next.centre(), last.centre()) && Math.abs(next.average() - last.average())
+                <= SETTLED_AVERAGE * Math.max(next.average(), last.average())) {
+                return next;
+            }
+            last = next;
+        }
+        return last;
     }
 
     /** The middle pixel of the last frame and what auto exposure and local exposure read of it. */

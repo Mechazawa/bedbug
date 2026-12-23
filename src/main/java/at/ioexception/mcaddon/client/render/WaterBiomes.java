@@ -115,8 +115,8 @@ public final class WaterBiomes {
         LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
         if (chunk == null) return 0;
         int height = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0) - 1;
-        return indexOf(ColourGrading.biomeOf(level, chunkX << 2, Math.max(height, level.getMinY()) >> 2,
-            chunkZ << 2));
+        return indexOf(ColourGrading.biomeAt(level,
+            new BlockPos(chunkX << 4, Math.max(height, level.getMinY()), chunkZ << 4)));
     }
 
     private static int indexOf(Holder<Biome> biome) {

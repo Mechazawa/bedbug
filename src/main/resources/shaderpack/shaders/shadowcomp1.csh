@@ -18,7 +18,7 @@ const ivec3 workGroups = ivec3(16, 8, 16);
 #include "/lib/light_walk.glsl"
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-uniform usampler3D lightCellSampler;
+layout(r32ui) uniform readonly uimage3D lightCells;
 layout(r32ui) uniform writeonly uimage3D lightReach;
 #endif
 
@@ -27,12 +27,12 @@ void main() {
     if (!airTakesPointLights()) return;
     ivec3 block = ivec3(gl_GlobalInvocationID);
     uint reached = 0u;
-    if (texelFetch(lightStopSampler, block, 0).r == 0u) {
+    if (imageLoad(lightStops, block).r == 0u) {
         ivec3 cell = block / LIGHT_CELL;
-        int count = min(int(texelFetch(lightCellSampler, lightSlot(cell, 0), 0).r), LIGHTS_PER_CELL);
+        int count = min(int(imageLoad(lightCells, lightSlot(cell, 0)).r), LIGHTS_PER_CELL);
         vec3 middle = vec3(block) + 0.5;
         for (int i = 0; i < count; i++) {
-            uint entry = texelFetch(lightCellSampler, lightSlot(cell, i + 1), 0).r;
+            uint entry = imageLoad(lightCells, lightSlot(cell, i + 1)).r;
             ivec3 source = lightBlock(entry);
             float emission = lightEmission(entry);
             vec3 centre = vec3(source) + 0.5;
