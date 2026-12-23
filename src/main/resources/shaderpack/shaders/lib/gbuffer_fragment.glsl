@@ -60,6 +60,17 @@ void main() {
     vec4 albedo = texture(gtexture, uv) * tint;
 #endif
     if (albedo.a < alphaTestRef) discard;
+    // From 26.3 Java draws the enchantment glint in the pass of the surface it lies on, where Iris hands
+    // it to the program through mc_sampleGlint. Java and Bedrock both add its square to the colour, and
+    // Bedrock adds it to the albedo before the albedo is decoded, so it is lit as the surface under it
+    // (FINDINGS-RE section 65.7). Before 26.3 the glint is a pass of its own (gbuffers_armor_glint).
+    vec3 glint = vec3(0.0);
+#if defined IRIS_INLINE_GLINT
+    if (mc_hasGlint()) {
+        glint = mc_sampleGlint();
+        glint *= glint;
+    }
+#endif
     translucentCover = vec4(0.0, 0.0, 0.0, afterTranslucentTerrain() ? albedo.a : 0.0);
     translucentDistanceCover = translucentCover;
 #if defined LIT
@@ -71,7 +82,8 @@ void main() {
     // Bedrock's G-buffer albedo is the texture times a vertex colour holding the shade of the face and
     // its occlusion, before the colour is decoded, so every light the deferred pass adds takes the shade.
     vec3 shaded = albedo.rgb * (faced ? javaShade(normalize(worldNormal)) : 1.0);
-    colour = vec4(shaded * texture(lightmap, lightCoord).rgb, albedo.a);
+    colour = vec4(shaded * texture(lightmap, lightCoord).rgb + glint, albedo.a);
+    shaded = min(shaded + glint, vec3(1.0));
     albedoOut = vec4(shaded, faced ? 1.0 : 0.0);
     vec3 face = faced ? normalize(viewNormal) : vec3(0.0, 0.0, 1.0);
     surfaceOut = vec4(octahedral(face), lightCoord);
@@ -107,9 +119,9 @@ void main() {
     emissiveOut = vec4(emission, subsurface, 0.0, 1.0);
 #else
 #if defined UNTEXTURED
-    colour = vec4(albedo.rgb * texture(lightmap, lightCoord).rgb, albedo.a);
+    colour = vec4(albedo.rgb * texture(lightmap, lightCoord).rgb + glint, albedo.a);
 #else
-    colour = albedo;
+    colour = vec4(albedo.rgb + glint, albedo.a);
 #endif
     albedoOut = vec4(0.0);
 #endif

@@ -7242,7 +7242,8 @@ Decided where Mojang publishes nothing:
   holds no water is left out with the others sharing its weight, since Bedrock has no biome without
   water; the cell one further along at the map's edge is held to the map, as Bedrock's is not; and
   how Bedrock fills a cell is not read, so a cell's biome is the one at the top (`MOTION_BLOCKING`)
-  of its lowest corner column, where its water is whole. The water the camera is in takes the cells
+  of its lowest corner column, where its water is whole: the corner block's own biome from 26.4,
+  which keeps a biome per block, and its four block cell's before. The water the camera is in takes the cells
   around the camera, each at the camera's height. A water surface seen from the air takes the cells
   around its own place (`gbuffers_water` and `composite` in the Bedbug Vibrant pack):
   `client/render/WaterBiomes` keeps Bedrock's two inputs as images, the map and a table of each
