@@ -8358,8 +8358,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `decode(albedo + glint) - decode(albedo)` in the light its albedo took (the lit colour over the decoded
   albedo, per channel), and any other pixel the glint as Java adds it. Decided here: the glint's
   `TileLightColor`, which the findings name without saying what fills it, is taken as one, since the
-  deferred pass already lights the glint. `GlintClientGameTest` reads a glinting helmet at noon and at
-  midnight with the glint held still (`glintSpeed` 0).
+  deferred pass already lights the glint. From 26.3 Java draws the glint inside the surface's own pass
+  (a `GLINT` variant of the entity and item pipelines), which Iris hands to the pack's program as
+  `mc_hasGlint()` and `mc_sampleGlint()` under `IRIS_INLINE_GLINT`, and `gbuffer_fragment.glsl` adds its
+  square to the albedo and the colour there; `gbuffers_armor_glint` then never runs. Java 26.4 draws the
+  undyed overlay layer of leather armour with no glint. `GlintClientGameTest` reads a glinting helmet's
+  dyed layer at noon and at midnight with the glint held still (`glintSpeed` 0).
 - **The cracks of a block being mined multiply the lit scene once.** Read from the Bedrock client
   1.26.65.1 (FINDINGS-RE 84.1): Bedrock draws the crack into its HDR scene colour after the deferred
   lighting and the air laid in front of it, and before the indirect specular, the water, the
