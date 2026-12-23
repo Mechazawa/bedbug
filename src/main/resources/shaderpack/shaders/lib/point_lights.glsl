@@ -10,21 +10,21 @@ vec3 pointLightColour(int index) {
 }
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-uniform usampler3D lightCellSampler;
-uniform usampler3D lightReachSampler;
+layout(r32ui) uniform readonly uimage3D lightCells;
+layout(r32ui) uniform readonly uimage3D lightReach;
 
 // How many lights the cell holding `at` (in blocks from the grid's corner) lists, none outside the grid.
 int lightsAround(vec3 at, out ivec3 cell) {
     ivec3 block = ivec3(floor(at));
     cell = block / LIGHT_CELL;
     if (any(lessThan(block, ivec3(0))) || any(greaterThanEqual(block, VOXEL_GRID))) return 0;
-    return min(int(texelFetch(lightCellSampler, lightSlot(cell, 0), 0).r), LIGHTS_PER_CELL);
+    return min(int(imageLoad(lightCells, lightSlot(cell, 0)).r), LIGHTS_PER_CELL);
 }
 
 // The light of the cell's `slot`th light at `at`: its colour times surface_point_light, with the way
 // toward it, its block and its emission.
 vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 source, out float emission) {
-    uint entry = texelFetch(lightCellSampler, lightSlot(cell, slot + 1), 0).r;
+    uint entry = imageLoad(lightCells, lightSlot(cell, slot + 1)).r;
     source = lightBlock(entry);
     vec3 centre = vec3(source) + 0.5;
     toward = centre - at;
@@ -100,7 +100,7 @@ vec3 pointScattered(vec3 at, vec3 direction, float g) {
     ivec3 cell;
     int count = lightsAround(at, cell);
     if (count == 0) return vec3(0.0);
-    uint reached = texelFetch(lightReachSampler, ivec3(floor(at)), 0).r;
+    uint reached = imageLoad(lightReach, ivec3(floor(at))).r;
     vec3 scattered = vec3(0.0);
     for (int i = 0; i < count; i++) {
         if ((reached >> uint(i) & 1u) == 0u) continue;
