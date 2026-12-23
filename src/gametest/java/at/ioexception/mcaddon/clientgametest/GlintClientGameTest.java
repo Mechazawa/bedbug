@@ -58,6 +58,8 @@ public final class GlintClientGameTest implements FabricClientGameTest {
 
             Assert.that(noon > 0.01, () -> "the glinting helmet shows " + noon + " of the plain helmet's light"
                 + " over it at noon, so the glint does not reach the lit frame.");
+            // The moonlit helmet reads as nothing in the eight bit frame 26.1.2 hands on.
+            if (!VibrantShaders.SCENE_LIGHT_PAST_ONE) return;
             double kept = midnight / noon;
             Assert.that(kept > 0.5 && kept < 2, () -> "what the glint adds over the plain helmet's light at midnight ("
                 + midnight + ") is " + kept + " times what it adds at noon (" + noon + "), though the glint is lit as"
