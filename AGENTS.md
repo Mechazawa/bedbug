@@ -583,7 +583,11 @@ These are the checks it runs, and what each one catches:
   26.2 run of the Check workflow writes the file again from its own logs and keeps it in its
   artifact, so a change that moves a class's time is visible there. Each client's heap is 3 GB (`-PclientHeap=<size>`): a JVM given none takes a quarter of its
   container's memory, and three such clients outgrew a 20 GiB runner pod, which the kernel then
-  killed mid-run with no log left. Mesa's software renderer starts
+  killed mid-run with no log left. Even so a client holds 6.4 to 6.8 GB on the cluster's runners, most
+  of it Mesa's and the JVM's native memory, so the task starts no more clients than the memory the
+  build sees holds at 7 GiB each: the cgroup's `memory.max` where it sets one, else the machine's.
+  This caps `-PclientShards` too, which is what keeps the Check workflow's three clients to two on a
+  20 GiB pod, and the task logs it when it runs fewer. Mesa's software renderer starts
   a thread per CPU of the machine, not of the container, so each client is given `LP_NUM_THREADS`
   of the CPUs the build's JVM sees divided by the clients started, unless the environment sets it.
   Every dedicated server a test starts takes a free port

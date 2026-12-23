@@ -1,3 +1,4 @@
+import java.lang.management.ManagementFactory
 import java.util.Properties
 import java.security.MessageDigest
 
@@ -483,6 +484,24 @@ fun clientFailure(output: File, test: String): String? {
         ?: afterStart.firstOrNull { exception.containsMatchIn(it) }
 }
 
+/**
+ * The memory one test client takes: its 3 GB heap, and Mesa's software renderer, its buffers and the
+ * JVM's native memory beside it, which measured 6.4 to 6.8 GB of resident memory per client on the
+ * cluster's runners.
+ */
+val CLIENT_MEMORY_GIB = 7L
+
+/**
+ * How many test clients the memory this build sees holds: the cgroup's limit where it sets one, as a
+ * runner pod does, else the machine's memory. A client past it got the whole pod killed mid-run.
+ */
+fun clientsMemoryHolds(): Int {
+    val limit = File("/sys/fs/cgroup/memory.max").takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull()
+    val total = limit ?: (ManagementFactory.getOperatingSystemMXBean()
+        as com.sun.management.OperatingSystemMXBean).totalMemorySize
+    return (total / (CLIENT_MEMORY_GIB shl 30)).toInt().coerceAtLeast(1)
+}
+
 project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
     dependsOn(installClientTestPack, installServedPack)
     val run = this as JavaExec
@@ -491,11 +510,15 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
     run.systemProperty("mcaddon.clientHangMinutes", project.findProperty("clientHangMinutes")?.toString() ?: "3")
     val base = project.layout.buildDirectory.dir("run/clientGameTest")
     val single = project.findProperty("clientShard")?.toString()
-    val count = single?.substringAfter('/')?.toInt()
-        ?: project.findProperty("clientShards")?.toString()?.toInt() ?: 2
+    val asked = project.findProperty("clientShards")?.toString()?.toInt() ?: 2
+    val count = single?.substringAfter('/')?.toInt() ?: minOf(asked, clientsMemoryHolds())
     val only = single?.substringBefore('/')?.toInt()
     actions.clear()
     doLast {
+        if (single == null && count < asked) {
+            logger.lifecycle("Running $count clients, not $asked: the memory this build sees holds $count at " +
+                "$CLIENT_MEMORY_GIB GiB each.")
+        }
         val baseDirectory = base.get().asFile
         prepareClientRun(baseDirectory)
 
