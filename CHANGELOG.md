@@ -3,6 +3,44 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.9.0
+
+### Joining a server
+- While you join a server, the connecting screen shows the server's add-ons as they arrive: how many
+  of them and how many megabytes, then the conversion, then the load.
+- When an installed add-on blocks a server's copy, the message names the file in `addons/`. When the
+  copy came from an earlier join in the same game, it tells you to restart the game.
+
+### The Add-Ons list
+- The world list has an Add-Ons button. On the first title screen, a message tells you how many
+  problems the add-ons folder has.
+- An open add-on row has Remove, with a confirm screen. The add-on goes at the next start, and an
+  add-on that Bedbug carries stays removed.
+- When a saved world asks about new add-ons, Cancel and Escape go back without opening the world.
+- The compatibility report, the load problems and the join messages can be translated.
+
+### Vibrant Visuals
+- The End flash lights the ground and the air as the sun does, with shadows, as in Bedrock.
+- Rain and snow take the block light at the top of the column they fall on. Stars have Bedrock's
+  colour and fade with the dawn and the rain.
+- Reflections show the clouds, the stars and the moon. The moon in the sky has Bedrock's size.
+- Caustics under water are closer to Bedrock's: the lines are the same in both directions, and they
+  slowly grow brighter and darker over the pool.
+- Glass, ice and other translucent blocks take sunlight through their back, and torches light thin
+  panels from behind. The fog behind glass is correct, and cracks show on glass while you break it.
+- The light under water and its fade-in when you dive follow Bedrock's timing.
+
+### Fixes
+- Block lights in the air and on surfaces no longer flicker while the camera moves. The shader pack
+  now asks Iris for its shadow culling in a form that Iris accepts.
+- On Minecraft 26.1.2, Reopen World in the pause menu's Add-Ons list opens the world again. Before,
+  it stopped on the loading screen.
+- The enchantment glint shows again on Minecraft 26.3 and 26.4 with Bedbug Vibrant.
+- On Minecraft 26.4, water takes the colour of its own biome again where biomes meet.
+- With Mesa drivers, point lights reach the air and no longer shine through walls.
+- Bedbug Vibrant reads its textures with its own filtering everywhere, also where the game had left
+  its own behind.
+
 ## v1.8.19
 
 ### Fixes

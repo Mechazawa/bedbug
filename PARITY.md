@@ -64,8 +64,6 @@ ambiguous, so a cloud there can still move their numbers.
   its voxel walk, a whole block at a time.
 - **The water fog (71.4, 71.8).** The second depth factor `f2` is left out, as its source was not
   found, and the colour factor `m` the target is multiplied by is not identified.
-- **The sky probe (67).** Clouds and stars are not drawn into the probe, and the moon's core is lit
-  evenly because Bedrock's moon texture was not read.
 - **The clouds (64.7).** Java's cloud picture matches Bedrock's in its count of cloudy texels and is
   taken as the same picture; it was not compared texel by texel. Java's cloud range option still
   decides how far the clouds reach.
@@ -74,14 +72,14 @@ ambiguous, so a cloud there can still move their numbers.
 - **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn.
 - **Translucent blocks (95.4).** A material instance's `alpha_masked_tint` is not read.
 - **The fog easing (81.3).** Whether Bedrock eases the fog and air per frame or per second is open.
-- **The caustics (82.5).** The texture matches Bedrock's measures, but Bedrock's dark cells read a
-  little cleaner and its dashes a little brighter. Its cell interiors hold fewer exact zeros (.28
-  against .37) and more power at the lowest frequencies. The bright run along the ridge needs its
-  exact definition from the research side.
-- **The End and the stars (74.5, 56.7).** The End's surfaces are not lit by the flash as a directional
-  light, and how the star sphere turns and what the star colour is in rain are not read.
-- **The shadow presets.** FINDINGS does not give Low's volumetric shadow filter scale; Bedbug uses
-  Medium's 0.25. Whether Bedrock also draws the first person player into its cascades is not read.
+- **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: Bedbug's bright
+  dash pieces are brighter (median about 105 against 86), it has more runs per frame (42.7 against
+  37.4), and its slow swell is weaker (low frequency power .024 against .041).
+- **The stars (56.7).** How the star sphere turns and what the star colour is in rain are not read.
+- **The sky probe (92).** The probe holds clouds, stars and Java's moon tile; whether its moon's
+  brightness matches the frame's is not tested, since a mirror at night shows the moon's own highlight.
+- **First person shadows (62.6).** Whether Bedrock also draws the first person player into its
+  cascades, beside its own layer, is not read.
 - **The open ledger rows.** Of 631 rows, 424 are known, 186 partial and 21 unknown. Most partial rows
   are CPU writers whose value rule is known and whose code is not fully read. Ten rules Bedbug
   decided itself still have no Bedrock reading behind them.
