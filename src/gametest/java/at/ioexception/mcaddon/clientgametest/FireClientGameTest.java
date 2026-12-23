@@ -59,9 +59,17 @@ public final class FireClientGameTest implements FabricClientGameTest {
     private static final int GREEN = 8;
     private static final int BLUE = 0;
 
+    // Bedbug Vibrant draws Bedrock's fire box and the burning entity's glowing fire from 26.2
+    // (ScreenEffectFireMixin, FlameMarkMixin); before it Java's fire stands.
+    //? if >=26.2 {
+    private static final boolean BEDROCK_FIRE = true;
+    //?} else {
+    /*private static final boolean BEDROCK_FIRE = false;
+    *///?}
+
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (!VibrantShaders.available()) return;
+        if (!VibrantShaders.available() || !BEDROCK_FIRE) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
              VibrantShaders _ = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);

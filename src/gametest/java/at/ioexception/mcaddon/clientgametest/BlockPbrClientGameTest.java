@@ -69,7 +69,8 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             double greyOn = luminance(lit(shaders.pixelAt(grey)));
             Vector3f plainSeen = lit(shaders.pixelAt(plain)).sub(bloomInTheMiddle(context));
             Vector3f plainWanted = litConcrete(context, plainOff, plain);
-            glow(context, world, shaders);
+            // The glow is read near the top of `generic`, which 26.1.2 cuts at one.
+            if (VibrantShaders.SCENE_LIGHT_PAST_ONE) glow(context, world, shaders);
             undescribed(context, world);
             niche(context, world, shaders);
             world.getServer().runCommand("gamerule advance_time true");
