@@ -1,4 +1,7 @@
 #version 330 compatibility
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+#extension GL_ARB_shader_image_load_store : require
+#endif
 
 // Translucent terrain. Water, while the player has Water on and a pack states the water of its place, leaves the
 // colour behind it alone and writes its surface for the composite pass, which draws the water the
@@ -7,9 +10,10 @@
 // else (ice, glass, water with Water off), while the deferred pass lights with Bedrock's light
 // (bedrockLight), is lit as Bedrock's forward pass lights translucent blocks (ForwardPBRTransparent,
 // FINDINGS-RE sections 54 and 91): the sun or the moon, shadowed under Sun Shadows, with the wrap and
-// the light from behind of the texture set's subsurface share, Bedrock's ambient light with Java's
-// shade of the face, the glow, and the ambient specular, all by the texture set under PBR and as a
-// rough dielectric otherwise. Bedrock fogs such a fragment and lays the air over it before it blends
+// the light from behind of the texture set's subsurface share, under Point Lights and Point Lights+
+// every point light of its light cell by the same terms (the point light variant of that pass, sections
+// 76.3 and 91.1), Bedrock's ambient light with Java's shade of the face, the glow, and the ambient
+// specular, all by the texture set under PBR and as a rough dielectric otherwise. Bedrock fogs such a fragment and lays the air over it before it blends
 // it over a frame already fogged at its own depth (section 91.4), so with the eye out of water it is
 // written apart from the frame, blended into colortex12 as premultiplied linear light and into
 // colortex13 as its distance weighted the same way, for the composite pass to fog at its own distance
@@ -18,6 +22,7 @@
 #include "/lib/state.glsl"
 #include "/lib/transfer.glsl"
 #include "/lib/post_chain.glsl"
+#include "/lib/volume.glsl"
 #include "/lib/water_biomes.glsl"
 #include "/lib/common.glsl"
 #include "/lib/water.glsl"
@@ -48,6 +53,10 @@ uniform vec3 cameraPosition;
 uniform float frameTimeCounter;
 uniform int isEyeInWater;
 
+#include "/lib/voxels.glsl"
+#include "/lib/light_cells.glsl"
+#include "/lib/light_walk.glsl"
+#include "/lib/point_lights.glsl"
 #include "/lib/bedrock_light.glsl"
 #include "/lib/cloud_light.glsl"
 #include "/lib/cloud_face.glsl"
@@ -141,6 +150,12 @@ void main() {
         vec3 lit = surface_direct(linearAlbedo, normal, toEye, light, mer, sunLightAt(lightCoord.y) * SURFACE_DIRECT,
             sunlit, vec2(subsurface, through)) + linearAlbedo * (1.0 - mer.r) * bedrockAmbient(lightCoord)
             + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+        if (partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT) {
+            lit += pointLit(cameraPosition + player - vec3(voxelOrigin(cameraPosition)), face, linearAlbedo,
+                normal, toEye, mer, subsurface, lightCoord.x * 16.0 - 0.5, blockLightQuality() == BLOCK_LIGHT_SHADOWED);
+        }
+#endif
         if (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR)) {
             SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
             vec3 sky = storedSky(colortex7, reflect(-toEye, normal), mer.b, probeView())
