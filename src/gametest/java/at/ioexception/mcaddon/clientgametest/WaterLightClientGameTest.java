@@ -131,7 +131,7 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
     private static int centre(ClientGameTestContext context, TestSingleplayerContext world, Vec3 toward) {
         Stage.lookAt(context, toward);
         world.getServer().runCommand("time set noon");
-        context.waitTicks(5);
+        VibrantShaders.waitForUnderwaterSky(context);
         AtomicInteger pixel = new AtomicInteger();
         AtomicBoolean read = new AtomicBoolean();
         context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {

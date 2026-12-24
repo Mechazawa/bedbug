@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.ColourGrading;
+import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.clientgametest.mixin.GradePassAccessor;
 import at.ioexception.mcaddon.clientgametest.mixin.SkyPassAccessor;
@@ -36,6 +37,10 @@ public final class VibrantShaders implements AutoCloseable {
 
     private static final int SETTLING_TICKS = 5;
     private static final int SETTLING_READS = 10;
+    /** Ticks the sky's colour under water may take to settle, which follows a new fog by the seconds of real time. */
+    private static final int UNDER_WATER_TICKS = 30 * 20;
+    /** Ticks in which the camera's eased sky light comes within a hundredth of the level it eases toward. */
+    private static final int SKY_LIGHT_TICKS = 100;
 
     private final ClientGameTestContext context;
     private final Optional<String> previousPack;
@@ -78,6 +83,30 @@ public final class VibrantShaders implements AutoCloseable {
         heldExposure = false;
         smokeless = false;
         choose(previousPack.orElse(null), previouslyEnabled);
+    }
+
+    /**
+     * Waits until the sky's colour under water has finished easing, with the eyes in water. It ramps over 34
+     * ticks under water and then follows the water fog a share each drawn frame, so a frame read before that
+     * holds whatever brightness the machine's pace has reached. An eight bit frame of dim water steps by
+     * more than a tolerance there, and two reads of it can agree while it still moves.
+     */
+    static void waitForUnderwaterSky(ClientGameTestContext context) {
+        // The client has to tick with the eyes where they are now before the colour can be judged.
+        context.waitTicks(2);
+        Worlds.waitForClient(context, client -> UnderwaterSky.underWater() && UnderwaterSky.settled(),
+            UNDER_WATER_TICKS, () -> "the sky's colour under water never settled.");
+        // The pack is told of a tick's colour on that tick or the next.
+        context.waitTick();
+    }
+
+    /**
+     * Waits until the camera's sky light, which every surface's sky ambient takes, has eased to the level
+     * where the camera is now. It moves once a client tick, so no frame is drawn. The client applies light
+     * changes as it draws, so a caller that moved the camera or a block draws some frames first.
+     */
+    static void waitForCameraSkyLight(ClientGameTestContext context) {
+        UndrawnTicks.waitTicks(context, SKY_LIGHT_TICKS);
     }
 
     /**

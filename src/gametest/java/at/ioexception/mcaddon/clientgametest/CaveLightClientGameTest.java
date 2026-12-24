@@ -140,8 +140,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -4.5 180 0");
         context.waitFor(client -> client.player.getZ() == -4.5);
         Worlds.waitForChunks(world);
-        // Five seconds of ticks take the eased camera sky light to within a hundredth of the level it eases toward.
-        UndrawnTicks.waitTicks(context, 100);
+        VibrantShaders.waitForCameraSkyLight(context);
         int height = Stage.FLOOR + 4;
         Vec3 inLight = new Vec3(0.5, height + 0.5, SHAFT_NORTH);
         Vec3 aside = new Vec3(-3.5, height + 0.5, SHAFT_NORTH);
@@ -222,6 +221,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> client.player.getZ() == STAND);
         Worlds.waitForChunks(world);
         context.waitTicks(10);
+        VibrantShaders.waitForCameraSkyLight(context);
         int cameraLevel = skyLevel(context, BlockPos.containing(beamX, eye, STAND));
         Assert.that(cameraLevel > 0 == skyLit, () -> "the player stands at sky light " + cameraLevel
             + " in the cave.");

@@ -9035,6 +9035,16 @@ Measured on an RTX 3060 at 1920 by 1080 over a floor of `tp:mirror` filling the 
 Shadows, PBR and Water on: about 475 frames a second with Reflections off, 299 under Screen space and
 283 under Ray traced, so the trace costs about 0.2 ms a frame more than the screen space march.
 
+**A test waits for an eased value before it reads a pixel once.** `VibrantShaders.waitForUnderwaterSky`
+waits until the sky's colour under water has settled (`UnderwaterSky.settled()`, with the eyes in water),
+and `VibrantShaders.waitForCameraSkyLight` gives the camera's eased sky light 100 undrawn ticks; draw
+some ticks before it after moving the camera or a block, since the client applies light changes as it
+draws. Two reads that agree are no substitute for either on dim water: 26.1.2's eight bit ungraded
+frame holds only a few steps of green there, so the frame stays equal across reads while the light
+still rises, and its blue over green jumps from step to step (`WaterShadeClientGameTest`: 8.2 to 13
+while ramping, 8.35 settled, against 9.19 expected and a tolerance of 10%). One step of that
+green moves the hue further than the tolerance, so the test checks this hue on 26.2 and later only.
+
 `VibrantShaders` in the client game tests chooses the pack through Iris's config and `Iris.reload`,
 asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
 `VibrantPackClientGameTest` asserts the pack is written only with Iris, loads, and carries the
