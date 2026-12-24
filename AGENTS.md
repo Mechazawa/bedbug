@@ -1740,9 +1740,13 @@ These are the checks it runs, and what each one catches:
   definitions, which only `minecraft:free` carries, and no field of a preset, so a preset stating it
   changes nothing and it is not reported. A preset has the extension when its chain ends at
   `minecraft:free`, attached or not. Under it Bedrock draws every player of the camera's dimension no
-  further than `3 min(R, 72)` blocks from the camera, R the render distance in blocks, with the root
-  vehicle of its stack, every rider of that stack, and what a member of the stack leads with that
-  mob's own stack. `PlayerCamera.drawsFromAfar` answers that for `EntityRenderDistanceMixin` and
+  further than `3 min(R, 72)` blocks from the camera, with the root vehicle of its stack, every rider
+  of that stack, and what a member of the stack leads with that mob's own stack. R is where the
+  camera's fog ends in blocks (FINDINGS-RE section 108), no further than the render distance: 72 in
+  clear air, less under water, a few blocks in lava or powder snow and 5 under blindness.
+  `FogRendererMixin` hands the end of each frame's fog, painted or Java's own, to
+  `PlayerFog.drawnTo`; before 26 nothing reports it and R is the render distance held to 72.
+  `PlayerCamera.drawsFromAfar` answers for `EntityRenderDistanceMixin` and
   `SodiumEntityCullingMixin`; the frustum still decides. Bedrock keeps such a player only past
   `R - 10` blocks, because its own gather already takes every actor within R of the camera. Decided
   here, as Java's own distance rule stands in for that gather and leaves a pig undrawn past about 58
@@ -1750,7 +1754,8 @@ These are the checks it runs, and what each one catches:
   stays Java's choice around each player. `CameraPresetClientGameTest.effects` reads night vision and
   blindness off the frame's lightmap and fog, each after a camera that draws the other way, and `afar`
   reads the player and a leashed pig off the models the frame drew from a free camera 100 and 240
-  blocks up (216 blocks at the tests' render distance) and from `tp:aloft`.
+  blocks up (216 blocks in clear air), from one 100 blocks up whose frame has blindness, and from
+  `tp:aloft`.
 
   **A position and a turn stated for a preset stay with it.** Mojang's camera command introduction
   ("Persistence of Camera State") says a player keeps the `pos` and `rot` a `/camera set` stated
@@ -6098,18 +6103,22 @@ first standing place; 0, the default, checks every place in one tick and picks t
   at its age before the step, runs its `per_update_expression`, moves, ages, raises its timeline and
   then asks whether it has expired, in the same order; its size, colour and `per_render_expression`
   are read once a tick after that. A particle made by no emitter has a map of its own.
-- An emitter runs in loops. `emitter_lifetime_once` and an emitter with no lifetime have one loop,
-  `emitter_lifetime_expression` one loop for its whole life. `active_time`, `sleep_time` and an
-  instant rate's `num_particles` are evaluated once as each loop starts, the four emitter randoms
-  are rolled again for every loop after the first, `v.emitter_age` counts from the loop's start and
+- An emitter runs in loops. `emitter_lifetime_once` has one loop, and an
+  `emitter_lifetime_expression` or no lifetime component one loop for its whole life, with an active
+  time of 1,000,000 seconds. `active_time`, `sleep_time` and an instant rate's `num_particles` are
+  evaluated once as each loop starts, `v.emitter_age` counts from the loop's start and
   `v.emitter_lifetime` is the loop's `active_time`. The timeline fires on every loop. An emitter's
-  tick runs in Bedrock's order (FINDINGS-RE 101.3): it ages and writes `emitter_age`,
-  `emitter_lifetime` and `entity_scale`, its lifetime decides whether it is active and whether it is
-  over, its `per_update_expression` runs, a loop that ended starts again, and then it makes
-  particles. So a new loop's times read what that tick's `per_update_expression` set, the built-ins
-  keep their values from before a restart until the next tick, and the tick a loop starts again
-  makes no particles. A looping emitter is active up to and including its `active_time`, so a loop of
-  the least time, 0.05 seconds, still makes its particles. `tp:relooped` reads the order back.
+  tick runs in Bedrock's order (FINDINGS-RE 109): it ages and writes `emitter_age`,
+  `emitter_lifetime` and `entity_scale`; its lifetime decides whether it is active; its
+  `per_update_expression` runs; a loop that is due starts, which evaluates its times, rolls the four
+  emitter randoms again and resets the age last; its lifetime decides whether it is over, raising the
+  expiration event; and it makes particles if it is active and either not over or on its first tick.
+  So `activation_expression` reads what the last tick's `per_update_expression` set and
+  `expiration_expression` what this tick's did. An emitter with no expression is active up to and
+  including its `active_time`, and on its first tick whatever that time is. A loop is due once the
+  age is past `active_time` plus `sleep_time`, so with no sleep the tick that passes the active time
+  makes nothing. `tp:relooped`, `tp:toggled`, `tp:expiring`, `tp:momentary`, `tp:lapped` and
+  `tp:endless` read the order back.
 - A steady rate's `max_particles` caps the emitter's particles alive at once, evaluated as each loop
   starts. The provider hands each particle it makes to `AddonEmitters.adopt`, which keeps it in the
   emitter's `alive` list.

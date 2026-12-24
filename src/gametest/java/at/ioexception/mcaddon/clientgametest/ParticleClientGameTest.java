@@ -15,6 +15,8 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A pack's particle effect started by Bedrock's `/particle` makes particles the way its file
@@ -70,6 +72,7 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             shared(context, world);
             relooped(context, world);
             looped(context, world);
+            ordered(context, world);
             capped(context, world);
             settling(context, world);
             flare(context, world);
@@ -394,6 +397,48 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         Assert.that(pulses >= 6, "tp:pulse bursts two particles every quarter second loop, and made " + pulses
             + " in two seconds.");
         context.runOnClient(client -> AddonEmitters.clear());
+    }
+
+    /**
+     * An emitter's tick in Bedrock's order, each effect placing its particles where a wrong order
+     * would not.
+     *
+     * `tp:toggled` flips `variable.on` in its `per_update_expression` and is active while it is set.
+     * Activation reads it before the flip and the particles are placed after it, so all stand at no
+     * offset. `tp:expiring` counts its ticks there and expires at the third, which its expiration
+     * reads that same tick. `tp:momentary`'s active time is nothing, and its first tick is active.
+     * `tp:lapped` loops every 0.22 seconds, placed by its emitter age: the tick the age passes the
+     * active time makes nothing and resets the age, so every loop makes the same four heights.
+     * `tp:endless` states no lifetime, so it is active for 1,000,000 seconds.
+     */
+    private static void ordered(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(client -> Born.clear());
+        double start = context.computeOnClient(client -> client.player.getY()) + 1;
+        for (String effect : List.of("toggled", "expiring", "momentary", "lapped", "endless")) {
+            world.getServer().runCommand("bedrock execute as @p at @s run particle tp:" + effect + " ~ ~1 ~3");
+        }
+        Worlds.waitForClient(context, client -> Born.of("tp:endless").size() >= 30, PATIENCE,
+            () -> "tp:endless states no lifetime and makes twenty particles a second, and stopped after "
+                + Born.of("tp:endless").size() + ".");
+
+        Set<Double> toggled = heights("tp:toggled", start);
+        Assert.that(toggled.equals(Set.of(0.0)), "tp:toggled is active by the variable its last per-update set"
+            + " and placed by this one's, and its particles stand at " + toggled);
+        Assert.that(Born.of("tp:expiring").size() == 2, "tp:expiring expires on its third tick, before that"
+            + " tick's particle, and made " + Born.of("tp:expiring").size() + " rather than 2.");
+        Assert.that(Born.of("tp:momentary").size() == 3, "tp:momentary bursts three particles on its first tick"
+            + " and made " + Born.of("tp:momentary").size() + ".");
+        Assert.that(heights("tp:lapped", start).equals(Set.of(0.5, 1.0, 1.5, 2.0)), "tp:lapped resets its age as"
+            + " each loop starts, and its particles stand at " + heights("tp:lapped", start));
+        Assert.that(heights("tp:endless", start).equals(Set.of(1.0)), "tp:endless reads an emitter_lifetime of"
+            + " 1,000,000 and placed its particles at " + heights("tp:endless", start));
+        context.runOnClient(client -> AddonEmitters.clear());
+    }
+
+    /** The heights over `start` an effect's particles were made at, to a hundredth of a block. */
+    private static Set<Double> heights(String effect, double start) {
+        return Born.of(effect).stream().map(born -> Math.round((born.at().y - start) * 100) / 100.0)
+            .collect(Collectors.toSet());
     }
 
     /**
