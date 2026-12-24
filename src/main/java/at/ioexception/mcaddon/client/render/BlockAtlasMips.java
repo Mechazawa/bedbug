@@ -1,0 +1,71 @@
+package at.ioexception.mcaddon.client.render;
+
+import at.ioexception.mcaddon.platform.Platform;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.ARGB;
+
+/**
+ * The block atlas's mip levels as Bedrock builds them while the Bedbug Vibrant pack is chosen: each
+ * level's alpha the plain mean of the four texels above it. Java scales the alpha of a cut out
+ * texture's levels to keep the coverage of level 0, so a leaf's holes stay open at every distance,
+ * where Bedrock's box filter closes them from level 2 on. The colour stays Java's. The atlas is
+ * built as the resources load, so choosing the pack or leaving it loads them again.
+ */
+public final class BlockAtlasMips {
+    /** Whether the block atlas loaded last was built with Bedrock's alpha, null before the first load. */
+    private static volatile Boolean built;
+    private static boolean reloading;
+
+    private BlockAtlasMips() {
+    }
+
+    /** A sprite told, before its levels are made, that it is stitched into the block atlas. */
+    public interface Sprite {
+        void mcaddon$markOnBlockAtlas();
+    }
+
+    public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(BlockAtlasMips::follow);
+    }
+
+    /** Whether the block atlas being built takes Bedrock's alpha. The first load takes the choice it finds. */
+    public static synchronized boolean boxFilters() {
+        if (built == null) built = VibrantPack.chosen();
+        return built;
+    }
+
+    /** Whether the block atlas holds the alpha the pack choice asks for, with no load of it pending. */
+    public static boolean follows() {
+        return !reloading && Boolean.valueOf(VibrantPack.chosen()).equals(built);
+    }
+
+    /** Gives each level below the first the mean alpha of the four texels above it, keeping its colour. */
+    public static void boxFilterAlpha(NativeImage[] levels) {
+        for (int level = 1; level < levels.length; level++) {
+            NativeImage above = levels[level - 1];
+            NativeImage image = levels[level];
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    int alpha = (ARGB.alpha(above.getPixel(2 * x, 2 * y))
+                        + ARGB.alpha(above.getPixel(2 * x + 1, 2 * y))
+                        + ARGB.alpha(above.getPixel(2 * x, 2 * y + 1))
+                        + ARGB.alpha(above.getPixel(2 * x + 1, 2 * y + 1))) / 4;
+                    image.setPixel(x, y, ARGB.color(alpha, image.getPixel(x, y)));
+                }
+            }
+        }
+    }
+
+    private static void follow(Minecraft client) {
+        if (reloading || Platform.overlay(client) != null) return;
+        boolean wanted = VibrantPack.chosen();
+        if (wanted == boxFilters()) return;
+        synchronized (BlockAtlasMips.class) {
+            built = wanted;
+        }
+        reloading = true;
+        client.reloadResourcePacks().whenComplete((done, failed) -> client.execute(() -> reloading = false));
+    }
+}

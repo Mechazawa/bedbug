@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.Srgb;
+import at.ioexception.mcaddon.client.render.BlockAtlasMips;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantPack;
@@ -41,6 +42,8 @@ public final class VibrantShaders implements AutoCloseable {
     private static final int UNDER_WATER_TICKS = 30 * 20;
     /** Ticks in which the camera's eased sky light comes within a hundredth of the level it eases toward. */
     private static final int SKY_LIGHT_TICKS = 100;
+    /** Ticks the resources may take to load again with the block atlas's mip levels for the new choice. */
+    private static final int ATLAS_TICKS = 120 * 20;
 
     private final ClientGameTestContext context;
     private final Optional<String> previousPack;
@@ -281,5 +284,6 @@ public final class VibrantShaders implements AutoCloseable {
             }
         });
         context.waitTicks(2);
+        context.waitFor(client -> BlockAtlasMips.follows() && Worlds.overlay(client) == null, ATLAS_TICKS);
     }
 }

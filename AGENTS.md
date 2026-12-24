@@ -8185,6 +8185,24 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   The post chain treats them as Bedrock's does (87.5): fed Bedrock's own scene light, grid, Gaussian,
   bloom and average at a crown edge texel, the local exposure, the grade and `generic` give Bedrock's
   factor, graded value and back buffer to the byte.
+- **The block atlas's mip levels take Bedrock's alpha while Bedbug Vibrant is chosen**
+  (`client/render/BlockAtlasMips`, FINDINGS-RE 113.5, read from the Bedrock client 1.26.65.1):
+  Bedrock's colour atlas is a plain box filter of alpha, each level's alpha the mean of the four texels
+  above, so an oak leaf's share of texels at alpha 0.5 or more is 0.672, 0.609, 0.938 and 1 at levels 0
+  to 3, and a leaf seen far off or near edge on draws solid. Java (`MipmapGenerator`, the same on 26.1.2
+  to 26.4) gives a texture with transparency, and the leaves and flowers its `.mcmeta` names as
+  `dark_cutout` or `strict_cutout`, a cut out chain whose alpha it scales back toward level 0's coverage
+  (`scaleAlphaToCoverage`): 0.609, 0.688 and 1 for the oak leaf, its alphas just over and under the cut,
+  so the holes stay open at the levels between. `SpriteLoaderMipsMixin` marks every sprite the block
+  atlas stitches, and `SpriteContentsMipsMixin` lays the box filtered alpha over the chain Java made,
+  keeping its colour. Decided here: the rule covers every sprite of the block atlas, since 113.5 reads
+  the whole atlas as one box filter, and the colour of each level stays Java's (Java's fill of a clear
+  texel's colour from its neighbours, and its darkening for `dark_cutout`), since Bedrock's colour
+  filter was not read. The atlas is built as the resources load, so the rule follows the choice in
+  Iris's config (`VibrantPack.chosen`), and choosing the pack or leaving it loads the resources again,
+  about ten seconds; `VibrantShaders` waits for that load. Outside Bedbug Vibrant the chain is Java's.
+  `LeafMipsClientGameTest` reads a wall of oak leaves in front of red concrete where a texel spans three
+  pixels: 0.04 of it shows concrete with the pack and 0.15 without.
 - **The shadow** is Iris's one map, 4096 texels across, laid out as nested square rings round one
   centre (`shadowClip` in `shadow.glsl`), where Bedrock draws up to four cascades of 2048 over 21, 43,
   64 and 128 blocks of view depth at Ultra (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a

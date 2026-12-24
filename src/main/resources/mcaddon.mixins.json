@@ -118,6 +118,8 @@
     "defaultRequire": 1
   },
   "client": [
+    "SpriteContentsMipsMixin",
+    "SpriteLoaderMipsMixin",
     "ConnectScreenInvoker",
     "ItemLockCreativeMixin",
     "OptionButtonMixin",
