@@ -8679,8 +8679,21 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   gives an opaque texel: the same light cells, block light gate, subsurface terms and, under Point
   Lights+, voxel walk. Bedrock's forward translucent pass has a point light variant with the deferred
   pass's terms and no caustics (FINDINGS-RE 76.3 and 91.1), which PC never binds. A water surface
-  drawn by the Water part takes no point lights: Bedrock's `DeferredWater` reads the point light
-  uniforms (FINDINGS-RE 40), and how it shades them is not read. `TranslucentPointLightsClientGameTest`
+  drawn by the Water part takes a specular glint from each point light of its light cell and no
+  diffuse term, as Bedrock's `DeferredWater` does (FINDINGS-RE 110, read from the Bedrock client
+  1.26.65.1): the sun glint's `waterSunSpecular` (GGX at the texel's roughness, at least 0.05, from
+  water's 0.02) by the water normal, times the light's radiance at the point light falloff, added beside
+  the sun glint before the fog and the volume (`pointGlint` in `composite.fsh`). Bedrock gates it by the
+  point light shadow alone. Decided here, as for every surface: Java's block light at the surface gates
+  it as `pointLit` gates an opaque face, and under Point Lights+ the voxel walk from a twentieth of a
+  block above the surface does too, so a light in the rock gives no glint. Bedrock multiplies the sum by
+  `1 - TransitioningAmbientScalar.x`, which crossfades its voxel block light against the clustered point
+  lights (88.6) and is set on the CPU, unread; Bedbug draws no voxel block light, so the factor is one,
+  as on every point light surface here. The water's volume takes no point light here, where Bedrock's
+  takes it only through PopulateVolume. `WaterPointGlintClientGameTest` floats over a pool in a black
+  room with a torch on a post in it and reads a patch of the surface round the torch's mirror point: the
+  largest rise from Standard to Point Lights stands about 2.6 times over the patch's median rise, and
+  1.3 times with the glint left out. `TranslucentPointLightsClientGameTest`
   stands ice two blocks from a torch in a black room: its face toward the torch rises against its
   face along the light from Standard to Point Lights by 1.64, and by 1.02 with the point lights left
   out. `CloudCoverClientGameTest` reads ice over white concrete at midnight no brighter than the bare

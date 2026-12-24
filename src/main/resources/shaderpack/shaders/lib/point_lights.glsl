@@ -63,6 +63,13 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 sour
 // it reaches far shorter or not at all.
 const float BACK_SLACK = 4.0;
 
+// The levels a light of `emission` at `source` would still have at `point` were Java's light to spread
+// in a straight line: its emission less the Manhattan distance from its middle.
+float pointReach(ivec3 source, float emission, vec3 point) {
+    vec3 apart = abs(vec3(source) + 0.5 - point);
+    return emission - (apart.x + apart.y + apart.z);
+}
+
 vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float subsurface, float blockLevel,
     bool shadowed) {
     ivec3 cell;
@@ -75,16 +82,14 @@ vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer,
         ivec3 source;
         float emission;
         vec3 light = pointLightAt(cell, i, at, toward, source, emission);
-        vec3 apart = abs(vec3(source) + 0.5 - front);
-        float reach = emission - (apart.x + apart.y + apart.z);
+        float reach = pointReach(source, emission, front);
         float fade = smoothstep(0.0, 0.5 * emission, reach);
         if (fade <= 0.0 || !any(greaterThan(light, vec3(0.0)))) continue;
         float reaches = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
         if (shadowed && reaches > 0.0 && !pointLightReaches(at + face / 20.0, source)) reaches = 0.0;
         float through = 0.0;
         if (subsurface > 0.0) {
-            vec3 behind = abs(vec3(source) + 0.5 - back);
-            through = clamp(blockLevel + BACK_SLACK - (emission - (behind.x + behind.y + behind.z)), 0.0, 1.0);
+            through = clamp(blockLevel + BACK_SLACK - pointReach(source, emission, back), 0.0, 1.0);
             if (shadowed && through > 0.0 && !pointLightReaches(at - face / 20.0, source)) through = 0.0;
         }
         if (reaches <= 0.0 && subsurface <= 0.0) continue;
