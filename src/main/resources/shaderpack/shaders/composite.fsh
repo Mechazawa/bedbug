@@ -133,6 +133,33 @@ float distanceFog(vec3 player) {
     return max(environmental, renderEdgeFog(player));
 }
 
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+// What every point light of the cell holding `at` gives a water surface there: Bedrock's DeferredWater
+// adds the sun glint's BRDF per light and no diffuse term (FINDINGS-RE section 110, read from the Bedrock
+// client 1.26.65.1), from water's 0.02 at the texel's roughness, by the water normal and the view in
+// world axes. A light reaches the surface as it reaches an opaque face in pointLit: Java's block light
+// at the surface `blockLevel` gates it, and under Point Lights+ (`shadowed`) so does the voxel walk.
+// The factor of pi matches the sun glint's directionalLight, which holds pi.
+vec3 pointGlint(vec3 at, vec3 normal, vec3 view, float roughness, float blockLevel, bool shadowed) {
+    ivec3 cell;
+    int count = lightsAround(at + normal / 16.0, cell);
+    vec3 front = at + normal * 0.5;
+    vec3 glint = vec3(0.0);
+    for (int i = 0; i < count; i++) {
+        vec3 toward;
+        ivec3 source;
+        float emission;
+        vec3 light = pointLightAt(cell, i, at, toward, source, emission);
+        float reach = pointReach(source, emission, front);
+        float reaches = smoothstep(0.0, 0.5 * emission, reach) * clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
+        if (reaches <= 0.0 || !any(greaterThan(light, vec3(0.0)))) continue;
+        if (shadowed && !pointLightReaches(at + normal / 20.0, source)) continue;
+        glint += light * reaches * waterSunSpecular(normal, view, toward, roughness);
+    }
+    return glint * 3.14159265;
+}
+#endif
+
 // A four by four ordered offset, so the steps of neighbouring pixels interleave.
 float stepOffset(vec2 pixel) {
     ivec2 cell = ivec2(pixel) & 3;
@@ -617,6 +644,12 @@ void shade() {
                     * surface_ambient(around, skyLight, block)
                     + SURFACE_DIRECT * directionalLight() * waterSunSpecular(normal, -direction, towardLight, roughness)
                     * sunlit;
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+                if (partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT) {
+                    shade += pointGlint(cameraPosition + player - vec3(voxelOrigin(cameraPosition)), normal,
+                        -direction, roughness, lights.x * 16.0 - 0.5, blockLightQuality() == BLOCK_LIGHT_SHADOWED);
+                }
+#endif
                 vec3 reflected = indirectSpecular(viewPositionAt(texcoord, depth), mat3(gbufferModelView) * normal,
                     vec3(reflectance), roughness, skyLight, block, 0.0);
                 seen = seen * waterTransmittance(facing, false) + shade + reflected;
