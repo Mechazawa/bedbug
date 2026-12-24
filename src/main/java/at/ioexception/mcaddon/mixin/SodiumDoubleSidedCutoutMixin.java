@@ -17,10 +17,19 @@ public abstract class SodiumDoubleSidedCutoutMixin {
             pass.supportsFragmentDiscard() && !pass.isTranslucent());
     }
 
-    @org.spongepowered.asm.mixin.injection.ModifyArg(method = "render", require = 0,
+    // Sodium fills its draw commands as it draws a pass to 26.2 and for every pass ahead of drawing from 26.3.
+    @org.spongepowered.asm.mixin.injection.ModifyArg(method = {"render", "prepare"}, require = 0,
         at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "fillCommandBuffer"), index = 6)
-    private boolean mcaddon$keepFacesTurnedAway(boolean faceCulling) {
-        return faceCulling && !at.ioexception.mcaddon.client.render.DoubleSidedCutout.drawing();
+    private boolean mcaddon$keepFacesTurnedAway(
+        net.caffeinemc.mods.sodium.client.gpu.device.batch.MultiDrawBatch batch,
+        net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegion region,
+        net.caffeinemc.mods.sodium.client.render.chunk.data.SectionRenderDataStorage storage,
+        net.caffeinemc.mods.sodium.client.render.chunk.lists.ChunkRenderList list,
+        net.caffeinemc.mods.sodium.client.render.viewport.CameraTransform camera,
+        net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass pass,
+        boolean faceCulling, boolean sortTranslucent) {
+        return faceCulling && !at.ioexception.mcaddon.client.render.DoubleSidedCutout.applies(
+            pass.supportsFragmentDiscard() && !pass.isTranslucent());
     }
 
     @org.spongepowered.asm.mixin.injection.Inject(method = "render", require = 0,

@@ -121,6 +121,7 @@
     "SpriteContentsMipsMixin",
     "SodiumDoubleSidedCutoutMixin",
     "DoubleSidedCullMixin",
+    "IrisDoubleSidedCullMixin",
     "SpriteLoaderMipsMixin",
     "ConnectScreenInvoker",
     "ItemLockCreativeMixin",

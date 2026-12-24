@@ -18,7 +18,12 @@ public final class DoubleSidedCutout {
 
     /** Called as Sodium starts drawing a terrain pass: whether that pass is drawn with both sides. */
     public static void startPass(boolean cutout) {
-        drawing = cutout && VibrantPack.drawing() && !IrisIntegration.renderingShadowPass();
+        drawing = applies(cutout);
+    }
+
+    /** Whether a terrain pass, the cut out one or another, is drawn with both sides now. */
+    public static boolean applies(boolean cutout) {
+        return cutout && VibrantPack.drawing() && !IrisIntegration.renderingShadowPass();
     }
 
     public static void endPass() {

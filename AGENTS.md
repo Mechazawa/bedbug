@@ -8211,9 +8211,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   culling off and turns the G-buffer normal of a face seen from behind toward the eye, so through a
   hole in a leaf's near face the back of its far face shows, where Java's culled draw shows what lies
   behind the block. Sodium leaves out the faces turned away from the camera (its block face culling)
-  and the pipeline culls back faces, so for Sodium's cut out pass `SodiumDoubleSidedCutoutMixin` turns
-  off the first and `DoubleSidedCullMixin` the second (`GlCommandEncoder.applyPipelineState` to 26.2,
-  `GlRenderPipeline.bind` from 26.3), outside the shadow pass. `gbuffer_fragment.glsl` discards a back
+  and the pipeline culls back faces, so for Sodium's cut out pass, outside the shadow pass,
+  `SodiumDoubleSidedCutoutMixin` turns off the first (Sodium fills its draw commands in `render` to
+  26.2 and for every pass in `prepare` from 26.3) and the second is turned off where the pipeline's
+  state is set: the game's `GlCommandEncoder.applyPipelineState` to 26.2 (`DoubleSidedCullMixin`), and
+  from 26.3, where Iris 1.12 sets it itself, Iris's `GlGraphicsShader$Pipeline.applyState`
+  (`IrisDoubleSidedCullMixin`). `gbuffer_fragment.glsl` discards a back
   face of any cut out block but a leaf (block id 10002), since a crossed plant carries a quad for each
   side, and turns a leaf back face's normal round; its shade stays the face's own, as Bedrock's mesher
   bakes it into the colour. Decided here: Java's faces are kept, two between two leaves where Bedrock
