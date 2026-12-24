@@ -1798,8 +1798,8 @@ camera's own block, so a dry camera block among rain still takes the weather fog
 Without the pack the weight stands in as the rain level where rain or snow falls on the camera's
 block under the open sky. `FogClientGameTest.media` reads each back off the frame's `FogData`. The open air keeps the
 colour the game's environment attributes blended unless a pushed fog states one, and its distances
-are the stack's, held inside the render distance after the weather mix as Bedrock holds them (read
-from the Bedrock client 1.26.65.1, `PlayerFog.held`): the start at no more than
+are the stack's after the weather mix, followed and then held inside the render distance as Bedrock
+holds them (read from the Bedrock client 1.26.65.1, `PlayerFog.held`): the start at no more than
 `R - clamp((R - 40) / 2, 4, 96)` (224 blocks at R 320) and the end at no more than `R`, where Bedrock's
 end limit is R in its normal case. A fog file with no `air` block, as most of Mojang's own are, is
 still read.
@@ -1850,14 +1850,19 @@ transition from its start gives 5.92 and the transition alone 9.01.
 Bedrock client 1.26.65.1, FINDINGS-RE 71.5 and 71.8). Its distances, the transition's included, keep
 `1 - d / 60` of themselves, `d` being how far the eye's block lies under the height the camera went
 in at (or the sea, where that lies higher), whole for no depth and a third from 40 blocks down
-(`PlayerFog.depthShare`). The fog is then held inside `E = R - clamp(R / 2, 48, 160) + 36` (196 blocks
-at a render distance of 320) as the air is held inside `R`, its start at no more than
+(`PlayerFog.depthShare`). The followed fog is then held inside `E = R - clamp(R / 2, 48, 160) + 36`
+(196 blocks at a render distance of 320) as the air is held inside `R`, its start at no more than
 `E - clamp((E - 40) / 2, 4, 96)`. `FogClientGameTest.depth` reads the fog in a column of water, at its
 top and thirty blocks down.
 
 **The open air's fog follows its target a hundredth of the way each drawn frame** (`FollowedFog`,
 read from the Bedrock client 1.26.65.1, FINDINGS-RE 71.4), colour and distances, and takes it at once
-on the first frame in a medium. Lava and powder snow take their fog at once. Decided here: a frame
+on the first frame in a medium. Lava and powder snow take their fog at once. **The render distance
+hold is put on the followed fog, the air's and the water's alike** (`FollowedFog`, FINDINGS-RE 96.2):
+what is followed is the distances as the fog stack states them, 294.4 blocks for a start of 0.92 at a
+render distance of 320, and each frame draws that held, so a fog leaving a short one reaches the 224
+block limit on the curve toward 294.4. Decided here for the water, whose order was not measured
+apart. Decided here: a frame
 where Bedbug paints no fog on one side (the game's own fog stands) takes the target at once. The
 client game tests and the capture run with `-Dmcaddon.easeFog=false`, which takes every fog setting at
 once and ends a water fog's transition as the camera goes under, so a number read straight after a
