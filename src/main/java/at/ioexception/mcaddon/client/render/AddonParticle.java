@@ -23,13 +23,15 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * One particle of a pack's own effect, moving and drawn the way the pack described it.
  *
- * Everything a Bedrock particle does is an expression rather than a number, so each one carries the
- * variables it was born with and re-evaluates them as it goes. `q.particle_age` and
- * `q.particle_lifetime` are what a pack's own expressions are usually written against.
+ * Everything a Bedrock particle does is an expression, evaluated as it goes.
+ * A particle has no variables of its own: it reads and writes its emitter's, and writes its own
+ * age, lifetime and randoms into them before each of its expressions runs, so the particles of one
+ * emitter evaluating in turn each read their own.
  */
 //? if >=26 {
 public class AddonParticle extends SingleQuadParticle {
@@ -44,7 +46,10 @@ public class AddonParticle extends SingleQuadParticle {
     private static final Vector3f UP = new Vector3f(0, 1, 0);
 
     private final ParticleDefinition definition;
+
+    /** The emitter's variables, which this particle shares with it and with every sibling. */
     private final MolangEnvironment environment;
+    private final Own own;
 
     /** Which way this particle points, which is what the aiming facing modes turn the quad by. */
     private final Vector3f direction = new Vector3f(0, 0, 1);
@@ -66,7 +71,7 @@ public class AddonParticle extends SingleQuadParticle {
 
     AddonParticle(ClientLevel level, double x, double y, double z,
         double dx, double dy, double dz, TextureAtlasSprite sprite, ParticleDefinition definition,
-        MolangEnvironment environment) {
+        MolangEnvironment environment, Own own) {
         //? if >=26 {
         super(level, x, y, z, sprite);
         //?} else {
@@ -75,10 +80,10 @@ public class AddonParticle extends SingleQuadParticle {
         *///?}
         this.definition = definition;
         this.environment = environment;
+        this.own = own;
 
         ParticleDefinition.Particle particle = definition.particle();
-        this.maxLifetime = particle.lifetime() == null ? 1f
-            : particle.lifetime().maxLifetime().asFloat(environment);
+        this.maxLifetime = own.lifetime();
         this.lifetime = Math.max(1, Math.round(maxLifetime * 20f));
 
         if (particle.spin() != null) {
@@ -112,15 +117,8 @@ public class AddonParticle extends SingleQuadParticle {
         oRoll = roll;
 
         float was = age;
-        age += 1f / 20f;
-        if (over()) {
-            raise(definition.particle().events().expiration());
-            remove();
-            return;
-        }
-
         carry();
-        environment.setVariable("particle_age", MolangValue.of(age));
+        own.write(definition, environment, was);
         ParticleDefinition.Particle particle = definition.particle();
         if (particle.initialization() != null) {
             particle.initialization().perUpdate().evaluate(environment);
@@ -137,11 +135,46 @@ public class AddonParticle extends SingleQuadParticle {
 
         spin += spinRate / 20f;
         roll = (float) Math.toRadians(spin);
-        apply(age);
+
+        age += 1f / 20f;
         timeline(was);
+        if (over()) {
+            raise(definition.particle().events().expiration());
+            remove();
+            return;
+        }
+        apply(age);
 
         if (grounded()) return;
         if (beyondKillPlane() || inWrongBlock()) remove();
+    }
+
+    /**
+     * What a particle writes into its emitter's variables before its expressions run: its four
+     * randoms, rolled once as it is made, its lifetime, and its age held to that lifetime.
+     */
+    record Own(float[] randoms, float lifetime) {
+        /** Rolls a new particle's randoms and works out its lifetime with them in place. */
+        static Own made(ParticleDefinition definition, MolangEnvironment environment) {
+            float[] randoms = new float[4];
+            for (int i = 0; i < randoms.length; i++) {
+                randoms[i] = ThreadLocalRandom.current().nextFloat();
+                environment.setVariable("particle_random_" + (i + 1), MolangValue.of(randoms[i]));
+            }
+            environment.setVariable("particle_age", MolangValue.ZERO);
+            ParticleDefinition.Particle.Lifetime lifetime = definition.particle().lifetime();
+            return new Own(randoms, lifetime == null ? 1f : lifetime.maxLifetime().asFloat(environment));
+        }
+
+        /** Writes this particle's values, and the curves read off them, at `age` seconds. */
+        void write(ParticleDefinition definition, MolangEnvironment environment, float age) {
+            for (int i = 0; i < randoms.length; i++) {
+                environment.setVariable("particle_random_" + (i + 1), MolangValue.of(randoms[i]));
+            }
+            environment.setVariable("particle_age", MolangValue.of(Math.max(0f, Math.min(age, lifetime))));
+            environment.setVariable("particle_lifetime", MolangValue.of(lifetime));
+            AddonEmitters.evaluateCurves(definition, environment);
+        }
     }
 
     boolean madeBy(ParticleDefinition effect) {
@@ -190,6 +223,7 @@ public class AddonParticle extends SingleQuadParticle {
 
     private void raise(List<String> events) {
         if (events.isEmpty()) return;
+        own.write(definition, environment, age);
         AddonEmitters.fire(definition, events, environment, new Vec3(x, y, z));
     }
 
@@ -302,9 +336,7 @@ public class AddonParticle extends SingleQuadParticle {
      * width is taken as the one Java draws with. A flipbook advances on its own clock.
      */
     private void apply(float at) {
-        environment.setVariable("particle_age", MolangValue.of(at));
-        environment.setVariable("particle_lifetime", MolangValue.of(maxLifetime));
-        AddonEmitters.evaluateCurves(definition, environment);
+        own.write(definition, environment, at);
 
         ParticleDefinition.Particle.Initialization start = definition.particle().initialization();
         if (start != null) start.perRender().evaluate(environment);

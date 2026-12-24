@@ -29,7 +29,8 @@ import java.util.List;
  * at 0.4, blended in between. Its emitter starts `tp:burst` as it is created and again from its own
  * timeline two seconds in, which is an effect starting another while the running ones are advanced.
  *
- * `tp:fade` is painted and sized by curves, one of each of the four kinds.
+ * `tp:fade` is painted and sized by curves, one of each of the four kinds. `tp:shared`'s particles
+ * read the variables their emitter goes on changing after their birth.
  *
  * The three `tp:plane_*` effects lie in a plane of their emitter, and `tp:tether_plane` in one that
  * turns with the flare. `tp:census` is painted by its own effect counts.
@@ -66,6 +67,7 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             trail(context, world);
             curves(context, world);
             scoped(context, world);
+            shared(context, world);
             looped(context, world);
             capped(context, world);
             settling(context, world);
@@ -312,9 +314,39 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
     }
 
     /**
+     * `tp:shared`'s emitter sets `variable.size` to a tenth as it is created and grows it by a fifth
+     * of a block a second in its `per_update_expression`, and its four particles size themselves by
+     * it. A particle reads its emitter's variables as they stand, so a second after their birth all
+     * four are as large as the emitter has grown it. Each is tinted red by its own
+     * `variable.particle_random_1`, which it writes into the map the four share before it paints.
+     */
+    private static void shared(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(client -> Born.clear());
+        world.getServer().runCommand("bedrock execute as @p at @s run particle tp:shared ~ ~1 ~3");
+        Worlds.waitForClient(context, client -> Born.of("tp:shared").size() >= 4, PATIENCE,
+            () -> "tp:shared emits four particles at once and made " + Born.of("tp:shared").size() + ".");
+        Born.Particle first = Born.of("tp:shared").get(0);
+        Worlds.waitForClient(context, client -> first.age() >= 1f, PATIENCE,
+            () -> "tp:shared's particles live 2.5 seconds and never reached one of them.");
+
+        List<Born.Quad> quads = context.computeOnClient(client -> Born.of("tp:shared").stream()
+            .map(born -> Born.drawn(born.particle(), Worlds.camera(client))).toList());
+        for (Born.Quad quad : quads) {
+            Assert.that(quad.size() >= 0.29f && quad.size() <= 0.33f, "a tp:shared particle a second old"
+                + " is sized " + quad.size() + " by variable.size, which its emitter has grown to about 0.31"
+                + " since the particle was born at 0.11.");
+        }
+        long reds = quads.stream().map(quad -> quad.colour() >>> 16 & 0xFF).distinct().count();
+        Assert.that(reds >= 2, "each tp:shared particle is reddened by its own particle_random_1, and the four"
+            + " carry " + reds + " red.");
+        context.runOnClient(client -> AddonEmitters.clear());
+    }
+
+    /**
      * `tp:looped` loops for a random 0.4 to 0.6 seconds at a time and never rests. Its particles are
-     * sized by `variable.emitter_age` and reddened by `variable.emitter_random_1` as they are born,
-     * so a particle of a later loop stays small and the loops do not all share one red.
+     * sized by `variable.emitter_age` and reddened by `variable.emitter_random_1`, which they read as
+     * the emitter's current loop holds them, so no particle grows past the longest loop and the loops
+     * do not all share one red.
      *
      * `tp:pulse` bursts two particles at the start of every quarter second loop, with no rest
      * between loops.

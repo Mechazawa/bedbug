@@ -6076,10 +6076,18 @@ first standing place; 0, the default, checks every place in one tick and picks t
 `client/render/AddonEmitters` runs an effect's emitter and `AddonParticleProvider` makes each particle.
 `ParticleClientGameTest` reads each rule back through `clientgametest/Born`.
 
-- A particle starts with a copy of its emitter's variables as they stand at its birth
-  (`AddonEmitters.birthScope`), so it reads what `creation_expression` and `per_update_expression`
-  set, `v.emitter_age` and the emitter randoms. Mojang says particle expressions can use these and not
-  whether a particle sees later changes, so the copy is decided here.
+- A particle has no Molang variables of its own (read from the Bedrock client 1.26.65.1, FINDINGS-RE
+  section 101). It shares its emitter's map (`AddonEmitters.scope`), so it reads what the emitter's
+  expressions set as it stands when the particle's expression runs, and a `v.` assignment in a
+  particle expression changes the variable for the emitter and every sibling. Before each of its
+  expressions a particle writes its own built-ins into that map (`AddonParticle.Own.write`):
+  `particle_age` held to 0 to its lifetime, `particle_lifetime` and `particle_random_1` to `4`,
+  rolled once as it is made, and the curves read off them. They stay in the map afterwards, holding
+  the last particle's values, which is what an emitter expression reading them sees.
+  `creation_expression` runs once per emitter, as it is made. A particle's tick writes its built-ins
+  at its age before the step, runs its `per_update_expression`, moves, ages, raises its timeline and
+  then asks whether it has expired, as 101.3 orders it; its size, colour and `per_render_expression`
+  are read once a tick after that. A particle made by no emitter has a map of its own.
 - An emitter runs in loops. `emitter_lifetime_once` and an emitter with no lifetime have one loop,
   `emitter_lifetime_expression` one loop for its whole life. `active_time`, `sleep_time` and an
   instant rate's `num_particles` are evaluated once as each loop starts, the four emitter randoms

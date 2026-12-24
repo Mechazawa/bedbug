@@ -51,7 +51,7 @@ public final class AddonEmitters {
     /** What ends an effect that started no emitter. */
     public static final Runnable NOTHING = () -> { };
 
-    /** The emitter making a particle at this moment, whose variables the particle is born with. */
+    /** The emitter making a particle at this moment, whose variables the particle shares. */
     private static Running emitting;
 
     private AddonEmitters() {
@@ -280,12 +280,11 @@ public final class AddonEmitters {
     }
 
     /**
-     * The four random numbers Bedrock hands an emitter and a particle when it is created.
+     * The four random numbers Bedrock hands an emitter when it is created.
      *
-     * They keep their values for as long as the thing lives, which is what lets a pack give every
-     * particle of one effect a size or a colour of its own.
+     * An emitter rolls its own again as each loop starts.
      */
-    public static void randomise(MolangEnvironment environment, String prefix) {
+    private static void randomise(MolangEnvironment environment, String prefix) {
         for (int i = 1; i <= 4; i++) {
             environment.setVariable(prefix + i,
                 MolangValue.of(ThreadLocalRandom.current().nextFloat()));
@@ -293,12 +292,12 @@ public final class AddonEmitters {
     }
 
     /**
-     * The variables a particle starts with: the emitter's as they stand at its birth, so it reads
-     * what the emitter's own expressions set and `v.emitter_age` as of that moment. A particle made
-     * by no emitter of this mod starts with none.
+     * The variables a particle made at this moment reads and writes: its emitter's own, shared with
+     * the emitter and every particle it makes, so each sees what the others set as it stands when an
+     * expression runs. A particle made by no emitter of this mod has variables of its own.
      */
-    public static MolangEnvironment birthScope() {
-        return emitting == null ? new MolangEnvironment() : emitting.environment.copy();
+    public static MolangEnvironment scope() {
+        return emitting == null ? new MolangEnvironment() : emitting.environment;
     }
 
     /**
