@@ -149,7 +149,8 @@ public record Keyframes(List<Stop> stops) {
         return List.of((float) Json.number(declared, 0));
     }
 
-    private static Float fraction(String key) {
+    /** The time of day a key names, or nothing where it is no number. */
+    static Float fraction(String key) {
         try {
             return Float.parseFloat(key);
         } catch (NumberFormatException notATime) {

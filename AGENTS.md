@@ -7826,9 +7826,17 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   levels. 5.625 is Bedrock's 0.05 times 112.5. The
   floor is the lighting's `ambient` colour, its bytes over 255 and not decoded, times its
   illuminance (Mojang's white at 0.02 lux). `LightingDefinition` reads `ambient` (keyframed like the
-  sun) and `sky.intensity` from every collection, a file stating neither keeping Mojang's, and the
-  biomes around the camera blend them. Decided here, as Mojang's documentation states the ranges: the
-  intensity is held to 0.1 to 1 and the illuminance to 0 to 5.
+  sun) and `sky.intensity` (a number or keyframes) from every collection, a file stating neither
+  keeping Mojang's, and the biomes around the camera blend them.
+- **Bedrock clamps nothing in a lighting file** (read from the Bedrock client 1.26.65.1, FINDINGS-RE
+  section 100). A collection stating `sky.intensity` outside 0.1 to 1, `ambient.illuminance` outside
+  0 to 5, `emissive.desaturation` outside 0 to 1, a sun or moon illuminance outside 0 to 110000 or an
+  `orbital_offset_degrees` outside 0 to 359.99, in any keyframe, ends included and compared as floats,
+  is dropped whole, so the collection of the same identifier in the layer below applies
+  (`LightingDefinition.Range`). It is named among the pack's answers with Bedrock's message. The End
+  flash and the colours have no range. Decided here: a ranged field takes a JSON number, or keyframes
+  of numbers where the field allows them, and anything else (a numeric string included) drops the
+  collection too.
 - **The ambient specular** is `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1: the
   split sum `F0 A + B` (`splitSum`) times the sky probe at the reflected direction, blurred at the
   level `1 - (1 - r)^2` and weighed by `skyReflectionWeight`, or, where brighter, the light a metal

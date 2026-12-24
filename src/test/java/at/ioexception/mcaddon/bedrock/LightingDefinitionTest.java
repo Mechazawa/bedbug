@@ -6,6 +6,9 @@ import at.ioexception.mcaddon.util.Json;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +20,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -170,11 +174,58 @@ class LightingDefinitionTest {
     void theAmbientFloorAndTheSkyIntensityAreRead() {
         LightingDefinition stated = lighting(LIGHTING);
         assertEquals(new LightingDefinition.Ambient(43 / 255f, 48 / 255f, 66 / 255f, 0.03f), stated.ambient(6000));
-        assertEquals(0.8f, stated.skyIntensity(), 1e-6f);
+        assertEquals(0.8f, stated.skyIntensity(6000), 1e-6f);
 
         LightingDefinition bare = lighting(FLAT_LIGHTING);
         assertEquals(LightingDefinition.Ambient.VANILLA, bare.ambient(6000));
-        assertEquals(1f, bare.skyIntensity(), 1e-6f);
+        assertEquals(1f, bare.skyIntensity(6000), 1e-6f);
+    }
+
+    /**
+     * A collection stating each ranged field at either end of its range is read, and one stating a
+     * field just outside it is dropped and named with the field, the value and the range.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "\"intensity\": 0.8 | \"intensity\": %s | sky.intensity | 0.1 | 1 | 0.0999999 | 1.000001",
+        "\"illuminance\": 0.03 | \"illuminance\": %s | ambient.illuminance | 0 | 5 | -0.001 | 5.001",
+        "\"desaturation\": 0.15 | \"desaturation\": %s | emissive.desaturation | 0 | 1 | -0.001 | 1.001",
+        "\"0.00\": 80.0 | \"0.00\": %s | sun.illuminance | 0 | 110000 | -0.001 | 110001",
+        "\"0.50\": 0.5 | \"0.50\": %s | moon.illuminance | 0 | 110000 | -0.001 | 110001",
+        "\"orbital_offset_degrees\": 12.0 | \"orbital_offset_degrees\": %s | orbital_offset_degrees | 0 | 359.99"
+            + " | -0.001 | 360"
+    })
+    void aValueOutsideItsRangeDropsTheWholeCollection(String stated, String form, String field, String lowest,
+        String highest, String below, String above, @TempDir Path root) throws IOException {
+        for (String kept : List.of(lowest, highest)) {
+            assertNotNull(lighting(LIGHTING.replace(stated, form.formatted(kept))), field + " " + kept);
+        }
+        for (String dropped : List.of(below, above)) {
+            BedrockPack pack = packHolding(root.resolve(dropped), Map.of("lighting/global.json",
+                LIGHTING.replace(stated, form.formatted(dropped))));
+
+            assertEquals(Map.of(), LightingDefinition.readAll(pack), field + " " + dropped);
+            assertEquals(Map.of(), LightingDefinition.flashes(pack), field + " " + dropped);
+            assertTrue(pack.gaps().answers().stream().anyMatch(line -> line.contains(field + " " + dropped
+                + ": the input is outside of the accepted range [")), field + " " + dropped);
+        }
+    }
+
+    /** A keyframed field holding something that is neither a number nor keyframes drops the collection. */
+    @ParameterizedTest
+    @ValueSource(strings = {"\"bright\"", "[1, 2]", "{}", "{\"noon\": 1}", "{\"0.0\": \"1\"}"})
+    void anIlluminanceThatIsNeitherANumberNorKeyframesDropsTheCollection(String declared) {
+        assertNull(lighting(LIGHTING.replace("\"illuminance\": 0.03", "\"illuminance\": " + declared)));
+    }
+
+    /** The sky's intensity may sweep the day like the ambient floor does. */
+    @Test
+    void theSkyIntensityFollowsItsCurve() {
+        LightingDefinition swept = lighting(LIGHTING.replace("\"intensity\": 0.8",
+            "\"intensity\": {\"0.0\": 0.2, \"0.5\": 0.6}"));
+
+        assertEquals(0.2f, swept.skyIntensity(6000), 1e-6f);
+        assertEquals(0.6f, swept.skyIntensity(18000), 1e-6f);
     }
 
     /** The ambient floor may sweep the day like the sun does. */
