@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.client.download.DownloadConsent;
 import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.UnderwaterSky;
+import at.ioexception.mcaddon.client.render.VibrantDebug;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.VolumetricFogQuality;
 import at.ioexception.mcaddon.clientgametest.mixin.LocalPlayerAccessor;
@@ -509,6 +510,16 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             if (toggle.equals("none")) {
                 context.waitTicks(10);
                 shot(context, out.resolve(base + ".png"));
+            } else if (toggle.equals("debug")) {
+                context.waitTicks(10);
+                shot(context, out.resolve(base + ".png"));
+                for (VibrantDebug term : VibrantDebug.values()) {
+                    if (term == VibrantDebug.OFF) continue;
+                    context.runOnClient(client -> VibrantDebug.draw(term));
+                    context.waitTicks(10);
+                    shot(context, out.resolve(base + "-debug-" + term.name().toLowerCase(Locale.ROOT) + ".png"));
+                }
+                context.runOnClient(client -> VibrantDebug.draw(VibrantDebug.OFF));
             } else if (toggle.equals("reflections")) {
                 for (Reflections mode : Reflections.values()) {
                     context.runOnClient(client -> Reflections.OPTION.set(mode));

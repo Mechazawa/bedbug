@@ -27,6 +27,7 @@
 #include "/lib/sky_scattering.glsl"
 #include "/lib/atmosphere.glsl"
 #include "/lib/end_sky.glsl"
+#include "/lib/sky_reflection.glsl"
 
 /*
 const int colortex0Format = RGBA16F;
@@ -76,6 +77,14 @@ uniform vec3 cameraPosition;
 #include "/lib/bedrock_light.glsl"
 
 in vec2 texcoord;
+
+// The way a face looks, numbered from 1 for VibrantDebug's sky term: down, up, west, east, north, south.
+float faceIndex(vec3 worldFace) {
+    vec3 size = abs(worldFace);
+    if (size.y >= max(size.x, size.z)) return worldFace.y < 0.0 ? 1.0 : 2.0;
+    if (size.x >= size.z) return worldFace.x < 0.0 ? 3.0 : 4.0;
+    return worldFace.z < 0.0 ? 5.0 : 6.0;
+}
 
 /* RENDERTARGETS: 0,6 */
 layout(location = 0) out vec4 colour;
@@ -130,5 +139,25 @@ void main() {
             blockLightQuality() == BLOCK_LIGHT_SHADOWED);
     }
 #endif
+    // VibrantDebug: one term in place of the lit pixel. A plain number stands as that many lux, which
+    // the composite pass hands on as it hands on any lit pixel. The terms of the indirect specular are
+    // the composite pass's.
+    int term = debugTerm();
+    float skyLevel = lightLevel(surface.w);
+    if (term == DEBUG_SKY) {
+        lit = vec3(skyLevel, skyReflectionWeight(skyLevel), subsurface > 0.0 ? faceIndex(toWorld * face) : 0.0)
+            * SURFACE_PER_LUX;
+    } else if (term == DEBUG_AMBIENT) {
+        lit = bedrockAmbient(surface.zw);
+    } else if (term == DEBUG_DIRECT) {
+        lit = surface_direct(vec3(1.0), normal, view, light, mer, sunLightAt(surface.w) * SURFACE_DIRECT, sunlit,
+            vec2(subsurface, through));
+    } else if (term == DEBUG_ALBEDO) {
+        lit = linearAlbedo * SURFACE_PER_LUX;
+    } else if (term == DEBUG_SUBSURFACE) {
+        lit = vec3(sunlit, through, subsurface) * SURFACE_PER_LUX;
+    } else if (term > 0) {
+        lit = vec3(0.0);
+    }
     colour = vec4(encodeSrgb(max(lit, 0.0)), colour.a);
 }
