@@ -8147,8 +8147,16 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Ultra's shadows (FINDINGS-RE sections 59.7 and 89.1). Bedrock's
   water extinction, caustics multiplier and ambient terms read no shadow; the caustics multiply a
   direct light the clouds already dimmed. `CloudShadowClientGameTest` reads white ground under a cloud
-  and beside it in the grade's scene light. Water casts none
-  (`shadow_water` draws nothing). **The player's body shades the ground in first
+  and beside it in the grade's scene light. **Bedrock's blended
+  blocks cast none** (FINDINGS-RE 99): glass, stained glass, pane edges, ice, copper grates and rails
+  go into no shadow cascade, and Bedrock has no coloured shadow map. `shadow_water` draws nothing of
+  Java's translucent layer, which holds water, ice, and glass, stained glass and their panes (the
+  block models of glass and of the clear pane set `force_translucent`). Java draws the eight copper
+  grates and the four rails as cutout, so `shadow.vsh` takes them out of the map by
+  `block.properties` id 10003. They still write the voxel grid, and a cutout block stops no point
+  light. Blocks Section 99 did not read (iron bars, copper bars) keep their shadows.
+  `SunShadowsClientGameTest` reads the ground under glass, a grate and rails as bright as open
+  ground. **The player's body shades the ground in first
   person.** Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 62.6 to 62.8 and 73.2):
   Bedrock draws the player's own body into a shadow layer of its own, an orthographic box 1.09 blocks
   either side across the light round a point 0.71 blocks under the eye, 0.034 blocks a texel, read
@@ -8508,8 +8516,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   surface. A texel with a subsurface share takes the sun's wrap and its light from behind as the
   deferred pass gives it (`sunThrough` for `T`), with the metalness kept beside the share, as the
   forward pass keeps both (FINDINGS-RE 91.3). Translucent blocks draw nothing in the shadow pass
-  (`shadow_water`), so one is never its own occluder for `T`; whether Bedrock draws them into its
-  cascades is open (91.9). Under PBR a pack block texture no texture set describes faces the world's
+  (`shadow_water`), so one is never its own occluder for `T` and `T` falls only behind an opaque or
+  alpha tested block, as in Bedrock (99.1). Under PBR a pack block texture no texture set describes faces the world's
   up, as on an opaque block (91.5, `TextureSet.undescribed`, which marks every texture
   `terrain_texture.json` names); the game's own blocks keep their face's normal, since every vanilla
   block texture has a set (95.3). The blend weights all of it by the texel's alpha, as Bedrock's does. Iris draws these

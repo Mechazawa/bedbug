@@ -28,6 +28,11 @@ import java.util.stream.IntStream;
  * Blocky Shadow Detail of 16 once it overrides the pack's. Two points of one 32nd of a block are
  * as bright as each other, and the edge steps at an odd 32nd at 32 cells and at an even one at 16.
  *
+ * A platform of glass, of copper grate or of glass carrying rails in the same place casts nothing, as
+ * Bedrock draws these blended and its blended layer into no shadow cascade: every
+ * point of a block of ground under it keeps at least {@link #UNSHADED} of the sunlit ground's
+ * brightness, where stone shades them.
+ *
  * In first person the player's own body shades the ground at their feet, as Bedrock draws it into a
  * shadow layer of its own: the ground where the body's shadow falls keeps at most {@link #OWN_SHADOW}
  * of its brightness with the player a spectator, who casts none.
@@ -63,6 +68,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
      * linear light, which the exposed and encoded frame shows at about half the ground's brightness.
      */
     private static final double UNDERSIDE_SHADE = 0.8;
+    /** The least of the sunlit ground's brightness ground under a blended block keeps. */
+    private static final double UNSHADED = 0.95;
     /** Two steps of an eight bit channel, for rounding and the ordered steps of the march. */
     private static final int CHANNEL_TOLERANCE = 2;
     /**
@@ -116,6 +123,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Platform.hideHud(client, true));
 
             groundInShadow(context, world, shaders);
+            blendedBlocksShadeNothing(context, world, shaders);
             ownShadow(context, world, shaders);
             ownShadowInItsBox(context, world, shaders);
             airInShadow(context, world, shaders);
@@ -162,6 +170,43 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
         edgeStepsByTexel(context, world, shaders, false, 32);
         edgeStepsByTexel(context, world, shaders, true, 16);
+    }
+
+    /**
+     * Reads a block of the ground where a platform's shadow falls at noon, a point every 32nd of a block
+     * along two lines, which cross the bars of a grate and the rails. Runs on the ground
+     * {@link #groundInShadow} laid, from where it left the player.
+     */
+    private static void blendedBlocksShadeNothing(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        int top = Stage.FLOOR + 12;
+        double sunAngle = Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
+        double centre = 0.5 + (top - Stage.FLOOR - 1) * Math.tan(sunAngle);
+        List<Vec3> under = IntStream.range(0, 2 * READ_CELLS).mapToObj(index -> new Vec3(
+            centre - 0.5 + (index % READ_CELLS + 0.5) / READ_CELLS, Stage.FLOOR + 1,
+            index < READ_CELLS ? 0.3 : 0.8)).toList();
+        Vec3 sunlit = new Vec3(0.5, Stage.FLOOR + 1, -5.5);
+        String platform = "fill -1 " + top + " -1 1 " + top + " 1 minecraft:";
+        String above = "fill -1 " + (top + 1) + " -1 1 " + (top + 1) + " 1 minecraft:";
+
+        for (String block : List.of("glass", "copper_grate", "rail", "stone")) {
+            boolean rails = block.equals("rail");
+            world.getServer().runCommand(platform + (rails ? "glass" : block));
+            if (rails) world.getServer().runCommand(above + block);
+            context.waitTicks(10);
+            double open = VibrantShaders.luminance(shaders.pixelAt(sunlit));
+            double darkest = IntStream.of(shaders.pixelsAt(new Vec3(centre, Stage.FLOOR + 1, 0.5), under))
+                .mapToDouble(VibrantShaders::luminance).min().orElseThrow() / open;
+            if (block.equals("stone")) {
+                Assert.that(darkest <= BEDROCK_SHADED, () -> "the ground under a platform of stone is " + darkest
+                    + " of the sunlit ground's brightness, so the points read miss the shadow.");
+            } else {
+                Assert.that(darkest >= UNSHADED, () -> "the ground under a platform of " + block + " is as dark as "
+                    + darkest + " of the sunlit ground, where Bedrock's blended blocks cast no shadow.");
+            }
+            world.getServer().runCommand(above + "air");
+            world.getServer().runCommand(platform + "air");
+        }
     }
 
     /**
