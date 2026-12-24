@@ -18,10 +18,6 @@ only where it changes what a player gets.
   distance, as in Bedrock.
 - The stars fade out once a third of the rain has come in, as in Bedrock.
 
-### Fixes
-- Bedbug Vibrant no longer misreads the ambient occlusion and porosity of labPBR resource packs as
-  its own marks.
-
 ## v1.9.0
 
 ### Joining a server
