@@ -1,10 +1,12 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.client.render.BlockLightQuality;
 import at.ioexception.mcaddon.client.download.DownloadConsent;
 import at.ioexception.mcaddon.client.download.MojangDownload;
+import at.ioexception.mcaddon.client.render.BlockLightQuality;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.UnderwaterSky;
+import at.ioexception.mcaddon.client.render.VibrantDebug;
+import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.VolumetricFogQuality;
 import at.ioexception.mcaddon.clientgametest.mixin.LocalPlayerAccessor;
@@ -509,6 +511,27 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             if (toggle.equals("none")) {
                 context.waitTicks(10);
                 shot(context, out.resolve(base + ".png"));
+            } else if (toggle.equals("debug")) {
+                // The pack draws a term only on the pixels it relights; anywhere else an ordinary frame
+                // would be saved under the term's name. Volumetric Lights alone relights none.
+                boolean relit = context.computeOnClient(client -> VibrantPack.drawing()
+                    && (VibrantVisuals.SUN_SHADOWS.on() || VibrantVisuals.PBR.on() || VibrantVisuals.POINT_LIGHTS.on()
+                        && BlockLightQuality.OPTION.get() != BlockLightQuality.VOLUMETRIC_LIGHTS));
+                Assert.that(relit, "Scene " + name + " toggles debug, which needs `iris` and Bedrock's light: "
+                    + "sun_shadows, pbr or point lights in `also`.");
+                context.waitTicks(10);
+                shot(context, out.resolve(base + ".png"));
+                VibrantDebug before = context.computeOnClient(client -> VibrantDebug.drawn());
+                try {
+                    for (VibrantDebug term : VibrantDebug.values()) {
+                        if (term == VibrantDebug.OFF) continue;
+                        context.runOnClient(client -> VibrantDebug.draw(term));
+                        context.waitTicks(10);
+                        shot(context, out.resolve(base + "-debug-" + term.name().toLowerCase(Locale.ROOT) + ".png"));
+                    }
+                } finally {
+                    context.runOnClient(client -> VibrantDebug.draw(before));
+                }
             } else if (toggle.equals("reflections")) {
                 for (Reflections mode : Reflections.values()) {
                     context.runOnClient(client -> Reflections.OPTION.set(mode));

@@ -756,7 +756,47 @@ void layOver(vec4 layer, float distance) {
     colour.rgb = shownOfLux(mix(luxOfShown(colour.rgb), luxOfShown(mix(shownLit, fogged, fog)), layer.a));
 }
 
+// VibrantDebug's term of a pixel the deferred pass lit, handed on as the grade reads a lit pixel with no
+// fog, air or layer over it; the terms of the indirect specular are worked out here, the others are the
+// deferred pass's. Any other pixel reads nothing.
+void debugShade(int term) {
+    colour = texelFetch(colortex0, ivec2(gl_FragCoord.xy), 0);
+    float depth = texture(depthtex1, texcoord).r;
+    vec4 surfaceAlbedo = texelFetch(colortex1, ivec2(gl_FragCoord.xy), 0);
+    if (surfaceAlbedo.a < 0.5 || depth >= 1.0 || !bedrockLight()) {
+        colour.rgb = shownOfLux(vec3(0.0));
+        return;
+    }
+    vec3 light = decodeSrgb(colour.rgb);
+    if (term == DEBUG_SPECULAR || term == DEBUG_PROBE || term == DEBUG_SPLIT) {
+        vec4 surface = texelFetch(colortex2, ivec2(gl_FragCoord.xy), 0);
+        vec4 material = partOn(PART_PBR) ? texelFetch(colortex3, ivec2(gl_FragCoord.xy), 0) : vec4(surface.xy, 0.0, 1.0);
+        vec3 view = viewPositionAt(texcoord, depth);
+        vec3 normal = fromOctahedral(material.xy);
+        vec3 toEye = -normalize(view);
+        vec3 reflectance = mix(vec3(0.04), decodeGamma(surfaceAlbedo.rgb), material.z);
+        vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), material.w);
+        if (term == DEBUG_SPECULAR) {
+            // A frame adds the indirect specular under Sun Shadows or PBR alone, as shade() does.
+            light = partOn(PART_SUN_SHADOWS) || partOn(PART_PBR)
+                ? indirectSpecular(view, normal, reflectance, material.w, lightLevel(surface.w),
+                    surface_block_light(lightLevel(surface.z)), material.z)
+                : vec3(0.0);
+        } else if (term == DEBUG_PROBE) {
+            light = storedSky(colortex7, mat3(gbufferModelViewInverse) * reflect(-toEye, normal), material.w,
+                probeView());
+        } else {
+            light = vec3(reflectance.g * scale.x + scale.y, scale) * SURFACE_PER_LUX;
+        }
+    }
+    colour.rgb = shownOfLux(light / SURFACE_PER_LUX);
+}
+
 void main() {
+    if (debugTerm() > 0) {
+        debugShade(debugTerm());
+        return;
+    }
     shade();
     if (gradeReadsScene() && !handedOn && sceneDepth < 1.0) {
         colour.rgb = mix(sceneShown(colour.rgb), colour.rgb, fogShare);
