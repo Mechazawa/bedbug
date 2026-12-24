@@ -474,6 +474,11 @@ These are the checks it runs, and what each one catches:
     rain by day and its brute went in. The batches run in an order that changes every run, so this
     failed about one run in eight. A test that sets rain stops it and sets both levels to nothing
     as it ends, and a test that asks about the weather sets the levels it means beside the weather.
+  - **A lucky draw of a random search.** `move_to_water` with a `search_count` of 1 draws about 40
+    of the 18513 blocks of its box in two seconds, so one roamer beside one water block found it in
+    about one run in five hundred. `aWaterSearchLooksAtItsCountOfBlocksEachTick` watches sixteen and
+    lets two find it. The copies Fabric's verify mode lays side by side reach each other's pools, so
+    a search test fails there several times as often as in the suite.
   - **A client frame may lack the blocks a test placed** (a client game test). Sodium builds a
     section away from the camera over later frames, within a time budget per frame. Its answer to
     Fabric's `waitForChunksRender` (`isBuildQueueEmpty`) counts only the builds waiting in its

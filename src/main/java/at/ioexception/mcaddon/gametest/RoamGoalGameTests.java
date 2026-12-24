@@ -21,9 +21,12 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.IntStream;
 
 /**
  * The fields of the goals that walk an entity somewhere, read back off where it walked.
@@ -270,10 +273,10 @@ public final class RoamGoalGameTests {
 
     /**
      * `minecraft:behavior.move_to_water` looks at `search_count` blocks picked at random each tick.
-     * One block a tick over a search box of eighteen thousand finds a single water block five blocks
-     * off about once in five hundred runs within two seconds, while a count of nothing looks at the
-     * whole box at once and walks straight to it. The floor stands high, so the box holds no water of
-     * the tests beside this one.
+     * One block a tick over a search box of eighteen thousand finds a single water block within two
+     * seconds about once in five hundred tries, so three of sixteen roamers finding it is under one
+     * run in a hundred thousand, while a count of nothing looks at the whole box at once and walks
+     * straight to it. The floor stands high, so the box holds no water of the tests beside this one.
      */
     @GameTest(structure = EMPTY, maxTicks = WALK_TICKS)
     public void aWaterSearchLooksAtItsCountOfBlocksEachTick(GameTestHelper helper) {
@@ -282,19 +285,25 @@ public final class RoamGoalGameTests {
         BlockPos pool = new BlockPos(6, HIGH, 2);
         helper.setBlock(pool.below(), Blocks.STONE);
         helper.setBlock(pool, Blocks.WATER);
-        AddonEntity sampling = roamer(helper, "tp:roamer_sampling", new BlockPos(1, HIGH + 1, 7));
+        List<AddonEntity> sampling = IntStream.range(0, SAMPLERS)
+            .mapToObj(i -> roamer(helper, "tp:roamer_sampling", new BlockPos(i % 8, HIGH + 1, 5 + 2 * (i / 8))))
+            .toList();
         AddonEntity scanning = roamer(helper, "tp:roamer_scanning", new BlockPos(1, HIGH + 1, 1));
-        if (sampling == null || scanning == null) {
+        if (scanning == null) {
             helper.succeed();
             return;
         }
 
-        Vec3 from = sampling.position();
+        Set<AddonEntity> found = new HashSet<>();
         Vec3 water = Vec3.atBottomCenterOf(helper.absolutePos(pool));
         long begun = helper.getLevel().getGameTime();
-        helper.onEachTick(() -> helper.assertTrue(helper.getLevel().getGameTime() - begun > SAMPLED_FOR
-                || sampling.position().distanceTo(from) < STILL,
-            ROAMER + " looks at one block a tick and set off for the water at once."));
+        helper.onEachTick(() -> {
+            if (helper.getLevel().getGameTime() - begun > SAMPLED_FOR) return;
+
+            sampling.stream().filter(roamer -> runs(roamer, "MoveToMatchingBlockGoal")).forEach(found::add);
+            helper.assertTrue(found.size() <= LUCKY_SAMPLERS, ROAMER + " looks at one block a tick, and "
+                + found.size() + " of " + SAMPLERS + " found the water at once.");
+        });
         helper.succeedWhen(() -> {
             helper.assertTrue(helper.getLevel().getGameTime() - begun > SAMPLED_FOR, "Still sampling.");
             helper.assertTrue(Math.hypot(scanning.getX() - water.x, scanning.getZ() - water.z) < AT_THE_POOL,
@@ -307,6 +316,11 @@ public final class RoamGoalGameTests {
 
     /** How long the one block a tick search is watched for. */
     private static final int SAMPLED_FOR = 40;
+
+    private static final int SAMPLERS = 16;
+
+    /** The samplers that may draw the water by chance while they are watched. */
+    private static final int LUCKY_SAMPLERS = 2;
 
     /** Beside the pool, where a mob that walks to water stops. */
     private static final double AT_THE_POOL = 1.5;
