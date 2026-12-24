@@ -189,6 +189,8 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
         double dyed = faceLight(context, shaders, 3);
         Vector3f numeric = faceColour(context, shaders, -3);
         Vector3f twofold = faceColour(context, shaders, 5);
+        Vector3f northWest = cornerColour(context, shaders, -3, 0.25);
+        Vector3f northEast = cornerColour(context, shaders, -3, 0.75);
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
         for (int x = -3; x <= 5; x += 2) {
             world.getServer().runCommand("setblock " + x + " " + Stage.FLOOR + " -3 minecraft:stone");
@@ -204,6 +206,15 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             + " Vibrant with PBR on, though a heightmap of one colour slopes nothing");
         missing("tp:numeric", numeric);
         missing("tp:twofold", twofold);
+        Assert.that(northWest.x > 4 * northEast.x, () -> "tp:numeric's top face shows " + northWest
+            + " in its north west quarter and " + northEast + " in its north east one, though Bedrock's missing"
+            + " texture is magenta top left and black top right.");
+    }
+
+    /** The scene light a quarter in from the north edge of that top face, `across` from its west edge. */
+    private static Vector3f cornerColour(ClientGameTestContext context, VibrantShaders shaders, int x,
+        double across) {
+        return ungraded(context, new Vec3(x + across, Stage.FLOOR + 1, -2.75));
     }
 
     /** A face drawn with the missing texture, magenta and black, holds next to no green. */

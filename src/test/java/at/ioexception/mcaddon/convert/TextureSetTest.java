@@ -154,20 +154,6 @@ class TextureSetTest {
         assertEquals(hex(expected), set.layers(pack()).combined().getRGB(0, 0));
     }
 
-    /** A hex heightmap passes Bedrock's schema as a string and reaches no slot: the rest of the set stays. */
-    @Test
-    void dropsAHeightmapWrittenAsAHexValue() throws IOException {
-        texture(COLOUR, BufferedImage.TYPE_INT_RGB, 0xFF808080);
-        Path file = write("textures/blocks/stone.texture_set.json",
-            "{\"minecraft:texture_set\": {\"color\": \"stone\", \"heightmap\": \"#808080\"}}");
-
-        TextureSet set = TextureSet.tryFrom(pack(), file);
-
-        assertFalse(set.refused());
-        assertNull(set.heightmap());
-        assertEquals(List.of(), suffixes(set));
-    }
-
     /**
      * Bedrock's schema refuses a heightmap that is not a string, and a set naming both a heightmap and
      * a normal map. Either set is refused whole: its texture is the missing texture with no maps, and
@@ -177,6 +163,7 @@ class TextureSetTest {
     @CsvSource(delimiter = ';', value = {
         "\"heightmap\": 0.5; unknown child schema option type",
         "\"heightmap\": [128, 128, 128]; unknown child schema option type",
+        "\"heightmap\": \"#808080\"; unknown child schema option type",
         "\"heightmap\": \"stone_height\", \"normal\": \"stone_normal\"; both `heightmap` AND `normal`",
     })
     void refusesASetItsSchemaRefuses(String layers, String message) throws IOException {
@@ -222,13 +209,22 @@ class TextureSetTest {
         assertEquals(0x7F7F7F7F, heightSidecar().getRGB(1, 1));
     }
 
-    /** A coloured heightmap is read by its red: steps in green and blue alone slope nothing. */
-    @Test
-    void readsAColouredHeightmapByItsRed() throws IOException {
-        image(COLOUR, 2, 1, (x, y) -> 0xFF808080);
-        image(HEIGHT, 2, 1, (x, y) -> x == 0 ? 0xFFFF00FF : 0xFF00FF00);
+    /**
+     * A coloured heightmap is read by its red: a red ramp slopes as the grey one does, and a ramp in
+     * green, blue or alpha alone is flat.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "16, 7FAA557F",
+        "8, 7F7F7F7F",
+        "0, 7F7F7F7F",
+        "24, 7F7F7F7F",
+    })
+    void readsAColouredHeightmapByItsRed(int channel, String expected) throws IOException {
+        image(COLOUR, 4, 1, (x, y) -> 0xFF808080);
+        image(HEIGHT, 4, 1, (x, y) -> 0xFF404040 & ~(0xFF << channel) | x * 85 << channel);
 
-        assertEquals(0x7FFFFF7F, heightSidecar().getRGB(0, 0));
+        assertEquals(hex(expected), heightSidecar().getRGB(1, 0));
     }
 
     /**

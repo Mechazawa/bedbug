@@ -1146,10 +1146,11 @@ public final class PackGameTests {
         for (String texture : List.of("textures/blocks/numeric", "textures/blocks/twofold")) {
             BufferedImage image = convertedTexture(texture);
             if (image == null) continue;
-            helper.assertTrue((image.getRGB(8, 0) & 0xFFFFFF) == 0xFC00FF && (image.getRGB(0, 0) & 0xFFFFFF) == 0,
-                texture + " was written as " + Integer.toHexString(image.getRGB(8, 0)) + " and "
-                    + Integer.toHexString(image.getRGB(0, 0)) + ", though Bedrock draws a refused set's texture"
-                    + " as the missing texture.");
+            int magenta = image.getRGB(0, 0) & image.getRGB(8, 8) & 0xFFFFFF;
+            int black = (image.getRGB(8, 0) | image.getRGB(0, 8)) & 0xFFFFFF;
+            helper.assertTrue(magenta == 0xFC00FF && black == 0, texture + " was written with "
+                + Integer.toHexString(magenta) + " top left and bottom right and " + Integer.toHexString(black)
+                + " in the other quadrants, though Bedrock draws a refused set's texture as its missing texture.");
             for (String suffix : List.of("_n", "_s", "_emissive")) {
                 helper.assertFalse(Files.exists(convertedFile(texture, suffix)),
                     texture + suffix + " was written, though a refused set keeps no maps.");
