@@ -207,6 +207,7 @@
       "at.ioexception.mcaddon.clientgametest.LeafUndersideLightClientGameTest",
       "at.ioexception.mcaddon.clientgametest.LeafShadeClientGameTest",
       "at.ioexception.mcaddon.clientgametest.LeafMipsClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.LeafFacesClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SunDiscClientGameTest",
       "at.ioexception.mcaddon.clientgametest.OrbitCameraClientGameTest",
       "at.ioexception.mcaddon.clientgametest.BoomCameraClientGameTest",

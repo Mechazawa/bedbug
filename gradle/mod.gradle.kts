@@ -552,6 +552,7 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
                 // client loading a library another is still writing there dies of SIGBUS.
                 val command = clientCommand(run, listOf("-Dmcaddon.served=${File(directory, "addons-served")}",
                     "-Dmcaddon.clientTests=${share.joinToString(",")}", "-Dmcaddon.easeFog=false",
+                    "-Dmcaddon.atlasFollowsPack=false",
                     "-Dorg.lwjgl.system.SharedLibraryExtractPath=${File(directory, "lwjgl")}"), directory)
                 val launch = ProcessBuilder(command).directory(directory).redirectErrorStream(true)
                     .redirectOutput(output)

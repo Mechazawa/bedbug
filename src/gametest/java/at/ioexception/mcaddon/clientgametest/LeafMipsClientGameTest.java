@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.render.BlockAtlasMips;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -18,8 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * The player looks straight at a wall of oak leaves one block thick, far enough off that a leaf texel
  * spans {@link #TEXELS_A_PIXEL} pixels, which the atlas is read between levels 1 and 2 for, with a wall
  * of red concrete a few blocks behind it. Every red pixel in the middle of the leaves is concrete seen
- * through a hole. With every Vibrant Visuals part off the pack draws Java's own colours, so the frame is
- * read with the pack and again without it.
+ * through a hole. The pack draws the frame twice, with the atlas it builds and with Java's.
  */
 public final class LeafMipsClientGameTest implements FabricClientGameTest {
     private static final int FOV = 110;
@@ -31,21 +31,26 @@ public final class LeafMipsClientGameTest implements FabricClientGameTest {
     /** Fabric's test worlds load 5 chunks either way. */
     private static final int LEAST_RENDER_DISTANCE = 5;
     /**
-     * Read between levels 1 and 2, Bedrock's alpha leaves about 0.04 of the leaves clear and Java's about
-     * 0.15: Bedrock's level 2 of an oak leaf keeps 0.938 of its texels and Java's 0.688.
+     * Read between levels 1 and 2, with both faces of each leaf drawn (DoubleSidedCutout), Bedrock's alpha
+     * leaves no concrete in view and Java's about 0.02: Bedrock's level 2 of an oak leaf keeps 0.938 of its
+     * texels and Java's 0.688, and only a hole clear in both faces of a leaf shows the concrete.
      */
-    private static final double BEDROCK_MOST = 0.08;
-    private static final double JAVA_LEAST = 0.11;
+    private static final double BEDROCK_MOST = 0.005;
+    private static final double JAVA_LEAST = 0.01;
+
+    private static final int ATLAS_TICKS = 120 * 20;
 
     private int renderDistance = LEAST_RENDER_DISTANCE;
 
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!VibrantShaders.available()) return;
+        // The tests hold the atlas Java's unless a test asks (BlockAtlasMips.following).
+        context.runOnClient(client -> BlockAtlasMips.following(true));
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             Worlds.waitForChunks(world);
-            double packed;
-            int halfSide;
+            double boxed;
+            double java;
             try (VibrantShaders _ = VibrantShaders.choose(context)) {
                 Stage.build(context, world, "spectator");
                 context.runOnClient(client -> Platform.hideHud(client, true));
@@ -53,7 +58,7 @@ public final class LeafMipsClientGameTest implements FabricClientGameTest {
                 double perPixel = context.computeOnClient(client -> 2 * Math.tan(Math.toRadians(FOV / 2.0))
                     / client.getWindow().getHeight());
                 int distance = (int) Math.round(TEXELS_A_PIXEL / (16 * perPixel));
-                halfSide = (int) (READ / (distance * perPixel));
+                int halfSide = (int) (READ / (distance * perPixel));
                 renderDistance = Math.max(LEAST_RENDER_DISTANCE, (distance + 3) / 16 + 2);
                 look(context);
                 world.getServer().runCommand("gamerule advance_time false");
@@ -64,21 +69,24 @@ public final class LeafMipsClientGameTest implements FabricClientGameTest {
                     && !client.level.getBlockState(far).isAir(), 600);
                 Worlds.waitForChunks(world);
                 context.waitTicks(40);
-                packed = redShare(context, halfSide);
+                boxed = redShare(context, halfSide);
+                context.runOnClient(client -> BlockAtlasMips.following(false));
+                context.waitFor(client -> BlockAtlasMips.follows() && Worlds.overlay(client) == null, ATLAS_TICKS);
+                look(context);
+                Worlds.waitForChunks(world);
+                context.waitTicks(40);
+                java = redShare(context, halfSide);
+                context.runOnClient(client -> Platform.hideHud(client, false));
             }
-            look(context);
-            Worlds.waitForChunks(world);
-            context.waitTicks(40);
-            double java = redShare(context, halfSide);
-            context.runOnClient(client -> Platform.hideHud(client, false));
-            System.out.println("Leaf holes with Bedbug Vibrant " + packed + ", without it " + java);
+            System.out.println("Leaf holes with Bedrock's mip alpha " + boxed + ", with Java's " + java);
 
             Assert.that(java >= JAVA_LEAST,
-                () -> "Java's own frame shows " + java + " of the leaves as concrete through their holes, where its "
-                    + "mip levels keep about a fifth clear here: the stage does not read the leaves it means to.");
-            Assert.that(packed <= BEDROCK_MOST,
-                () -> "with Bedbug Vibrant " + packed + " of the leaves show concrete through their holes (Java "
-                    + java + "), where Bedrock's box filtered alpha keeps " + BEDROCK_MOST + " or less clear.");
+                () -> "with Java's mip levels " + java + " of the leaves show concrete through their holes: the stage "
+                    + "does not read the leaves it means to.");
+            Assert.that(boxed <= BEDROCK_MOST,
+                () -> "with Bedbug Vibrant's atlas " + boxed + " of the leaves show concrete through their holes "
+                    + "(Java's mip levels " + java + "), where Bedrock's box filtered alpha keeps " + BEDROCK_MOST
+                    + " or less clear.");
         }
     }
 

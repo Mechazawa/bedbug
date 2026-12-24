@@ -28,6 +28,7 @@ in vec2 lightCoord;
 in vec4 tint;
 in float occlusion;
 flat in int addonBlock;
+flat in int leafBlock;
 in vec3 viewNormal;
 in vec3 worldNormal;
 in vec3 viewPosition;
@@ -56,6 +57,12 @@ bool afterTranslucentTerrain() {
 }
 
 void main() {
+    // While the pack draws, the cut out terrain is drawn with culling off (DoubleSidedCutout), as Bedrock
+    // draws its leaves, and the back of a leaf face is lit with its normal turned toward the eye (FINDINGS-RE
+    // 113.2). Every other cut out block keeps Java's culling: a crossed plant carries a quad for each side.
+    bool backFace = !gl_FrontFacing && (renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT
+        || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED);
+    if (backFace && leafBlock == 0) discard;
     // Only an add-on block's sidecars carry Bedbug's marks (ADDON_BLOCK in common.glsl). An entity is not
     // told apart: Iris draws every submit under the id of the entity that made it, the items and armour
     // the entity wears included.
@@ -103,6 +110,7 @@ void main() {
     shaded = min(shaded + glint, vec3(1.0));
     albedoOut = vec4(shaded, faced ? 1.0 : 0.0);
     vec3 face = faced ? normalize(viewNormal) : vec3(0.0, 0.0, 1.0);
+    if (backFace) face = -face;
     surfaceOut = vec4(octahedral(face), lightCoord);
 
     // `_s` holds labPBR's smoothness, reflectance and emission, which TextureSet.specular wrote from

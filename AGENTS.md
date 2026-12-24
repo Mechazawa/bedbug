@@ -8200,9 +8200,28 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   texel's colour from its neighbours, and its darkening for `dark_cutout`), since Bedrock's colour
   filter was not read. The atlas is built as the resources load, so the rule follows the choice in
   Iris's config (`VibrantPack.chosen`), and choosing the pack or leaving it loads the resources again,
-  about ten seconds; `VibrantShaders` waits for that load. Outside Bedbug Vibrant the chain is Java's.
-  `LeafMipsClientGameTest` reads a wall of oak leaves in front of red concrete where a texel spans three
-  pixels: 0.04 of it shows concrete with the pack and 0.15 without.
+  about four seconds. Outside Bedbug Vibrant the chain is Java's. The client game tests run with
+  `-Dmcaddon.atlasFollowsPack=false`, which holds the atlas Java's whatever the choice
+  (`BlockAtlasMips.following`): two loads for each of the 52 tests that choose the pack cost about seven
+  minutes. `LeafMipsClientGameTest` turns it on, reads a wall of oak leaves in front of red concrete
+  where a texel spans three pixels, with the pack, once with each atlas: no concrete shows with
+  Bedrock's alpha and 0.02 of the wall with Java's (both faces of each leaf drawn, below).
+- **A leaf's faces are drawn from both sides while Bedbug Vibrant draws the world**
+  (`client/render/DoubleSidedCutout`, FINDINGS-RE 113.2 and 113.4): Bedrock draws its leaves with
+  culling off and turns the G-buffer normal of a face seen from behind toward the eye, so through a
+  hole in a leaf's near face the back of its far face shows, where Java's culled draw shows what lies
+  behind the block. Sodium leaves out the faces turned away from the camera (its block face culling)
+  and the pipeline culls back faces, so for Sodium's cut out pass `SodiumDoubleSidedCutoutMixin` turns
+  off the first and `DoubleSidedCullMixin` the second (`GlCommandEncoder.applyPipelineState` to 26.2,
+  `GlRenderPipeline.bind` from 26.3), outside the shadow pass. `gbuffer_fragment.glsl` discards a back
+  face of any cut out block but a leaf (block id 10002), since a crossed plant carries a quad for each
+  side, and turns a leaf back face's normal round; its shade stays the face's own, as Bedrock's mesher
+  bakes it into the colour. Decided here: Java's faces are kept, two between two leaves where Bedrock
+  draws one quad per pair touching air (113.4); the Vulkan backend keeps its culling, as its pipelines
+  hold the cull state. Measured on the oak pair of 87 (sky inside the crown, Bedrock 0.0255 side and
+  0.0319 under): 0.0642 and 0.1021 culled, 0.0174 and 0.0292 drawn from both sides. The extra pair faces
+  are what is left between side 0.0174 and Bedrock's 0.0255. `LeafFacesClientGameTest` reads one leaf
+  three blocks off in front of red concrete: 0.33 of it shows concrete without the pack and 0.12 with it.
 - **The shadow** is Iris's one map, 4096 texels across, laid out as nested square rings round one
   centre (`shadowClip` in `shadow.glsl`), where Bedrock draws up to four cascades of 2048 over 21, 43,
   64 and 128 blocks of view depth at Ultra (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a

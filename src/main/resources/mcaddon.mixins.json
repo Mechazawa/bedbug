@@ -119,6 +119,8 @@
   },
   "client": [
     "SpriteContentsMipsMixin",
+    "SodiumDoubleSidedCutoutMixin",
+    "DoubleSidedCullMixin",
     "SpriteLoaderMipsMixin",
     "ConnectScreenInvoker",
     "ItemLockCreativeMixin",

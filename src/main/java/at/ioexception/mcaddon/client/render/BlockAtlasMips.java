@@ -17,6 +17,12 @@ public final class BlockAtlasMips {
     /** Whether the block atlas loaded last was built with Bedrock's alpha, null before the first load. */
     private static volatile Boolean built;
     private static boolean reloading;
+    /**
+     * Whether the atlas follows the pack choice. The client game tests start with it off
+     * (`-Dmcaddon.atlasFollowsPack=false`), so the atlas stays Java's: every test choosing the pack
+     * would load the resources twice. A test of the atlas turns it on.
+     */
+    private static volatile boolean following = !"false".equals(System.getProperty("mcaddon.atlasFollowsPack"));
 
     private BlockAtlasMips() {
     }
@@ -32,13 +38,21 @@ public final class BlockAtlasMips {
 
     /** Whether the block atlas being built takes Bedrock's alpha. The first load takes the choice it finds. */
     public static synchronized boolean boxFilters() {
-        if (built == null) built = VibrantPack.chosen();
+        if (built == null) built = wanted();
         return built;
     }
 
     /** Whether the block atlas holds the alpha the pack choice asks for, with no load of it pending. */
     public static boolean follows() {
-        return !reloading && Boolean.valueOf(VibrantPack.chosen()).equals(built);
+        return !reloading && Boolean.valueOf(wanted()).equals(built);
+    }
+
+    public static void following(boolean on) {
+        following = on;
+    }
+
+    private static boolean wanted() {
+        return following && VibrantPack.chosen();
     }
 
     /** Gives each level below the first the mean alpha of the four texels above it, keeping its colour. */
@@ -60,7 +74,7 @@ public final class BlockAtlasMips {
 
     private static void follow(Minecraft client) {
         if (reloading || Platform.overlay(client) != null) return;
-        boolean wanted = VibrantPack.chosen();
+        boolean wanted = wanted();
         if (wanted == boxFilters()) return;
         synchronized (BlockAtlasMips.class) {
             built = wanted;
