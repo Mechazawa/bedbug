@@ -5126,7 +5126,7 @@ pack does not ship is reported and the face tinted whole. `AlphaMaskedTintClient
 
 ## Marks only an add-on carries
 
-Bedbug writes two marks into the labPBR sidecars of an add-on's textures: an edge form heightmap texel
+Bedbug writes two marks into the labPBR sidecars of an add-on's textures: a heightmap's edge form
 as an `_n` blue under 255 (`TextureSet.normals`) and a tint mask as an `_s` blue from 1 to 64
 (`AlphaMaskedTint`). A labPBR resource pack writes the same channels for the game's own blocks with
 ambient occlusion and porosity, which hold any value, so no value in them is free. The pack reads the
@@ -5137,8 +5137,8 @@ server's add-ons, a dropped add-on) while Iris has the pack chosen, with a world
 Iris load the pack again. A failed write is logged and tried again on the next activation. Decided here:
 an entity's sidecars carry no mark the pack reads, because Iris (1.11.4) draws every submit under the
 `entityId` of the entity that made it, so a vanilla item or armour piece an add-on entity wears would
-read as the add-on's. An edge form heightmap on an add-on entity's texture is therefore read as heights,
-and a block item in the hand takes no mark. `LabPbrPackClientGameTest` lays a resource pack with ambient
+read as the add-on's. A heightmap on an add-on entity's texture is therefore read as heights, which reads
+its top slopes as heights, and a block item in the hand takes no mark. `LabPbrPackClientGameTest` lays a resource pack with ambient
 occlusion in its `_n` and porosity in its `_s` over the game's blocks and finds them drawn as without,
 and `AddonMarkReloadClientGameTest` joins a server serving an add-on with the pack chosen and finds the
 add-on's block among the ids Iris draws the world with.
@@ -7853,22 +7853,38 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   not state the convention. The tangent frame comes from screen derivatives of the position and the
   texture point, because Java's entity vertex carries no tangent. `BlockPbrClientGameTest`'s
   `tp:tilt` paints its tilt with green low, so the other convention fails its test.
-- **A heightmap slopes a texel only within a twelfth of a texel of each edge**, by the difference of
-  the two heights across it, at a depth of 0.25, which is what Bedrock's gather-based heightmap path
-  does. It is read from the labPBR sidecar's alpha. Read from the Bedrock client 1.26.65.1
-  (FINDINGS-RE sections 53.6 and 98.3), every heightmap is read per texel and at a strength of one: a
-  texel whose red, green and blue are equal is a height, read by its red, and any other texel is the
-  slopes at its four edges, red the top, green the right, blue the bottom and alpha the left, each
-  `2c - 1` within a twelfth of a texel of its edge (the top and left taken negative) and flat under
-  0.005. `TextureSet.normals` writes such a texel's `_n` with its red in alpha, the height its
-  neighbours read, and its left, right and bottom in red, green and blue, the bottom held at 254 or
-  under; `surface_normal` reads a texel whose blue is under 255 that way on an add-on block only, since every height texel and normal map Bedbug writes carries a blue of 255 and a labPBR
-  resource pack's `_n` holds ambient occlusion in blue (see "Marks only an add-on carries"). Decided here: the bottom slope of a texel stating 255 there
-  reads as 0.992. A heightmap written as a value is dropped, and a set naming both `heightmap` and
-  `normal` is refused whole and named among the pack's answers, so its texture is one no set
-  describes. A grey PNG is read by its stored bytes (`TextureSet.withGreyKept`), since Java's `getRGB`
-  maps a grey image through a linear grey colour space. `BlockPbrClientGameTest` reads `tp:ridge`, an
-  edge form heightmap sloping every band a whole one, at 0.84 of `tp:level`'s light at noon.
+- **A heightmap slopes a texel only within a twelfth of a texel of each edge**, at a depth of 0.25 and
+  a strength of one, which is what Bedrock's gather-based heightmap path does. Read from the Bedrock
+  client 1.26.65.1 (FINDINGS-RE sections 53.6, 98 and 106): Bedrock keeps no heightmap pixels. Its
+  loader turns the heightmap into the edge form, each texel the slopes at its top, right, bottom and
+  left edges, each slope `s` the texel's height less its neighbour's across that edge (heights 0 to 1),
+  stored as `trunc((s / 2 + 0.5) x 255)`, the neighbour across the image's own border taken from its
+  other side, so a sprite never reads the sprite beside it. The shader reads each slope as `2c - 1`
+  within a twelfth of a texel of its edge (the top and left taken negative), flat under 0.005. So a
+  heightmap of one height is flat whatever its colour: (255, 128, 0) becomes 127 at every edge.
+  `TextureSet.normals` writes the same slopes into an add-on's `_n`: left, right, bottom and top in red,
+  green, blue and alpha, the bottom held at 254 or under; `surface_normal` reads a texel whose blue is
+  under 255 that way on an add-on block only, since every normal map Bedbug writes carries a blue of 255
+  and a labPBR resource pack's `_n` holds ambient occlusion in blue (see "Marks only an add-on
+  carries"). Decided here: the bottom slope of a step of 255 reads as 0.992. Decided here, as which
+  channel Bedrock's loader reads of a coloured heightmap is not read (FINDINGS-RE 106.5): its red, the
+  channel Bedrock's shaders read a grey height by. A grey PNG is read by its stored bytes
+  (`TextureSet.withGreyKept`), since Java's `getRGB` maps a grey image through a linear grey colour
+  space. `BlockPbrClientGameTest` reads `tp:ridge`, whose heightmap steps the whole height at every edge
+  of every texel, under 0.92 of `tp:level`'s light at noon, and `tp:dyed`, a heightmap of (255, 128, 0),
+  within 3 percent of it.
+- **A texture set Bedrock's schema refuses draws the missing texture.** Read from the Bedrock client
+  1.26.65.1 (FINDINGS-RE 106.1 and 106.3): a set whose heightmap is not a string (a number, an array) or
+  that names both `heightmap` and `normal` is refused whole, its colour included. The block draws four
+  8 by 8 quadrants of magenta (252, 0, 255) and black with a record of no maps, so the face keeps its
+  own normal at a roughness of one. `TextureSet.tryFrom` answers such a set as `refused`, names it among
+  the pack's answers with Bedrock's content error, and the conversion writes `TextureSet.missingTexture`
+  in place of the texture with no `_n`, `_s` or glow, which Iris's defaults read as that surface.
+  Decided here, as 106.3 names no order: the magenta quadrants are the top right and bottom left, as in
+  Java's own missing texture. Decided here, as 106 read only a number: a heightmap written as a hex
+  string passes the schema as a string and is dropped with the rest of the set kept (FINDINGS-RE 98.3).
+  `PackGameTests.aRefusedTextureSetDrawsTheMissingTextureWithNoMaps` reads the test pack's `numeric` and
+  `twofold` back, and `BlockPbrClientGameTest` finds their top faces magenta and black.
 - **Subsurface scattering is Bedrock's**, read from the Bedrock client 1.26.65.1 (FINDINGS-RE section
   52.3), in the deferred pass of the Bedbug Vibrant pack under PBR (`surface_direct`,
   `SurfaceLight.Scattering`). The share s is the texture set's MERS alpha, which `TextureSet` writes into
@@ -8449,8 +8465,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   its texels, which Bedrock lights half as a metal; read as a whole metal they took no diffuse light
   and showed as dark specks. A
   texture with no sidecar gets Iris's defaults, which decode to a flat rough dielectric, the same
-  surface Sun Shadows lights. A heightmap in the block atlas reads the next sprite's height at a
-  sprite's border. PBR on alone lights by the maps with no shadow.
+  surface Sun Shadows lights. A labPBR resource pack's heightmap, kept as heights, reads the next
+  sprite's height at a sprite's border; an add-on's reaches the pack as edge slopes worked out within
+  its own image. PBR on alone lights by the maps with no shadow.
 - **A face seen from behind is lit by its own normal**, as Bedrock's `ActorPrepass` writes it (only
   banners and items in hand flip a normal by `gl_FrontFacing`). A box of no height, such as a bee's or
   a pack moth's wing, draws its two faces in one plane, and the one drawn last is seen from behind

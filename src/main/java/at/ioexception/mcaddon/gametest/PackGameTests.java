@@ -1085,6 +1085,18 @@ public final class PackGameTests {
 
     /** The image a pack's texture was written as, or null where nothing wrote one. */
     private static BufferedImage convertedTexture(String texture) {
+        Path file = convertedFile(texture, "");
+        if (file == null) return null;
+
+        try {
+            return ImageIO.read(file.toFile());
+        } catch (IOException unreadable) {
+            return null;
+        }
+    }
+
+    /** Where a pack's texture, with `suffix` after its name, is written, or null for a texture no pack has. */
+    private static Path convertedFile(String texture, String suffix) {
         ConvertedPack pack = ActiveAddons.active().converted().stream()
             .filter(one -> one.texturePaths().containsKey(texture))
             .findFirst().orElse(null);
@@ -1092,14 +1104,31 @@ public final class PackGameTests {
 
         String mapped = pack.texturePaths().get(texture);
         int colon = mapped.indexOf(':');
-        Path file = pack.root().resolve("assets").resolve(mapped.substring(0, colon))
-            .resolve("textures").resolve(mapped.substring(colon + 1) + ".png");
+        return pack.root().resolve("assets").resolve(mapped.substring(0, colon))
+            .resolve("textures").resolve(mapped.substring(colon + 1) + suffix + ".png");
+    }
 
-        try {
-            return ImageIO.read(file.toFile());
-        } catch (IOException unreadable) {
-            return null;
+    /**
+     * Bedrock refuses a texture set naming its heightmap as a number, or both a heightmap and a normal
+     * map, whole: the block draws the missing texture, magenta and black, with no maps, so the face
+     * keeps its own normal and a roughness of one (FINDINGS-RE 106.3). The test pack's `numeric` and
+     * `twofold` sets are one of each over a grey texture.
+     */
+    @GameTest()
+    public void aRefusedTextureSetDrawsTheMissingTextureWithNoMaps(GameTestHelper helper) {
+        for (String texture : List.of("textures/blocks/numeric", "textures/blocks/twofold")) {
+            BufferedImage image = convertedTexture(texture);
+            if (image == null) continue;
+            helper.assertTrue((image.getRGB(8, 0) & 0xFFFFFF) == 0xFC00FF && (image.getRGB(0, 0) & 0xFFFFFF) == 0,
+                texture + " was written as " + Integer.toHexString(image.getRGB(8, 0)) + " and "
+                    + Integer.toHexString(image.getRGB(0, 0)) + ", though Bedrock draws a refused set's texture"
+                    + " as the missing texture.");
+            for (String suffix : List.of("_n", "_s", "_emissive")) {
+                helper.assertFalse(Files.exists(convertedFile(texture, suffix)),
+                    texture + suffix + " was written, though a refused set keeps no maps.");
+            }
         }
+        helper.succeed();
     }
 
     /**

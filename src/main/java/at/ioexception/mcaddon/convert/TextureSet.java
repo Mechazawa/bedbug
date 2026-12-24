@@ -28,11 +28,19 @@ import java.util.Set;
  * @param combined        metalness, emissive, roughness and subsurface packed into one image's four channels
  * @param uniformCombined the same written in the set itself as one value for every texel, as a
  *     one texel image, or null where the set names an image or nothing
+ * @param refused         a set Bedrock's schema refuses, which keeps none of its layers: its texture
+ *     draws as the missing texture with no maps (FINDINGS-RE 106.3)
  */
 public record TextureSet(String colour, String normal, String heightmap, String combined,
-    BufferedImage uniformCombined) {
+    BufferedImage uniformCombined, boolean refused) {
     /** The suffix of the labPBR normal sidecar. */
     public static final String NORMAL = "_n";
+    private static final String SET_SUFFIX = ".texture_set.json";
+
+    public TextureSet(String colour, String normal, String heightmap, String combined,
+        BufferedImage uniformCombined) {
+        this(colour, normal, heightmap, combined, uniformCombined, false);
+    }
 
     /** Null for a file that is not a texture set, which is what the caller skips. */
     public static TextureSet tryFrom(BedrockPack pack, Path file) {
@@ -42,11 +50,11 @@ public record TextureSet(String colour, String normal, String heightmap, String 
 
             String relative = pack.relative(file).toString().replace('\\', '/');
             String directory = relative.substring(0, relative.lastIndexOf('/') + 1);
-            // Bedrock refuses such a set whole and draws its texture as one no set describes
-            // (FINDINGS-RE 98.3).
-            if (body.has("heightmap") && body.has("normal")) {
-                pack.gaps().unloaded(relative + " (a texture set naming both a heightmap and a normal map)");
-                return null;
+            String refusal = refusal(body);
+            if (refusal != null) {
+                pack.gaps().unloaded(relative + " (" + refusal + ")");
+                return new TextureSet(relative.substring(0, relative.length() - SET_SUFFIX.length()),
+                    null, null, null, null, true);
             }
 
             JsonElement combined = body.has("metalness_emissive_roughness")
@@ -99,11 +107,25 @@ public record TextureSet(String colour, String normal, String heightmap, String 
     }
 
     /**
-     * The image a layer names, or null for a layer written as a number, an array or a hex value.
-     * Bedrock drops a heightmap given as a value: the face keeps its own normal (FINDINGS-RE 98.3).
+     * Bedrock's content error for a set its schema refuses, or null for one it takes. A heightmap is
+     * written as a string, and a set may not name both a heightmap and a normal map (FINDINGS-RE
+     * 106.1 and 106.3). The set is then refused whole, its colour layer included.
+     */
+    private static String refusal(JsonObject body) {
+        JsonElement heightmap = body.get("heightmap");
+        if (heightmap == null) return null;
+        if (body.has("normal")) return "TextureSet contains both `heightmap` AND `normal` layers";
+        boolean string = heightmap.isJsonPrimitive() && heightmap.getAsJsonPrimitive().isString();
+        return string ? null : "heightmap: unknown child schema option type. Allowed types: 'string'";
+    }
+
+    /**
+     * The image a heightmap names, or null for a hex value, which passes the schema as a string and
+     * reaches no slot of the record: the face keeps its own normal (FINDINGS-RE 98.3). Decided here,
+     * as 106 read only a number: a hex value keeps the rest of the set.
      */
     private static String imageName(JsonElement layer) {
-        if (layer == null || !layer.isJsonPrimitive() || !layer.getAsJsonPrimitive().isString()) return null;
+        if (layer == null) return null;
         String name = layer.getAsString();
         return name.startsWith("#") ? null : name;
     }
@@ -233,6 +255,19 @@ public record TextureSet(String colour, String normal, String heightmap, String 
         return new Sidecar(NORMAL, marked);
     }
 
+    /**
+     * What Bedrock draws in place of a refused set's texture: four 8 by 8 quadrants of magenta
+     * (252, 0, 255) and black (FINDINGS-RE 106.3). Decided here, as the finding names no order: the
+     * magenta quadrants are the top right and bottom left, where Java's own missing texture has them.
+     */
+    public static BufferedImage missingTexture() {
+        BufferedImage missing = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 16; y++) {
+            for (int x = 0; x < 16; x++) missing.setRGB(x, y, x < 8 ^ y < 8 ? 0xFC00FF : 0);
+        }
+        return missing;
+    }
+
     /** One shader-pack image and the suffix its name has to carry for a loader to find it. */
     public record Sidecar(String suffix, BufferedImage image) {
     }
@@ -240,34 +275,58 @@ public record TextureSet(String colour, String normal, String heightmap, String 
     /**
      * `_n`: the normal in red and green, ambient occlusion in blue, and the height in alpha.
      *
-     * Bedrock reads every heightmap texel on its own (FINDINGS-RE 53.6 and 98.3). A texel whose red,
-     * green and blue are equal is a height, read by its red. Any other texel is the slopes at its four
-     * edges: red the top, green the right, blue the bottom and alpha the left. Such a texel keeps its
-     * red in alpha, which is the height its neighbours read, and carries the left, right and bottom
-     * slopes in red, green and blue, the bottom held under 255, which marks every texel of no edge
-     * form and of every normal map Bedbug writes. Bedbug Vibrant reads the mark on an add-on block
-     * only, since a labPBR resource pack keeps ambient occlusion in that blue.
+     * Bedrock keeps no heightmap pixels: its loader turns the heightmap into the edge form of
+     * FINDINGS-RE 53.6, each texel the slopes at its top, right, bottom and left edges, each slope the
+     * texel's height less its neighbour's across that edge, the neighbour taken from the other side of
+     * the same image where the edge is the image's own (FINDINGS-RE 106.2). So a heightmap of one
+     * height is flat, and a sprite never reads the sprite beside it in the atlas. Bedbug writes the
+     * same slopes: left, right, bottom and top in red, green, blue and alpha, the bottom held under 255,
+     * which marks the edge form against every normal map Bedbug writes. Bedbug Vibrant reads the mark
+     * on an add-on block only, since a labPBR resource pack keeps ambient occlusion in that blue.
      */
     private static BufferedImage normals(BufferedImage base, BufferedImage normalMap, BufferedImage height) {
-        BufferedImage result = new BufferedImage(base.getWidth(), base.getHeight(),
-            BufferedImage.TYPE_INT_ARGB);
+        int width = base.getWidth();
+        int tall = base.getHeight();
+        BufferedImage result = new BufferedImage(width, tall, BufferedImage.TYPE_INT_ARGB);
+        int[][] heights = height == null ? null : heights(base, height);
 
-        for (int y = 0; y < base.getHeight(); y++) {
-            for (int x = 0; x < base.getWidth(); x++) {
-                int facing = normalMap == null ? 0x7F7F : sample(normalMap, base, x, y) >> 8 & 0xFFFF;
-                result.setRGB(x, y, height == null
-                    ? 0xFF000000 | facing << 8 | 255 : heightTexel(sample(height, base, x, y)));
+        for (int y = 0; y < tall; y++) {
+            for (int x = 0; x < width; x++) {
+                if (heights == null) {
+                    int facing = normalMap == null ? 0x7F7F : sample(normalMap, base, x, y) >> 8 & 0xFFFF;
+                    result.setRGB(x, y, 0xFF000000 | facing << 8 | 255);
+                    continue;
+                }
+                int own = heights[y][x];
+                int top = edgeSlope(own, heights[(y + tall - 1) % tall][x]);
+                int right = edgeSlope(own, heights[y][(x + 1) % width]);
+                int bottom = edgeSlope(own, heights[(y + 1) % tall][x]);
+                int left = edgeSlope(own, heights[y][(x + width - 1) % width]);
+                result.setRGB(x, y, top << 24 | left << 16 | right << 8 | Math.min(bottom, 254));
             }
         }
         return result;
     }
 
-    private static int heightTexel(int argb) {
-        int top = argb >> 16 & 0xFF;
-        int right = argb >> 8 & 0xFF;
-        int bottom = argb & 0xFF;
-        if (top == right && right == bottom) return top << 24 | 0x7F7F << 8 | 255;
-        return top << 24 | (argb >>> 24) << 16 | right << 8 | Math.min(bottom, 254);
+    /**
+     * The heightmap's height under each texel of the colour image. Decided here, as Bedrock's choice
+     * is not read (FINDINGS-RE 106.5): a coloured heightmap is read by its red, the channel Bedrock's
+     * shaders read a grey height by (FINDINGS-RE 53.6).
+     */
+    private static int[][] heights(BufferedImage base, BufferedImage height) {
+        int[][] heights = new int[base.getHeight()][base.getWidth()];
+        for (int y = 0; y < base.getHeight(); y++) {
+            for (int x = 0; x < base.getWidth(); x++) heights[y][x] = sample(height, base, x, y) >> 16 & 0xFF;
+        }
+        return heights;
+    }
+
+    /**
+     * One edge's byte, `trunc((s / 2 + 0.5) x 255)` for the step `s` in heights of 0 to 1, which for
+     * heights in bytes is half the step plus 127.5, rounded down.
+     */
+    private static int edgeSlope(int own, int neighbour) {
+        return (own - neighbour + 255) / 2;
     }
 
     /**
@@ -354,7 +413,7 @@ public record TextureSet(String colour, String normal, String heightmap, String 
     /** Every set a pack ships, so a caller can walk them once and use each for several things. */
     public static List<TextureSet> readAll(BedrockPack pack) {
         List<TextureSet> sets = new ArrayList<>();
-        for (Path file : pack.list("textures", ".texture_set.json")) {
+        for (Path file : pack.list("textures", SET_SUFFIX)) {
             TextureSet set = tryFrom(pack, file);
             if (set != null && set.colour() != null) sets.add(set);
         }

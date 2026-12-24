@@ -284,6 +284,8 @@ public final class PackConverter {
             Map<String, Flipbook> flipbooks = Flipbook.readAll(pack);
             Set<String> auxiliary = new HashSet<>();
             for (TextureSet set : sets) auxiliary.addAll(set.auxiliary());
+            Set<String> refused = new HashSet<>();
+            sets.stream().filter(TextureSet::refused).map(TextureSet::colour).forEach(refused::add);
 
             Path target = out.assetFile(namespace, "textures");
             for (Path source : pack.list("textures", "")) {
@@ -302,6 +304,11 @@ public final class PackConverter {
                 try {
                     Path destination = target.resolve(inside + ".png");
                     Files.createDirectories(destination.getParent());
+                    if (refused.contains(withoutExtension(relative))) {
+                        ImageIO.write(TextureSet.missingTexture(), "PNG", destination.toFile());
+                        written++;
+                        continue;
+                    }
                     BufferedImage decoded = targa
                         ? TgaReader.read(Files.readAllBytes(source))
                         : ImageIO.read(source.toFile());
@@ -351,6 +358,7 @@ public final class PackConverter {
             Set<String> described = new HashSet<>();
             for (TextureSet set : sets) {
                 described.add(set.colour());
+                if (set.refused()) continue;
                 String inside = Names.sanitise(set.colour().substring("textures/".length()));
                 if (out.fresh()) writeSurface(pack, set, target, inside);
                 if (Files.isRegularFile(target.resolve(inside + "_emissive.png"))) {
