@@ -8184,6 +8184,21 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   here: block light keeps Java's mean, since section 86 reads only the sky. Switching the shader pack
   meshes the terrain again, which applies or drops the rule. `LeafUndersideLightClientGameTest` reads
   Sodium's corners of an inner and an edge leaf under such a layer.
+- **A leaf face's corner takes the occlusion Bedrock's mesher gives it** (`LeafOcclusion`,
+  `SodiumLeafOcclusionMixin`), while Bedbug Vibrant draws. Read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE 113.3): a corner counts four blocks of the layer the face looks into (the block in front
+  of the face, the two side blocks touching the corner and the diagonal block), each that counts taking
+  0.2 off, and the diagonal is always read. Java's and Sodium's smooth lighting count the same four
+  with the same step, but where both side blocks are view blocking they read a side block in place of
+  the diagonal. Leaves are never view blocking, so a crown of leaves is lit the same either way; a
+  corner between two logs or two stone blocks with air on the diagonal takes 0.6 where Java gives 0.4.
+  Decided here, since 113 saw only leaves and logs: a block counts when Java's own occlusion counts it
+  (a full collision shape), so stone counts and a slab does not. The mixin reads Sodium's `faces` local
+  by type. `LeafOcclusionClientGameTest` reads Sodium's corners of a lone leaf over air, a leaf beside
+  it, a leaf on the diagonal, two logs, two stone blocks and a slab, and a stone block's corners, which
+  keep Java's rule. Bedrock draws a leaf with culling off and turns its normal toward the eye
+  (113.2, 113.4); Bedbug draws Java's leaf faces with back faces culled, so every leaf fragment drawn
+  already faces the eye, and the backs Bedrock draws are not drawn.
 - **A lone oak's crown edge at dusk takes Bedrock's terms** (FINDINGS-RE section 87, the same scene:
   forest foliage, a trunk of six on two dirt blocks, 12400, Mojang's default visuals and block
   materials). Over the down-facing leaf texels at sky 14 to 15, in the grade's scene light: `F0 A + B`
