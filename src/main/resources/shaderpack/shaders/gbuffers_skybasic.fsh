@@ -33,6 +33,7 @@ void main() {
     } else if (renderStage == MC_RENDER_STAGE_SUNSET) {
         colour = vec4(tint.rgb, tint.a * (1.0 - drawn));
     } else if (renderStage == MC_RENDER_STAGE_STARS) {
+        if (starsColour() == 0.0) discard;
         vec3 direction = normalize(mat3(gbufferModelViewInverse) * viewPosition);
         vec3 light = skyRadiance(direction, sky);
         vec3 star = skyLightOf(light + starAlpha * starsColour(), sky) - skyLightOf(light, sky);

@@ -7486,20 +7486,22 @@ dragon fight lays a boss fog under which Java draws no sky pass, so the test sta
 
 ## Vibrant Visuals: the stars
 
-Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 56.4, 56.6 and 92.3), a star is its alpha,
-178 to 254 out of 255 per star, times `StarsColor`, added to the sky with no texture and no in-scatter,
-and dimmed by the air's transmittance like the sky behind it. `bedrock.StarsColour` is `StarsColor`:
-`0.5 s^2`, `s = clamp((0.25 - 2 cos a) (1 - L), 0, 1)`, `a` the sun's angle and `L` the rain level. The
-rain part is fitted to samples taken as rain started and stopped (medium confidence), and Bedrock draws
-no stars in steady rain. `VibrantPack` writes it into state slot 220 in a dimension with the overworld's
-sky. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way. Decided
-here: Java's star positions and sizes stay, turned by Java's `STAR_ANGLE`, which vanilla keys as its
-`SUN_ANGLE`, as Bedrock turns its sphere by the sun's angle. Java draws its stars whenever its own star
-brightness is over nothing, which holds whenever `StarsColor` does. Each star's alpha is a hash of its
-index in Java's star buffer. Java adds a star onto the sky already drawn, so the program hands on the
-sky with the star less the sky alone. `MidnightClientGameTest` finds the stars of a frame in scene light
-at midnight, under light rain and at 13000, and reads the middle one between the faintest and the
-brightest star.
+Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 56.4, 56.6, 92.3 and 97), a star is its
+alpha, 178 to 254 out of 255 per star, times `StarsColor`, added to the sky with no texture and no
+in-scatter, and dimmed by the air's transmittance like the sky behind it. `bedrock.StarsColour` is
+`StarsColor`: `0.5 s^2`, `s = clamp((0.25 - 2 cos a) clamp(1 - 3 L, 0, 1), 0, 1)`, `a` the sun's angle
+and `L` the rain level at the partial tick. Thunder takes no part. At midnight the stars are whole
+while `L` is at most 5/27 and gone from 1/3. Bedrock draws no stars while `StarsColor` is nothing.
+`VibrantPack.frame` writes it into state slot 220 each drawn frame in a dimension with the overworld's
+sky. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way and
+discards them at nothing. Decided here: Java's star positions and sizes stay, turned by Java's
+`STAR_ANGLE`, which vanilla keys as its `SUN_ANGLE`, as Bedrock turns its sphere by the sun's angle.
+Java draws its stars whenever its own star brightness is over nothing, which holds whenever
+`StarsColor` does. Each star's alpha is a hash of its index in Java's star buffer. Java adds a star
+onto the sky already drawn, so the program hands on the sky with the star less the sky alone.
+`MidnightClientGameTest` finds the stars of a frame in scene light at midnight, under two rain levels
+and at 13000, reads the middle one between the faintest and the brightest star, and finds none at a
+rain level of 0.4.
 
 ## Vibrant Visuals: the sun's disc
 
