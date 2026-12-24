@@ -8663,8 +8663,16 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   block texture has a set (95.3). The blend weights all of it by the texel's alpha, as Bedrock's does. Iris draws these
   blocks after `deferred`, over a frame already lit with Bedrock's light, so ice, glass and water
   with Water off once took Java's light map: at night ice stood several times brighter than the
-  ground beside it and the exposure lifted it into a saturated blue glow. Point lights do not reach
-  them. `CloudCoverClientGameTest` reads ice over white concrete at midnight no brighter than the bare
+  ground beside it and the exposure lifted it into a saturated blue glow. Under Point Lights and Point
+  Lights+ each takes every point light of its light cell through `pointLit`, as the deferred pass
+  gives an opaque texel: the same light cells, block light gate, subsurface terms and, under Point
+  Lights+, voxel walk. Bedrock's forward translucent pass has a point light variant with the deferred
+  pass's terms and no caustics (FINDINGS-RE 76.3 and 91.1), which PC never binds. A water surface
+  drawn by the Water part takes no point lights: Bedrock's `DeferredWater` reads the point light
+  uniforms (FINDINGS-RE 40), and how it shades them is not read. `TranslucentPointLightsClientGameTest`
+  stands ice two blocks from a torch in a black room: its face toward the torch rises against its
+  face along the light from Standard to Point Lights by 1.64, and by 1.02 with the point lights left
+  out. `CloudCoverClientGameTest` reads ice over white concrete at midnight no brighter than the bare
   concrete beside it, and `ReflectionsClientGameTest` reads `tp:pane`, the mirror's metal at half
   alpha in a blended material, over black concrete at noon: 60 steps bluer than red, where the rough
   dielectric with no ambient specular gave 15. A material instance's `alpha_masked_tint` (95.4)

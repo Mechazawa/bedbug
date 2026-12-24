@@ -181,6 +181,7 @@
       "at.ioexception.mcaddon.clientgametest.HiddenLightAirClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PointLightsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PointShadowsClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.TranslucentPointLightsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.LightFlickerClientGameTest",
       "at.ioexception.mcaddon.clientgametest.LitFromBehindClientGameTest",
       "at.ioexception.mcaddon.clientgametest.MidnightClientGameTest",
