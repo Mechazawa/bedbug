@@ -63,6 +63,8 @@ public final class PlayerFog {
     private static FogDefinition active;
     /** What {@link #paint} last answered, which the Bedbug Vibrant pack fogs by. */
     private static FogDefinition.Medium painted;
+    /** Before 26 nothing reports the drawn fog, so it stays unbounded. */
+    private static float drawnEnd = Float.POSITIVE_INFINITY;
 
     /** The seconds of real time the camera has been under water, counted a drawn frame at a time, or -1. */
     private static float secondsUnder = -1;
@@ -106,6 +108,16 @@ public final class PlayerFog {
      */
     public static FogDefinition.Medium painted() {
         return painted;
+    }
+
+    /** Takes the end in blocks of the fog the frame is drawn with, painted here or the game's own. */
+    public static void drawnTo(float end) {
+        drawnEnd = end;
+    }
+
+    /** Where the fog of the last frame ended, in blocks. */
+    public static float drawnEnd() {
+        return drawnEnd;
     }
 
     /**

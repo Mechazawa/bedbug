@@ -285,7 +285,7 @@ public final class PlayerCamera {
 
     /**
      * Whether an entity is drawn however far Java would leave it undrawn: a player of the level standing
-     * no further from a free camera than three times the render distance held to 72 blocks, every
+     * no further from a free camera than three times the fog's end held to 72 blocks, every
      * vehicle and rider in that player's stack, and what a member of the stack leads, with that mob's
      * own stack. A free camera is the only one Bedrock extends the drawing for.
      */
@@ -294,8 +294,8 @@ public final class PlayerCamera {
         if (client.level == null || view.preset() != CameraView.Preset.FREE) return false;
 
         Vec3 camera = Platform.cameraPosition();
-        double reach = EXTENDED_REACHES
-            * Math.min(client.options.getEffectiveRenderDistance() * 16.0, EXTENDED_REACH_LIMIT);
+        double end = Math.min(PlayerFog.drawnEnd(), PlayerFog.renderDistanceBlocks());
+        double reach = EXTENDED_REACHES * Math.min(end, EXTENDED_REACH_LIMIT);
         Entity root = entity.getRootVehicle();
         return client.level.players().stream()
             .filter(player -> player.position().distanceToSqr(camera) <= reach * reach)

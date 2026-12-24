@@ -59,13 +59,14 @@ public abstract class FogRendererMixin {
             camera.blockPosition(), delta.getGameTimeDeltaPartialTick(false));
         FogDefinition.Medium paint = PlayerFog.paint(medium, level, camera.blockPosition(), fireResistant, weather,
             drawn);
-        if (paint == null) return;
-
-        data.environmentalStart = paint.start();
-        data.environmentalEnd = paint.end();
-        data.renderDistanceStart = data.environmentalStart;
-        data.renderDistanceEnd = data.environmentalEnd;
-        data.color.set(paint.red(), paint.green(), paint.blue(), 1f);
+        if (paint != null) {
+            data.environmentalStart = paint.start();
+            data.environmentalEnd = paint.end();
+            data.renderDistanceStart = data.environmentalStart;
+            data.renderDistanceEnd = data.environmentalEnd;
+            data.color.set(paint.red(), paint.green(), paint.blue(), 1f);
+        }
+        PlayerFog.drawnTo(Math.min(data.environmentalEnd, data.renderDistanceEnd));
     }
     //?} else {
     /*@Inject(method = "setupFog", at = @At("RETURN"))

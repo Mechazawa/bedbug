@@ -37,6 +37,9 @@ import java.util.function.Supplier;
  * An effect that emits everything at once still goes through here, and simply finishes in one tick.
  */
 public final class AddonEmitters {
+    /** The active time of an emitter whose lifetime states none. */
+    private static final float UNSTATED_ACTIVE_TIME = 1_000_000f;
+
     /** A running effect cannot outlive this, however its expressions behave. */
     private static final float MAXIMUM_SECONDS = 120f;
 
@@ -114,8 +117,8 @@ public final class AddonEmitters {
         private final int depth;
 
         /** Seconds since the emitter started, and since its current loop started. */
+        private float lived;
         private float age;
-        private float loopStart;
 
         /** How long this loop makes particles and then rests, evaluated as the loop starts. */
         private float awake;
@@ -161,44 +164,37 @@ public final class AddonEmitters {
             preEffectScript.forEach(statement -> statement.evaluate(environment));
             ParticleDefinition.Emitter.Initialization start = definition.emitter().initialization();
             if (start != null) start.creation().evaluate(environment);
-            beginLoop(0f);
+            beginLoop();
         }
 
-        private float loopAge() {
-            return age - loopStart;
-        }
-
-        /**
-         * Starts a loop: its times are evaluated once here, its randoms are rolled again for every
-         * loop after the first, and an instant emitter owes its burst again.
-         */
-        private void beginLoop(float start) {
-            if (start > 0f) randomise(environment, "emitter_random_");
-            loopStart = start;
+        /** Starts a loop: its times are evaluated once here, and an instant emitter owes its burst again. */
+        private void beginLoop() {
             made = 0;
             if (definition.emitter().rate() instanceof EmitterRate.Steady steady) {
                 cap = (int) steady.maxParticles().asFloat(environment);
             }
 
             switch (definition.emitter().lifetime()) {
-                case null -> awake = 1f;
                 case EmitterLifetime.Once once -> awake = once.activeTime().asFloat(environment);
                 case EmitterLifetime.Looping looping -> {
-                    awake = Math.max(0.05f, looping.activeTime().asFloat(environment));
+                    awake = looping.activeTime().asFloat(environment);
                     asleep = Math.max(0f, looping.sleepTime().asFloat(environment));
                 }
-                case EmitterLifetime.Expression ignored -> awake = 0f;
+                case null, default -> awake = UNSTATED_ACTIVE_TIME;
             }
         }
 
-        /** Moves on to the next loop once a looping emitter has made particles and rested. */
-        private boolean looped() {
-            if (!(definition.emitter().lifetime() instanceof EmitterLifetime.Looping)
-                || loopAge() < awake + asleep) {
-                return false;
+        /**
+         * Starts the next loop once a looping emitter has made particles and rested. The new loop's
+         * times are evaluated at the old age and with the old randoms, and the age resets last.
+         */
+        private void loopIfDue() {
+            if (!(definition.emitter().lifetime() instanceof EmitterLifetime.Looping) || age <= awake + asleep) {
+                return;
             }
-            beginLoop(loopStart + awake + asleep);
-            return true;
+            beginLoop();
+            randomise(environment, "emitter_random_");
+            age = 0f;
         }
 
         private Vec3 where() {
@@ -246,10 +242,7 @@ public final class AddonEmitters {
         if (RUNNING.isEmpty() || Minecraft.getInstance().level == null) return;
 
         for (Running effect : List.copyOf(RUNNING)) {
-            if (advance(effect)) continue;
-
-            raise(effect, effect.definition.emitter().events().expiration());
-            RUNNING.remove(effect);
+            if (!advance(effect)) RUNNING.remove(effect);
         }
     }
 
@@ -332,34 +325,42 @@ public final class AddonEmitters {
     /**
      * Whether the effect is still going after this tick.
      *
-     * A tick runs in Bedrock's order: the emitter's built-ins are written, its lifetime decides
-     * whether it is active and whether it is over, its `per_update_expression` runs, a loop that
-     * ended starts again, and only then are its particles made. So a loop's times are evaluated
-     * with what the last `per_update_expression` set, and the built-ins keep their values from
-     * before a restart until the next tick.
+     * A tick runs in Bedrock's order: the emitter ages and its built-ins are written, its lifetime
+     * decides whether it is active, its `per_update_expression` runs, a loop that is due starts, its
+     * lifetime decides whether it is over, and only then are its particles made.
      */
     private static boolean advance(Running effect) {
-        float was = effect.loopAge();
+        boolean first = effect.lived == 0f;
+        float was = effect.age;
+        effect.lived += 1f / 20f;
         effect.age += 1f / 20f;
-        if (effect.ended || effect.age > MAXIMUM_SECONDS) return false;
-        if (effect.following != null && effect.following.isRemoved()) return false;
+        if (effect.ended || effect.lived > MAXIMUM_SECONDS
+            || effect.following != null && effect.following.isRemoved()) {
+            expire(effect);
+            return false;
+        }
 
-        effect.environment.setVariable("emitter_age", MolangValue.of(effect.loopAge()));
+        effect.environment.setVariable("emitter_age", MolangValue.of(effect.age));
         effect.environment.setVariable("emitter_lifetime", MolangValue.of(effect.awake));
         effect.environment.setVariable("entity_scale", MolangValue.of(scale(effect.following)));
         evaluateCurves(effect.definition, effect.environment);
 
-        boolean active = active(effect);
-        boolean over = over(effect);
+        boolean active = active(effect, first);
 
         ParticleDefinition.Emitter.Initialization start = effect.definition.emitter().initialization();
         if (start != null) start.perUpdate().evaluate(effect.environment);
-        if (effect.looped()) was = 0f;
-
         timeline(effect, was);
+        effect.loopIfDue();
         travelled(effect);
-        if (active) emit(effect);
+
+        boolean over = over(effect);
+        if (over) expire(effect);
+        if (active && (!over || first)) emit(effect);
         return !over;
+    }
+
+    private static void expire(Running effect) {
+        raise(effect, effect.definition.emitter().events().expiration());
     }
 
     /** How much bigger than usual the entity the effect hangs off is drawn. */
@@ -370,7 +371,7 @@ public final class AddonEmitters {
     /** Raises the timeline events the emitter passed over during this tick, on every loop. */
     private static void timeline(Running effect, float was) {
         for (ParticleEvent.Moment moment : effect.definition.emitter().events().timeline()) {
-            if (moment.at() > was && moment.at() <= effect.loopAge()) raise(effect, moment.events());
+            if (moment.at() > was && moment.at() <= effect.age) raise(effect, moment.events());
         }
     }
 
@@ -398,29 +399,22 @@ public final class AddonEmitters {
     }
 
     /**
-     * Whether the emitter is making particles at this moment.
-     *
-     * A looping emitter makes particles for the start of each loop and sleeps for the rest, and an
-     * expression emitter is told directly when to start and stop.
+     * Whether the emitter is making particles at this moment: an expression emitter is told, and any
+     * other is up to and including its active time, and on its first tick whatever that time is.
      */
-    private static boolean active(Running effect) {
-        return switch (effect.definition.emitter().lifetime()) {
-            case null -> effect.loopAge() <= effect.awake;
-            case EmitterLifetime.Once ignored -> effect.loopAge() <= effect.awake;
-            case EmitterLifetime.Looping ignored -> effect.loopAge() <= effect.awake;
-            case EmitterLifetime.Expression expression ->
-                expression.activation().evaluate(effect.environment).truthy();
-        };
+    private static boolean active(Running effect, boolean first) {
+        return effect.definition.emitter().lifetime() instanceof EmitterLifetime.Expression expression
+            ? expression.activation().evaluate(effect.environment).truthy()
+            : first || effect.age <= effect.awake;
     }
 
     /** Whether the effect has finished for good, rather than merely pausing. */
     private static boolean over(Running effect) {
         return switch (effect.definition.emitter().lifetime()) {
-            case null -> effect.age > effect.awake;
-            case EmitterLifetime.Once ignored -> effect.age > effect.awake;
-            case EmitterLifetime.Looping ignored -> false;
             case EmitterLifetime.Expression expression ->
                 expression.expiration().evaluate(effect.environment).truthy();
+            case EmitterLifetime.Looping ignored -> false;
+            case null, default -> effect.age > effect.awake;
         };
     }
 

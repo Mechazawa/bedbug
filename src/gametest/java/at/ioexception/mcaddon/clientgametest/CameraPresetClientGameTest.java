@@ -58,7 +58,7 @@ public final class CameraPresetClientGameTest implements FabricClientGameTest {
 
             script(context, world);
             kept(context, world);
-            //effects(context, world);
+            effects(context, world);
             afar(context, world);
         }
     }
@@ -135,6 +135,11 @@ public final class CameraPresetClientGameTest implements FabricClientGameTest {
 
         world.getServer().runCommand("bedrock camera @a set tp:overlook pos 0.5 220 0.5 rot 90 0");
         drawnFromAfar(context, client -> new Vec3(0.5, 220, 0.5), true, "tp:overlook a hundred blocks up");
+        world.getServer().runCommand("effect give @a minecraft:blindness infinite 0 true");
+        world.getServer().runCommand("bedrock camera @a set tp:overlook pos 0.5 219 0.5 rot 90 0");
+        drawnFromAfar(context, client -> new Vec3(0.5, 219, 0.5), false,
+            "tp:overlook a hundred blocks up with blindness, whose fog ends 5 blocks off");
+        world.getServer().runCommand("effect clear @a");
         world.getServer().runCommand("bedrock camera @a set tp:distant pos 0.5 221 0.5 rot 90 0");
         drawnFromAfar(context, client -> new Vec3(0.5, 221, 0.5), true,
             "tp:distant, whose \"extend_player_rendering\": false Bedrock reads nowhere");
