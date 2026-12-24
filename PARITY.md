@@ -59,9 +59,9 @@ ambiguous, so a cloud there can still move their numbers.
 - **Bedrock's fog eases in slowly.** About 1 % a frame, so the hidden game at about one frame a
   second takes minutes to settle (81). A Bedrock pair with an add-on fog has to wait that long before
   it is shot; pair 22's Bedrock picture should be taken again.
-- **Subsurface scattering (91.9).** Whether translucent blocks are drawn into the sun's cascades, so
-  whether a pane is its own occluder for the light through it. Bedbug's point light transmission is
-  its voxel walk, a whole block at a time.
+- **Point light transmission (91.9).** Bedbug's is its voxel walk, a whole block at a time.
+- **Gel layers in the cascades (105.3).** The magma cube was not observed and the sulfur cube is not
+  read. Bedbug casts both as Java draws them, and a slime's core alone.
 - **The water fog (71.4, 71.8).** The second depth factor `f2` is left out, as its source was not
   found, and the colour factor `m` the target is multiplied by is not identified.
 - **The clouds (64.7).** Java's cloud picture matches Bedrock's in its count of cloudy texels and is

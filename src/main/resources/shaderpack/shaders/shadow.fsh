@@ -17,6 +17,10 @@ layout(location = 0) out vec4 colour;
 
 // The player the camera belongs to (entity.properties).
 const int CURRENT_PLAYER = 20001;
+// The mob Java draws with a translucent gel round an opaque core (entity.properties). Bedrock casts
+// only the core (FINDINGS-RE 105), and the gel's texels are the translucent ones.
+const int GEL_MOB = 20002;
+const float OPAQUE_ALPHA = 0.99;
 // In first person the player casts only from an orthographic box 1.0923 blocks either side across the
 // light round a point 0.71 blocks under the eye, reaching 9.97 blocks from that point toward the light
 // and 1.097 away from it (FINDINGS-RE sections 62.7, 62.8 and 73.2).
@@ -40,5 +44,5 @@ bool outsideFirstPersonBox() {
 void main() {
     if (entityId == CURRENT_PLAYER && firstPersonCamera && outsideFirstPersonBox()) discard;
     colour = texture(gtexture, uv) * tint;
-    if (colour.a < 0.1) discard;
+    if (colour.a < 0.1 || entityId == GEL_MOB && colour.a < OPAQUE_ALPHA) discard;
 }

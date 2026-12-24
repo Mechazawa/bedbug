@@ -31,7 +31,10 @@ import java.util.stream.IntStream;
  * A platform of glass, of copper grate or of glass carrying rails in the same place casts nothing, as
  * Bedrock draws these blended and its blended layer into no shadow cascade: every
  * point of a block of ground under it keeps at least {@link #UNSHADED} of the sunlit ground's
- * brightness, where stone shades them.
+ * brightness, where stone shades them. Iron bars, which Bedrock draws alpha tested, shade them.
+ *
+ * A big slime casts its opaque core's shadow alone, as Bedrock draws its outer gel blended: ground
+ * under the gel beside the core is as bright as open ground.
  *
  * In first person the player's own body shades the ground at their feet, as Bedrock draws it into a
  * shadow layer of its own: the ground where the body's shadow falls keeps at most {@link #OWN_SHADOW}
@@ -124,6 +127,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
 
             groundInShadow(context, world, shaders);
             blendedBlocksShadeNothing(context, world, shaders);
+            slimeShadesByItsCore(context, world, shaders);
             ownShadow(context, world, shaders);
             ownShadowInItsBox(context, world, shaders);
             airInShadow(context, world, shaders);
@@ -189,7 +193,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         String platform = "fill -1 " + top + " -1 1 " + top + " 1 minecraft:";
         String above = "fill -1 " + (top + 1) + " -1 1 " + (top + 1) + " 1 minecraft:";
 
-        for (String block : List.of("glass", "copper_grate", "rail", "stone")) {
+        List<String> platforms = List.of("glass", "tinted_glass", "copper_grate", "rail", "iron_bars", "stone");
+        for (String block : platforms) {
             boolean rails = block.equals("rail");
             world.getServer().runCommand(platform + (rails ? "glass" : block));
             if (rails) world.getServer().runCommand(above + block);
@@ -197,9 +202,9 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             double open = VibrantShaders.luminance(shaders.pixelAt(sunlit));
             double darkest = IntStream.of(shaders.pixelsAt(new Vec3(centre, Stage.FLOOR + 1, 0.5), under))
                 .mapToDouble(VibrantShaders::luminance).min().orElseThrow() / open;
-            if (block.equals("stone")) {
-                Assert.that(darkest <= BEDROCK_SHADED, () -> "the ground under a platform of stone is " + darkest
-                    + " of the sunlit ground's brightness, so the points read miss the shadow.");
+            if (block.equals("stone") || block.equals("iron_bars")) {
+                Assert.that(darkest <= BEDROCK_SHADED, () -> "the ground under a platform of " + block + " is "
+                    + darkest + " of the sunlit ground's brightness, so the points read miss the shadow.");
             } else {
                 Assert.that(darkest >= UNSHADED, () -> "the ground under a platform of " + block + " is as dark as "
                     + darkest + " of the sunlit ground, where Bedrock's blended blocks cast no shadow.");
@@ -207,6 +212,36 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand(above + "air");
             world.getServer().runCommand(platform + "air");
         }
+    }
+
+    /**
+     * Reads the ground under a slime of size 8 hung six blocks over it at noon. Its gel is four blocks
+     * wide and its core three, and it faces west, so the ground 1.75 blocks north and south of its
+     * middle lies under the gel alone. Runs on the ground {@link #groundInShadow} laid, from where it
+     * left the player.
+     */
+    private static void slimeShadesByItsCore(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        int bottom = Stage.FLOOR + 7;
+        double sunAngle = Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
+        double centre = 0.5 + (bottom + 2 - Stage.FLOOR - 1) * Math.tan(sunAngle);
+        Vec3 sunlit = new Vec3(0.5, Stage.FLOOR + 1, -5.5);
+        world.getServer().runCommand("difficulty easy");
+        world.getServer().runCommand("summon minecraft:slime 0.5 " + bottom + " 0.5"
+            + " {Size:7,NoAI:1b,NoGravity:1b,Rotation:[90f,0f]}");
+        context.waitTicks(20);
+
+        double open = VibrantShaders.luminance(shaders.pixelAt(sunlit));
+        double core = VibrantShaders.luminance(shaders.pixelAt(new Vec3(centre, Stage.FLOOR + 1, 0.5))) / open;
+        double north = VibrantShaders.luminance(shaders.pixelAt(new Vec3(centre, Stage.FLOOR + 1, -1.25))) / open;
+        double south = VibrantShaders.luminance(shaders.pixelAt(new Vec3(centre, Stage.FLOOR + 1, 2.25))) / open;
+        world.getServer().runCommand("difficulty peaceful");
+        context.waitTicks(10);
+
+        Assert.that(core <= BEDROCK_SHADED, () -> "the ground under a slime's core is " + core
+            + " of the sunlit ground's brightness.");
+        Assert.that(Math.min(north, south) >= UNSHADED, () -> "the ground under a slime's gel beside its core is "
+            + north + " and " + south + " of the sunlit ground's brightness, where the gel casts no shadow.");
     }
 
     /**
