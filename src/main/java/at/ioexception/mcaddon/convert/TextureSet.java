@@ -245,8 +245,8 @@ public record TextureSet(String colour, String normal, String heightmap, String 
      * edges: red the top, green the right, blue the bottom and alpha the left. Such a texel keeps its
      * red in alpha, which is the height its neighbours read, and carries the left, right and bottom
      * slopes in red, green and blue, the bottom held under 255, which marks every texel of no edge
-     * form and of every normal map Bedbug writes. Bedbug Vibrant reads the mark on an add-on block or
-     * entity only, since a labPBR resource pack keeps ambient occlusion in that blue.
+     * form and of every normal map Bedbug writes. Bedbug Vibrant reads the mark on an add-on block
+     * only, since a labPBR resource pack keeps ambient occlusion in that blue.
      */
     private static BufferedImage normals(BufferedImage base, BufferedImage normalMap, BufferedImage height) {
         BufferedImage result = new BufferedImage(base.getWidth(), base.getHeight(),

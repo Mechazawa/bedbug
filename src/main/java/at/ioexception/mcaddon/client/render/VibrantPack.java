@@ -53,13 +53,11 @@ import java.util.stream.Stream;
 public final class VibrantPack {
     public static final String NAME = "Bedbug Vibrant";
     public static final Identifier STATE = McAddon.id("dynamic/vibrant_state");
-    /** The `mc_Entity` of an add-on block and the `entityId` of an add-on entity, `ADDON_*` in common.glsl. */
+    /** The `mc_Entity` of an add-on block, `ADDON_BLOCK` in common.glsl. */
     static final int ADDON_BLOCK = 10200;
-    static final int ADDON_ENTITY = 20200;
     private static final java.util.function.Supplier<Path> ROOT =
         () -> FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(NAME);
     private static String namedBlocks;
-    private static String namedEntities;
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** Bedrock's split sum table ({@link BrdfTable}), which the pack reads as `brdfTable`. */
@@ -132,7 +130,6 @@ public final class VibrantPack {
         if (!IRIS) return;
         install(ROOT.get());
         namedBlocks = null;
-        namedEntities = null;
         nameAddons();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level != null && !client.isPaused()) MOTES.tick(client.level.getGameTime());
@@ -219,44 +216,38 @@ public final class VibrantPack {
     }
 
     /**
-     * Names every add-on block and entity type to the pack as of {@link #ADDON_BLOCK} and
-     * {@link #ADDON_ENTITY}, and has Iris read the pack again when the list grew while it draws with it.
-     * Only the textures of those carry Bedbug's own marks in their labPBR sidecars: an edge form
-     * heightmap texel in `_n` and a tint mask in `_s` (`AlphaMaskedTint`). A labPBR resource pack's
-     * own sidecars for the game's blocks hold ambient occlusion and porosity in the same channels.
+     * Names every add-on block to the pack as {@link #ADDON_BLOCK}, and has Iris read the pack again
+     * when the list grew while Iris has it chosen, with a world open or not: Iris reads
+     * `block.properties` only as it loads the pack, and opening a world reuses that load. Only an add-on
+     * block's textures carry Bedbug's own marks in their labPBR sidecars: an edge form heightmap texel
+     * in `_n` and a tint mask in `_s` (`AlphaMaskedTint`). A labPBR resource pack's own sidecars for the
+     * game's blocks hold ambient occlusion and porosity in the same channels.
      */
     public static void follow() {
-        if (IRIS && nameAddons() && drawing()) IrisIntegration.reload();
+        if (IRIS && nameAddons() && IrisIntegration.chosen(NAME)) {
+            Minecraft.getInstance().execute(IrisIntegration::reload);
+        }
     }
 
-    /** Writes the add-ons' names into the pack's properties, and answers whether they changed. */
+    /** Writes the add-on blocks' names into the pack's `block.properties`, and answers whether they changed. */
     private static boolean nameAddons() {
         String blocks = at.ioexception.mcaddon.registry.AddonBlocks.all().values().stream()
             .map(block -> net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).toString())
             .sorted().collect(java.util.stream.Collectors.joining(" "));
-        String entities = at.ioexception.mcaddon.registry.AddonEntities.all().keySet().stream()
-            .map(type -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(type).toString())
-            .sorted().collect(java.util.stream.Collectors.joining(" "));
-        if (blocks.equals(namedBlocks) && entities.equals(namedEntities)) return false;
-        namedBlocks = blocks;
-        namedEntities = entities;
-        Path shaders = ROOT.get().resolve("shaders");
+        if (blocks.equals(namedBlocks)) return false;
         var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
         try {
-            name(mod.findPath("shaderpack/shaders/block.properties").orElseThrow(),
-                shaders.resolve("block.properties"), "block." + ADDON_BLOCK, blocks);
-            name(mod.findPath("shaderpack/shaders/entity.properties").orElseThrow(),
-                shaders.resolve("entity.properties"), "entity." + ADDON_ENTITY, entities);
+            String shipped = Files.readString(mod.findPath("shaderpack/shaders/block.properties").orElseThrow());
+            String named = blocks.isEmpty() ? ""
+                : "# Every add-on block, whose sidecars carry Bedbug's own marks.\nblock." + ADDON_BLOCK + " = "
+                    + blocks + "\n";
+            Files.writeString(ROOT.get().resolve("shaders/block.properties"), shipped + named);
         } catch (IOException failed) {
-            throw new UncheckedIOException("Could not name the add-ons to the " + NAME + " shader pack", failed);
+            McAddon.LOGGER.warn("Could not name the add-on blocks to the {} shader pack: {}", NAME, failed.toString());
+            return false;
         }
+        namedBlocks = blocks;
         return true;
-    }
-
-    private static void name(Path shipped, Path written, String key, String identifiers) throws IOException {
-        String named = identifiers.isEmpty() ? ""
-            : "# Every add-on's, whose sidecars carry Bedbug's own marks.\n" + key + " = " + identifiers + "\n";
-        Files.writeString(written, Files.readString(shipped) + named);
     }
 
     /**

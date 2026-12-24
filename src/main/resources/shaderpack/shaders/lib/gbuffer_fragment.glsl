@@ -28,7 +28,6 @@ in vec2 lightCoord;
 in vec4 tint;
 in float occlusion;
 flat in int addonBlock;
-uniform int entityId;
 in vec3 viewNormal;
 in vec3 worldNormal;
 in vec3 viewPosition;
@@ -57,8 +56,10 @@ bool afterTranslucentTerrain() {
 }
 
 void main() {
-    // Only an add-on's sidecars carry Bedbug's marks (ADDON_BLOCK and ADDON_ENTITY in common.glsl).
-    bool fromAddon = addonBlock == 1 || entityId == ADDON_ENTITY;
+    // Only an add-on block's sidecars carry Bedbug's marks (ADDON_BLOCK in common.glsl). An entity is not
+    // told apart: Iris draws every submit under the id of the entity that made it, the items and armour
+    // the entity wears included.
+    bool fromAddon = addonBlock == 1;
 #if defined UNTEXTURED
     vec4 albedo = tint;
 #else

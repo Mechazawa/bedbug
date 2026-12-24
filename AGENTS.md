@@ -5125,12 +5125,18 @@ Bedbug writes two marks into the labPBR sidecars of an add-on's textures: an edg
 as an `_n` blue under 255 (`TextureSet.normals`) and a tint mask as an `_s` blue from 1 to 64
 (`AlphaMaskedTint`). A labPBR resource pack writes the same channels for the game's own blocks with
 ambient occlusion and porosity, which hold any value, so no value in them is free. The pack reads the
-marks only where the geometry is an add-on's: `VibrantPack.follow` names every add-on block as
-`block.10200` in the pack's `block.properties` and every add-on entity type as `entity.20200` in its
-`entity.properties` (`ADDON_BLOCK` and `ADDON_ENTITY` in `common.glsl`), and has Iris read the pack
-again when the list grows while Iris draws with it, as a joined server's or a dropped add-on's
-registration does. `LabPbrPackClientGameTest` lays a resource pack with ambient occlusion in its `_n`
-and porosity in its `_s` over the game's blocks and finds them drawn as without.
+marks only on an add-on block's terrain: `VibrantPack.follow` names every add-on block as
+`block.10200` in the pack's `block.properties` (`ADDON_BLOCK` in `common.glsl`). Iris reads that file
+only as it loads the pack, and a world opened later reuses the load, so when the list grows (a joined
+server's add-ons, a dropped add-on) while Iris has the pack chosen, with a world open or not, it has
+Iris load the pack again. A failed write is logged and tried again on the next activation. Decided here:
+an entity's sidecars carry no mark the pack reads, because Iris (1.11.4) draws every submit under the
+`entityId` of the entity that made it, so a vanilla item or armour piece an add-on entity wears would
+read as the add-on's. An edge form heightmap on an add-on entity's texture is therefore read as heights,
+and a block item in the hand takes no mark. `LabPbrPackClientGameTest` lays a resource pack with ambient
+occlusion in its `_n` and porosity in its `_s` over the game's blocks and finds them drawn as without,
+and `AddonMarkReloadClientGameTest` joins a server serving an add-on with the pack chosen and finds the
+add-on's block among the ids Iris draws the world with.
 
 ## Block tags
 
@@ -7851,8 +7857,7 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `2c - 1` within a twelfth of a texel of its edge (the top and left taken negative) and flat under
   0.005. `TextureSet.normals` writes such a texel's `_n` with its red in alpha, the height its
   neighbours read, and its left, right and bottom in red, green and blue, the bottom held at 254 or
-  under; `surface_normal` reads a texel whose blue is under 255 that way on an add-on block or entity
-  only, since every height texel and normal map Bedbug writes carries a blue of 255 and a labPBR
+  under; `surface_normal` reads a texel whose blue is under 255 that way on an add-on block only, since every height texel and normal map Bedbug writes carries a blue of 255 and a labPBR
   resource pack's `_n` holds ambient occlusion in blue (see "Marks only an add-on carries"). Decided here: the bottom slope of a texel stating 255 there
   reads as 0.992. A heightmap written as a value is dropped, and a set naming both `heightmap` and
   `normal` is refused whole and named among the pack's answers, so its texture is one no set
