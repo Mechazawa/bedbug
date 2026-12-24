@@ -8227,7 +8227,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   culled, 0.0174 and 0.0292 drawn from both sides. The crown now shows a little less sky than Bedrock's
   from the side, which fits Java's extra faces between leaves (202 against Bedrock's 69 on this tree).
   `LeafFacesClientGameTest` reads one leaf three blocks off in front of red concrete: 0.33 of it shows
-  concrete without the pack and 0.12 with it, on OpenGL and on 26.4's Vulkan.
+  concrete without the pack and 0.12 with it, on OpenGL and on 26.4's Vulkan. Its cost was measured on
+  26.2 on an RTX 3060 at 1920 by 1080 under gamescope, render distance 12, in a dark forest of seed 12345
+  with the pairs' qualities: a GL timer round `GameRenderer.render` read 16.92 and 16.92 ms a frame
+  (median of about 1160 frames) drawn from both sides and 16.86 and 16.85 ms culled, two alternating
+  rounds each, so about 0.07 ms.
 - **The shadow** is Iris's one map, 4096 texels across, laid out as nested square rings round one
   centre (`shadowClip` in `shadow.glsl`), where Bedrock draws up to four cascades of 2048 over 21, 43,
   64 and 128 blocks of view depth at Ultra (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a
