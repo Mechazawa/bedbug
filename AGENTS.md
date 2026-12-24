@@ -8240,9 +8240,16 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   block models of glass and of the clear pane set `force_translucent`). Java draws the eight copper
   grates and the four rails as cutout, so `shadow.vsh` takes them out of the map by
   `block.properties` id 10003. They still write the voxel grid, and a cutout block stops no point
-  light. Blocks Section 99 did not read (iron bars, copper bars) keep their shadows.
-  `SunShadowsClientGameTest` reads the ground under glass, a grate and rails as bright as open
-  ground. **The player's body shades the ground in first
+  light. Every other cutout block casts, as Bedrock draws it alpha tested (FINDINGS-RE 105): iron and
+  copper bars and chains, leaves, cobweb, ladders, vines, crossed plants, lanterns and scaffolding,
+  and a glow item frame casts too. **A slime casts its core alone** (FINDINGS-RE 105): Bedrock draws
+  the gel blended, and Iris draws Java's translucent gel into the map, so `shadow.fsh` drops a
+  slime's translucent texels (`entity.properties` id 20002), the gel's alpha being 180 of 255 and the
+  core's 255. Decided here: a magma cube, which Java draws opaque in one layer, casts whole; 105
+  names its outer layer without a reading of it (105.3). Decided here: a sulfur cube casts as Java
+  draws it, since 105 does not read it. `SunShadowsClientGameTest` reads the ground under glass, a
+  grate and rails as bright as open ground, under iron bars shaded, and under a slime's gel as bright
+  as open ground beside its shaded core. **The player's body shades the ground in first
   person.** Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 62.6 to 62.8 and 73.2):
   Bedrock draws the player's own body into a shadow layer of its own, an orthographic box 1.09 blocks
   either side across the light round a point 0.71 blocks under the eye, 0.034 blocks a texel, read
