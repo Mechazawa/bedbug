@@ -50,8 +50,6 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
     private static final float PINNED_SECONDS = 10;
     /** The spectator's feet, so its eyes stand 0.3 blocks under the surface. */
     private static final double FEET = FLOOR + 0.88 - 0.3 - 1.62;
-    /** Ticks for the sky's colour under water to settle once the eyes are under (`UnderwaterSky`). */
-    private static final int UNDER_WATER_TICKS = 16 * 20;
     /** How many seconds to wait for the server to keep up, and the tick time it keeps up at. */
     private static final int SERVER_WAITS = 60;
     private static final long KEPT_UP_NANOS = 50_000_000L;
@@ -76,25 +74,21 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
             world.getServer().runCommand("tp @a 41.5 " + FEET + " 7.5");
             context.waitFor(client -> client.player.getZ() == 7.5);
             Worlds.waitForChunks(world);
-            // The sky's colour under water eases by the seconds the frames draw, so how far it has come
-            // depends on the renderer's pace until it settles.
-            Worlds.waitForClient(context, client -> UnderwaterSky.settled(), UNDER_WATER_TICKS,
-                () -> "the sky's colour under water never settled.");
+            VibrantShaders.waitForUnderwaterSky(context);
 
             Vec3 wall = new Vec3(41.5, FLOOR + 0.6, 9.95);
             world.getServer().runCommand("bedrock fog @a push tp:dusk far");
             context.waitTicks(10);
+            VibrantShaders.waitForUnderwaterSky(context);
             int farFog = shaders.pixelAt(wall);
             world.getServer().runCommand("bedrock fog @a push tp:silt near");
             context.waitTicks(10);
+            VibrantShaders.waitForUnderwaterSky(context);
             int nearFog = shaders.pixelAt(wall);
             world.getServer().runCommand("bedrock fog @a pop near");
             world.getServer().runCommand("bedrock fog @a pop far");
-            // The fogs pushed for the wall moved the sky's colour under water, which eases back by the seconds
-            // the frames draw.
             context.waitTicks(10);
-            Worlds.waitForClient(context, client -> UnderwaterSky.settled(), UNDER_WATER_TICKS,
-                () -> "the sky's colour under water never settled once the fogs were popped.");
+            VibrantShaders.waitForUnderwaterSky(context);
 
             // The waves are held still, so both reads see the same surface.
             VibrantShaders.pinnedSeconds = PINNED_SECONDS;

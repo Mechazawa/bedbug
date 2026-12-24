@@ -69,7 +69,7 @@ public final class WaterVolumeClientGameTest implements FabricClientGameTest {
             Vec3 ahead = new Vec3(41.5, eye, 10);
             Vec3 aside = new Vec3(42.5, eye, 10);
             Stage.lookAt(context, ahead);
-            context.waitTicks(10);
+            VibrantShaders.waitForUnderwaterSky(context);
             UngradedFrame.Frame wall = UngradedFrame.next(context);
             float straight = luminance(sceneOf(shaders, wall, ahead));
             float slanted = luminance(sceneOf(shaders, wall, aside));
@@ -78,7 +78,7 @@ public final class WaterVolumeClientGameTest implements FabricClientGameTest {
             context.waitFor(client -> client.player.getZ() == -6.5);
             VibrantShaders.pinnedSeconds = PINNED_SECONDS;
             Stage.lookAt(context, new Vec3(41.5, FLOOR, -6));
-            context.waitTicks(10);
+            VibrantShaders.waitForUnderwaterSky(context);
             UngradedFrame.Frame floor = UngradedFrame.next(context);
             float brightest = 0;
             for (int down = -FLOOR_REACH; down <= FLOOR_REACH; down++) {

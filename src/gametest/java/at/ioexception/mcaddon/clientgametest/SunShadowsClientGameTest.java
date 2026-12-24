@@ -405,12 +405,14 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         int openWithout = shaders.pixelAt(wall) >> 16 & 0xFF;
         world.getServer().runCommand(ceiling + "minecraft:stone");
         context.waitTicks(10);
+        VibrantShaders.waitForCameraSkyLight(context);
         int roofedWithout = shaders.pixelAt(wall) >> 16 & 0xFF;
 
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
         int roofedWith = shaders.pixelAt(wall) >> 16 & 0xFF;
         world.getServer().runCommand(ceiling + "minecraft:air");
         context.waitTicks(10);
+        VibrantShaders.waitForCameraSkyLight(context);
         int openWith = shaders.pixelAt(wall) >> 16 & 0xFF;
         world.getServer().runCommand("bedrock fog @a pop haze");
 

@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
+import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.WaterMedia;
 import at.ioexception.mcaddon.platform.Platform;
@@ -26,6 +27,7 @@ import org.joml.Vector3f;
  */
 public final class WaterShadeClientGameTest implements FabricClientGameTest {
     private static final int FLOOR = Stage.FLOOR;
+    private static final int PATIENCE = 200;
     private static final double EYE_Y = FLOOR + 2.6;
     /** How many times brighter the water seen beside the shaft has to be than far from it. */
     private static final float BRIGHTER = 4;
@@ -33,8 +35,6 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
     private static final float HUE_SHARE = 0.1f;
     /** The water `fog_color` of the test pack's `tp:clear`, its bytes over 255. */
     private static final Vector3f CLEAR_WATER = new Vector3f(0x2A, 0x6A, 0x8C).div(255);
-    /** Ticks for the sky's colour under water to follow a new fog, at a time constant of 0.83 seconds. */
-    private static final int FOLLOWED = 6 * 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -58,7 +58,8 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
             float[] near = waterAhead(context, world, new Vec3(0.5, EYE_Y, 1.5));
             float[] expected = scattered(context);
             world.getServer().runCommand("bedrock fog @a push tp:clear shade");
-            context.waitTicks(FOLLOWED);
+            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+                () -> "the pushed tp:clear never reached the client.");
             float[] nearClear = waterAhead(context, world, new Vec3(0.5, EYE_Y, 1.5));
             float[] expectedClear = scattered(context);
             Vector3f skyClear = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
@@ -113,7 +114,7 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> client.player.getEyePosition().distanceTo(eye) < 1e-3);
         Worlds.waitForChunks(world);
         Stage.lookAt(context, eye.add(0, 0, 20));
-        context.waitTicks(20);
+        VibrantShaders.waitForUnderwaterSky(context);
         UngradedFrame.Frame frame = UngradedFrame.next(context);
         return frame.sceneAt(frame.width() / 2, frame.height() / 2);
     }
