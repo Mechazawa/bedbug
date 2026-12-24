@@ -5137,8 +5137,9 @@ server's add-ons, a dropped add-on) while Iris has the pack chosen, with a world
 Iris load the pack again. A failed write is logged and tried again on the next activation. Decided here:
 an entity's sidecars carry no mark the pack reads, because Iris (1.11.4) draws every submit under the
 `entityId` of the entity that made it, so a vanilla item or armour piece an add-on entity wears would
-read as the add-on's. A heightmap on an add-on entity's texture is therefore read as heights, which reads
-its top slopes as heights, and a block item in the hand takes no mark. `LabPbrPackClientGameTest` lays a resource pack with ambient
+read as the add-on's. The conversion therefore writes a heightmap as edge slopes only for a texture
+`terrain_texture.json` names, and as labPBR heights (alpha over a flat normal) for any other, such as an
+entity's, which the pack reads as heights; a block item in the hand takes no mark. `LabPbrPackClientGameTest` lays a resource pack with ambient
 occlusion in its `_n` and porosity in its `_s` over the game's blocks and finds them drawn as without,
 and `AddonMarkReloadClientGameTest` joins a server serving an add-on with the pack chosen and finds the
 add-on's block among the ids Iris draws the world with.
@@ -7862,8 +7863,11 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   other side, so a sprite never reads the sprite beside it. The shader reads each slope as `2c - 1`
   within a twelfth of a texel of its edge (the top and left taken negative), flat under 0.005. So a
   heightmap of one height is flat whatever its colour: (255, 128, 0) becomes 127 at every edge.
-  `TextureSet.normals` writes the same slopes into an add-on's `_n`: left, right, bottom and top in red,
-  green, blue and alpha, the bottom held at 254 or under; `surface_normal` reads a texel whose blue is
+  `TextureSet.normals` writes the same slopes into the `_n` of a block texture an add-on's
+  `terrain_texture.json` names: left, right, bottom and top in red, green, blue and alpha, the bottom
+  held at 254 or under; any other texture keeps its heights in alpha over a flat normal, read as a labPBR
+  heightmap (`PackGameTests.anEntityTexturesHeightmapIsWrittenAsHeights` reads the test pack's
+  `textures/entity/terrace`); `surface_normal` reads a texel whose blue is
   under 255 that way on an add-on block only, since every normal map Bedbug writes carries a blue of 255
   and a labPBR resource pack's `_n` holds ambient occlusion in blue (see "Marks only an add-on
   carries"). Decided here: the bottom slope of a step of 255 reads as 0.992. Decided here, as which

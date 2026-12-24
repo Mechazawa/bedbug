@@ -207,7 +207,7 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
             TextureSet.Layers layers = set.layers(mojangs);
             if (!java.framesMatch(layers)) continue;
             List<TextureSet.Sidecar> sidecars = TextureSet.shaderSidecars(
-                new TextureSet.Layers(java.colour(), layers.normal(), layers.heightmap(), layers.combined()));
+                new TextureSet.Layers(java.colour(), layers.normal(), layers.heightmap(), layers.combined()), false);
             for (TextureSet.Sidecar sidecar : sidecars) {
                 Path target = write(out, pair.getValue(), sidecar);
                 if (java.animated()) {
@@ -222,7 +222,7 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
         if (animatedNormal && !stillNormal && firstStill != null) {
             BufferedImage colour = javaTexture.apply(firstStill).colour();
             write(out, firstStill, TextureSet.shaderSidecars(
-                new TextureSet.Layers(colour, FLAT_NORMAL, null, null)).getFirst());
+                new TextureSet.Layers(colour, FLAT_NORMAL, null, null), false).getFirst());
         }
         for (ParticleRegion region : particles) {
             BufferedImage java = javaParticle.apply(region.javaName());
@@ -232,7 +232,7 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
 
             TextureSet.Layers part = set.layers(mojangs).crop(region.x(), region.y(), region.width(), region.height());
             for (TextureSet.Sidecar sidecar : TextureSet.shaderSidecars(
-                new TextureSet.Layers(java, part.normal(), part.heightmap(), part.combined()))) {
+                new TextureSet.Layers(java, part.normal(), part.heightmap(), part.combined()), false)) {
                 Path target = out.assetFile("minecraft",
                     "textures/particle/" + region.javaName() + sidecar.suffix() + ".png");
                 Files.createDirectories(target.getParent());

@@ -1109,6 +1109,33 @@ public final class PackGameTests {
     }
 
     /**
+     * An entity's sidecars carry no add-on mark, so Bedbug Vibrant reads an entity texture's heightmap
+     * as labPBR heights: its `_n` keeps each height in alpha over a flat normal, where a block's holds
+     * Bedrock's edge slopes. The test pack's `terrace` rises 16 a column.
+     */
+    @GameTest()
+    public void anEntityTexturesHeightmapIsWrittenAsHeights(GameTestHelper helper) {
+        Path file = convertedFile("textures/entity/terrace", "_n");
+        if (file == null) {
+            helper.succeed();
+            return;
+        }
+        try {
+            BufferedImage normals = ImageIO.read(file.toFile());
+            for (int column = 0; column < 16; column++) {
+                int texel = normals.getRGB(column, 0);
+                int wanted = column * 16 << 24 | 0x7F7FFF;
+                helper.assertTrue(texel == wanted, "column " + column + " of terrace_n is "
+                    + Integer.toHexString(texel) + ", where the height " + column * 16 + " over a flat normal is "
+                    + Integer.toHexString(wanted) + ".");
+            }
+        } catch (IOException unreadable) {
+            helper.fail("terrace_n could not be read: " + unreadable);
+        }
+        helper.succeed();
+    }
+
+    /**
      * Bedrock refuses a texture set naming its heightmap as a number, or both a heightmap and a normal
      * map, whole: the block draws the missing texture, magenta and black, with no maps, so the face
      * keeps its own normal and a roughness of one (FINDINGS-RE 106.3). The test pack's `numeric` and

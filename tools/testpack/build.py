@@ -347,6 +347,12 @@ def dyed_height(x: int, y: int) -> tuple[int, int, int, int]:
     return (255, 128, 0, 255)
 
 
+# `textures/entity/terrace` is an entity texture with a heightmap rising 16 a column, which Bedbug
+# Vibrant reads as labPBR heights, since an entity's sidecars carry no add-on mark.
+def terrace_height(x: int, y: int) -> tuple[int, int, int, int]:
+    return (x * 16, x * 16, x * 16, 255)
+
+
 # `tp:relief` is warm sandstone cut in a diamond relief of four diamonds a face, matte, its normal map
 # tilting each diamond's sides about 45 degrees.
 def relief_height(x: int, y: int) -> float:
@@ -508,6 +514,8 @@ TEXTURES = (
     ("textures/blocks/ridge_height.png", 16, ridge_height),
     ("textures/blocks/level.png", 16, tilt),
     ("textures/blocks/dyed.png", 16, tilt),
+    ("textures/entity/terrace.png", 16, tilt),
+    ("textures/entity/terrace_height.png", 16, terrace_height),
     ("textures/blocks/dyed_height.png", 16, dyed_height),
     ("textures/blocks/numeric.png", 16, tilt),
     ("textures/blocks/twofold.png", 16, tilt),

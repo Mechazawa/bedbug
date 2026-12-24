@@ -227,14 +227,17 @@ public record TextureSet(String colour, String normal, String heightmap, String 
      * shader pack with nothing else installed. Nothing is lost that Bedrock stored: `_n` carries the
      * normal, the ambient occlusion and the height, and `_s` carries smoothness, metalness,
      * subsurface scattering and emission.
+     *
+     * @param edgeSlopes whether a heightmap is written as Bedrock's edge slopes, which Bedbug Vibrant
+     *     reads on an add-on block only; elsewhere it is written as labPBR heights
      */
-    public static List<Sidecar> shaderSidecars(Layers layers) {
+    public static List<Sidecar> shaderSidecars(Layers layers, boolean edgeSlopes) {
         BufferedImage base = layers.colour();
         if (base == null) return List.of();
 
         List<Sidecar> sidecars = new ArrayList<>();
         if (layers.normal() != null || layers.heightmap() != null) {
-            sidecars.add(new Sidecar(NORMAL, normals(base, layers.normal(), layers.heightmap())));
+            sidecars.add(new Sidecar(NORMAL, normals(base, layers.normal(), layers.heightmap(), edgeSlopes)));
         }
         if (layers.combined() != null) sidecars.add(new Sidecar("_s", specular(base, layers.combined())));
         return sidecars;
@@ -282,9 +285,12 @@ public record TextureSet(String colour, String normal, String heightmap, String 
      * height is flat, and a sprite never reads the sprite beside it in the atlas. Bedbug writes the
      * same slopes: left, right, bottom and top in red, green, blue and alpha, the bottom held under 255,
      * which marks the edge form against every normal map Bedbug writes. Bedbug Vibrant reads the mark
-     * on an add-on block only, since a labPBR resource pack keeps ambient occlusion in that blue.
+     * on an add-on block only, since a labPBR resource pack keeps ambient occlusion in that blue, so
+     * any other texture keeps the heights in alpha over a flat normal, which the pack reads as labPBR
+     * heights.
      */
-    private static BufferedImage normals(BufferedImage base, BufferedImage normalMap, BufferedImage height) {
+    private static BufferedImage normals(BufferedImage base, BufferedImage normalMap, BufferedImage height,
+        boolean edgeSlopes) {
         int width = base.getWidth();
         int tall = base.getHeight();
         BufferedImage result = new BufferedImage(width, tall, BufferedImage.TYPE_INT_ARGB);
@@ -298,6 +304,10 @@ public record TextureSet(String colour, String normal, String heightmap, String 
                     continue;
                 }
                 int own = heights[y][x];
+                if (!edgeSlopes) {
+                    result.setRGB(x, y, own << 24 | 0x7F7F << 8 | 255);
+                    continue;
+                }
                 int top = edgeSlope(own, heights[(y + tall - 1) % tall][x]);
                 int right = edgeSlope(own, heights[y][(x + 1) % width]);
                 int bottom = edgeSlope(own, heights[(y + 1) % tall][x]);

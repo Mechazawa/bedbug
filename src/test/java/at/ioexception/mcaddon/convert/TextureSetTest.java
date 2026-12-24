@@ -56,7 +56,7 @@ class TextureSetTest {
         texture(COMBINED, BufferedImage.TYPE_INT_ARGB, hex(map));
 
         List<TextureSet.Sidecar> sidecars =
-            TextureSet.shaderSidecars(new TextureSet(COLOUR, null, null, COMBINED, null).layers(pack()));
+            TextureSet.shaderSidecars(new TextureSet(COLOUR, null, null, COMBINED, null).layers(pack()), false);
 
         assertEquals(1, sidecars.size());
         assertEquals("_s", sidecars.get(0).suffix());
@@ -70,7 +70,7 @@ class TextureSetTest {
         texture(COMBINED, BufferedImage.TYPE_INT_RGB, 0xFF000000);
 
         List<TextureSet.Sidecar> sidecars =
-            TextureSet.shaderSidecars(new TextureSet(COLOUR, null, null, COMBINED, null).layers(pack()));
+            TextureSet.shaderSidecars(new TextureSet(COLOUR, null, null, COMBINED, null).layers(pack()), false);
 
         assertEquals(0xFFFF0A00, sidecars.get(0).image().getRGB(0, 0));
     }
@@ -231,6 +231,22 @@ class TextureSetTest {
         assertEquals(0x7FFFFF7F, heightSidecar().getRGB(0, 0));
     }
 
+    /**
+     * A heightmap Bedbug Vibrant reads with no add-on mark, as on an entity, keeps its heights in alpha
+     * over a flat normal and a whole blue, which a labPBR shader pack reads as heights.
+     */
+    @Test
+    void writesHeightsWhereNoEdgeSlopesAreRead() throws IOException {
+        image(COLOUR, 2, 1, (x, y) -> 0xFF808080);
+        image(HEIGHT, 2, 1, (x, y) -> x == 0 ? 0xFF646464 : 0xFFFF8000);
+
+        BufferedImage sidecar = TextureSet.shaderSidecars(
+            new TextureSet(COLOUR, null, HEIGHT, null, null).layers(pack()), false).getFirst().image();
+
+        assertEquals(0x647F7FFF, sidecar.getRGB(0, 0));
+        assertEquals(0xFF7F7FFF, sidecar.getRGB(1, 0));
+    }
+
     /** A grey heightmap is read by the bytes it stores, which Java's grey colour space would change. */
     @Test
     void readsAGreyHeightmapByItsStoredValue() throws IOException {
@@ -248,7 +264,7 @@ class TextureSetTest {
     }
 
     private List<String> suffixes(TextureSet set) {
-        return TextureSet.shaderSidecars(set.layers(pack())).stream().map(TextureSet.Sidecar::suffix).toList();
+        return TextureSet.shaderSidecars(set.layers(pack()), true).stream().map(TextureSet.Sidecar::suffix).toList();
     }
 
     private BedrockPack pack() {
@@ -256,7 +272,7 @@ class TextureSetTest {
     }
 
     private BufferedImage heightSidecar() {
-        return TextureSet.shaderSidecars(new TextureSet(COLOUR, null, HEIGHT, null, null).layers(pack()))
+        return TextureSet.shaderSidecars(new TextureSet(COLOUR, null, HEIGHT, null, null).layers(pack()), true)
             .getFirst().image();
     }
 
