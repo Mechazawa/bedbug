@@ -3,6 +3,23 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.12.0
+
+### Add-ons
+- A refused texture set draws Bedrock's missing texture the right way round, magenta in the top left
+  and bottom right. A heightmap written as a hex string is refused like one written as a number.
+- A free camera draws far-off players up to three times as far as its fog reaches, at most 216
+  blocks, so the reach shrinks under water, in lava and while blinded, as in Bedrock.
+- Particle emitters update in Bedrock's order. An emitter that states no lifetime keeps running
+  instead of stopping after one second.
+
+### Vibrant Visuals
+- Leaf crowns show as few holes as in Bedrock: leaves are drawn from both sides, and far-off leaves
+  close up as their textures shrink.
+- A leaf corner between two logs or two stone blocks is shaded as in Bedrock, no longer too dark.
+- Under Point Lights, glass, ice and other see-through blocks are lit by nearby torches and lanterns,
+  and water shows their glint.
+
 ## v1.11.0
 
 ### Add-ons
