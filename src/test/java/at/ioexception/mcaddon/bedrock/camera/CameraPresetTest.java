@@ -42,17 +42,20 @@ class CameraPresetTest {
 
     /**
      * A free camera draws without the player's effects until a preset asks for them, a camera tied to
-     * the player draws with them, and a preset's choice passes down its chain.
+     * the player draws with them, a preset's request passes down its chain, and a preset stating false
+     * takes nothing away.
      */
     @Test
-    void drawsThePlayersEffectsAndReachAsTheChainSays() {
-        assertEquals(new PlayerShown(false, true), FREE.shown());
-        assertEquals(new PlayerShown(true, true), CameraPreset.builtIn("follow_orbit").shown());
+    void drawsThePlayersEffectsOnceAPresetAsks() {
+        assertFalse(FREE.playerEffects());
+        assertTrue(CameraPreset.builtIn("follow_orbit").playerEffects());
 
-        CameraPreset parent = FREE.inheritedBy("tp:p", body("{\"player_effects\": true,"
-            + " \"extend_player_rendering\": false}"));
-        CameraPreset child = parent.inheritedBy("tp:c", body("{\"pos_y\": 2}"));
-        assertEquals(new PlayerShown(true, false), child.view(CameraRequest.NOTHING).shown());
+        CameraPreset parent = FREE.inheritedBy("tp:p", body("{\"player_effects\": true}"));
+        CameraPreset child = parent.inheritedBy("tp:c", body("{\"pos_y\": 2, \"player_effects\": false}"));
+        assertTrue(child.view(CameraRequest.NOTHING).playerEffects());
+        assertFalse(FREE.inheritedBy("tp:f", body("{\"player_effects\": false}")).playerEffects());
+        assertTrue(CameraPreset.builtIn("third_person").inheritedBy("tp:t",
+            body("{\"player_effects\": false}")).playerEffects());
     }
 
     /**
@@ -143,7 +146,7 @@ class CameraPresetTest {
 
         CameraView bare = preset.view(CameraRequest.NOTHING);
         assertEquals(new CameraView(CameraView.Preset.FREE, new Vec3(1, 2, 3), 10f, 20f, null, 0f, null, true,
-            CameraOrbit.DEFAULT, CameraTracking.DEFAULT, new PlayerShown(false, true)), bare);
+            CameraOrbit.DEFAULT, CameraTracking.DEFAULT, false), bare);
 
         CameraView moved = preset.view(
             new CameraRequest(new Vec3(7, 8, 9), 30f, 40f, null, 1f, Easing.tryFrom("linear"), null, null, null,

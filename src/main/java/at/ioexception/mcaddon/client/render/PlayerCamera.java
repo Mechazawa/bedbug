@@ -11,6 +11,7 @@ import at.ioexception.mcaddon.bedrock.camera.CameraTarget;
 import at.ioexception.mcaddon.bedrock.camera.CameraTracking;
 import at.ioexception.mcaddon.bedrock.camera.CameraView;
 import at.ioexception.mcaddon.client.PlayerControl;
+import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -41,6 +42,8 @@ import java.util.Set;
  */
 public final class PlayerCamera {
     private static final List<Running> SHAKES = new ArrayList<>();
+    private static final double EXTENDED_REACH_LIMIT = 72;
+    private static final double EXTENDED_REACHES = 3;
 
     /** The mob effects Java draws the world through: the light, the fog, the sky and the warp. */
     private static final Set<Holder<MobEffect>> DRAWN_EFFECTS = Set.of(MobEffects.NIGHT_VISION,
@@ -277,20 +280,34 @@ public final class PlayerCamera {
      * every effect, so blindness stops a sprint and night vision changes nothing it decides.
      */
     public static boolean hidesEffect(Holder<MobEffect> effect) {
-        return !ticking && !view.cleared() && !view.shown().effects() && DRAWN_EFFECTS.contains(effect);
+        return !ticking && !view.cleared() && !view.playerEffects() && DRAWN_EFFECTS.contains(effect);
     }
 
     /**
-     * Whether an entity is drawn however far the camera stands from it: the player, everything in the
-     * player's stack of riders, and what the player leads, while the camera stands apart from the
-     * player and draws it that far.
+     * Whether an entity is drawn however far Java would leave it undrawn: a player of the level standing
+     * no further from a free camera than three times the render distance held to 72 blocks, every
+     * vehicle and rider in that player's stack, and what a member of the stack leads, with that mob's
+     * own stack. A free camera is the only one Bedrock extends the drawing for.
      */
-    public static boolean drawsAtAnyDistance(Entity entity) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        boolean apart = view.cleared() ? !attachment.detached() : view.shown().extended();
-        if (player == null || !apart) return false;
-        return entity.getRootVehicle() == player.getRootVehicle()
-            || entity instanceof Leashable leashed && leashed.getLeashHolder() == player;
+    public static boolean drawsFromAfar(Entity entity) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || view.preset() != CameraView.Preset.FREE) return false;
+
+        Vec3 camera = Platform.cameraPosition();
+        double reach = EXTENDED_REACHES
+            * Math.min(client.options.getEffectiveRenderDistance() * 16.0, EXTENDED_REACH_LIMIT);
+        Entity root = entity.getRootVehicle();
+        return client.level.players().stream()
+            .filter(player -> player.position().distanceToSqr(camera) <= reach * reach)
+            .map(Entity::getRootVehicle)
+            .anyMatch(stack -> stack == root || ledBy(root, stack));
+    }
+
+    /** Whether a member of the stack under `root` is led by a member of the stack under `leader`. */
+    private static boolean ledBy(Entity root, Entity leader) {
+        return root.getSelfAndPassengers()
+            .anyMatch(member -> member instanceof Leashable led && led.getLeashHolder() != null
+                && led.getLeashHolder().getRootVehicle() == leader);
     }
 
     /** Where the camera stood on the last frame drawn under an order, or null before any. */

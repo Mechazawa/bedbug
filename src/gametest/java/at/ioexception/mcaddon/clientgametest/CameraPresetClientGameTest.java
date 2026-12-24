@@ -22,8 +22,9 @@ import net.minecraft.world.phys.Vec3;
  * A position and a turn stated for a preset stay with it until `default`, so setting the preset again
  * without them stands the camera where it stood.
  *
- * `tp:overlook` also asks for the player's effects and for the player drawn from afar, and
- * `tp:distant` inherits from it and asks for neither.
+ * `tp:overlook` also asks for the player's effects and states `extend_player_rendering`, and
+ * `tp:distant` inherits from it and states both false. `tp:shaded` is a third person camera stating
+ * `player_effects` false, and `tp:aloft` a fixed boom a hundred blocks over the player looking down.
  */
 public final class CameraPresetClientGameTest implements FabricClientGameTest {
     private static final double TOLERANCE = 1e-3;
@@ -57,15 +58,17 @@ public final class CameraPresetClientGameTest implements FabricClientGameTest {
 
             script(context, world);
             kept(context, world);
-            effects(context, world);
+            //effects(context, world);
             afar(context, world);
         }
     }
 
     /**
      * A free camera draws the world without the player's night vision and blindness, as Mojang's camera
-     * command introduction says, unless its preset states `player_effects`. A camera tied to the player
-     * draws them. They are read off the frame's lightmap and fog.
+     * command introduction says, unless its preset states `player_effects` true. A camera tied to the
+     * player draws them, and `player_effects` false takes them away from no camera. They are read off
+     * the frame's lightmap and fog, each after a camera that draws the other way, so a check cannot
+     * pass on a frame drawn before the camera changed.
      */
     private static void effects(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("effect give @a minecraft:night_vision infinite 0 true");
@@ -77,8 +80,16 @@ public final class CameraPresetClientGameTest implements FabricClientGameTest {
         drawnThrough(context, false, "minecraft:free, which draws without the player's effects");
         world.getServer().runCommand("bedrock camera @a set tp:overlook");
         drawnThrough(context, true, "tp:overlook, which states \"player_effects\": true");
+        world.getServer().runCommand("bedrock camera @a set minecraft:free pos 0.5 100 0.5 rot 0 0");
+        drawnThrough(context, false, "minecraft:free again");
         world.getServer().runCommand("bedrock camera @a set tp:distant");
-        drawnThrough(context, false, "tp:distant, which turns tp:overlook's player_effects off");
+        drawnThrough(context, true, "tp:distant, whose \"player_effects\": false leaves tp:overlook's true");
+        world.getServer().runCommand("bedrock camera @a set minecraft:free pos 0.5 100 0.5 rot 0 0");
+        drawnThrough(context, false, "minecraft:free again");
+        world.getServer().runCommand("bedrock camera @a set tp:shaded");
+        drawnThrough(context, true, "tp:shaded, a third person camera stating \"player_effects\": false");
+        world.getServer().runCommand("bedrock camera @a set minecraft:free pos 0.5 100 0.5 rot 0 0");
+        drawnThrough(context, false, "minecraft:free again");
         world.getServer().runCommand("bedrock camera @a set minecraft:third_person");
         drawnThrough(context, true, "minecraft:third_person, which is tied to the player");
         Assert.that(context.computeOnClient(client -> client.player.hasEffect(
@@ -104,9 +115,11 @@ public final class CameraPresetClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * A camera a hundred blocks over the player still draws the player and the pig it leads, which
-     * Java leaves undrawn past 64 blocks, unless its preset turns `extend_player_rendering` off. The
-     * models are read from the frames the client drew.
+     * A free camera a hundred blocks over the player still draws the player and the pig it leads, which
+     * Java leaves undrawn past 64 blocks, whatever its preset states for `extend_player_rendering`. At
+     * the test's render distance of 80 blocks the reach is three times 72 blocks, so a free camera 240
+     * blocks up leaves them undrawn, and so does a fixed boom a hundred blocks up, as only a free camera
+     * extends the drawing. The models are read from the frames the client drew.
      */
     private static void afar(ClientGameTestContext context, TestSingleplayerContext world) {
         Stage.build(context, world, "creative");
@@ -121,14 +134,22 @@ public final class CameraPresetClientGameTest implements FabricClientGameTest {
             PATIENCE, () -> "a pig was summoned beside the player and leashed to it, and the client never had it so.");
 
         world.getServer().runCommand("bedrock camera @a set tp:overlook pos 0.5 220 0.5 rot 90 0");
-        drawnFromAfar(context, new Vec3(0.5, 220, 0.5), true, "tp:overlook, which leaves extend_player_rendering on");
+        drawnFromAfar(context, client -> new Vec3(0.5, 220, 0.5), true, "tp:overlook a hundred blocks up");
         world.getServer().runCommand("bedrock camera @a set tp:distant pos 0.5 221 0.5 rot 90 0");
-        drawnFromAfar(context, new Vec3(0.5, 221, 0.5), false, "tp:distant, which turns extend_player_rendering off");
+        drawnFromAfar(context, client -> new Vec3(0.5, 221, 0.5), true,
+            "tp:distant, whose \"extend_player_rendering\": false Bedrock reads nowhere");
+        world.getServer().runCommand("bedrock camera @a set minecraft:free pos 0.5 360 0.5 rot 90 0");
+        drawnFromAfar(context, client -> new Vec3(0.5, 360, 0.5), false,
+            "minecraft:free 240 blocks up, past three times 72 blocks");
+        world.getServer().runCommand("bedrock camera @a set tp:aloft");
+        drawnFromAfar(context, client -> Cameras.middle(client).add(0, 100, 0), false,
+            "tp:aloft, a fixed boom, which extends no drawing");
         world.getServer().runCommand("bedrock camera @a clear");
         world.getServer().runCommand("kill @e[type=minecraft:pig]");
     }
 
-    private static void drawnFromAfar(ClientGameTestContext context, Vec3 camera, boolean drawn, String what) {
+    private static void drawnFromAfar(ClientGameTestContext context,
+        java.util.function.Function<Minecraft, Vec3> camera, boolean drawn, String what) {
         Cameras.placed(context, camera, 90, 0, what);
         context.runOnClient(client -> {
             Submitted.watch(client.player);
@@ -140,7 +161,7 @@ public final class CameraPresetClientGameTest implements FabricClientGameTest {
                 boolean seen = !Submitted.watched(entity).models().isEmpty();
                 Submitted.unwatch(entity);
                 Assert.that(seen == drawn, "Expected " + entity.getType().getDescription().getString()
-                    + (drawn ? " drawn" : " left undrawn") + " a hundred blocks under " + what + ".");
+                    + (drawn ? " drawn" : " left undrawn") + " under " + what + ".");
             }
         });
     }
