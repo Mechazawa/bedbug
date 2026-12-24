@@ -87,7 +87,7 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         Stage.build(context, world, "creative");
         SurfaceLight.Ambient open = context.computeOnClient(client -> CameraSkyLight.ambient());
         LightingDefinition lighting = context.computeOnClient(client -> VibrantSettings.active().sky().wholeWorld());
-        Assert.near(lighting.skyIntensity(), 0.8f, 1e-6f, "the test pack's sky intensity");
+        Assert.near(lighting.skyIntensity(6000), 0.8f, 1e-6f, "the test pack's sky intensity");
         Assert.near(open.floorLux(), 0.03f, 1e-6f, "the test pack's ambient illuminance");
         Assert.that(open.floorColour().equals(new Vector3f(1), 1e-6f), () -> "the test pack's white ambient colour"
             + " reads as " + open.floorColour() + ".");

@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.joml.Vector3f;
 
@@ -14,7 +15,10 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * One `lighting/` file, as much of it as the Vibrant Visuals parts read.
@@ -27,11 +31,12 @@ import java.util.Set;
  *
  * @param emissiveDesaturation how far toward grey a glowing pixel's light is, which the conversion
  *     writes into the glowing copy of a texture set
- * @param skyIntensity the share of the sky's light in the ambient light, from 0.1 to 1
+ * @param skyIntensity the share of the sky's light in the ambient light
+ * @param flash the End flash, or nothing where the collection states none
  */
 public record LightingDefinition(String identifier, Keyframes orbitalOffset, Keyframes sunIlluminance,
     Keyframes sunColour, Keyframes moonIlluminance, Keyframes moonColour, float emissiveDesaturation,
-    Keyframes ambientColour, Keyframes ambientIlluminance, float skyIntensity) {
+    Keyframes ambientColour, Keyframes ambientIlluminance, Keyframes skyIntensity, Flash flash) {
 
     /**
      * The floor of the ambient light at one moment: a colour as the file's bytes over 255, which
@@ -144,6 +149,49 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     /** `sky_light_indirect_contribution_multiplier`, the share of the light the sky ambient takes. */
     private static final float SKY_SHARE = 0.25f;
 
+    /**
+     * The numbers Bedrock accepts for one field of a lighting file, both ends included, compared as
+     * floats (read from the Bedrock client 1.26.65.1). Nothing is clamped: a value outside them drops
+     * the whole collection.
+     *
+     * @param keyframed whether the field may also be a map from a time of day to a number
+     */
+    private record Range(String field, float min, float max, boolean keyframed) {
+        static final Range SKY_INTENSITY = new Range("sky.intensity", 0.1f, 1, true);
+        static final Range AMBIENT_ILLUMINANCE = new Range("ambient.illuminance", 0, 5, true);
+        static final Range DESATURATION = new Range("emissive.desaturation", 0, 1, false);
+        static final Range SUN_ILLUMINANCE = new Range("sun.illuminance", 0, 110000, true);
+        static final Range MOON_ILLUMINANCE = new Range("moon.illuminance", 0, 110000, true);
+        static final Range ORBITAL_OFFSET = new Range("orbital_offset_degrees", 0, 359.99f, true);
+
+        /**
+         * Why Bedrock refuses this field of the block holding it, or nothing where the block states
+         * none or one Bedrock accepts.
+         */
+        Stream<String> refusals(JsonObject holder) {
+            JsonElement declared = holder == null ? null : holder.get(field.substring(field.lastIndexOf('.') + 1));
+            if (declared == null || declared.isJsonNull()) return Stream.empty();
+            if (!keyframed || !declared.isJsonObject()) return refusal(declared).stream();
+
+            Set<Map.Entry<String, JsonElement>> stops = declared.getAsJsonObject().entrySet();
+            if (stops.isEmpty() || stops.stream().anyMatch(stop -> Keyframes.fraction(stop.getKey()) == null)) {
+                return Stream.of(field + " " + declared + ": Expected keyframes.");
+            }
+            return stops.stream().map(Map.Entry::getValue).map(this::refusal).flatMap(Optional::stream);
+        }
+
+        private Optional<String> refusal(JsonElement value) {
+            if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+                return Optional.of(field + " " + value + ": Expected " + (keyframed ? "keyframes." : "a number."));
+            }
+            float number = value.getAsFloat();
+            if (number >= min && number <= max) return Optional.empty();
+
+            return Optional.of(field + " " + value + ": the input is outside of the accepted range [" + min
+                + ", " + max + "]");
+        }
+    }
+
     /** Every field a lighting file may carry, whether this converts it or names it. */
     private static final Set<String> KNOWN = Set.of("format_version", "description",
         "directional_lights", "emissive", "ambient", "sky");
@@ -169,25 +217,11 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         });
     }
 
-    /**
-     * The End flash of every collection the resource pack ships that states one, by identifier,
-     * read without reporting anything: the conversion already named what the files drop.
-     */
+    /** The End flash of every collection of {@link #readAll} that states one, by identifier. */
     public static Map<String, Flash> flashes(BedrockPack pack) {
         Map<String, Flash> found = new LinkedHashMap<>();
-        for (Path file : pack.list("lighting", ".json")) {
-            try {
-                JsonObject body = Json.parseObject(file).getAsJsonObject("minecraft:lighting_settings");
-                JsonObject description = body == null ? null : body.getAsJsonObject("description");
-                String identifier = description == null ? null : Json.text(description, "identifier", null);
-                if (identifier == null) continue;
-                if (!pack.mojangsOwn() && MojangCopy.LIGHTING.matches(identifier, body)) continue;
-                Flash flash = Flash.tryFrom(body.getAsJsonObject("directional_lights"));
-                if (flash != null) found.put(identifier, flash);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
-            }
-        }
+        readAll(pack).values().stream().filter(lighting -> lighting.flash() != null)
+            .forEach(lighting -> found.put(lighting.identifier(), lighting.flash()));
         return found;
     }
 
@@ -208,7 +242,10 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
             .forEach(name -> GapReport.current().unsupported("lighting " + name));
     }
 
-    /** One file, or nothing where it carries no lighting settings collection. */
+    /**
+     * One file, or nothing where it carries no lighting settings collection or one Bedrock refuses,
+     * which is named among the pack's answers, so the collection of the layer below applies.
+     */
     public static LightingDefinition tryFrom(JsonObject root) {
         JsonObject body = root.getAsJsonObject("minecraft:lighting_settings");
         if (body == null) return null;
@@ -217,25 +254,44 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         String identifier = description == null ? null : Json.text(description, "identifier", null);
         if (identifier == null) return null;
 
-        JsonObject orbital = orbital(body.getAsJsonObject("directional_lights"));
-        JsonObject sun = orbital == null ? null : orbital.getAsJsonObject("sun");
-        JsonObject moon = orbital == null ? null : orbital.getAsJsonObject("moon");
-        JsonObject ambient = body.has("ambient") && body.get("ambient").isJsonObject()
-            ? body.getAsJsonObject("ambient") : null;
-        JsonObject sky = body.has("sky") && body.get("sky").isJsonObject() ? body.getAsJsonObject("sky") : null;
+        JsonObject lights = body.getAsJsonObject("directional_lights");
+        JsonObject orbital = orbital(lights);
+        JsonObject sun = block(orbital, "sun");
+        JsonObject moon = block(orbital, "moon");
+        JsonObject emissive = block(body, "emissive");
+        JsonObject ambient = block(body, "ambient");
+        JsonObject sky = block(body, "sky");
+
+        List<String> refusals = Stream.of(Range.SKY_INTENSITY.refusals(sky),
+            Range.AMBIENT_ILLUMINANCE.refusals(ambient), Range.DESATURATION.refusals(emissive),
+            Range.SUN_ILLUMINANCE.refusals(sun), Range.MOON_ILLUMINANCE.refusals(moon),
+            Range.ORBITAL_OFFSET.refusals(orbital)).flatMap(Function.identity()).toList();
+        if (!refusals.isEmpty()) {
+            refusals.forEach(refusal -> GapReport.current().unloaded("lighting " + identifier + ", " + refusal));
+            return null;
+        }
 
         return new LightingDefinition(identifier,
-            orbital == null ? null : Keyframes.tryFrom(orbital.get("orbital_offset_degrees")),
-            sun == null ? null : Keyframes.tryFrom(sun.get("illuminance")),
-            sun == null ? null : Keyframes.tryFrom(sun.get("color")),
-            moon == null ? null : Keyframes.tryFrom(moon.get("illuminance")),
-            moon == null ? null : Keyframes.tryFrom(moon.get("color")),
-            body.has("emissive") && body.get("emissive").isJsonObject()
-                ? (float) Json.number(body.getAsJsonObject("emissive"), "desaturation", 0) : 0,
-            ambient == null ? null : Keyframes.tryFrom(ambient.get("color")),
-            ambient == null ? null : Keyframes.tryFrom(ambient.get("illuminance")),
-            sky == null ? VANILLA_SKY_INTENSITY
-                : Math.clamp((float) Json.number(sky, "intensity", VANILLA_SKY_INTENSITY), 0.1f, 1f));
+            keyframes(orbital, "orbital_offset_degrees"),
+            keyframes(sun, "illuminance"), keyframes(sun, "color"),
+            keyframes(moon, "illuminance"), keyframes(moon, "color"),
+            (float) Json.number(emissive, "desaturation", 0),
+            keyframes(ambient, "color"), keyframes(ambient, "illuminance"),
+            keyframes(sky, "intensity"),
+            Flash.tryFrom(lights));
+    }
+
+    private static JsonObject block(JsonObject holder, String name) {
+        return holder != null && holder.get(name) instanceof JsonObject block ? block : null;
+    }
+
+    private static Keyframes keyframes(JsonObject holder, String name) {
+        return holder == null ? null : Keyframes.tryFrom(holder.get(name));
+    }
+
+    /** The share of the sky's light in the ambient light at one moment. */
+    public float skyIntensity(int tick) {
+        return skyIntensity == null ? VANILLA_SKY_INTENSITY : skyIntensity.at(tick).getFirst();
     }
 
     /**
@@ -245,7 +301,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     public Ambient ambient(int tick) {
         List<Float> colour = ambientColour == null ? WHITE : ambientColour.at(tick);
         float illuminance = ambientIlluminance == null ? Ambient.VANILLA.illuminance()
-            : Math.clamp(ambientIlluminance.at(tick).getFirst(), 0f, 5f);
+            : ambientIlluminance.at(tick).getFirst();
         return new Ambient(colour.get(0) / 255f, colour.get(1) / 255f, colour.get(2) / 255f, illuminance);
     }
 
@@ -390,7 +446,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         float grey = AtmosphericWeather.RAIN_SKY / 255f;
         hue.lerp(new Vector3f(grey), share);
         Ambient floor = ambient(tick);
-        float skyStrength = SKY_SHARE * skyIntensity()
+        float skyStrength = SKY_SHARE * skyIntensity(tick)
             * (sunLux * skyFade(sunHeight) + moonLux * skyFade(moonHeight) + floor.illuminance());
         return new Moment(hue, brightness, skyStrength, floor);
     }
