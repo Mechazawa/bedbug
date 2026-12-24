@@ -26,6 +26,7 @@ uniform mat4 gbufferModelView;
 in vec2 uv;
 in vec2 lightCoord;
 in vec4 tint;
+in float occlusion;
 in vec3 viewNormal;
 in vec3 worldNormal;
 in vec3 viewPosition;
@@ -57,7 +58,17 @@ void main() {
 #if defined UNTEXTURED
     vec4 albedo = tint;
 #else
-    vec4 albedo = texture(gtexture, uv) * tint;
+    vec4 texel = texture(gtexture, uv);
+    vec4 albedo = texel * tint;
+#endif
+#if defined LIT && !defined UNTEXTURED
+    // A tint mask (AlphaMaskedTint): an `_s` blue of 1 to 64 holds the texture's alpha a, and the
+    // texel is Bedrock's mix(t, t x tint, a) at an alpha of one (FINDINGS-RE 53.3). The tint carries
+    // the occlusion, so mix(t, t x c, a) x occlusion is t x mix(occlusion, tint, a).
+    float tintMask = texelFetch(specular, ivec2(uv * vec2(textureSize(specular, 0))), 0).b * 255.0;
+    if (tintMask > 0.5 && tintMask < 64.5) {
+        albedo = vec4(texel.rgb * mix(vec3(occlusion), tint.rgb, (tintMask - 1.0) / 63.0), 1.0);
+    }
 #endif
     if (albedo.a < alphaTestRef) discard;
     // From 26.3 Java draws the enchantment glint in the pass of the surface it lies on, where Iris hands

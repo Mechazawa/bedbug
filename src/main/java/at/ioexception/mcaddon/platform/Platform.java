@@ -2655,6 +2655,30 @@ public final class Platform {
     }
 
     /**
+     * Gives blocks a material instance tints Java's colour for each tint method, by the tint index
+     * the converter wrote, which is the method's place in {@link
+     * at.ioexception.mcaddon.bedrock.behaviour.MaterialTint.Method}. Java colours birch and spruce
+     * leaves with a constant, so `birch_foliage` and `evergreen_foliage` are those constants.
+     */
+    public static void registerBlockTints(java.util.List<net.minecraft.world.level.block.Block> blocks) {
+        //? if >=26 {
+        if (blocks.isEmpty()) return;
+
+        net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry.register(java.util.List.of(
+            net.minecraft.client.color.block.BlockTintSources.constant(-1),
+            net.minecraft.client.color.block.BlockTintSources.foliage(),
+            net.minecraft.client.color.block.BlockTintSources.constant(
+                net.minecraft.world.level.FoliageColor.FOLIAGE_BIRCH),
+            net.minecraft.client.color.block.BlockTintSources.constant(
+                net.minecraft.world.level.FoliageColor.FOLIAGE_EVERGREEN),
+            net.minecraft.client.color.block.BlockTintSources.dryFoliage(),
+            net.minecraft.client.color.block.BlockTintSources.grass(),
+            net.minecraft.client.color.block.BlockTintSources.water()),
+            blocks.toArray(new net.minecraft.world.level.block.Block[0]));
+        //?}
+    }
+
+    /**
      * Tells the client how to draw one entity type. From 26.4 the renderers are a registry of the
      * client's own, frozen once the client has started, and Fabric's registry of them is gone.
      */
