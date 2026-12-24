@@ -203,8 +203,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             double darkest = IntStream.of(shaders.pixelsAt(new Vec3(centre, Stage.FLOOR + 1, 0.5), under))
                 .mapToDouble(VibrantShaders::luminance).min().orElseThrow() / open;
             if (block.equals("stone") || block.equals("iron_bars")) {
-                Assert.that(darkest <= BEDROCK_SHADED, () -> "the ground under a platform of " + block + " is " + darkest
-                    + " of the sunlit ground's brightness, so the points read miss the shadow.");
+                Assert.that(darkest <= BEDROCK_SHADED, () -> "the ground under a platform of " + block + " is "
+                    + darkest + " of the sunlit ground's brightness, so the points read miss the shadow.");
             } else {
                 Assert.that(darkest >= UNSHADED, () -> "the ground under a platform of " + block + " is as dark as "
                     + darkest + " of the sunlit ground, where Bedrock's blended blocks cast no shadow.");
