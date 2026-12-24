@@ -69,7 +69,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER + 12;
+    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER + 13;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -106,6 +106,8 @@ public final class VibrantPack {
     private static final int PROBE_SKY_SLOT = END_SKY_SLOT + 3;
     /** 1 while Java draws clouds, then how far across they reach in blocks. */
     private static final int CLOUDS_DRAWN_SLOT = PROBE_SKY_SLOT + 5;
+    /** The term {@link VibrantDebug} draws in place of every lit pixel, its ordinal. */
+    private static final int DEBUG_SLOT = CLOUDS_DRAWN_SLOT + 2;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -300,7 +302,7 @@ public final class VibrantPack {
      * they shade the sun, the fog distances {@link PlayerFog#painted}, the motes' layers, whether the
      * sky rows hold the End's sky, {@link StarsColour} and whether the directional light is the End
      * flash, what the sky probe holds of the stars and the moon ({@link ProbeSky#slots}), and whether
-     * Java draws clouds and how far they reach.
+     * Java draws clouds and how far they reach, and the term {@link VibrantDebug} draws.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -331,6 +333,7 @@ public final class VibrantPack {
         slots.put(46, VibrantVisuals.COLOUR_GRADING.on() || drawsBedrockLight() ? 1 : 0);
         //?}
         SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
+        slots.put(DEBUG_SLOT, VibrantDebug.drawn().ordinal());
         slots.put(47, new float[] {ambient.skyStrength(), ambient.cameraSky(), ambient.floorColour().x,
             ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
         if (client.level == null) return slots;

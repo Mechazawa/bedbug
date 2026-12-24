@@ -18,6 +18,7 @@ public abstract class SpriteLoaderMipsMixin {
         int mipLevel, java.util.concurrent.Executor executor,
         org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<?> info) {
         if (!net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS.equals(location)) return;
+        at.ioexception.mcaddon.client.render.BlockAtlasMips.atlasStitching();
         sprites.forEach(sprite -> ((at.ioexception.mcaddon.client.render.BlockAtlasMips.Sprite) sprite)
             .mcaddon$markOnBlockAtlas());
     }

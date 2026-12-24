@@ -135,6 +135,7 @@
     "IrisSamplerRecordAccessor",
     "SamplerBindingMixin",
     "SodiumCornerLightMixin",
+    "SodiumLeafOcclusionMixin",
     "PlayerEffectsMixin",
     "EndFlashLightMixin",
     "EndSkyMixin",

@@ -14,9 +14,8 @@ import net.minecraft.util.ARGB;
  * built as the resources load, so choosing the pack or leaving it loads them again.
  */
 public final class BlockAtlasMips {
-    /** Whether the block atlas loaded last was built with Bedrock's alpha, null before the first load. */
+    /** Whether the block atlas stitched last takes Bedrock's alpha, null before the first one. */
     private static volatile Boolean built;
-    private static boolean reloading;
     /**
      * Whether the atlas follows the pack choice. The client game tests start with it off
      * (`-Dmcaddon.atlasFollowsPack=false`), so the atlas stays Java's: every test choosing the pack
@@ -36,19 +35,26 @@ public final class BlockAtlasMips {
         ClientTickEvents.END_CLIENT_TICK.register(BlockAtlasMips::follow);
     }
 
-    /** Whether the block atlas being built takes Bedrock's alpha. The first load takes the choice it finds. */
-    public static synchronized boolean boxFilters() {
-        if (built == null) built = wanted();
-        return built;
+    /** Takes the pack choice for the block atlas about to be stitched. */
+    public static void atlasStitching() {
+        built = wanted();
     }
 
-    /** Whether the block atlas holds the alpha the pack choice asks for, with no load of it pending. */
+    /** Whether the block atlas stitched last takes Bedrock's alpha. */
+    public static boolean boxFilters() {
+        return Boolean.TRUE.equals(built);
+    }
+
+    /** Whether the block atlas stitched last holds the alpha the pack choice asks for. A load may still be up. */
     public static boolean follows() {
-        return !reloading && Boolean.valueOf(wanted()).equals(built);
+        return Boolean.valueOf(wanted()).equals(built);
     }
 
-    public static void following(boolean on) {
+    /** Sets whether the atlas follows the pack choice, and answers what it was set to before. */
+    public static boolean following(boolean on) {
+        boolean before = following;
         following = on;
+        return before;
     }
 
     private static boolean wanted() {
@@ -72,14 +78,12 @@ public final class BlockAtlasMips {
         }
     }
 
+    /**
+     * A load that fails never completes its future, so a load in progress is told by its overlay,
+     * which the game's recovery load holds as well.
+     */
     private static void follow(Minecraft client) {
-        if (reloading || Platform.overlay(client) != null) return;
-        boolean wanted = wanted();
-        if (wanted == boxFilters()) return;
-        synchronized (BlockAtlasMips.class) {
-            built = wanted;
-        }
-        reloading = true;
-        client.reloadResourcePacks().whenComplete((done, failed) -> client.execute(() -> reloading = false));
+        if (Platform.overlay(client) != null || built == null || follows()) return;
+        client.reloadResourcePacks();
     }
 }

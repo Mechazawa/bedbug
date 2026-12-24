@@ -2387,6 +2387,18 @@ read the easing as 0.99 to the power of a whole number of frames.
   mod carry a resource pack's assets, such as labPBR maps. A scene's `also` line takes
   `block_light:<quality>` for a Block Light Quality.
 
+  **The lighting terms, one picture each.** A scene's `toggle debug` takes its picture and then one
+  more per term `client/render/VibrantDebug` names, `<scene>-debug-<term>.png`, with `--ungraded`
+  beside each. The term stands in place of every pixel the deferred pass lit, handed on as the grade
+  reads a lit pixel with no fog or air over it, so the `.ungraded` file reads it in lux, or as a plain
+  number for a term that is one: `sky` (the sky light from 0 to 1, the probe weight, and on a texel
+  with a subsurface share its face, 1 down, 2 up, 3 west, 4 east, 5 north, 6 south), `ambient`,
+  `direct` (the sun on a white texel, the subsurface light included), `specular`, `albedo`,
+  `subsurface` (how much sun the shadows let through, how much comes through from behind, the share),
+  `probe` and `split` (`F0 A + B`, `A`, `B`). Every other pixel reads nothing. The term is slot 229 of
+  the pack's state; a development run starts with `-Dmcaddon.debugTerm=<term>`, and no other run
+  draws one. `LeafDuskClientGameTest` reads the terms off a leaf's underside at 12400.
+
   The pictures are taken by `CaptureClientGameTest` in the `gametest` source set, which is in no
   entry point list of the test mod. `./gradlew :<version>:runCapture`, which the script starts,
   launches one client in `run/capture/` the way the client game tests launch theirs, with the
@@ -8172,6 +8184,21 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   here: block light keeps Java's mean, since section 86 reads only the sky. Switching the shader pack
   meshes the terrain again, which applies or drops the rule. `LeafUndersideLightClientGameTest` reads
   Sodium's corners of an inner and an edge leaf under such a layer.
+- **A leaf face's corner takes the occlusion Bedrock's mesher gives it** (`LeafOcclusion`,
+  `SodiumLeafOcclusionMixin`), while Bedbug Vibrant draws. Read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE 113.3): a corner counts four blocks of the layer the face looks into (the block in front
+  of the face, the two side blocks touching the corner and the diagonal block), each that counts taking
+  0.2 off, and the diagonal is always read. Java's and Sodium's smooth lighting count the same four
+  with the same step, but where both side blocks are view blocking they read a side block in place of
+  the diagonal. Leaves are never view blocking, so a crown of leaves is lit the same either way; a
+  corner between two logs or two stone blocks with air on the diagonal takes 0.6 where Java gives 0.4.
+  Decided here, since 113 saw only leaves and logs: a block counts when Java's own occlusion counts it
+  (a full collision shape), so stone counts and a slab does not. The mixin reads Sodium's `faces` local
+  by type. `LeafOcclusionClientGameTest` reads Sodium's corners of a lone leaf over air, a leaf beside
+  it, a leaf on the diagonal, two logs, two stone blocks and a slab, and a stone block's corners, which
+  keep Java's rule. Bedrock draws a leaf with culling off and turns its normal toward the eye
+  (113.2, 113.4); Bedbug draws Java's leaf faces with back faces culled, so every leaf fragment drawn
+  already faces the eye, and the backs Bedrock draws are not drawn.
 - **A lone oak's crown edge at dusk takes Bedrock's terms** (FINDINGS-RE section 87, the same scene:
   forest foliage, a trunk of six on two dirt blocks, 12400, Mojang's default visuals and block
   materials). Over the down-facing leaf texels at sky 14 to 15, in the grade's scene light: `F0 A + B`
@@ -8182,6 +8209,19 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   under the edge (Bedrock 0.23 to 0.44) and 0.57 to 0.69 from the side (Bedrock 0.43 to 0.54). Read
   with a plains tint the albedo is yellower (red over green 0.72 against 0.51 in the forest), which
   is Java's plains foliage colour.
+  Read per sky bin of 87.1 through `VibrantDebug` (pair 87u, under the west edge), every term of the
+  down faces stands close to Bedrock's, the largest differences being about 10 percent (the probe
+  weight in the lowest bin, the specular over diffuse in three bins, the scene light's red): the
+  probe weight 0.21, 0.36, 0.49 and 0.50 (Bedrock 0.19, 0.37, 0.49, 0.50), the irradiance (1.88,
+  2.52, 3.86) up to (3.58, 4.05, 5.50) lux (Bedrock 87.7: (1.93, 2.52, 3.79) up to (3.53, 3.99,
+  5.41)), the sun and subsurface light 0.03 up to (1.00, 0.54, 0.12) and the share of texels whose
+  red irradiance passes their green 0.12 in the top bin (Bedrock 0.12), the median specular over
+  diffuse 0.25, 0.35, 0.39 and 0.30 (Bedrock 0.23, 0.36, 0.44, 0.27), and the scene light (0.035,
+  0.082, 0.018) in the lowest bin (Bedrock 87.6: (0.032, 0.077, 0.018)). The top bin's albedo stands
+  under Bedrock's (green bytes 53 against 56, scene green 0.171 against 0.194). A third of the
+  crown's leaf pixels in that view are west faces lit by the low sun, (45, 56, 33) after the grade
+  against (31, 42, 24) for the down faces, and they are what makes the whole crown warmer than its
+  undersides; FINDINGS-RE holds no Bedrock values for them.
   The post chain treats them as Bedrock's does (87.5): fed Bedrock's own scene light, grid, Gaussian,
   bloom and average at a crown edge texel, the local exposure, the grade and `generic` give Bedrock's
   factor, graded value and back buffer to the byte.
@@ -8200,7 +8240,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   texel's colour from its neighbours, and its darkening for `dark_cutout`), since Bedrock's colour
   filter was not read. The atlas is built as the resources load, so the rule follows the choice in
   Iris's config (`VibrantPack.chosen`), and choosing the pack or leaving it loads the resources again,
-  about four seconds. Outside Bedbug Vibrant the chain is Java's. The client game tests run with
+  about four seconds. Each stitched atlas records the choice it took, and a load in progress is told by
+  its overlay: a failed load never completes `reloadResourcePacks`' future, and the overlay holds
+  through the game's recovery load too. Outside Bedbug Vibrant the chain is Java's. The client game tests run with
   `-Dmcaddon.atlasFollowsPack=false`, which holds the atlas Java's whatever the choice
   (`BlockAtlasMips.following`): two loads for each of the 52 tests that choose the pack cost about seven
   minutes. `LeafMipsClientGameTest` turns it on, reads a wall of oak leaves in front of red concrete

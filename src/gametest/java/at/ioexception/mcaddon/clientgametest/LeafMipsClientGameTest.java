@@ -46,47 +46,51 @@ public final class LeafMipsClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         if (!VibrantShaders.available()) return;
         // The tests hold the atlas Java's unless a test asks (BlockAtlasMips.following).
-        context.runOnClient(client -> BlockAtlasMips.following(true));
-        try (TestSingleplayerContext world = context.worldBuilder().create()) {
-            Worlds.waitForChunks(world);
-            double boxed;
-            double java;
-            try (VibrantShaders _ = VibrantShaders.choose(context)) {
-                Stage.build(context, world, "spectator");
-                context.runOnClient(client -> Platform.hideHud(client, true));
-                int eye = Stage.FLOOR + 2;
-                double perPixel = context.computeOnClient(client -> 2 * Math.tan(Math.toRadians(FOV / 2.0))
-                    / client.getWindow().getHeight());
-                int distance = (int) Math.round(TEXELS_A_PIXEL / (16 * perPixel));
-                int halfSide = (int) (READ / (distance * perPixel));
-                renderDistance = Math.max(LEAST_RENDER_DISTANCE, (distance + 3) / 16 + 2);
-                look(context);
-                world.getServer().runCommand("gamerule advance_time false");
-                world.getServer().runCommand(wall(eye, distance, LEAVES_HALF_WIDTH, "oak_leaves[persistent=true]"));
-                world.getServer().runCommand(wall(eye, distance + 3, BACKDROP_HALF_WIDTH, "red_concrete"));
-                BlockPos far = new BlockPos(0, eye, distance + 3);
-                context.waitFor(client -> client.level.isLoaded(far)
-                    && !client.level.getBlockState(far).isAir(), 600);
+        boolean followed = context.computeOnClient(client -> BlockAtlasMips.following(true));
+        try {
+            try (TestSingleplayerContext world = context.worldBuilder().create()) {
                 Worlds.waitForChunks(world);
-                context.waitTicks(40);
-                boxed = redShare(context, halfSide);
-                context.runOnClient(client -> BlockAtlasMips.following(false));
-                context.waitFor(client -> BlockAtlasMips.follows() && Worlds.overlay(client) == null, ATLAS_TICKS);
-                look(context);
-                Worlds.waitForChunks(world);
-                context.waitTicks(40);
-                java = redShare(context, halfSide);
-                context.runOnClient(client -> Platform.hideHud(client, false));
-            }
-            System.out.println("Leaf holes with Bedrock's mip alpha " + boxed + ", with Java's " + java);
+                double boxed;
+                double java;
+                try (VibrantShaders _ = VibrantShaders.choose(context)) {
+                    Stage.build(context, world, "spectator");
+                    context.runOnClient(client -> Platform.hideHud(client, true));
+                    int eye = Stage.FLOOR + 2;
+                    double perPixel = context.computeOnClient(client -> 2 * Math.tan(Math.toRadians(FOV / 2.0))
+                        / client.getWindow().getHeight());
+                    int distance = (int) Math.round(TEXELS_A_PIXEL / (16 * perPixel));
+                    int halfSide = (int) (READ / (distance * perPixel));
+                    renderDistance = Math.max(LEAST_RENDER_DISTANCE, (distance + 3) / 16 + 2);
+                    look(context);
+                    world.getServer().runCommand("gamerule advance_time false");
+                    world.getServer().runCommand(wall(eye, distance, LEAVES_HALF_WIDTH, "oak_leaves[persistent=true]"));
+                    world.getServer().runCommand(wall(eye, distance + 3, BACKDROP_HALF_WIDTH, "red_concrete"));
+                    BlockPos far = new BlockPos(0, eye, distance + 3);
+                    context.waitFor(client -> client.level.isLoaded(far)
+                        && !client.level.getBlockState(far).isAir(), 600);
+                    Worlds.waitForChunks(world);
+                    context.waitTicks(40);
+                    boxed = redShare(context, halfSide);
+                    context.runOnClient(client -> BlockAtlasMips.following(false));
+                    context.waitFor(client -> BlockAtlasMips.follows() && Worlds.overlay(client) == null, ATLAS_TICKS);
+                    look(context);
+                    Worlds.waitForChunks(world);
+                    context.waitTicks(40);
+                    java = redShare(context, halfSide);
+                    context.runOnClient(client -> Platform.hideHud(client, false));
+                }
+                System.out.println("Leaf holes with Bedrock's mip alpha " + boxed + ", with Java's " + java);
 
-            Assert.that(java >= JAVA_LEAST,
-                () -> "with Java's mip levels " + java + " of the leaves show concrete through their holes: the stage "
-                    + "does not read the leaves it means to.");
-            Assert.that(boxed <= BEDROCK_MOST,
-                () -> "with Bedbug Vibrant's atlas " + boxed + " of the leaves show concrete through their holes "
-                    + "(Java's mip levels " + java + "), where Bedrock's box filtered alpha keeps " + BEDROCK_MOST
-                    + " or less clear.");
+                Assert.that(java >= JAVA_LEAST,
+                    () -> "with Java's mip levels " + java + " of the leaves show concrete through their holes: "
+                        + "the stage does not read the leaves it means to.");
+                Assert.that(boxed <= BEDROCK_MOST,
+                    () -> "with Bedbug Vibrant's atlas " + boxed + " of the leaves show concrete through their holes "
+                        + "(Java's mip levels " + java + "), where Bedrock's box filtered alpha keeps " + BEDROCK_MOST
+                        + " or less clear.");
+            }
+        } finally {
+            context.runOnClient(client -> BlockAtlasMips.following(followed));
         }
     }
 
