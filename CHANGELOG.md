@@ -3,6 +3,25 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.10.0
+
+### Add-ons
+- Add-on blocks take the tint their material instances name, such as the grass or foliage colour of
+  the biome. Before, a tinted add-on block was drawn untinted.
+- Blocks that use `alpha_masked_tint` are tinted where their texture asks for it, as in Bedrock.
+- A texture set whose heightmap gives edge slopes shows that relief, and a set that names both a
+  heightmap and a normal map is refused, as in Bedrock. A grey heightmap reads at its correct height.
+
+### Vibrant Visuals
+- Copper grates and rails no longer cast sun shadows, as in Bedrock.
+- The fog moves toward the distances the fog files state and is then held inside the render
+  distance, as in Bedrock.
+- The stars fade out once a third of the rain has come in, as in Bedrock.
+
+### Fixes
+- Bedbug Vibrant no longer misreads the ambient occlusion and porosity of labPBR resource packs as
+  its own marks.
+
 ## v1.9.0
 
 ### Joining a server
