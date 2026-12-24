@@ -132,15 +132,20 @@ public final class VibrantPack {
     }
 
     /**
-     * Moves the under-water motes' layers in the state image to this frame's share of the last tick,
-     * as Bedrock places them once a drawn frame.
+     * Moves what Bedrock works out once a drawn frame to this frame's share of the last tick in the
+     * state image: the under-water motes' layers and the stars' colour.
      */
     public static void frame(Minecraft client) {
         NativeImage image = IRIS ? MadeImages.pixels(STATE) : null;
         if (image == null) return;
-        float[] motes = MOTES.slots(client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float[] motes = MOTES.slots(partialTick);
         for (int i = 0; i < motes.length; i++) {
             image.setPixelABGR(MOTE_SLOT + i, 0, Float.floatToRawIntBits(motes[i]));
+        }
+        if (client.level != null && client.level.dimensionType().skybox() == DimensionType.Skybox.OVERWORLD) {
+            float stars = StarsColour.of(CameraSkyLight.sunAngle(), client.level.getRainLevel(partialTick));
+            image.setPixelABGR(END_SKY_SLOT + 1, 0, Float.floatToRawIntBits(stars));
         }
         MadeImages.upload(STATE);
     }
@@ -363,9 +368,6 @@ public final class VibrantPack {
                 sky.sky().write(rows, toneMaps ? AutoExposure.REFERENCE : sky.exposure(), sky.painted()).flip();
             }
             for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
-        }
-        if (client.level.dimensionType().skybox() == DimensionType.Skybox.OVERWORLD) {
-            slots.put(END_SKY_SLOT + 1, StarsColour.of(CameraSkyLight.sunAngle(), client.level.getRainLevel(1)));
         }
         if (drawsBedrockLight() && client.level.getRainLevel(1) > 0) {
             WeatherColumns.around(client.level, camera.blockPosition());

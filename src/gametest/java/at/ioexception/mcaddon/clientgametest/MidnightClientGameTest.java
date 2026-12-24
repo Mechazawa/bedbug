@@ -27,10 +27,11 @@ import java.util.List;
  *
  * Last, the player looks 45 degrees up to the north with Sky Scattering and Sun Shadows on, and the
  * frame is read in scene light before the colour grade. Bedrock's star adds its alpha, 178 to 254 out of
- * 255, times its star colour to the sky behind it (FINDINGS-RE section 92.3): 0.5 at midnight, 0.069 at
- * 13000, and 0.5 still at midnight under light rain. Java's own star brightness is several times as
- * much at 13000 and 0.3 under that rain. Every pixel brighter than the sky around it by a share of the
- * faintest star is a star, and the middle one of them lies within the range.
+ * 255, times its star colour to the sky behind it (FINDINGS-RE sections 92.3 and 97): 0.5 at midnight,
+ * 0.069 at 13000, and at midnight in rain 0.5 at a rain level of 0.1, 0.158 at 0.25 and nothing at 0.4.
+ * Java's own star brightness is several times as much at 13000 and still draws stars at 0.4. Every pixel
+ * brighter than the sky around it by a share of the faintest star is a star, and the middle one of them
+ * lies within the range.
  */
 public final class MidnightClientGameTest implements FabricClientGameTest {
     private static final float LEAST_HUE = 210;
@@ -44,7 +45,10 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
     private static final float STAR_TOLERANCE = 0.05f;
     private static final float MIDNIGHT_STARS = 0.5f;
     private static final float DUSK_STARS = 0.0689f;
-    private static final float LIGHT_RAIN = 0.4f;
+    private static final float LIGHT_RAIN = 0.1f;
+    private static final float HEAVIER_RAIN = 0.25f;
+    private static final float HEAVIER_RAIN_STARS = 0.1582f;
+    private static final float STARLESS_RAIN = 0.4f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -86,6 +90,10 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
             stars(context, MIDNIGHT_STARS);
             context.runOnClient(client -> client.level.setRainLevel(LIGHT_RAIN));
             stars(context, MIDNIGHT_STARS);
+            context.runOnClient(client -> client.level.setRainLevel(HEAVIER_RAIN));
+            stars(context, HEAVIER_RAIN_STARS);
+            context.runOnClient(client -> client.level.setRainLevel(STARLESS_RAIN));
+            noStars(context);
             context.runOnClient(client -> client.level.setRainLevel(0));
             world.getServer().runCommand("time set 13000");
             stars(context, DUSK_STARS);
@@ -101,31 +109,46 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Asserts the stars of the next frame are Bedrock's: the green light each pixel holds over the mean of the
-     * four pixels three away from it, wherever that is more than a third of the faintest star, lies for
-     * the middle such pixel between the faintest and the brightest star.
+     * Asserts the stars of the next frame are Bedrock's: the middle star pixel lies between the faintest
+     * and the brightest star.
      */
     private static void stars(ClientGameTestContext context, float brightness) {
-        context.waitTicks(10);
-        UngradedFrame.Frame frame = UngradedFrame.next(context);
         float faintest = STAR_LEAST / 255f * brightness;
         float brightest = STAR_MOST / 255f * brightness;
+        List<Float> excess = starPixels(context, faintest / 3);
+        Assert.that(excess.size() >= LEAST_STARS, () -> "only " + excess.size() + " pixels of the night sky"
+            + " stand over the sky around them by a third of the faintest star, " + faintest + ".");
+        float middle = excess.get(excess.size() / 2);
+        Assert.that(middle >= faintest * (1 - STAR_TOLERANCE) && middle <= brightest * (1 + STAR_TOLERANCE),
+            () -> "the middle star pixel holds " + middle + " over the sky in scene light, where Bedrock's stars"
+                + " hold " + faintest + " to " + brightest + ".");
+    }
+
+    /** Asserts the next frame holds no star, down to a third of the faintest one at 13000. */
+    private static void noStars(ClientGameTestContext context) {
+        List<Float> excess = starPixels(context, STAR_LEAST / 255f * DUSK_STARS / 3);
+        Assert.that(excess.size() < LEAST_STARS, () -> excess.size() + " pixels of the sky stand over the sky"
+            + " around them in rain that hides every star in Bedrock.");
+    }
+
+    /**
+     * The green light each pixel of the next frame holds over the mean of the four pixels three away from
+     * it, wherever that is more than `least`, in ascending order.
+     */
+    private static List<Float> starPixels(ClientGameTestContext context, float least) {
+        context.waitTicks(10);
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
         List<Float> excess = new ArrayList<>();
         for (int down = STAR_GAP; down < frame.height() - STAR_GAP; down++) {
             for (int across = STAR_GAP; across < frame.width() - STAR_GAP; across++) {
                 float around = (frame.sceneAt(across - STAR_GAP, down)[1] + frame.sceneAt(across + STAR_GAP, down)[1]
                     + frame.sceneAt(across, down - STAR_GAP)[1] + frame.sceneAt(across, down + STAR_GAP)[1]) / 4;
                 float over = frame.sceneAt(across, down)[1] - around;
-                if (over > faintest / 3) excess.add(over);
+                if (over > least) excess.add(over);
             }
         }
-        Assert.that(excess.size() >= LEAST_STARS, () -> "only " + excess.size() + " pixels of the midnight sky"
-            + " stand over the sky around them by a third of the faintest star, " + faintest + ".");
         Collections.sort(excess);
-        float middle = excess.get(excess.size() / 2);
-        Assert.that(middle >= faintest * (1 - STAR_TOLERANCE) && middle <= brightest * (1 + STAR_TOLERANCE),
-            () -> "the middle star pixel holds " + middle + " over the sky in scene light, where Bedrock's stars"
-                + " hold " + faintest + " to " + brightest + ".");
+        return excess;
     }
 
     /** The hue in degrees, red at nought, of a colour with a blue channel at least its others. */
