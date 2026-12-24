@@ -9034,7 +9034,8 @@ some ticks before it after moving the camera or a block, since the client applie
 draws. Two reads that agree are no substitute for either on dim water: 26.1.2's eight bit ungraded
 frame holds only a few steps of green there, so the frame stays equal across reads while the light
 still rises, and its blue over green jumps from step to step (`WaterShadeClientGameTest`: 8.2 to 13
-while ramping, 8.35 settled, against 9.19 expected and a tolerance of 10%).
+while ramping, 8.35 settled, against 9.19 expected and a tolerance of 10%). One step of that
+green moves the hue further than the tolerance, so the test checks this hue on 26.2 and later only.
 
 `VibrantShaders` in the client game tests chooses the pack through Iris's config and `Iris.reload`,
 asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
