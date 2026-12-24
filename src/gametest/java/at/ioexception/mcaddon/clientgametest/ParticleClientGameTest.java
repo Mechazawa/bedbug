@@ -68,6 +68,7 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             curves(context, world);
             scoped(context, world);
             shared(context, world);
+            relooped(context, world);
             looped(context, world);
             capped(context, world);
             settling(context, world);
@@ -339,6 +340,27 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         long reds = quads.stream().map(quad -> quad.colour() >>> 16 & 0xFF).distinct().count();
         Assert.that(reds >= 2, "each tp:shared particle is reddened by its own particle_random_1, and the four"
             + " carry " + reds + " red.");
+        context.runOnClient(client -> AddonEmitters.clear());
+    }
+
+    /**
+     * `tp:relooped` loops for `variable.next` seconds, 0.32 at first, and its `per_update_expression`
+     * sets that variable to a whole second once the emitter age reaches 0.32. The per-update runs
+     * before the loop that ended starts again, so the second loop and every one after it lasts a
+     * second, and its particles, sized by `variable.emitter_lifetime`, read a tenth of a block.
+     */
+    private static void relooped(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(client -> Born.clear());
+        world.getServer().runCommand("bedrock execute as @p at @s run particle tp:relooped ~ ~1 ~3");
+        Worlds.waitForClient(context, client -> Born.of("tp:relooped").size() >= 12, PATIENCE,
+            () -> "tp:relooped makes ten particles a second and made " + Born.of("tp:relooped").size() + ".");
+
+        List<Born.Quad> quads = context.computeOnClient(client -> Born.of("tp:relooped").stream()
+            .map(born -> Born.drawn(born.particle(), Worlds.camera(client))).toList());
+        for (Born.Quad quad : quads) {
+            Assert.near(quad.size(), 0.1f, 1e-4, "the size of a tp:relooped particle, a tenth of the"
+                + " second its emitter's later loops last because its per-update runs before a loop starts");
+        }
         context.runOnClient(client -> AddonEmitters.clear());
     }
 

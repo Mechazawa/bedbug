@@ -6086,13 +6086,20 @@ first standing place; 0, the default, checks every place in one tick and picks t
   the last particle's values, which is what an emitter expression reading them sees.
   `creation_expression` runs once per emitter, as it is made. A particle's tick writes its built-ins
   at its age before the step, runs its `per_update_expression`, moves, ages, raises its timeline and
-  then asks whether it has expired, as 101.3 orders it; its size, colour and `per_render_expression`
+  then asks whether it has expired, in the same order; its size, colour and `per_render_expression`
   are read once a tick after that. A particle made by no emitter has a map of its own.
 - An emitter runs in loops. `emitter_lifetime_once` and an emitter with no lifetime have one loop,
   `emitter_lifetime_expression` one loop for its whole life. `active_time`, `sleep_time` and an
   instant rate's `num_particles` are evaluated once as each loop starts, the four emitter randoms
   are rolled again for every loop after the first, `v.emitter_age` counts from the loop's start and
-  `v.emitter_lifetime` is the loop's `active_time`. The timeline fires on every loop.
+  `v.emitter_lifetime` is the loop's `active_time`. The timeline fires on every loop. An emitter's
+  tick runs in Bedrock's order (FINDINGS-RE 101.3): it ages and writes `emitter_age`,
+  `emitter_lifetime` and `entity_scale`, its lifetime decides whether it is active and whether it is
+  over, its `per_update_expression` runs, a loop that ended starts again, and then it makes
+  particles. So a new loop's times read what that tick's `per_update_expression` set, the built-ins
+  keep their values from before a restart until the next tick, and the tick a loop starts again
+  makes no particles. A looping emitter is active up to and including its `active_time`, so a loop of
+  the least time, 0.05 seconds, still makes its particles. `tp:relooped` reads the order back.
 - A steady rate's `max_particles` caps the emitter's particles alive at once, evaluated as each loop
   starts. The provider hands each particle it makes to `AddonEmitters.adopt`, which keeps it in the
   emitter's `alive` list.
