@@ -128,10 +128,11 @@ A behaviour pack's `cameras/presets/` are presets too:
 - `"listener": "player"` puts the sound listener at the player's head.
 - `minecraft:free` and the presets built on it draw the world without the player's night vision,
   blindness, darkness, nausea and conduit power. `"player_effects": true` draws them. The other
-  cameras draw them unless a preset states false.
-- The player, what it rides and what it leads are drawn however far the camera is from them.
-  `"extend_player_rendering": false` turns this off. Which mobs the server sends is still decided
-  around the player.
+  cameras always draw them.
+- Under `minecraft:free` and the presets built on it, every player within three times the render
+  distance (at most 216 blocks) is drawn, with what it rides, its riders and what it leads. Which
+  mobs the server sends is still decided around each player. A preset's `extend_player_rendering`
+  changes nothing, as in Bedrock.
 - A fixed boom with `align_target_and_camera_forward` turns the player to the camera's direction
   when it is set.
 - A script also has `Camera.attachToEntity` and `Camera.playAnimation`.

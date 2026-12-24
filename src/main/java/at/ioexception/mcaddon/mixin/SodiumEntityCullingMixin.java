@@ -4,7 +4,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 
 /**
- * Keeps Sodium from culling the player and what is tied to it while a camera preset draws them from
+ * Keeps Sodium from culling the players and what is tied to them while a free camera draws them from
  * afar.
  *
  * Sodium leaves an entity undrawn when its box lies in no section of Sodium's own render graph,
@@ -24,7 +24,7 @@ public abstract class SodiumEntityCullingMixin {
         /*float partialTicks,
         *///?}
         org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> info) {
-        if (at.ioexception.mcaddon.client.render.PlayerCamera.drawsAtAnyDistance(entity)) info.setReturnValue(true);
+        if (at.ioexception.mcaddon.client.render.PlayerCamera.drawsFromAfar(entity)) info.setReturnValue(true);
     }
     //?}
 }

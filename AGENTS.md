@@ -133,7 +133,7 @@ with it.
 - Sodium's 26.3 build wraps the whole of `EntityRenderer.shouldRender` and refuses an entity whose
   box lies in no section of its render graph, where its 26.2 build wrapped only the first frustum
   test, so the leash test after it drew a led mob. `SodiumEntityCullingMixin` answers Sodium's
-  `isEntityVisible` for what `PlayerCamera.drawsAtAnyDistance` names.
+  `isEntityVisible` for what `PlayerCamera.drawsFromAfar` names.
 
 **What 26.4 moved**, each handled where it is used. 26.4 builds against Mojang's full release and
 is released like the other 26.x targets. It needs Loom 1.19, which needs Gradle 9.8; Loom 1.19
@@ -1709,10 +1709,11 @@ These are the checks it runs, and what each one catches:
   while something rides it.
 
   `cameras/presets/` holds the presets. `tp:overlook` is a free camera at 0.5 120 0.5 turned to a
-  pitch of 20 and a yaw of 45 that hears from the player, and also asks for `player_effects` and
-  `extend_player_rendering`; `tp:overlook_east` inherits from it and states only its x and its yaw,
-  so a chain walked wrongly leaves the camera at another height, pitch or listener. `tp:distant`
-  inherits from it and turns both of those off.
+  pitch of 20 and a yaw of 45 that hears from the player, and also states `player_effects` and
+  `extend_player_rendering` true; `tp:overlook_east` inherits from it and states only its x and its
+  yaw, so a chain walked wrongly leaves the camera at another height, pitch or listener. `tp:distant`
+  inherits from it and states both false. `tp:shaded` is a third person camera stating
+  `player_effects` false, and `tp:aloft` a fixed boom a hundred blocks over the player looking down.
   `CameraPresetClientGameTest` reads those back off the client's camera and its sound engine's
   listener, through `/camera` and through three script events (`tp:camera`, `tp:camera_default` and
   `tp:camera_clear`) calling `Camera.setCamera`, `Camera.setDefaultCamera` and `Camera.clear`, and
@@ -1721,27 +1722,35 @@ These are the checks it runs, and what each one catches:
   spline in a pack's own namespace unread, because the functions are converted before the cameras
   are read; the command looks the name up as it runs.
 
-  **What of the player a camera draws is `PlayerShown`.** Mojang's camera command introduction says
-  `minecraft:free` and every preset built on it draw without "the state of the player", such as
-  night vision and blindness, unless the preset states `"player_effects": true`. The cameras tied to
-  the player draw with them, and a stated `player_effects` decides on any camera. Java reads those
-  effects off the player wherever it draws them (the lightmap, the fog, the sky, the nausea warp and
-  a shader mod's uniforms), so `PlayerEffectsMixin` answers `hasEffect` and `getEffect` of the local
-  player with nothing for night vision, blindness, darkness, nausea and conduit power while the
-  camera hides them. `ClientTickMixin` marks the client's game tick, where the real answer stands, so
-  blindness still stops a sprint. The effect list on the heads-up display reads the effects whole.
-  Java draws no fire, water or in-block overlay on a camera away from the eyes, which matches what
-  the introduction says of a free camera.
+  **What of the player a camera draws.** Read from the Bedrock client 1.26.65.1 (FINDINGS-RE
+  section 102.3): every camera tied to the player draws the world through the player's effects, such
+  as night vision and blindness, and `minecraft:free` does not. A preset stating `"player_effects": true`
+  turns them on, and one stating false does nothing, so no preset takes them away from a camera tied to
+  the player (`CameraView.playerEffects`). Java reads those effects off the player wherever it draws
+  them (the lightmap, the fog, the sky, the nausea warp and a shader mod's uniforms), so
+  `PlayerEffectsMixin` answers `hasEffect` and `getEffect` of the local player with nothing for night
+  vision, blindness, darkness, nausea and conduit power while the camera hides them. `ClientTickMixin`
+  marks the client's game tick, where the real answer stands, so blindness still stops a sprint. The
+  effect list on the heads-up display reads the effects whole. Java draws no fire, water or in-block
+  overlay on a camera away from the eyes, which matches what Mojang's camera command introduction says
+  of a free camera.
 
-  `extend_player_rendering` is in no field of Mojang's camera preset protocol, and the introduction
-  says the extension needs no action. Decided here: it is on unless a preset states false, and while
-  it is on under a set view or an attached camera, `EntityRenderDistanceMixin` draws the player,
-  everything in its stack of riders and what it leads however far the camera is (Java stops at 64
-  blocks for a player at the tests' render distance). The frustum still decides. Which entities the
-  server sends stays Java's choice around the player; within the client's loaded chunks that covers
-  the mobs between the player and the camera. `CameraPresetClientGameTest.effects` reads night
-  vision and blindness off the frame's lightmap and fog, and `afar` reads the player and a leashed
-  pig off the models the frame drew from a hundred blocks up.
+  **A free camera draws the players from afar** (FINDINGS-RE section 102.1 and 102.2, read from the
+  Bedrock client 1.26.65.1). `extend_player_rendering` is a component of Bedrock's own camera
+  definitions, which only `minecraft:free` carries, and no field of a preset, so a preset stating it
+  changes nothing and it is not reported. A preset has the extension when its chain ends at
+  `minecraft:free`, attached or not. Under it Bedrock draws every player of the camera's dimension no
+  further than `3 min(R, 72)` blocks from the camera, R the render distance in blocks, with the root
+  vehicle of its stack, every rider of that stack, and what a member of the stack leads with that
+  mob's own stack. `PlayerCamera.drawsFromAfar` answers that for `EntityRenderDistanceMixin` and
+  `SodiumEntityCullingMixin`; the frustum still decides. Bedrock keeps such a player only past
+  `R - 10` blocks, because its own gather already takes every actor within R of the camera. Decided
+  here, as Java's own distance rule stands in for that gather and leaves a pig undrawn past about 58
+  blocks: the players are drawn from no distance up to `3 min(R, 72)`. Which entities the server sends
+  stays Java's choice around each player. `CameraPresetClientGameTest.effects` reads night vision and
+  blindness off the frame's lightmap and fog, each after a camera that draws the other way, and `afar`
+  reads the player and a leashed pig off the models the frame drew from a free camera 100 and 240
+  blocks up (216 blocks at the tests' render distance) and from `tp:aloft`.
 
   **A position and a turn stated for a preset stay with it.** Mojang's camera command introduction
   ("Persistence of Camera State") says a player keeps the `pos` and `rot` a `/camera set` stated

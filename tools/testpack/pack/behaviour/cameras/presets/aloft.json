@@ -1,0 +1,10 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:camera_preset": {
+    "identifier": "tp:aloft",
+    "inherit_from": "minecraft:fixed_boom",
+    "radius": 100,
+    "starting_rot_x": 90,
+    "starting_rot_y": 0
+  }
+}

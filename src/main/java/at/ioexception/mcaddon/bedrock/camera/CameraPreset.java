@@ -29,13 +29,20 @@ import java.util.Set;
  * the player, and so does Java once the camera has moved.
  *
  * `controlScheme` is the scheme a player starts on under this camera, or null for the locked one.
- * `shown` is what of the player the camera draws.
+ *
+ * `playerEffects` says whether the world is drawn through the player's mob effects. Every camera
+ * tied to the player draws them and `minecraft:free` does not. A preset stating `player_effects`
+ * true turns them on, and one stating false leaves them as its chain has them, as Bedrock only ever
+ * adds them.
  */
 public record CameraPreset(String identifier, String root, CameraView.Preset camera, Vec3 position, Float xRot,
     Float yRot, boolean listensFromPlayer, CameraOrbit orbit, CameraTracking tracking, ControlScheme controlScheme,
-    PlayerShown shown) {
+    boolean playerEffects) {
 
-    /** The fields a preset file states that this reads. Every other field is reported as it is read. */
+    /**
+     * The fields a preset file states that this reads, and `extend_player_rendering`, which Bedrock's
+     * presets carry no field for either. Every other field is reported as it is read.
+     */
     private static final Set<String> READ = Set.of(
         "identifier", "inherit_from", "pos_x", "pos_y", "pos_z", "rot_x", "rot_y", "listener",
         "radius", "view_offset", "entity_offset", "starting_rot_x", "starting_rot_y",
@@ -50,7 +57,7 @@ public record CameraPreset(String identifier, String root, CameraView.Preset cam
         CameraView.Preset camera = CameraView.Preset.tryFrom(full);
         return camera == null ? null
             : new CameraPreset(full, full, camera, null, null, null, false, CameraOrbit.DEFAULT,
-                CameraTracking.DEFAULT, null, PlayerShown.of(camera));
+                CameraTracking.DEFAULT, null, camera != CameraView.Preset.FREE);
     }
 
     /**
@@ -102,7 +109,7 @@ public record CameraPreset(String identifier, String root, CameraView.Preset cam
             body.has("listener") ? Json.text(body, "listener", "").equals("player") : listensFromPlayer,
             orbit.inheritedBy(body), tracking.inheritedBy(body),
             body.has("control_scheme") ? ControlScheme.tryFrom(Json.text(body, "control_scheme", "")) : controlScheme,
-            shown.inheritedBy(body));
+            playerEffects || Json.bool(body, "player_effects", false));
     }
 
     /**
@@ -132,6 +139,6 @@ public record CameraPreset(String identifier, String root, CameraView.Preset cam
         return new CameraView(camera, request.position() == null ? position : request.position(),
             request.xRot() == null ? xRot : request.xRot(), request.yRot() == null ? yRot : request.yRot(),
             request.facing(), request.seconds(), request.easing(), listensFromPlayer,
-            orbit.offsetBy(request.viewX(), request.viewY(), request.entityOffset()), tracking, shown);
+            orbit.offsetBy(request.viewX(), request.viewY(), request.entityOffset()), tracking, playerEffects);
     }
 }

@@ -21,12 +21,13 @@ import net.minecraft.world.phys.Vec3;
  * keeps one turn, which is `rot` where it was given. `tracking` is how a free camera follows a target.
  *
  * `listensFromPlayer` puts what the player hears back at the player's own head while the camera is
- * away from it. `shown` is what of the player the camera draws.
+ * away from it. `playerEffects` says whether the world is drawn through the player's mob effects,
+ * such as night vision and blindness.
  *
  * A view with no preset is a cleared one, which gives the player back the camera they had.
  */
 public record CameraView(Preset preset, Vec3 position, Float xRot, Float yRot, Vec3 facing, float seconds,
-    Easing easing, boolean listensFromPlayer, CameraOrbit orbit, CameraTracking tracking, PlayerShown shown)
+    Easing easing, boolean listensFromPlayer, CameraOrbit orbit, CameraTracking tracking, boolean playerEffects)
     implements CameraInstruction {
 
     static final String KIND = "view";
@@ -80,7 +81,7 @@ public record CameraView(Preset preset, Vec3 position, Float xRot, Float yRot, V
     }
 
     public static final CameraView CLEARED = new CameraView(null, null, null, null, null, 0f, null, false,
-        CameraOrbit.DEFAULT, CameraTracking.DEFAULT, PlayerShown.DEFAULT);
+        CameraOrbit.DEFAULT, CameraTracking.DEFAULT, true);
 
     /** The kinds a fade and a field of view are sent to a client under, apart from the view itself. */
     public static final String FADE = "camera_fade";
@@ -103,7 +104,7 @@ public record CameraView(Preset preset, Vec3 position, Float xRot, Float yRot, V
         CameraPlacement turned = new CameraPlacement(position == null ? from : position, 0f, 0f, true)
             .turnedTo(facing);
         return new CameraView(preset, position, turned.xRot(), turned.yRot(), null, seconds, easing,
-            listensFromPlayer, orbit, tracking, shown);
+            listensFromPlayer, orbit, tracking, playerEffects);
     }
 
     @Override
@@ -128,7 +129,7 @@ public record CameraView(Preset preset, Vec3 position, Float xRot, Float yRot, V
         if (listensFromPlayer) json.addProperty("listener", "player");
         json.add("orbit", orbit.json());
         json.add("tracking", tracking.json());
-        json.add("shown", shown.json());
+        json.addProperty("player_effects", playerEffects);
         return json;
     }
 
@@ -142,7 +143,7 @@ public record CameraView(Preset preset, Vec3 position, Float xRot, Float yRot, V
         return new CameraView(preset, Vectors.read(json.get("pos")), angle(json, "xRot"), angle(json, "yRot"),
             Vectors.read(json.get("facing")), seconds, easing, Json.text(json, "listener", "").equals("player"),
             CameraOrbit.read(json.get("orbit")), CameraTracking.read(json.get("tracking")),
-            PlayerShown.read(json.get("shown")));
+            Json.bool(json, "player_effects", true));
     }
 
     private static Float angle(JsonObject json, String key) {
