@@ -20,7 +20,8 @@ class BlockStateQueriesTest {
         lit.addProperty("minecraft:light_emission", 15);
         return new BlockDefinition("tp:lamp", Map.of(), null, false, new JsonObject(),
             Map.of("tp:lit", List.of(new JsonPrimitive(false), new JsonPrimitive(true))),
-            List.of(new BlockDefinition.Permutation(condition, lit)), new JsonObject(), new JsonObject());
+            List.of(new BlockDefinition.Permutation(condition, lit, Map.of())), new JsonObject(), new JsonObject(),
+            Map.of());
     }
 
     private static boolean lights(BlockDefinition block, boolean lit) {

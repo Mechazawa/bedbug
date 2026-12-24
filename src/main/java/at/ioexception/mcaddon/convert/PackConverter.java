@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.BedrockAssets;
 import at.ioexception.mcaddon.bedrock.ClientBlockDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.BlockDefinition;
+import at.ioexception.mcaddon.bedrock.behaviour.MaterialTint;
 import at.ioexception.mcaddon.bedrock.behaviour.BlockStateQueries;
 import at.ioexception.mcaddon.bedrock.model.BedrockGeometry;
 import at.ioexception.mcaddon.bedrock.behaviour.ItemDefinition;
@@ -30,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -997,8 +999,9 @@ public final class PackConverter {
             String name = Names.sanitise(colon > 0
                 ? block.identifier().substring(colon + 1) : block.identifier());
 
+            Map<String, MaterialTint> tints = expandFaces(block.faceTints());
             writeCubeModel(out, namespace, name, faces, particle, geometry(geometries, block.geometryName()),
-                block.drawsBone(block.defaultStates()));
+                block.drawsBone(block.defaultStates()), tints, sprites);
 
             JsonObject blockstate = new JsonObject();
             blockstate.add("variants",
@@ -1011,7 +1014,7 @@ public final class PackConverter {
             String drawnAs = name;
             if (held != null) {
                 drawnAs = name + "_in_hand";
-                writeCubeModel(out, namespace, drawnAs, faces, particle, held, bone -> true);
+                writeCubeModel(out, namespace, drawnAs, faces, particle, held, bone -> true, tints, sprites);
             }
 
             JsonObject item = new JsonObject();
@@ -1021,6 +1024,7 @@ public final class PackConverter {
             JsonObject reference = new JsonObject();
             reference.addProperty("type", "minecraft:model");
             reference.addProperty("model", namespace + ":block/" + drawnAs);
+            if (block.tinted()) reference.add("tints", blockItemTints());
             JsonObject definition = new JsonObject();
             definition.add("model", reference);
             out.asset(namespace, "items/" + name + ".json", definition);
@@ -1059,7 +1063,7 @@ public final class PackConverter {
         if (faces.isEmpty()) return;
 
         if (geometry != null) {
-            writeCubeModel(out, namespace, "potted_" + name, faces, null, geometry, bone -> true);
+            writeCubeModel(out, namespace, "potted_" + name, faces, null, geometry, bone -> true, Map.of(), Set.of());
         } else {
             JsonObject textures = new JsonObject();
             textures.addProperty("plant", faces.values().iterator().next());
@@ -1189,7 +1193,7 @@ public final class PackConverter {
 
             String variantName = name + "_" + combination;
             writeCubeModel(out, namespace, variantName, faces, particle, geometry(geometries, block.geometryName()),
-                block.drawsBone(chosen));
+                block.drawsBone(chosen), expandFaces(block.tintsFor(chosen)), sprites);
             variants.add(String.join(",", key), modelReference(namespace, variantName,
                 BlockComponents.rotation(components)));
         }
@@ -1251,14 +1255,22 @@ public final class PackConverter {
 
     private static Map<String, String> resolveFaces(Map<String, String> declared,
         Map<String, String> textureKeys) {
-        Map<String, String> faces = new TreeMap<>();
+        Map<String, String> textures = new LinkedHashMap<>();
         declared.forEach((face, key) -> {
             String texture = textureKeys.getOrDefault(key, vanillaTexture(key));
-            if (texture == null) return;
+            if (texture != null) textures.put(face, texture);
+        });
+        return expandFaces(textures);
+    }
+
+    /** Each face name a material instance key stands for, `*` being all six and `sides` the four around. */
+    private static <T> Map<String, T> expandFaces(Map<String, T> declared) {
+        Map<String, T> faces = new TreeMap<>();
+        declared.forEach((face, value) -> {
             switch (face) {
-                case "*" -> FACES.forEach(name -> faces.put(name, texture));
-                case "sides" -> SIDE_FACES.forEach(name -> faces.put(name, texture));
-                default -> faces.put(face, texture);
+                case "*" -> FACES.forEach(name -> faces.put(name, value));
+                case "sides" -> SIDE_FACES.forEach(name -> faces.put(name, value));
+                default -> faces.put(face, value);
             }
         });
         return faces;
@@ -1294,11 +1306,12 @@ public final class PackConverter {
      * `down` face, which is the face Bedrock takes its breaking particles from.
      */
     private static void writeCubeModel(PackOutput out, String namespace, String name, Map<String, String> faces,
-        String particle, BedrockGeometry geometry, Predicate<String> drawsBone) throws IOException {
+        String particle, BedrockGeometry geometry, Predicate<String> drawsBone, Map<String, MaterialTint> tints,
+        Set<String> sprites) throws IOException {
         if (faces.isEmpty()) return;
 
         JsonObject textures = new JsonObject();
-        boolean uniform = faces.values().stream().distinct().count() == 1;
+        boolean uniform = tints.isEmpty() && faces.values().stream().distinct().count() == 1;
         if (uniform) {
             textures.addProperty("all", faces.values().iterator().next());
         } else {
@@ -1306,13 +1319,24 @@ public final class PackConverter {
         }
 
         JsonObject model = new JsonObject();
-        if (geometry != null && !uniform) textures.addProperty("all", faces.values().iterator().next());
+        if ((geometry != null || !tints.isEmpty()) && !uniform) {
+            textures.addProperty("all", faces.values().iterator().next());
+        }
         JsonArray elements = geometry == null ? null
             : BlockGeometry.elements(geometry, textures.keySet(), drawsBone);
+        if (!tints.isEmpty()) {
+            if (elements == null) elements = fullCube();
+            elements = tinted(out, elements, tints, textures, sprites);
+        }
         textures.addProperty("particle", particle != null ? particle
             : faces.getOrDefault("down", faces.values().iterator().next()));
         if (elements == null) {
             model.addProperty("parent", uniform ? "minecraft:block/cube_all" : "minecraft:block/cube");
+        } else if (geometry == null) {
+            // A tinted cube is written out to carry its tint indices, under the parent that holds
+            // a block's display transforms.
+            model.addProperty("parent", "minecraft:block/block");
+            model.add("elements", elements);
         } else {
             model.add("elements", elements);
             JsonObject display = BlockGeometry.display(geometry);
@@ -1320,6 +1344,103 @@ public final class PackConverter {
         }
         model.add("textures", textures);
         out.asset(namespace, "models/block/" + name + ".json", model);
+    }
+
+    /** A whole block as one element, each face wearing the texture variable of its own direction. */
+    private static JsonArray fullCube() {
+        JsonObject faces = new JsonObject();
+        for (String direction : FACES) {
+            JsonObject face = new JsonObject();
+            face.addProperty("texture", "#" + direction);
+            face.addProperty("cullface", direction);
+            faces.add(direction, face);
+        }
+        JsonObject element = new JsonObject();
+        element.add("from", vector(0, 0, 0));
+        element.add("to", vector(16, 16, 16));
+        element.add("faces", faces);
+        JsonArray elements = new JsonArray();
+        elements.add(element);
+        return elements;
+    }
+
+    private static JsonArray vector(int x, int y, int z) {
+        JsonArray vector = new JsonArray();
+        vector.add(x);
+        vector.add(y);
+        vector.add(z);
+        return vector;
+    }
+
+    /**
+     * The elements with each tinted face carrying the tint index of its method, which
+     * `BlockTints` answers on the client.
+     *
+     * A face whose texture's alpha masks the tint wears the untinted base of {@link AlphaMaskedTint},
+     * and an element after it holds a tinted face wearing the mask, as Java's grass block draws its
+     * sides. The base textures join the model's texture variables, and both copies the atlas's sprites.
+     */
+    private static JsonArray tinted(PackOutput out, JsonArray elements, Map<String, MaterialTint> tints,
+        JsonObject textures, Set<String> sprites) throws IOException {
+        Map<String, String> bases = new HashMap<>();
+        for (Map.Entry<String, MaterialTint> entry : tints.entrySet()) {
+            if (!entry.getValue().alphaMasked() || !textures.has(entry.getKey())) continue;
+            AlphaMaskedTint copies = AlphaMaskedTint.write(out, textures.get(entry.getKey()).getAsString());
+            if (copies == null) continue;
+            textures.addProperty(entry.getKey(), copies.mask());
+            textures.addProperty(entry.getKey() + AlphaMaskedTint.BASE, copies.base());
+            bases.put(entry.getKey(), entry.getKey() + AlphaMaskedTint.BASE);
+            sprites.add(copies.base());
+            sprites.add(copies.mask());
+        }
+
+        JsonArray drawn = new JsonArray();
+        for (JsonElement element : elements) {
+            JsonObject faces = element.getAsJsonObject().getAsJsonObject("faces");
+            JsonObject overlay = new JsonObject();
+            for (Map.Entry<String, JsonElement> entry : faces.entrySet()) {
+                JsonObject face = entry.getValue().getAsJsonObject();
+                String variable = face.get("texture").getAsString().substring(1);
+                MaterialTint tint = tints.get(variable);
+                if (tint == null) continue;
+
+                JsonObject tintedFace = bases.containsKey(variable) ? face.deepCopy() : face;
+                tintedFace.addProperty("tintindex", tint.method().ordinal());
+                if (bases.containsKey(variable)) {
+                    face.addProperty("texture", "#" + bases.get(variable));
+                    overlay.add(entry.getKey(), tintedFace);
+                }
+            }
+            drawn.add(element);
+            if (!overlay.isEmpty()) {
+                JsonObject copy = element.getAsJsonObject().deepCopy();
+                copy.add("faces", overlay);
+                drawn.add(copy);
+            }
+        }
+        return drawn;
+    }
+
+    /**
+     * The tint of each index a tinted block's item draws with, in the order of
+     * {@link MaterialTint.Method}: Java's defaults where no biome is at hand.
+     */
+    private static JsonArray blockItemTints() {
+        JsonArray tints = new JsonArray();
+        for (MaterialTint.Method method : MaterialTint.Method.values()) {
+            JsonObject tint = new JsonObject();
+            if (method == MaterialTint.Method.GRASS) {
+                // The grass block item's own tint.
+                tint.addProperty("type", "minecraft:grass");
+                tint.addProperty("temperature", 0.5F);
+                tint.addProperty("downfall", 1F);
+            } else {
+                tint.addProperty("type", "minecraft:constant");
+                tint.addProperty("value", method.defaultColour());
+            }
+            tints.add(tint);
+        }
+        return tints;
     }
 
     /**

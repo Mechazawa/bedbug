@@ -71,7 +71,6 @@ ambiguous, so a cloud there can still move their numbers.
   to be a block with no set, and whether Bedrock's atlas keeps an RGB heightmap's colours, so whether
   the edge form reaches the shader, is not read.
 - **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn.
-- **Translucent blocks (95.4).** A material instance's `alpha_masked_tint` is not read.
 - **The fog easing (81.3).** Whether Bedrock eases the fog and air per frame or per second is open.
 - **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: Bedbug's bright
   dash pieces are brighter (median about 105 against 86), it has more runs per frame (42.7 against

@@ -190,7 +190,8 @@ public final class McAddonClient implements ClientModInitializer {
     /**
      * Prepares the drawing side for the active add-ons: their models, a renderer for every entity
      * type and a provider for every particle type registered so far, a tint for every dyeable item,
-     * what the game prepared for every item at startup for an item registered since, and creative
+     * what the game prepared for every item at startup for an item registered since, Java's biome
+     * colours for every block a material instance tints, and creative
      * tabs built again the next time they are opened.
      */
     private static void follow(at.ioexception.mcaddon.resource.AddonSet set) {
@@ -210,6 +211,8 @@ public final class McAddonClient implements ClientModInitializer {
         started = true;
         Platform.registerDyeTint(at.ioexception.mcaddon.registry.AddonItems.dyeable().stream()
             .filter(TINTED::add).toList());
+        Platform.registerBlockTints(at.ioexception.mcaddon.registry.AddonBlocks.tinted().stream()
+            .filter(PREPARED::add).toList());
         at.ioexception.mcaddon.mixin.CreativeModeTabsAccessor.mcaddon$setCachedParameters(null);
     }
 

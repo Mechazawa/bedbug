@@ -28,6 +28,9 @@
     "tilt": {
       "textures": "textures/blocks/tilt"
     },
+    "sod": {
+      "textures": "textures/blocks/sod"
+    },
     "brass": {
       "textures": "textures/blocks/brass"
     },
