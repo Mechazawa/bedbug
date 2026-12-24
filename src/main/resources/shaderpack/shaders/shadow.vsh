@@ -22,6 +22,9 @@ in vec4 mc_Entity;
 out vec2 uv;
 out vec4 tint;
 
+// The cutout blocks of block.properties that Bedrock draws blended.
+const int NO_SUN_SHADOW = 10003;
+
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 layout(r32ui) uniform uimage2D lightList;
 layout(r32ui) uniform uimage3D lightSeen;
@@ -36,6 +39,9 @@ void main() {
         || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED;
     // The occlusion a terrain vertex brings in alpha (separateAo) goes back into the colour.
     if (terrain || renderStage == MC_RENDER_STAGE_TERRAIN_TRANSLUCENT) tint = vec4(gl_Color.rgb * gl_Color.a, 1.0);
+    // Bedrock draws its blended chunk layer into no shadow cascade (FINDINGS-RE 99). The translucent
+    // blocks are shadow_water's, and these leave the map here. They still write the images below.
+    if (terrain && int(mc_Entity.x + 0.5) == NO_SUN_SHADOW) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     bool voxel = reflections() == REFLECTIONS_RAY_TRACED;

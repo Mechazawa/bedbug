@@ -4,7 +4,9 @@ import at.ioexception.mcaddon.client.download.DownloadConsent;
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
+//? if <26.4 {
 import at.ioexception.mcaddon.client.integration.SodiumIntegration;
+//?}
 import at.ioexception.mcaddon.client.render.GraphicsMode;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
@@ -17,7 +19,9 @@ import com.sun.net.httpserver.HttpServer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
+//? if <26.4 {
 import net.caffeinemc.mods.sodium.client.config.ConfigManager;
+//?}
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.MouseButtonInfo;

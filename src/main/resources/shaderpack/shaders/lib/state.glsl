@@ -269,7 +269,8 @@ bool endSkyDrawn() {
     return state(219) > 0.5;
 }
 
-// Bedrock's StarsColor (StarsColour), 0.5 on a clear night and nothing by day or in full rain.
+// Bedrock's StarsColor (StarsColour), 0.5 on a clear night and nothing by day or once the rain
+// level reaches a third.
 float starsColour() {
     return state(220);
 }

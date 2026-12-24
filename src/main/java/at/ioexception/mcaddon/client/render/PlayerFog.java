@@ -116,9 +116,10 @@ public final class PlayerFog {
      *
      * Every setting is blended down Bedrock's fog stack ({@link #layered}). Lava and powder snow
      * replace the whole frame's fog. Weather is mixed over the air fog by `weather`
-     * ({@link WeatherWeights#atCamera}). The mix is then held inside the render distance as Bedrock
-     * holds it ({@link #held}). The biomes' air fog colour travels as environment attributes, so the
-     * open air keeps the colour the game computed unless a pushed fog states one.
+     * ({@link WeatherWeights#atCamera}). The followed fog is then held inside the render distance, or
+     * the water's own limit, as Bedrock holds it ({@link #held}). The biomes' air fog colour travels as
+     * environment attributes, so the open air keeps the colour the game computed unless a pushed fog
+     * states one.
      *
      * @param drawn the fog the game already computed for this frame, in blocks
      */
@@ -129,7 +130,9 @@ public final class PlayerFog {
         countUnderWater(medium, level, newFrame);
         FogDefinition.Medium target = painting(medium, level, at, fireResistant, weather, drawn);
         paintedMedium = medium;
-        painted = easing ? FOLLOWED.follow(medium, target, newFrame, frameSeconds) : FOLLOWED.take(medium, target);
+        float blocks = renderDistanceBlocks();
+        painted = easing ? FOLLOWED.follow(medium, target, newFrame, frameSeconds, blocks)
+            : FOLLOWED.take(medium, target, blocks);
         return painted;
     }
 
@@ -231,12 +234,12 @@ public final class PlayerFog {
         FogDefinition.Medium weatherFog = mean(level, at, FogDefinition::weather, drawn, blocks, bottom);
         FogDefinition.Medium open = weatherFog != null && weather > 0
             ? (air == null ? drawn : air).mix(weatherFog, weather) : air;
-        return open == null ? null : held(open, blocks);
+        return open;
     }
 
     /**
-     * A fog held inside its end limit `limit`, as Bedrock holds it after the weather mix (read from the
-     * Bedrock client 1.26.65.1): the start at no more than `E - clamp((E - 40) / 2, 4, 96)` and the end
+     * A fog held inside its end limit `limit`, as Bedrock holds the eased fog as it hands it to the GPU
+     * (read from the Bedrock client 1.26.65.1): the start at no more than `E - clamp((E - 40) / 2, 4, 96)` and the end
      * between nothing and `E`. In the open air `E` is the render distance, so the start is held to 224
      * blocks at a render distance of 320; under water it is {@link #waterEndLimit}.
      */
@@ -290,10 +293,10 @@ public final class PlayerFog {
      * add-on's, else Mojang's where Bedrock's default visuals lie under the add-ons), whose water block a
      * place stating none takes; a place where even that states none is left out of the mean. The
      * transition counts the real time the camera has been under water. They shrink with the camera's
-     * depth ({@link #depthShare}) and are held inside {@link #waterEndLimit}. This is the target the drawn
-     * water fog follows ({@link #shownWater}).
+     * depth ({@link #depthShare}). This is the target the drawn water fog follows, which is held inside
+     * {@link #waterEndLimit} as it is drawn ({@link FollowedFog}).
      */
-    public static FogDefinition.Medium water(ClientLevel level, BlockPos at) {
+    private static FogDefinition.Medium water(ClientLevel level, BlockPos at) {
         if (secondsUnder < 0) return null;
         if (layered(level, at, PlayerFog::addonFog, AddonFogs.all().get(WHOLE_WORLD), FogDefinition::water).stream()
             .allMatch(Objects::isNull)) {
@@ -310,18 +313,20 @@ public final class PlayerFog {
             .filter(index -> waters.get(index) != null)
             .mapToObj(index -> cleared(waters.get(index), transitions.get(index), blocks, seconds))
             .toList();
-        return held(FogDefinition.Medium.mean(places).scaled(depthShare(wentUnderAt, Platform.cameraPosition().y)),
-            waterEndLimit(blocks));
+        return FogDefinition.Medium.mean(places).scaled(depthShare(wentUnderAt, Platform.cameraPosition().y));
     }
 
     /**
      * The water fog distances Bedbug Vibrant fogs everything under water by: the ones the last frame
-     * was drawn with while it was drawn in water, else {@link #water}. Null where no add-on's fog
-     * states a water block or the camera is out of the water.
+     * was drawn with while it was drawn in water, else the water fog in force, held inside
+     * {@link #waterEndLimit}. Null where no add-on's fog states a water block or the camera is out of
+     * the water.
      */
     public static FogDefinition.Medium shownWater(ClientLevel level, BlockPos at) {
         FogDefinition.Medium target = water(level, at);
-        return target != null && painted != null && paintedMedium == FogType.WATER ? painted : target;
+        if (target == null) return null;
+        return painted != null && paintedMedium == FogType.WATER ? painted
+            : held(target, waterEndLimit(renderDistanceBlocks()));
     }
 
     /**
