@@ -133,6 +133,7 @@ public final class VibrantPack {
         install(ROOT.get());
         namedBlocks = null;
         nameAddons();
+        BlockAtlasMips.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level != null && !client.isPaused()) MOTES.tick(client.level.getGameTime());
             write(state(client));

@@ -12,6 +12,8 @@ out vec4 tint;
 out float occlusion;
 // One for an add-on block's terrain, whose sidecars carry Bedbug's marks.
 flat out int addonBlock;
+// One for a leaf's terrain, the one cut out block whose faces are drawn from both sides.
+flat out int leafBlock;
 out vec3 viewNormal;
 out vec3 worldNormal;
 out vec3 viewPosition;
@@ -23,6 +25,7 @@ void main() {
     tint = gl_Color;
     occlusion = 1.0;
     addonBlock = 0;
+    leafBlock = 0;
 #if defined FACING_CAMERA // not #ifdef, which Iris lists as a setting of the pack
     // A particle carries no normal of its own. It faces the camera, as Bedrock's particle quads do.
     viewNormal = vec3(0.0, 0.0, 1.0);
@@ -38,6 +41,7 @@ void main() {
         || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED) {
         occlusion = gl_Color.a;
         addonBlock = int(mc_Entity.x + 0.5) == ADDON_BLOCK ? 1 : 0;
+        leafBlock = int(mc_Entity.x + 0.5) == LEAVES ? 1 : 0;
         float leafLift = int(mc_Entity.x + 0.5) == LEAVES
             ? pow(max(javaShade(normalize(worldNormal)) * occlusion, 1e-3), -0.2) : 1.0;
         tint = vec4(gl_Color.rgb * occlusion * leafLift, 1.0);

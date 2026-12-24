@@ -118,6 +118,11 @@
     "defaultRequire": 1
   },
   "client": [
+    "SpriteContentsMipsMixin",
+    "SodiumDoubleSidedCutoutMixin",
+    "DoubleSidedCullMixin",
+    "IrisDoubleSidedCullMixin",
+    "SpriteLoaderMipsMixin",
     "ConnectScreenInvoker",
     "ItemLockCreativeMixin",
     "OptionButtonMixin",
