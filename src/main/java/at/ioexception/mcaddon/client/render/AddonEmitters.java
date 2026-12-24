@@ -51,7 +51,7 @@ public final class AddonEmitters {
     /** What ends an effect that started no emitter. */
     public static final Runnable NOTHING = () -> { };
 
-    /** The emitter making a particle at this moment, whose variables the particle is born with. */
+    /** The emitter making a particle at this moment, whose variables the particle shares. */
     private static Running emitting;
 
     private AddonEmitters() {
@@ -157,6 +157,7 @@ public final class AddonEmitters {
                 default -> queries == null ? MolangValue.ZERO : queries.query(name, arguments);
             });
             randomise(environment, "emitter_random_");
+            environment.setVariable("emitter_age", MolangValue.ZERO);
             preEffectScript.forEach(statement -> statement.evaluate(environment));
             ParticleDefinition.Emitter.Initialization start = definition.emitter().initialization();
             if (start != null) start.creation().evaluate(environment);
@@ -175,7 +176,6 @@ public final class AddonEmitters {
             if (start > 0f) randomise(environment, "emitter_random_");
             loopStart = start;
             made = 0;
-            environment.setVariable("emitter_age", MolangValue.ZERO);
             if (definition.emitter().rate() instanceof EmitterRate.Steady steady) {
                 cap = (int) steady.maxParticles().asFloat(environment);
             }
@@ -280,12 +280,11 @@ public final class AddonEmitters {
     }
 
     /**
-     * The four random numbers Bedrock hands an emitter and a particle when it is created.
+     * The four random numbers Bedrock hands an emitter when it is created.
      *
-     * They keep their values for as long as the thing lives, which is what lets a pack give every
-     * particle of one effect a size or a colour of its own.
+     * An emitter rolls its own again as each loop starts.
      */
-    public static void randomise(MolangEnvironment environment, String prefix) {
+    private static void randomise(MolangEnvironment environment, String prefix) {
         for (int i = 1; i <= 4; i++) {
             environment.setVariable(prefix + i,
                 MolangValue.of(ThreadLocalRandom.current().nextFloat()));
@@ -293,12 +292,12 @@ public final class AddonEmitters {
     }
 
     /**
-     * The variables a particle starts with: the emitter's as they stand at its birth, so it reads
-     * what the emitter's own expressions set and `v.emitter_age` as of that moment. A particle made
-     * by no emitter of this mod starts with none.
+     * The variables a particle made at this moment reads and writes: its emitter's own, shared with
+     * the emitter and every particle it makes, so each sees what the others set as it stands when an
+     * expression runs. A particle made by no emitter of this mod has variables of its own.
      */
-    public static MolangEnvironment birthScope() {
-        return emitting == null ? new MolangEnvironment() : emitting.environment.copy();
+    public static MolangEnvironment scope() {
+        return emitting == null ? new MolangEnvironment() : emitting.environment;
     }
 
     /**
@@ -330,26 +329,37 @@ public final class AddonEmitters {
         }
     }
 
-    /** Whether the effect is still going after this tick. */
+    /**
+     * Whether the effect is still going after this tick.
+     *
+     * A tick runs in Bedrock's order: the emitter's built-ins are written, its lifetime decides
+     * whether it is active and whether it is over, its `per_update_expression` runs, a loop that
+     * ended starts again, and only then are its particles made. So a loop's times are evaluated
+     * with what the last `per_update_expression` set, and the built-ins keep their values from
+     * before a restart until the next tick.
+     */
     private static boolean advance(Running effect) {
         float was = effect.loopAge();
         effect.age += 1f / 20f;
         if (effect.ended || effect.age > MAXIMUM_SECONDS) return false;
         if (effect.following != null && effect.following.isRemoved()) return false;
-        if (effect.looped()) was = 0f;
 
         effect.environment.setVariable("emitter_age", MolangValue.of(effect.loopAge()));
         effect.environment.setVariable("emitter_lifetime", MolangValue.of(effect.awake));
         effect.environment.setVariable("entity_scale", MolangValue.of(scale(effect.following)));
         evaluateCurves(effect.definition, effect.environment);
 
+        boolean active = active(effect);
+        boolean over = over(effect);
+
         ParticleDefinition.Emitter.Initialization start = effect.definition.emitter().initialization();
         if (start != null) start.perUpdate().evaluate(effect.environment);
+        if (effect.looped()) was = 0f;
 
         timeline(effect, was);
         travelled(effect);
-        if (active(effect)) emit(effect);
-        return !over(effect);
+        if (active) emit(effect);
+        return !over;
     }
 
     /** How much bigger than usual the entity the effect hangs off is drawn. */
@@ -397,7 +407,7 @@ public final class AddonEmitters {
         return switch (effect.definition.emitter().lifetime()) {
             case null -> effect.loopAge() <= effect.awake;
             case EmitterLifetime.Once ignored -> effect.loopAge() <= effect.awake;
-            case EmitterLifetime.Looping ignored -> effect.loopAge() < effect.awake;
+            case EmitterLifetime.Looping ignored -> effect.loopAge() <= effect.awake;
             case EmitterLifetime.Expression expression ->
                 expression.activation().evaluate(effect.environment).truthy();
         };
