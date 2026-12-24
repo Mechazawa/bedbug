@@ -28,6 +28,9 @@ import java.util.stream.IntStream;
  * Blocky Shadow Detail of 16 once it overrides the pack's. Two points of one 32nd of a block are
  * as bright as each other, and the edge steps at an odd 32nd at 32 cells and at an even one at 16.
  *
+ * A torch on a block of glass and an item frame, lying flat or hung on a side, shade the ground under
+ * them in that place.
+ *
  * A platform of glass, of copper grate or of glass carrying rails in the same place casts nothing, as
  * Bedrock draws these blended and its blended layer into no shadow cascade: every
  * point of a block of ground under it keeps at least {@link #UNSHADED} of the sunlit ground's
@@ -128,6 +131,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             groundInShadow(context, world, shaders);
             blendedBlocksShadeNothing(context, world, shaders);
             slimeShadesByItsCore(context, world, shaders);
+            torchAndItemFramesShade(context, world, shaders);
             ownShadow(context, world, shaders);
             ownShadowInItsBox(context, world, shaders);
             airInShadow(context, world, shaders);
@@ -242,6 +246,48 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             + " of the sunlit ground's brightness.");
         Assert.that(Math.min(north, south) >= UNSHADED, () -> "the ground under a slime's gel beside its core is "
             + north + " and " + south + " of the sunlit ground's brightness, where the gel casts no shadow.");
+    }
+
+    /**
+     * Reads the ground where a torch standing on a block of glass, an item frame lying flat and one
+     * facing south cast their shadows at noon, a point every 32nd of a block along each shadow. Runs on
+     * the ground {@link #groundInShadow} laid, from where it left the player.
+     */
+    private static void torchAndItemFramesShade(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        int top = Stage.FLOOR + 12;
+        double tan = Math.tan(Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle())));
+        double height = top - Stage.FLOOR - 1;
+        Vec3 sunlit = new Vec3(0.5, Stage.FLOOR + 1, -5.5);
+        String frame = "summon minecraft:item_frame 0 " + top + " 0 {Fixed:1b,Facing:";
+        String noFrame = "kill @e[type=minecraft:item_frame]";
+
+        world.getServer().runCommand("setblock 0 " + top + " 0 minecraft:glass");
+        world.getServer().runCommand("setblock 0 " + (top + 1) + " 0 minecraft:torch");
+        shaded(context, shaders, "a torch", sunlit, 0.4375 + (height + 1) * tan,
+            0.5625 + (height + 1.625) * tan, 0.5);
+        world.getServer().runCommand("setblock 0 " + (top + 1) + " 0 minecraft:air");
+        world.getServer().runCommand("setblock 0 " + top + " 0 minecraft:air");
+        world.getServer().runCommand(frame + "1b}");
+        shaded(context, shaders, "an item frame lying flat", sunlit, 0.125 + height * tan, 0.875 + height * tan, 0.5);
+        world.getServer().runCommand(noFrame);
+        world.getServer().runCommand(frame + "3b}");
+        shaded(context, shaders, "an item frame facing south", sunlit, 0.125 + (height + 0.125) * tan,
+            0.875 + (height + 0.875) * tan, 1.0 / READ_CELLS);
+        world.getServer().runCommand(noFrame);
+    }
+
+    /** Fails unless some ground between `from` and `to` along x at `z` lies in the shadow of `what`. */
+    private static void shaded(ClientGameTestContext context, VibrantShaders shaders, String what, Vec3 sunlit,
+        double from, double to, double z) {
+        context.waitTicks(10);
+        List<Vec3> points = IntStream.range(0, (int) Math.ceil((to - from) * READ_CELLS))
+            .mapToObj(index -> new Vec3(from + (index + 0.5) / READ_CELLS, Stage.FLOOR + 1, z)).toList();
+        double open = VibrantShaders.luminance(shaders.pixelAt(sunlit));
+        double darkest = IntStream.of(shaders.pixelsAt(new Vec3((from + to) / 2, Stage.FLOOR + 1, z), points))
+            .mapToDouble(VibrantShaders::luminance).min().orElseThrow() / open;
+        Assert.that(darkest <= BEDROCK_SHADED, () -> "the ground under " + what + " is " + darkest
+            + " of the sunlit ground's brightness, so it casts no sun shadow.");
     }
 
     /**

@@ -7902,25 +7902,25 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `textures/entity/terrace`); `surface_normal` reads a texel whose blue is
   under 255 that way on an add-on block only, since every normal map Bedbug writes carries a blue of 255
   and a labPBR resource pack's `_n` holds ambient occlusion in blue (see "Marks only an add-on
-  carries"). Decided here: the bottom slope of a step of 255 reads as 0.992. Decided here, as which
-  channel Bedrock's loader reads of a coloured heightmap is not read (FINDINGS-RE 106.5): its red, the
-  channel Bedrock's shaders read a grey height by. A grey PNG is read by its stored bytes
+  carries"). Decided here: the bottom slope of a step of 255 reads as 0.992. A heightmap's height is its
+  red channel alone over 255, so a ramp in green, blue or alpha is flat (read from the Bedrock client
+  1.26.65.1, FINDINGS-RE 112). A grey PNG is read by its stored bytes
   (`TextureSet.withGreyKept`), since Java's `getRGB` maps a grey image through a linear grey colour
   space. `BlockPbrClientGameTest` reads `tp:ridge`, whose heightmap steps the whole height at every edge
   of every texel, under 0.92 of `tp:level`'s light at noon, and `tp:dyed`, a heightmap of (255, 128, 0),
   within 3 percent of it.
 - **A texture set Bedrock's schema refuses draws the missing texture.** Read from the Bedrock client
-  1.26.65.1 (FINDINGS-RE 106.1 and 106.3): a set whose heightmap is not a string (a number, an array) or
+  1.26.65.1 (FINDINGS-RE 106.3 and 111): a set whose heightmap is not an image's name (a number, an array, a
+  hex string) or
   that names both `heightmap` and `normal` is refused whole, its colour included. The block draws four
-  8 by 8 quadrants of magenta (252, 0, 255) and black with a record of no maps, so the face keeps its
+  8 by 8 quadrants, magenta (252, 0, 255) top left and bottom right and black in the other two, the
+  reverse of Java's own missing texture, with a record of no maps, so the face keeps its
   own normal at a roughness of one. `TextureSet.tryFrom` answers such a set as `refused`, names it among
   the pack's answers with Bedrock's content error, and the conversion writes `TextureSet.missingTexture`
   in place of the texture with no `_n`, `_s` or glow, which Iris's defaults read as that surface.
-  Decided here, as 106.3 names no order: the magenta quadrants are the top right and bottom left, as in
-  Java's own missing texture. Decided here, as 106 read only a number: a heightmap written as a hex
-  string passes the schema as a string and is dropped with the rest of the set kept (FINDINGS-RE 98.3).
   `PackGameTests.aRefusedTextureSetDrawsTheMissingTextureWithNoMaps` reads the test pack's `numeric` and
-  `twofold` back, and `BlockPbrClientGameTest` finds their top faces magenta and black.
+  `twofold` back, and `BlockPbrClientGameTest` finds their top faces magenta and black, magenta in the
+  north west.
 - **Subsurface scattering is Bedrock's**, read from the Bedrock client 1.26.65.1 (FINDINGS-RE section
   52.3), in the deferred pass of the Bedbug Vibrant pack under PBR (`surface_direct`,
   `SurfaceLight.Scattering`). The share s is the texture set's MERS alpha, which `TextureSet` writes into
@@ -8294,13 +8294,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `block.properties` id 10003. They still write the voxel grid, and a cutout block stops no point
   light. Every other cutout block casts, as Bedrock draws it alpha tested (FINDINGS-RE 105): iron and
   copper bars and chains, leaves, cobweb, ladders, vines, crossed plants, lanterns and scaffolding,
-  and a glow item frame casts too. **A slime casts its core alone** (FINDINGS-RE 105): Bedrock draws
+  and a torch and both item frames, plain or glowing, cast too (FINDINGS-RE 105 and 112).
+  **A slime casts its core alone** (FINDINGS-RE 105): Bedrock draws
   the gel blended, and Iris draws Java's translucent gel into the map, so `shadow.fsh` drops a
   slime's translucent texels (`entity.properties` id 20002), the gel's alpha being 180 of 255 and the
-  core's 255. Decided here: a magma cube, which Java draws opaque in one layer, casts whole; 105
-  names its outer layer without a reading of it (105.3). Decided here: a sulfur cube casts as Java
+  core's 255. A magma cube casts whole, core and outer layer (FINDINGS-RE 112), as Java draws it,
+  opaque in one layer. Decided here: a sulfur cube casts as Java
   draws it, since 105 does not read it. `SunShadowsClientGameTest` reads the ground under glass, a
-  grate and rails as bright as open ground, under iron bars shaded, and under a slime's gel as bright
+  grate and rails as bright as open ground, under iron bars, a torch and item frames shaded, and under a
+  slime's gel as bright
   as open ground beside its shaded core. **The player's body shades the ground in first
   person.** Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 62.6 to 62.8 and 73.2):
   Bedrock draws the player's own body into a shadow layer of its own, an orthographic box 1.09 blocks

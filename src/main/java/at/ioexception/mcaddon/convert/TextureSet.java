@@ -64,7 +64,7 @@ public record TextureSet(String colour, String normal, String heightmap, String 
             return new TextureSet(
                 resolve(directory, Json.text(body, "color", null)),
                 resolve(directory, Json.text(body, "normal", null)),
-                resolve(directory, imageName(body.get("heightmap"))),
+                resolve(directory, Json.text(body, "heightmap", null)),
                 uniform == null && combined != null && combined.isJsonPrimitive()
                     ? resolve(directory, combined.getAsString()) : null,
                 uniform);
@@ -108,26 +108,17 @@ public record TextureSet(String colour, String normal, String heightmap, String 
 
     /**
      * Bedrock's content error for a set its schema refuses, or null for one it takes. A heightmap is
-     * written as a string, and a set may not name both a heightmap and a normal map (FINDINGS-RE
-     * 106.1 and 106.3). The set is then refused whole, its colour layer included.
+     * written as an image's name, so a number, an array and a hex value are all refused, and a set may
+     * not name both a heightmap and a normal map (FINDINGS-RE 106.3 and 111). The set is then refused
+     * whole, its colour layer included.
      */
     private static String refusal(JsonObject body) {
         JsonElement heightmap = body.get("heightmap");
         if (heightmap == null) return null;
         if (body.has("normal")) return "TextureSet contains both `heightmap` AND `normal` layers";
-        boolean string = heightmap.isJsonPrimitive() && heightmap.getAsJsonPrimitive().isString();
-        return string ? null : "heightmap: unknown child schema option type. Allowed types: 'string'";
-    }
-
-    /**
-     * The image a heightmap names, or null for a hex value, which passes the schema as a string and
-     * reaches no slot of the record: the face keeps its own normal (FINDINGS-RE 98.3). Decided here,
-     * as 106 read only a number: a hex value keeps the rest of the set.
-     */
-    private static String imageName(JsonElement layer) {
-        if (layer == null) return null;
-        String name = layer.getAsString();
-        return name.startsWith("#") ? null : name;
+        boolean image = heightmap.isJsonPrimitive() && heightmap.getAsJsonPrimitive().isString()
+            && !heightmap.getAsString().startsWith("#");
+        return image ? null : "heightmap: unknown child schema option type. Allowed types: 'string'";
     }
 
     private static String resolve(String directory, String name) {
@@ -260,13 +251,13 @@ public record TextureSet(String colour, String normal, String heightmap, String 
 
     /**
      * What Bedrock draws in place of a refused set's texture: four 8 by 8 quadrants of magenta
-     * (252, 0, 255) and black (FINDINGS-RE 106.3). Decided here, as the finding names no order: the
-     * magenta quadrants are the top right and bottom left, where Java's own missing texture has them.
+     * (252, 0, 255) and black, the magenta ones top left and bottom right (FINDINGS-RE 111). Java's own
+     * missing texture has them the other way round.
      */
     public static BufferedImage missingTexture() {
         BufferedImage missing = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < 16; y++) {
-            for (int x = 0; x < 16; x++) missing.setRGB(x, y, x < 8 ^ y < 8 ? 0xFC00FF : 0);
+            for (int x = 0; x < 16; x++) missing.setRGB(x, y, x < 8 == y < 8 ? 0xFC00FF : 0);
         }
         return missing;
     }
@@ -319,9 +310,8 @@ public record TextureSet(String colour, String normal, String heightmap, String 
     }
 
     /**
-     * The heightmap's height under each texel of the colour image. Decided here, as Bedrock's choice
-     * is not read (FINDINGS-RE 106.5): a coloured heightmap is read by its red, the channel Bedrock's
-     * shaders read a grey height by (FINDINGS-RE 53.6).
+     * The heightmap's height under each texel of the colour image: its red channel alone, over 255,
+     * whatever green, blue and alpha hold (FINDINGS-RE 112).
      */
     private static int[][] heights(BufferedImage base, BufferedImage height) {
         int[][] heights = new int[base.getHeight()][base.getWidth()];

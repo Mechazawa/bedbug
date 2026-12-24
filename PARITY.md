@@ -60,16 +60,13 @@ ambiguous, so a cloud there can still move their numbers.
   second takes minutes to settle (81). A Bedrock pair with an add-on fog has to wait that long before
   it is shot; pair 22's Bedrock picture should be taken again.
 - **Point light transmission (91.9).** Bedbug's is its voxel walk, a whole block at a time.
-- **Gel layers in the cascades (105.3).** The magma cube was not observed and the sulfur cube is not
-  read. Bedbug casts both as Java draws them, and a slime's core alone.
+- **Gel layers in the cascades (105.3).** The sulfur cube is not read. Bedbug casts it as Java draws
+  it.
 - **The water fog (71.4, 71.8).** The second depth factor `f2` is left out, as its source was not
   found, and the colour factor `m` the target is multiplied by is not identified.
 - **The clouds (64.7).** Java's cloud picture matches Bedrock's in its count of cloudy texels and is
   taken as the same picture; it was not compared texel by texel. Java's cloud range option still
   decides how far the clouds reach.
-- **Materials (106.5).** Which channel Bedrock's loader reads of a coloured heightmap is not read
-  (Bedbug reads its red), and neither is the quadrant order of the missing texture (Bedbug takes
-  Java's) or what a heightmap written as a hex string does (Bedbug drops it and keeps the set).
 - **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn.
 - **The fog easing (81.3).** Whether Bedrock eases the fog and air per frame or per second is open.
 - **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: Bedbug's bright
