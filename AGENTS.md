@@ -8186,16 +8186,18 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   with a plains tint the albedo is yellower (red over green 0.72 against 0.51 in the forest), which
   is Java's plains foliage colour.
   Read per sky bin of 87.1 through `VibrantDebug` (pair 87u, under the west edge), every term of the
-  down faces stands within a few percent of Bedrock's: the probe weight 0.21, 0.36, 0.49 and 0.50
-  (Bedrock 0.19, 0.37, 0.49, 0.50), the irradiance (1.88, 2.52, 3.86) up to (3.58, 4.05, 5.50) lux
-  (Bedrock 87.7: (1.93, 2.52, 3.79) up to (3.53, 3.99, 5.41)), the sun and subsurface light 0.03 up to
-  (1.00, 0.54, 0.12) and the share of texels whose red irradiance passes their green 0.12 in the top bin
-  (Bedrock 0.12), the median specular over diffuse 0.25, 0.35, 0.39 and 0.30 (Bedrock 0.23, 0.36, 0.44,
-  0.27), and the scene light (0.035, 0.082, 0.018) in the lowest bin (Bedrock 87.6: (0.032, 0.077,
-  0.018)). The top bin's albedo stands under Bedrock's (green bytes 53 against 56, scene green 0.171
-  against 0.194). A third of the crown's leaf pixels in that view are west faces lit by the low sun,
-  (45, 56, 33) after the grade against (31, 42, 24) for the down faces, and they are what makes the
-  whole crown warmer than its undersides; FINDINGS-RE holds no Bedrock values for them.
+  down faces stands close to Bedrock's, the largest differences being about 10 percent (the probe
+  weight in the lowest bin, the specular over diffuse in three bins, the scene light's red): the
+  probe weight 0.21, 0.36, 0.49 and 0.50 (Bedrock 0.19, 0.37, 0.49, 0.50), the irradiance (1.88,
+  2.52, 3.86) up to (3.58, 4.05, 5.50) lux (Bedrock 87.7: (1.93, 2.52, 3.79) up to (3.53, 3.99,
+  5.41)), the sun and subsurface light 0.03 up to (1.00, 0.54, 0.12) and the share of texels whose
+  red irradiance passes their green 0.12 in the top bin (Bedrock 0.12), the median specular over
+  diffuse 0.25, 0.35, 0.39 and 0.30 (Bedrock 0.23, 0.36, 0.44, 0.27), and the scene light (0.035,
+  0.082, 0.018) in the lowest bin (Bedrock 87.6: (0.032, 0.077, 0.018)). The top bin's albedo stands
+  under Bedrock's (green bytes 53 against 56, scene green 0.171 against 0.194). A third of the
+  crown's leaf pixels in that view are west faces lit by the low sun, (45, 56, 33) after the grade
+  against (31, 42, 24) for the down faces, and they are what makes the whole crown warmer than its
+  undersides; FINDINGS-RE holds no Bedrock values for them.
   The post chain treats them as Bedrock's does (87.5): fed Bedrock's own scene light, grid, Gaussian,
   bloom and average at a crown edge texel, the local exposure, the grade and `generic` give Bedrock's
   factor, graded value and back buffer to the byte.

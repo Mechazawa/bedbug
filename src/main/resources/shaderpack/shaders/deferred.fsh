@@ -141,7 +141,7 @@ void main() {
 #endif
     // VibrantDebug: one term in place of the lit pixel. A plain number stands as that many lux, which
     // the composite pass hands on as it hands on any lit pixel. The terms of the indirect specular are
-    // the composite pass's.
+    // the composite pass's, and the pixel keeps its light here, which its reflections read.
     int term = debugTerm();
     float skyLevel = lightLevel(surface.w);
     if (term == DEBUG_SKY) {
@@ -156,8 +156,6 @@ void main() {
         lit = linearAlbedo * SURFACE_PER_LUX;
     } else if (term == DEBUG_SUBSURFACE) {
         lit = vec3(sunlit, through, subsurface) * SURFACE_PER_LUX;
-    } else if (term > 0) {
-        lit = vec3(0.0);
     }
     colour = vec4(encodeSrgb(max(lit, 0.0)), colour.a);
 }

@@ -377,7 +377,7 @@ def report(arguments, out: Path) -> int:
         text += table(["tag", "Bedrock picture", "all", "top", "mid", "low"],
                       [[tag, names[tag]] + value.row() for tag, value in found.items()])
         rows = [[name[:-4], names[name[:2]]] + value.moves(found[name[:2]])
-                for name, value in means.items() if name[:2] in found and "-B" in name]
+                for name, value in means.items() if name[:2] in found and "-B" in name and "-debug-" not in name]
         text += ("\n## Scene B against its Bedrock picture\n\nEach region's mean in the capture less the same "
                  "region's mean in the Bedrock picture.\n\n")
         text += table(["picture", "Bedrock picture", "all", "top", "mid", "low"], rows)

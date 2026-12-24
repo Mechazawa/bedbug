@@ -10,7 +10,8 @@ Each scene is a block of lines:
     view <x y z yaw pitch>  where the camera stands, ${x+n} being the anchor's x plus n
     time <ticks>            the clock while the pictures are taken
     toggle <option>         the option shot off and on, `reflections` for its three modes, `debug`
-                            for one picture and one more per lighting term VibrantDebug draws, or
+                            for one picture and one more per lighting term VibrantDebug draws (a scene
+                            Bedbug Vibrant lights with Bedrock's light; any other fails), or
                             `none` for one picture
     also <options>          options on in both pictures; `reflections:<mode>` picks a reflections mode,
                             `block_light:<quality>` a Block Light Quality and `volumetric_fog:<quality>`

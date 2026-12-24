@@ -62,14 +62,18 @@ public final class LeafDuskClientGameTest implements FabricClientGameTest {
             VibrantShaders.waitForCameraSkyLight(context);
 
             Map<VibrantDebug, UngradedFrame.Frame> frames = new EnumMap<>(VibrantDebug.class);
-            for (VibrantDebug term : VibrantDebug.values()) {
-                context.runOnClient(client -> VibrantDebug.draw(term));
-                context.waitTicks(4);
-                frames.put(term, UngradedFrame.next(context));
+            VibrantDebug before = context.computeOnClient(client -> VibrantDebug.drawn());
+            try {
+                for (VibrantDebug term : VibrantDebug.values()) {
+                    context.runOnClient(client -> VibrantDebug.draw(term));
+                    context.waitTicks(4);
+                    frames.put(term, UngradedFrame.next(context));
+                }
+            } finally {
+                context.runOnClient(client -> VibrantDebug.draw(before));
             }
             SurfaceLight.Ambient ambient = context.computeOnClient(client -> CameraSkyLight.ambient());
             context.runOnClient(client -> {
-                VibrantDebug.draw(VibrantDebug.OFF);
                 VibrantParts.set(VibrantVisuals.PBR, false);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 Reflections.OPTION.set(Reflections.OFF);

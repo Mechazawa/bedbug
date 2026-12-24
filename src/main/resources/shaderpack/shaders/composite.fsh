@@ -744,8 +744,11 @@ void debugShade(int term) {
         vec3 reflectance = mix(vec3(0.04), decodeGamma(surfaceAlbedo.rgb), material.z);
         vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), material.w);
         if (term == DEBUG_SPECULAR) {
-            light = indirectSpecular(view, normal, reflectance, material.w, lightLevel(surface.w),
-                surface_block_light(lightLevel(surface.z)), material.z);
+            // A frame adds the indirect specular under Sun Shadows or PBR alone, as shade() does.
+            light = partOn(PART_SUN_SHADOWS) || partOn(PART_PBR)
+                ? indirectSpecular(view, normal, reflectance, material.w, lightLevel(surface.w),
+                    surface_block_light(lightLevel(surface.z)), material.z)
+                : vec3(0.0);
         } else if (term == DEBUG_PROBE) {
             light = storedSky(colortex7, mat3(gbufferModelViewInverse) * reflect(-toEye, normal), material.w,
                 probeView());
