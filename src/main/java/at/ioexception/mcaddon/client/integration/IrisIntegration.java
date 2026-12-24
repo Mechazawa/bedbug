@@ -45,4 +45,13 @@ public final class IrisIntegration {
             throw new UncheckedIOException(failed);
         }
     }
+
+    /** Has Iris read its shader pack from disk again. */
+    public static void reload() {
+        try {
+            Iris.reload();
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
+    }
 }

@@ -187,7 +187,7 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
     }
 
     /** The mean luminance of the scene light of the top face of the block at `x`, -3 in the floor. */
-    private static double faceLight(ClientGameTestContext context, VibrantShaders shaders, int x) {
+    static double faceLight(ClientGameTestContext context, VibrantShaders shaders, int x) {
         Stage.lookAt(context, new Vec3(x + 0.5, Stage.FLOOR + 1, -2.5));
         context.waitTicks(10);
         UngradedFrame.Frame frame = UngradedFrame.next(context);

@@ -2,6 +2,7 @@
 
 uniform mat4 gbufferModelViewInverse;
 uniform int renderStage;
+#include "/lib/common.glsl"
 
 in vec2 mc_Entity;
 
@@ -11,6 +12,8 @@ out vec4 tint;
 out vec3 worldNormal;
 out vec3 playerPosition;
 flat out int water;
+// One for an add-on block, whose sidecars carry Bedbug's marks (ADDON_BLOCK in common.glsl).
+flat out int addonBlock;
 
 void main() {
     gl_Position = ftransform();
@@ -22,4 +25,5 @@ void main() {
     worldNormal = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
     playerPosition = (gbufferModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
     water = int(mc_Entity.x) == 10001 ? 1 : 0;
+    addonBlock = int(mc_Entity.x) == ADDON_BLOCK ? 1 : 0;
 }

@@ -27,6 +27,8 @@ in vec2 uv;
 in vec2 lightCoord;
 in vec4 tint;
 in float occlusion;
+flat in int addonBlock;
+uniform int entityId;
 in vec3 viewNormal;
 in vec3 worldNormal;
 in vec3 viewPosition;
@@ -55,6 +57,8 @@ bool afterTranslucentTerrain() {
 }
 
 void main() {
+    // Only an add-on's sidecars carry Bedbug's marks (ADDON_BLOCK and ADDON_ENTITY in common.glsl).
+    bool fromAddon = addonBlock == 1 || entityId == ADDON_ENTITY;
 #if defined UNTEXTURED
     vec4 albedo = tint;
 #else
@@ -65,7 +69,8 @@ void main() {
     // A tint mask (AlphaMaskedTint): an `_s` blue of 1 to 64 holds the texture's alpha a, and the
     // texel is Bedrock's mix(t, t x tint, a) at an alpha of one (FINDINGS-RE 53.3). The tint carries
     // the occlusion, so mix(t, t x c, a) x occlusion is t x mix(occlusion, tint, a).
-    float tintMask = texelFetch(specular, ivec2(uv * vec2(textureSize(specular, 0))), 0).b * 255.0;
+    float tintMask = fromAddon
+        ? texelFetch(specular, ivec2(uv * vec2(textureSize(specular, 0))), 0).b * 255.0 : 0.0;
     if (tintMask > 0.5 && tintMask < 64.5) {
         albedo = vec4(texel.rgb * mix(vec3(occlusion), tint.rgb, (tintMask - 1.0) / 63.0), 1.0);
     }
@@ -114,7 +119,7 @@ void main() {
     else subsurface = 0.0;
     // A block texture no texture set describes carries an `_n` of red and green nothing
     // (TextureSet.undescribed): Bedrock lights it facing the world's up on every face.
-    vec3 mapped = surface_to_world(surface_normal(normals, uv), face, viewPosition, uv);
+    vec3 mapped = surface_to_world(surface_normal(normals, uv, fromAddon), face, viewPosition, uv);
     if (surface_undescribed(normals, uv)) mapped = mat3(gbufferModelView) * vec3(0.0, 1.0, 0.0);
     float emission = smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a;
     if (flame) {

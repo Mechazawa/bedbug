@@ -5107,14 +5107,30 @@ side is (`AlphaMaskedTint`). An untinted `_tint_base`, the texture made opaque, 
 copy of the element a tinted `_tint_mask`, the texture with its alpha cut at half, both with the
 texture's `_n` and animation. Java and Sodium alone therefore draw the tint where the alpha is at
 least half and the plain texture elsewhere. The mask's `_s` keeps the texture's own red, green and
-alpha and writes the texture's alpha into its blue as `1 + round(63 a)`: labPBR reads a blue under 65
-as no subsurface scattering, so the mask gives up the texture's subsurface share. `gbuffer_fragment.glsl`
-reads that blue at the texel itself (`texelFetch` at level 0) and, for any blue from 1 to 64, writes
+alpha and writes the texture's alpha into its blue as `1 + round(63 a)`, the range labPBR reads as
+porosity, so the mask gives up the texture's subsurface share. On an add-on block only (see "Marks only
+an add-on carries"), `gbuffer_fragment.glsl` reads that blue at the texel itself (`texelFetch` at
+level 0) and, for any blue from 1 to 64, writes
 `t x mix(occlusion, tint, a)` at an alpha of one, which is Bedrock's mix with the terrain's occlusion
 (`occlusion` from `gbuffer_vertex.glsl`) kept apart from the biome colour. A mask on a texture the
 pack does not ship is reported and the face tinted whole. `AlphaMaskedTintClientGameTest` reads
 `tp:sod` (clear, half alpha and opaque columns under a grass tint) in plains, and
-`AlphaMaskedTintTest` the conditions and the copies.
+`AlphaMaskedTintTest` the conditions and the copies. A holding permutation that states
+`minecraft:material_instances` replaces the tints whole, as it replaces the instances
+(`BlockDefinition.tintsFor`). A block item in the hand takes no mark, so it is drawn as Java draws it.
+
+## Marks only an add-on carries
+
+Bedbug writes two marks into the labPBR sidecars of an add-on's textures: an edge form heightmap texel
+as an `_n` blue under 255 (`TextureSet.normals`) and a tint mask as an `_s` blue from 1 to 64
+(`AlphaMaskedTint`). A labPBR resource pack writes the same channels for the game's own blocks with
+ambient occlusion and porosity, which hold any value, so no value in them is free. The pack reads the
+marks only where the geometry is an add-on's: `VibrantPack.follow` names every add-on block as
+`block.10200` in the pack's `block.properties` and every add-on entity type as `entity.20200` in its
+`entity.properties` (`ADDON_BLOCK` and `ADDON_ENTITY` in `common.glsl`), and has Iris read the pack
+again when the list grows while Iris draws with it, as a joined server's or a dropped add-on's
+registration does. `LabPbrPackClientGameTest` lays a resource pack with ambient occlusion in its `_n`
+and porosity in its `_s` over the game's blocks and finds them drawn as without.
 
 ## Block tags
 
@@ -7835,8 +7851,9 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `2c - 1` within a twelfth of a texel of its edge (the top and left taken negative) and flat under
   0.005. `TextureSet.normals` writes such a texel's `_n` with its red in alpha, the height its
   neighbours read, and its left, right and bottom in red, green and blue, the bottom held at 254 or
-  under; `surface_normal` reads a texel whose blue is under 255 that way, since every height texel and
-  every normal map carries a blue of 255. Decided here: the bottom slope of a texel stating 255 there
+  under; `surface_normal` reads a texel whose blue is under 255 that way on an add-on block or entity
+  only, since every height texel and normal map Bedbug writes carries a blue of 255 and a labPBR
+  resource pack's `_n` holds ambient occlusion in blue (see "Marks only an add-on carries"). Decided here: the bottom slope of a texel stating 255 there
   reads as 0.992. A heightmap written as a value is dropped, and a set naming both `heightmap` and
   `normal` is refused whole and named among the pack's answers, so its texture is one no set
   describes. A grey PNG is read by its stored bytes (`TextureSet.withGreyKept`), since Java's `getRGB`

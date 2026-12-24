@@ -14,10 +14,10 @@ import java.nio.file.StandardCopyOption;
  * way it draws a grass block's side: an untinted base and a tinted cutout over it.
  *
  * The base is the texture made opaque. The mask keeps the colour, its alpha cut at half for Java's
- * cutout, and an `_s` whose blue holds the alpha as `1 + round(63 a)`. labPBR reads a blue under 65
- * as no subsurface scattering, so no other texture's `_s` uses the range, and Bedbug Vibrant draws a
- * texel whose blue lies in it as Bedrock's tint mask, `mix(t, t x tint, a)` at an alpha of one,
- * with the alpha read back from the blue.
+ * cutout, and an `_s` whose blue holds the alpha as `1 + round(63 a)`, the range labPBR reads as
+ * porosity. Bedbug's own `_s` never writes it otherwise, so on an add-on block, the only place it reads
+ * the mark, Bedbug Vibrant draws a texel whose blue lies in it as Bedrock's tint mask,
+ * `mix(t, t x tint, a)` at an alpha of one, with the alpha read back from the blue.
  *
  * @param base the base texture's sprite id
  * @param mask the mask texture's sprite id

@@ -190,6 +190,7 @@
       "at.ioexception.mcaddon.clientgametest.DarkRoomClientGameTest",
       "at.ioexception.mcaddon.clientgametest.BlockPbrClientGameTest",
       "at.ioexception.mcaddon.clientgametest.AlphaMaskedTintClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.LabPbrPackClientGameTest",
       "at.ioexception.mcaddon.clientgametest.GlintClientGameTest",
       "at.ioexception.mcaddon.clientgametest.UnlitDrawingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CrackClientGameTest",

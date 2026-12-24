@@ -49,4 +49,25 @@ class BlockStateQueriesTest {
         assertEquals(2, MolangParser.parse("q.block_state('tp:uses')")
             .evaluate(queries.environment()).number());
     }
+
+    /**
+     * A holding permutation stating `minecraft:material_instances` replaces the instances whole, so a
+     * face it paints without a tint loses the tint the block's own instances gave it.
+     */
+    @Test
+    void aPermutationRestatingTheInstancesReplacesTheirTints() {
+        JsonObject untinted = new JsonObject();
+        untinted.add("minecraft:material_instances", new JsonObject());
+        JsonObject other = new JsonObject();
+        other.addProperty("minecraft:light_emission", 15);
+        MaterialTint grass = new MaterialTint(MaterialTint.Method.GRASS, false);
+        BlockDefinition block = new BlockDefinition("tp:sod", Map.of(), null, false, new JsonObject(),
+            Map.of("tp:lit", List.of(new JsonPrimitive(false), new JsonPrimitive(true))),
+            List.of(new BlockDefinition.Permutation("1", other, Map.of()),
+                new BlockDefinition.Permutation("q.block_state('tp:lit')", untinted, Map.of())),
+            new JsonObject(), new JsonObject(), Map.of("*", grass));
+
+        assertEquals(Map.of("*", grass), block.tintsFor(Map.of("tp:lit", new JsonPrimitive(false))));
+        assertEquals(Map.of(), block.tintsFor(Map.of("tp:lit", new JsonPrimitive(true))));
+    }
 }

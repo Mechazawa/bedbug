@@ -214,6 +214,7 @@ public final class McAddonClient implements ClientModInitializer {
         Platform.registerBlockTints(at.ioexception.mcaddon.registry.AddonBlocks.tinted().stream()
             .filter(PREPARED::add).toList());
         at.ioexception.mcaddon.mixin.CreativeModeTabsAccessor.mcaddon$setCachedParameters(null);
+        at.ioexception.mcaddon.client.render.VibrantPack.follow();
     }
 
     /** Properties can arrive before the entity they belong to, so both arrivals apply them. */

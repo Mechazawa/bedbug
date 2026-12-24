@@ -376,7 +376,6 @@ def brass(x: int, y: int) -> tuple[int, int, int, int]:
     return (230, 180, 60, 255)
 
 
-# `tp:gloss` is a smooth grey stone that is no metal, which reflects light only at a grazing angle.
 # `tp:sod` states a grass tint masked by its texture's alpha: a light grey whose left five columns are
 # clear, middle six at half alpha and right five opaque, so the right takes the biome's grass colour,
 # the middle half of it and the left keeps the grey.
@@ -384,6 +383,7 @@ def sod(x: int, y: int) -> tuple[int, int, int, int]:
     return (200, 200, 200, 0 if x < 5 else 128 if x < 11 else 255)
 
 
+# `tp:gloss` is a smooth grey stone that is no metal, which reflects light only at a grazing angle.
 # `tp:bare` is the same grey with no texture set, which Bedrock lights facing up on every face.
 def gloss(x: int, y: int) -> tuple[int, int, int, int]:
     return (120, 120, 120, 255)

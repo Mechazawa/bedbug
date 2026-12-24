@@ -182,8 +182,9 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
     }
 
     /**
-     * The tint of each face or instance name while the block holds these states, its own with every
-     * holding permutation's laid over them face by face, as the faces' textures are.
+     * The tint of each face or instance name while the block holds these states. A holding permutation
+     * that states `minecraft:material_instances` replaces the instances whole, as
+     * {@link #componentsFor} lays it, so its tints replace every tint before it.
      */
     public Map<String, MaterialTint> tintsFor(Map<String, JsonElement> chosen) {
         Map<String, MaterialTint> tints = new LinkedHashMap<>(faceTints);
@@ -192,7 +193,11 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
         MolangEnvironment environment = BlockStateQueries.of(chosen).environment();
         permutations.stream()
             .filter(permutation -> MolangParser.parse(permutation.condition()).evaluate(environment).truthy())
-            .forEach(permutation -> tints.putAll(permutation.tints()));
+            .filter(permutation -> permutation.components().has("minecraft:material_instances"))
+            .forEach(permutation -> {
+                tints.clear();
+                tints.putAll(permutation.tints());
+            });
         return tints;
     }
 
