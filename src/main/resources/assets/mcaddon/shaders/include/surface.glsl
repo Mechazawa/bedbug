@@ -136,8 +136,11 @@ float surface_height(sampler2D normals, ivec2 texel) {
     return texelFetch(normals, clamp(texel, ivec2(0), size - 1), 0).a;
 }
 
-// A heightmap slopes the surface only within a twelfth of a texel of each edge between two texels,
-// by the difference of their heights, as Bedrock's shaders read one; everywhere else it is flat.
+// A labPBR resource pack's heightmap, kept as heights in the sidecar's alpha, slopes the surface only
+// within a twelfth of a texel of each edge between two texels, by the difference of their heights, as
+// Bedrock's shaders read one; everywhere else it is flat. The neighbour across a sprite's border is the
+// next sprite in the atlas. An add-on's heightmap reaches the shader as edge slopes instead, which
+// TextureSet.normals works out with the neighbour wrapped inside the sprite, as Bedrock's loader does.
 vec3 surface_height_normal(sampler2D normals, vec2 uv) {
     vec2 position = uv * vec2(textureSize(normals, 0)) - 0.5;
     ivec2 corner = ivec2(floor(position));

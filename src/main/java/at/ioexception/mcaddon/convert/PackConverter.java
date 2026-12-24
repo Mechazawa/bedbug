@@ -284,6 +284,8 @@ public final class PackConverter {
             Map<String, Flipbook> flipbooks = Flipbook.readAll(pack);
             Set<String> auxiliary = new HashSet<>();
             for (TextureSet set : sets) auxiliary.addAll(set.auxiliary());
+            Set<String> refused = new HashSet<>();
+            sets.stream().filter(TextureSet::refused).map(TextureSet::colour).forEach(refused::add);
 
             Path target = out.assetFile(namespace, "textures");
             for (Path source : pack.list("textures", "")) {
@@ -302,6 +304,11 @@ public final class PackConverter {
                 try {
                     Path destination = target.resolve(inside + ".png");
                     Files.createDirectories(destination.getParent());
+                    if (refused.contains(withoutExtension(relative))) {
+                        ImageIO.write(TextureSet.missingTexture(), "PNG", destination.toFile());
+                        written++;
+                        continue;
+                    }
                     BufferedImage decoded = targa
                         ? TgaReader.read(Files.readAllBytes(source))
                         : ImageIO.read(source.toFile());
@@ -349,23 +356,26 @@ public final class PackConverter {
 
             // A cached conversion has the files already, so what glows is read back rather than redone.
             Set<String> described = new HashSet<>();
+            Set<String> blockTextures = blockTexturePaths(pack);
             for (TextureSet set : sets) {
                 described.add(set.colour());
+                if (set.refused()) continue;
                 String inside = Names.sanitise(set.colour().substring("textures/".length()));
-                if (out.fresh()) writeSurface(pack, set, target, inside);
+                if (out.fresh()) writeSurface(pack, set, target, inside, blockTextures.contains(set.colour()));
                 if (Files.isRegularFile(target.resolve(inside + "_emissive.png"))) {
                     emissive.put(set.colour(), namespace + ":" + inside + "_emissive");
                 }
             }
-            if (out.fresh()) markUndescribedBlocks(pack, described, target);
+            if (out.fresh()) markUndescribedBlocks(blockTextures, described, target);
         }
 
         /**
          * Gives every block texture no texture set describes the normal sidecar that tells Bedbug Vibrant
          * so ({@link TextureSet#undescribed}). A block texture is one `terrain_texture.json` names.
          */
-        private void markUndescribedBlocks(BedrockPack pack, Set<String> described, Path target) throws IOException {
-            for (String texture : blockTexturePaths(pack)) {
+        private void markUndescribedBlocks(Set<String> blockTextures, Set<String> described, Path target)
+            throws IOException {
+            for (String texture : blockTextures) {
                 if (described.contains(texture) || !paths.containsKey(texture)) continue;
                 String inside = Names.sanitise(texture.substring("textures/".length()));
                 Path colour = target.resolve(inside + ".png");
@@ -442,9 +452,10 @@ public final class PackConverter {
          * Everything a physically based set can become, which is two different things at once.
          *
          * The emissive copy is what vanilla Java draws as a second lit pass. The `_n` and `_s`
-         * sidecars are what a shader pack loaded by Iris or OptiFine reads.
+         * sidecars are what a shader pack loaded by Iris or OptiFine reads, a block texture's heightmap
+         * as the edge slopes Bedbug Vibrant reads on an add-on block.
          */
-        private void writeSurface(BedrockPack pack, TextureSet set, Path target, String inside)
+        private void writeSurface(BedrockPack pack, TextureSet set, Path target, String inside, boolean block)
             throws IOException {
             TextureSet.Layers layers = set.layers(pack);
             BufferedImage glow = TextureSet.emissiveLayer(layers, EMISSIVE_THRESHOLD, emissiveDesaturation);
@@ -454,7 +465,7 @@ public final class PackConverter {
                 ImageIO.write(glow, "PNG", destination.toFile());
             }
 
-            for (TextureSet.Sidecar sidecar : TextureSet.shaderSidecars(layers)) {
+            for (TextureSet.Sidecar sidecar : TextureSet.shaderSidecars(layers, block)) {
                 Path destination = target.resolve(inside + sidecar.suffix() + ".png");
                 Files.createDirectories(destination.getParent());
                 ImageIO.write(sidecar.image(), "PNG", destination.toFile());

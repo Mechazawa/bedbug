@@ -31,9 +31,14 @@ import org.joml.Vector3f;
  *
  * `tp:bare` has no texture set, so its side faces are lit as its top is.
  *
- * `tp:ridge` carries a heightmap in Bedrock's edge form, which slopes a band a twelfth of a texel wide
- * at every edge of every texel, so its top face shows less of the noon sun than `tp:level`, the same
- * grey with no heightmap.
+ * `tp:ridge` carries a heightmap that steps the whole height at every edge of every texel, which
+ * slopes a band a twelfth of a texel wide at each edge, so its top face shows less of the noon sun than
+ * `tp:level`, the same grey with no heightmap. `tp:dyed`'s heightmap is one colour, (255, 128, 0),
+ * which Bedrock's loader turns into no slope at all, so its top face shows what `tp:level`'s does.
+ *
+ * `tp:numeric` names its heightmap as a number and `tp:twofold` names both a heightmap and a normal
+ * map, so Bedrock refuses each set whole and draws the block with the missing texture, magenta and
+ * black.
  */
 public final class BlockPbrClientGameTest implements FabricClientGameTest {
     /**
@@ -46,6 +51,8 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
     private static final double TILTED = 0.7;
     /** The most of `tp:level`'s light `tp:ridge`'s edge sloped top face may show. */
     private static final double EDGE_SLOPED = 0.92;
+    /** How far `tp:dyed`'s flat top face may stray from `tp:level`'s light. */
+    private static final double FLAT_TOLERANCE = 0.03;
     /** Points read across and along each face in {@link #edges}, a count no texel or band divides. */
     private static final int FACE_POINTS = 37;
     /** The share a channel of the concrete may miss by in linear light: eight bit channels, a filtered lightmap. */
@@ -159,52 +166,77 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The mean light of `tp:ridge`'s top face over `tp:level`'s, with PBR on, both set into the floor in
-     * front of the player and read before the colour grade at a grid of points on each face. Each texel
-     * of the ridge's heightmap slopes every edge band a whole one, 76 degrees, and the bands cover
-     * 1 - (5/6)^2, 0.31, of the face, so a noon sun near the zenith leaves the face about 0.8 of the
-     * level one's light. Read as heights, the same texels are one flat height and the two faces match.
+     * The mean light of `tp:ridge`'s and `tp:dyed`'s top faces over `tp:level`'s, with PBR on, each set
+     * into the floor in front of the player and read before the colour grade at a grid of points on
+     * the face. Every edge of the ridge's heightmap slopes its band a whole one, 76 degrees, and the
+     * bands cover 1 - (5/6)^2, 0.31, of the face, so a noon sun near the zenith leaves the face about
+     * 0.8 of the level one's light. The dyed heightmap is one height everywhere, so its face matches the
+     * level one; read as its raw colours in the edge form it would slope three edges of every texel.
+     * Then the refused sets' top faces show the missing texture.
      */
     private static void edges(ClientGameTestContext context, TestSingleplayerContext world, VibrantShaders shaders) {
         world.getServer().runCommand("setblock -1 " + Stage.FLOOR + " -3 tp:ridge");
         world.getServer().runCommand("setblock 1 " + Stage.FLOOR + " -3 tp:level");
+        world.getServer().runCommand("setblock 3 " + Stage.FLOOR + " -3 tp:dyed");
+        world.getServer().runCommand("setblock -3 " + Stage.FLOOR + " -3 tp:numeric");
+        world.getServer().runCommand("setblock 5 " + Stage.FLOOR + " -3 tp:twofold");
         world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -1.5");
         context.waitFor(client -> client.player.getZ() == -1.5);
         Worlds.waitForChunks(world);
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
         double ridge = faceLight(context, shaders, -1);
         double level = faceLight(context, shaders, 1);
+        double dyed = faceLight(context, shaders, 3);
+        Vector3f numeric = faceColour(context, shaders, -3);
+        Vector3f twofold = faceColour(context, shaders, 5);
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
-        world.getServer().runCommand("setblock -1 " + Stage.FLOOR + " -3 minecraft:stone");
-        world.getServer().runCommand("setblock 1 " + Stage.FLOOR + " -3 minecraft:stone");
+        for (int x = -3; x <= 5; x += 2) {
+            world.getServer().runCommand("setblock " + x + " " + Stage.FLOOR + " -3 minecraft:stone");
+        }
         world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " 0.5");
         context.waitFor(client -> client.player.getZ() == 0.5);
 
         double share = ridge / level;
         Assert.that(share < EDGE_SLOPED, () -> "tp:ridge's top face shows " + share + " of tp:level's light under"
-            + " Bedbug Vibrant with PBR on (" + ridge + " against " + level + "), though its heightmap's edge"
-            + " form slopes a band at every edge of every texel.");
+            + " Bedbug Vibrant with PBR on (" + ridge + " against " + level + "), though its heightmap steps the"
+            + " whole height at every edge of every texel.");
+        Assert.near(dyed / level, 1, FLAT_TOLERANCE, "tp:dyed's top face over tp:level's light under Bedbug"
+            + " Vibrant with PBR on, though a heightmap of one colour slopes nothing");
+        missing("tp:numeric", numeric);
+        missing("tp:twofold", twofold);
+    }
+
+    /** A face drawn with the missing texture, magenta and black, holds next to no green. */
+    private static void missing(String block, Vector3f seen) {
+        Assert.that(seen.y < 0.25 * seen.x && seen.z > 0.8 * seen.x, () -> block + "'s top face shows " + seen
+            + " under Bedbug Vibrant with PBR on, though Bedrock refuses its texture set and draws the block with"
+            + " the missing texture, magenta and black.");
     }
 
     /** The mean luminance of the scene light of the top face of the block at `x`, -3 in the floor. */
     static double faceLight(ClientGameTestContext context, VibrantShaders shaders, int x) {
+        Vector3f colour = faceColour(context, shaders, x);
+        return 0.2126 * colour.x + 0.7152 * colour.y + 0.0722 * colour.z;
+    }
+
+    /** The mean scene light of the top face of the block at `x`, -3 in the floor. */
+    private static Vector3f faceColour(ClientGameTestContext context, VibrantShaders shaders, int x) {
         Stage.lookAt(context, new Vec3(x + 0.5, Stage.FLOOR + 1, -2.5));
         context.waitTicks(10);
         UngradedFrame.Frame frame = UngradedFrame.next(context);
-        double sum = 0;
-        int count = 0;
+        Vector3f sum = new Vector3f();
         for (int across = 0; across < FACE_POINTS; across++) {
             for (int along = 0; along < FACE_POINTS; along++) {
                 Vec3 point = new Vec3(x + 0.2 + 0.6 * across / (FACE_POINTS - 1.0), Stage.FLOOR + 1,
                     -2.8 + 0.6 * along / (FACE_POINTS - 1.0));
                 int[] pixel = shaders.placeOf(point, frame.width(), frame.height());
                 float[] scene = frame.sceneAt(pixel[0], pixel[1]);
-                sum += 0.2126 * scene[0] + 0.7152 * scene[1] + 0.0722 * scene[2];
-                count++;
+                sum.add(scene[0], scene[1], scene[2]);
             }
         }
-        return sum / count;
+        return sum.div(FACE_POINTS * FACE_POINTS);
     }
+
 
 
     /**

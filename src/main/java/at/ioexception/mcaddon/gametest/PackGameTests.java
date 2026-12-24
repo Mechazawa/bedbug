@@ -1085,6 +1085,18 @@ public final class PackGameTests {
 
     /** The image a pack's texture was written as, or null where nothing wrote one. */
     private static BufferedImage convertedTexture(String texture) {
+        Path file = convertedFile(texture, "");
+        if (file == null) return null;
+
+        try {
+            return ImageIO.read(file.toFile());
+        } catch (IOException unreadable) {
+            return null;
+        }
+    }
+
+    /** Where a pack's texture, with `suffix` after its name, is written, or null for a texture no pack has. */
+    private static Path convertedFile(String texture, String suffix) {
         ConvertedPack pack = ActiveAddons.active().converted().stream()
             .filter(one -> one.texturePaths().containsKey(texture))
             .findFirst().orElse(null);
@@ -1092,14 +1104,58 @@ public final class PackGameTests {
 
         String mapped = pack.texturePaths().get(texture);
         int colon = mapped.indexOf(':');
-        Path file = pack.root().resolve("assets").resolve(mapped.substring(0, colon))
-            .resolve("textures").resolve(mapped.substring(colon + 1) + ".png");
+        return pack.root().resolve("assets").resolve(mapped.substring(0, colon))
+            .resolve("textures").resolve(mapped.substring(colon + 1) + suffix + ".png");
+    }
 
-        try {
-            return ImageIO.read(file.toFile());
-        } catch (IOException unreadable) {
-            return null;
+    /**
+     * An entity's sidecars carry no add-on mark, so Bedbug Vibrant reads an entity texture's heightmap
+     * as labPBR heights: its `_n` keeps each height in alpha over a flat normal, where a block's holds
+     * Bedrock's edge slopes. The test pack's `terrace` rises 16 a column.
+     */
+    @GameTest()
+    public void anEntityTexturesHeightmapIsWrittenAsHeights(GameTestHelper helper) {
+        Path file = convertedFile("textures/entity/terrace", "_n");
+        if (file == null) {
+            helper.succeed();
+            return;
         }
+        try {
+            BufferedImage normals = ImageIO.read(file.toFile());
+            for (int column = 0; column < 16; column++) {
+                int texel = normals.getRGB(column, 0);
+                int wanted = column * 16 << 24 | 0x7F7FFF;
+                helper.assertTrue(texel == wanted, "column " + column + " of terrace_n is "
+                    + Integer.toHexString(texel) + ", where the height " + column * 16 + " over a flat normal is "
+                    + Integer.toHexString(wanted) + ".");
+            }
+        } catch (IOException unreadable) {
+            helper.fail("terrace_n could not be read: " + unreadable);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Bedrock refuses a texture set naming its heightmap as a number, or both a heightmap and a normal
+     * map, whole: the block draws the missing texture, magenta and black, with no maps, so the face
+     * keeps its own normal and a roughness of one (FINDINGS-RE 106.3). The test pack's `numeric` and
+     * `twofold` sets are one of each over a grey texture.
+     */
+    @GameTest()
+    public void aRefusedTextureSetDrawsTheMissingTextureWithNoMaps(GameTestHelper helper) {
+        for (String texture : List.of("textures/blocks/numeric", "textures/blocks/twofold")) {
+            BufferedImage image = convertedTexture(texture);
+            if (image == null) continue;
+            helper.assertTrue((image.getRGB(8, 0) & 0xFFFFFF) == 0xFC00FF && (image.getRGB(0, 0) & 0xFFFFFF) == 0,
+                texture + " was written as " + Integer.toHexString(image.getRGB(8, 0)) + " and "
+                    + Integer.toHexString(image.getRGB(0, 0)) + ", though Bedrock draws a refused set's texture"
+                    + " as the missing texture.");
+            for (String suffix : List.of("_n", "_s", "_emissive")) {
+                helper.assertFalse(Files.exists(convertedFile(texture, suffix)),
+                    texture + suffix + " was written, though a refused set keeps no maps.");
+            }
+        }
+        helper.succeed();
     }
 
     /**

@@ -49,6 +49,15 @@
     "level": {
       "textures": "textures/blocks/level"
     },
+    "dyed": {
+      "textures": "textures/blocks/dyed"
+    },
+    "numeric": {
+      "textures": "textures/blocks/numeric"
+    },
+    "twofold": {
+      "textures": "textures/blocks/twofold"
+    },
     "bare": {
       "textures": "textures/blocks/bare"
     },

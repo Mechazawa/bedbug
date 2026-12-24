@@ -334,12 +334,23 @@ def tilt_normal(x: int, y: int) -> tuple[int, int, int, int]:
     return TILT_NORMAL
 
 
-# `tp:ridge` is the grey of `tp:tilt` with a heightmap in Bedrock's edge form: every texel's channels
-# differ, so they are the slopes at its top, right, bottom and left edges, each a whole one, which
-# turns the surface 76 degrees within a twelfth of a texel of every edge. `tp:level` is the same grey
-# with no heightmap.
+# `tp:ridge` is the grey of `tp:tilt` with a heightmap of grey squares of 0 and 255 in turn, so every
+# edge of every texel steps the whole height, which turns the surface 76 degrees within a twelfth of a
+# texel of it. `tp:level` is the same grey with no heightmap. `tp:dyed` carries a heightmap of one
+# colour, (255, 128, 0), which Bedrock's loader turns into no slope at all.
 def ridge_height(x: int, y: int) -> tuple[int, int, int, int]:
-    return (255, 255, 0, 255)
+    grey = 255 if (x + y) % 2 else 0
+    return (grey, grey, grey, 255)
+
+
+def dyed_height(x: int, y: int) -> tuple[int, int, int, int]:
+    return (255, 128, 0, 255)
+
+
+# `textures/entity/terrace` is an entity texture with a heightmap rising 16 a column, which Bedbug
+# Vibrant reads as labPBR heights, since an entity's sidecars carry no add-on mark.
+def terrace_height(x: int, y: int) -> tuple[int, int, int, int]:
+    return (x * 16, x * 16, x * 16, 255)
 
 
 # `tp:relief` is warm sandstone cut in a diamond relief of four diamonds a face, matte, its normal map
@@ -502,6 +513,14 @@ TEXTURES = (
     ("textures/blocks/ridge.png", 16, tilt),
     ("textures/blocks/ridge_height.png", 16, ridge_height),
     ("textures/blocks/level.png", 16, tilt),
+    ("textures/blocks/dyed.png", 16, tilt),
+    ("textures/entity/terrace.png", 16, tilt),
+    ("textures/entity/terrace_height.png", 16, terrace_height),
+    ("textures/blocks/dyed_height.png", 16, dyed_height),
+    ("textures/blocks/numeric.png", 16, tilt),
+    ("textures/blocks/twofold.png", 16, tilt),
+    ("textures/blocks/twofold_height.png", 16, ridge_height),
+    ("textures/blocks/twofold_normal.png", 16, tilt_normal),
     ("textures/blocks/relief.png", 16, relief),
     ("textures/blocks/relief_normal.png", 16, relief_normal),
     ("textures/blocks/mirror.png", 16, mirror),

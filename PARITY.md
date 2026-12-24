@@ -67,9 +67,9 @@ ambiguous, so a cloud there can still move their numbers.
 - **The clouds (64.7).** Java's cloud picture matches Bedrock's in its count of cloudy texels and is
   taken as the same picture; it was not compared texel by texel. Java's cloud range option still
   decides how far the clouds reach.
-- **Materials (98.5).** What a refused texture set (a heightmap beside a normal map) draws as is taken
-  to be a block with no set, and whether Bedrock's atlas keeps an RGB heightmap's colours, so whether
-  the edge form reaches the shader, is not read.
+- **Materials (106.5).** Which channel Bedrock's loader reads of a coloured heightmap is not read
+  (Bedbug reads its red), and neither is the quadrant order of the missing texture (Bedbug takes
+  Java's) or what a heightmap written as a hex string does (Bedbug drops it and keeps the set).
 - **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn.
 - **The fog easing (81.3).** Whether Bedrock eases the fog and air per frame or per second is open.
 - **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: Bedbug's bright
