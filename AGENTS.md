@@ -101,6 +101,10 @@ least one line of code in every branch, or put the comment outside the branch.
 run for the active version only, so `./gradlew "Set active project to 26.3"`, run them, and
 `./gradlew "Reset active project"` before committing. While switched, the 26.3 branches are the live
 code and the 26.2 ones are commented, so an edit made then is written in that form.
+`tools/on-version.sh <version> <gradle task>...` does the switch, the tasks and the switch back
+(`Reset active project` and `git checkout -- src/`) in one call, and refuses while `src/` holds
+uncommitted changes, which the switch back would throw away. Commit first, then check another version
+with it.
 
 **What 26.3 moved**, each handled where it is used:
 
