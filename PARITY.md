@@ -67,8 +67,9 @@ ambiguous, so a cloud there can still move their numbers.
 - **The clouds (64.7).** Java's cloud picture matches Bedrock's in its count of cloudy texels and is
   taken as the same picture; it was not compared texel by texel. Java's cloud range option still
   decides how far the clouds reach.
-- **Materials (53.6, 53.14, 66.9).** The heightmap strength and the edge map form are not drawn,
-  because what words 13 and 15 hold and which texture sets carry the edge flag are open.
+- **Materials (98.5).** What a refused texture set (a heightmap beside a normal map) draws as is taken
+  to be a block with no set, and whether Bedrock's atlas keeps an RGB heightmap's colours, so whether
+  the edge form reaches the shader, is not read.
 - **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn.
 - **Translucent blocks (95.4).** A material instance's `alpha_masked_tint` is not read.
 - **The fog easing (81.3).** Whether Bedrock eases the fog and air per frame or per second is open.

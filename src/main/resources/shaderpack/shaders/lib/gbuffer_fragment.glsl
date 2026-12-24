@@ -104,9 +104,7 @@ void main() {
     // A block texture no texture set describes carries an `_n` of red and green nothing
     // (TextureSet.undescribed): Bedrock lights it facing the world's up on every face.
     vec3 mapped = surface_to_world(surface_normal(normals, uv), face, viewPosition, uv);
-    // Read at the full size: a smaller mip level of the normal atlas need not keep the mark.
-    vec2 facing = textureLod(normals, uv, 0.0).rg;
-    if (max(facing.r, facing.g) < 0.02) mapped = mat3(gbufferModelView) * vec3(0.0, 1.0, 0.0);
+    if (surface_undescribed(normals, uv)) mapped = mat3(gbufferModelView) * vec3(0.0, 1.0, 0.0);
     float emission = smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a;
     if (flame) {
         metalness = 0.0;

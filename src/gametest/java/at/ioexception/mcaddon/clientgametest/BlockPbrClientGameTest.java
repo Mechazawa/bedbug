@@ -30,6 +30,10 @@ import org.joml.Vector3f;
  * side faces, seen at a grazing angle, reflect no sky, and are no brighter than the wall around it.
  *
  * `tp:bare` has no texture set, so its side faces are lit as its top is.
+ *
+ * `tp:ridge` carries a heightmap in Bedrock's edge form, which slopes a band a twelfth of a texel wide
+ * at every edge of every texel, so its top face shows less of the noon sun than `tp:level`, the same
+ * grey with no heightmap.
  */
 public final class BlockPbrClientGameTest implements FabricClientGameTest {
     /**
@@ -40,6 +44,10 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
      * (80 + 10), 0.41, which the local exposure of a view centred on it lifts to about 0.5.
      */
     private static final double TILTED = 0.7;
+    /** The most of `tp:level`'s light `tp:ridge`'s edge sloped top face may show. */
+    private static final double EDGE_SLOPED = 0.92;
+    /** Points read across and along each face in {@link #edges}, a count no texel or band divides. */
+    private static final int FACE_POINTS = 37;
     /** The share a channel of the concrete may miss by in linear light: eight bit channels, a filtered lightmap. */
     private static final double PLAIN_TOLERANCE = 0.06;
 
@@ -72,6 +80,7 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             // The glow is read near the top of `generic`, which 26.1.2 cuts at one.
             if (VibrantShaders.SCENE_LIGHT_PAST_ONE) glow(context, world, shaders);
             undescribed(context, world);
+            edges(context, world, shaders);
             niche(context, world, shaders);
             world.getServer().runCommand("gamerule advance_time true");
 
@@ -148,6 +157,55 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             + " Bedbug Vibrant with PBR on (west " + west + ", top " + top + "), though a block texture no"
             + " texture set describes is lit facing up on every face.");
     }
+
+    /**
+     * The mean light of `tp:ridge`'s top face over `tp:level`'s, with PBR on, both set into the floor in
+     * front of the player and read before the colour grade at a grid of points on each face. Each texel
+     * of the ridge's heightmap slopes every edge band a whole one, 76 degrees, and the bands cover
+     * 1 - (5/6)^2, 0.31, of the face, so a noon sun near the zenith leaves the face about 0.8 of the
+     * level one's light. Read as heights, the same texels are one flat height and the two faces match.
+     */
+    private static void edges(ClientGameTestContext context, TestSingleplayerContext world, VibrantShaders shaders) {
+        world.getServer().runCommand("setblock -1 " + Stage.FLOOR + " -3 tp:ridge");
+        world.getServer().runCommand("setblock 1 " + Stage.FLOOR + " -3 tp:level");
+        world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -1.5");
+        context.waitFor(client -> client.player.getZ() == -1.5);
+        Worlds.waitForChunks(world);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
+        double ridge = faceLight(context, shaders, -1);
+        double level = faceLight(context, shaders, 1);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
+        world.getServer().runCommand("setblock -1 " + Stage.FLOOR + " -3 minecraft:stone");
+        world.getServer().runCommand("setblock 1 " + Stage.FLOOR + " -3 minecraft:stone");
+        world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " 0.5");
+        context.waitFor(client -> client.player.getZ() == 0.5);
+
+        double share = ridge / level;
+        Assert.that(share < EDGE_SLOPED, () -> "tp:ridge's top face shows " + share + " of tp:level's light under"
+            + " Bedbug Vibrant with PBR on (" + ridge + " against " + level + "), though its heightmap's edge"
+            + " form slopes a band at every edge of every texel.");
+    }
+
+    /** The mean luminance of the scene light of the top face of the block at `x`, -3 in the floor. */
+    private static double faceLight(ClientGameTestContext context, VibrantShaders shaders, int x) {
+        Stage.lookAt(context, new Vec3(x + 0.5, Stage.FLOOR + 1, -2.5));
+        context.waitTicks(10);
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        double sum = 0;
+        int count = 0;
+        for (int across = 0; across < FACE_POINTS; across++) {
+            for (int along = 0; along < FACE_POINTS; along++) {
+                Vec3 point = new Vec3(x + 0.2 + 0.6 * across / (FACE_POINTS - 1.0), Stage.FLOOR + 1,
+                    -2.8 + 0.6 * along / (FACE_POINTS - 1.0));
+                int[] pixel = shaders.placeOf(point, frame.width(), frame.height());
+                float[] scene = frame.sceneAt(pixel[0], pixel[1]);
+                sum += 0.2126 * scene[0] + 0.7152 * scene[1] + 0.0722 * scene[2];
+                count++;
+            }
+        }
+        return sum / count;
+    }
+
 
     /**
      * What white concrete's top face at `point` shows with PBR on: a rough dielectric whose albedo is

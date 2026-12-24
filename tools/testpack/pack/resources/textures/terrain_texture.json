@@ -40,6 +40,12 @@
     "gloss": {
       "textures": "textures/blocks/gloss"
     },
+    "ridge": {
+      "textures": "textures/blocks/ridge"
+    },
+    "level": {
+      "textures": "textures/blocks/level"
+    },
     "bare": {
       "textures": "textures/blocks/bare"
     },

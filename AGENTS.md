@@ -7782,7 +7782,20 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `tp:tilt` paints its tilt with green low, so the other convention fails its test.
 - **A heightmap slopes a texel only within a twelfth of a texel of each edge**, by the difference of
   the two heights across it, at a depth of 0.25, which is what Bedrock's gather-based heightmap path
-  does. It is read from the labPBR sidecar's alpha.
+  does. It is read from the labPBR sidecar's alpha. Read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE sections 53.6 and 98.3), every heightmap is read per texel and at a strength of one: a
+  texel whose red, green and blue are equal is a height, read by its red, and any other texel is the
+  slopes at its four edges, red the top, green the right, blue the bottom and alpha the left, each
+  `2c - 1` within a twelfth of a texel of its edge (the top and left taken negative) and flat under
+  0.005. `TextureSet.normals` writes such a texel's `_n` with its red in alpha, the height its
+  neighbours read, and its left, right and bottom in red, green and blue, the bottom held at 254 or
+  under; `surface_normal` reads a texel whose blue is under 255 that way, since every height texel and
+  every normal map carries a blue of 255. Decided here: the bottom slope of a texel stating 255 there
+  reads as 0.992. A heightmap written as a value is dropped, and a set naming both `heightmap` and
+  `normal` is refused whole and named among the pack's answers, so its texture is one no set
+  describes. A grey PNG is read by its stored bytes (`TextureSet.withGreyKept`), since Java's `getRGB`
+  maps a grey image through a linear grey colour space. `BlockPbrClientGameTest` reads `tp:ridge`, an
+  edge form heightmap sloping every band a whole one, at 0.84 of `tp:level`'s light at noon.
 - **Subsurface scattering is Bedrock's**, read from the Bedrock client 1.26.65.1 (FINDINGS-RE section
   52.3), in the deferred pass of the Bedbug Vibrant pack under PBR (`surface_direct`,
   `SurfaceLight.Scattering`). The share s is the texture set's MERS alpha, which `TextureSet` writes into
@@ -8380,7 +8393,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   texel with no texture set the world's up as its normal, a roughness of one and no metalness, emission
   or subsurface (FINDINGS-RE sections 53.4, 54.2 and 55.5). The conversion gives every texture
   `terrain_texture.json` names and no set describes an `_n` whose red and green are nothing
-  (`TextureSet.undescribed`), which no normal map holds, and `gbuffer_fragment.glsl` turns such a texel's
+  and whose blue is whole (`TextureSet.undescribed`), which no normal map or heightmap holds, and `gbuffer_fragment.glsl` turns such a texel's
   normal to the world's up. Iris's default `_s` already reads as the rest of that surface. Only a pack's
   own blocks are marked: every vanilla block texture Bedrock's pack stack names has a texture set
   (FINDINGS-RE 95.3), so the game's blocks keep the face's own normal. `BlockPbrClientGameTest`
@@ -8418,12 +8431,6 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   then the same of the terracotta behind a cracked `tp:glaze`, against the terracotta with no glaze. The
   glaze states no collision box, since Java's ambient occlusion darkens a face behind a block whose
   collision shape is whole.
-- **Neither the heightmap's strength nor Bedrock's edge map form is drawn.** Bedrock scales a
-  heightmap's slopes by `clamp(2 - min(w15 - w13, w15), 0, 1)` of its texture set record, and reads a
-  heightmap texel whose channels differ as four edge slopes (flag 16, FINDINGS-RE sections 53.4, 53.6
-  and 66.9). What words 13 and 15 hold, and which sets carry flag 16 and which flag 8 (under which a
-  coloured texel is read by its red, as here), is not known (FINDINGS-RE 53.14), and every record read
-  gives a strength of one, so the heightmap is read as flag 8 at a strength of one.
 - **Java's sky light takes the hue of the sun or the moon** (`LightingDefinition.Moment`, slot 53 and
   `directionalHue` in `state.glsl`). Java has no moon of its own: its night sky light is its day
   light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet

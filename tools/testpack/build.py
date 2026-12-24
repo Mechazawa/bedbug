@@ -334,6 +334,14 @@ def tilt_normal(x: int, y: int) -> tuple[int, int, int, int]:
     return TILT_NORMAL
 
 
+# `tp:ridge` is the grey of `tp:tilt` with a heightmap in Bedrock's edge form: every texel's channels
+# differ, so they are the slopes at its top, right, bottom and left edges, each a whole one, which
+# turns the surface 76 degrees within a twelfth of a texel of every edge. `tp:level` is the same grey
+# with no heightmap.
+def ridge_height(x: int, y: int) -> tuple[int, int, int, int]:
+    return (255, 255, 0, 255)
+
+
 # `tp:relief` is warm sandstone cut in a diamond relief of four diamonds a face, matte, its normal map
 # tilting each diamond's sides about 45 degrees.
 def relief_height(x: int, y: int) -> float:
@@ -484,6 +492,9 @@ TEXTURES = (
     ("textures/blocks/lamp_on_normal.png", 16, lamp_on_normal),
     ("textures/blocks/tilt.png", 16, tilt),
     ("textures/blocks/tilt_normal.png", 16, tilt_normal),
+    ("textures/blocks/ridge.png", 16, tilt),
+    ("textures/blocks/ridge_height.png", 16, ridge_height),
+    ("textures/blocks/level.png", 16, tilt),
     ("textures/blocks/relief.png", 16, relief),
     ("textures/blocks/relief_normal.png", 16, relief_normal),
     ("textures/blocks/mirror.png", 16, mirror),
