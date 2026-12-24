@@ -3,6 +3,22 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.11.0
+
+### Add-ons
+- Particles read their emitter's variables as they change, as in Bedrock. An emitter's update now
+  runs before its loop starts again, so a loop can set how long the next one lasts.
+- A lighting file with any value outside its range is left out whole and reported, as in Bedrock,
+  instead of being held inside the range. A sky intensity can be written as keyframes.
+- A texture set that gives its heightmap as a number, or names both a heightmap and a normal map,
+  draws Bedrock's missing texture and is reported. A block heightmap's slopes stay inside its own
+  texture.
+- Only Bedrock's free camera, and presets built on it, keep drawing players far away. A preset's
+  `player_effects: false` no longer hides night vision and the other effects.
+
+### Vibrant Visuals
+- A slime's outer gel no longer casts a sun shadow; its core still does, as in Bedrock.
+
 ## v1.10.0
 
 ### Add-ons
