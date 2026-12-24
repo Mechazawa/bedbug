@@ -5081,6 +5081,63 @@ neither trait is raised to the north and stands on its slab. The shape answers J
 `tp:step` carries it and `aStairSupportFollowsItsDirectionAndHalf` reads every face of its eight
 states back.
 
+## Block tints
+
+A material instance's `tint_method` is `bedrock.behaviour.MaterialTint`, read once per load into
+`BlockDefinition.faceTints` and each permutation's `tints`, which `tintsFor` lays over face by face as
+the textures are. The converter gives every face of a tinted instance a Java `tintindex`, the method's
+place in `MaterialTint.Method`, and writes a plain cube with a tint as its own element under
+`minecraft:block/block`, since `cube` and `cube_all` carry no tint index. On the client
+`Platform.registerBlockTints` (26 and later) gives each block `AddonBlocks.tinted()` names one list of
+Java's `BlockTintSource`s in that order, through Fabric's `BlockColorRegistry`, and the block's item
+model names Java's defaults as its `tints`. A name Mojang does not list is reported. Decided here,
+since Mojang says only that the methods read the biome's rain and temperature: `grass` is Java's
+`BlockTintSources.grass()` (the biome blend of grass colours), `default_foliage` `foliage()`,
+`dry_foliage` `dryFoliage()`, `water` `water()`, and `birch_foliage` and `evergreen_foliage` Java's
+constant birch and spruce leaf colours, as Java tints those leaves. The item takes the grass block
+item's grass tint (temperature 0.5, downfall 1) and constants for the rest: the three foliage
+colours, Java's dry foliage default `#5c3c32` and the default water colour `#3f76e4`.
+
+**`alpha_masked_tint` is Bedrock's tint mask** (FINDINGS-RE 53.3 and 95.4): `mix(t, t x tint, t.a)`
+times the shade, at an alpha of one. It holds only with a format version of 1.21.120 or later, a
+`tint_method` other than `none` and `render_method` `opaque`, as Mojang's block documentation and the
+engine ask; otherwise the face is tinted whole. Decided here, since Java draws a face from one texture
+and takes its layer from that texture's transparency: the face becomes two, as Java's grass block
+side is (`AlphaMaskedTint`). An untinted `_tint_base`, the texture made opaque, and over it in a
+copy of the element a tinted `_tint_mask`, the texture with its alpha cut at half, both with the
+texture's `_n` and animation. Java and Sodium alone therefore draw the tint where the alpha is at
+least half and the plain texture elsewhere. The mask's `_s` keeps the texture's own red, green and
+alpha and writes the texture's alpha into its blue as `1 + round(63 a)`, the range labPBR reads as
+porosity, so the mask gives up the texture's subsurface share. On an add-on block only (see "Marks only
+an add-on carries"), `gbuffer_fragment.glsl` reads that blue at the texel itself (`texelFetch` at
+level 0) and, for any blue from 1 to 64, writes
+`t x mix(occlusion, tint, a)` at an alpha of one, which is Bedrock's mix with the terrain's occlusion
+(`occlusion` from `gbuffer_vertex.glsl`) kept apart from the biome colour. A mask on a texture the
+pack does not ship is reported and the face tinted whole. `AlphaMaskedTintClientGameTest` reads
+`tp:sod` (clear, half alpha and opaque columns under a grass tint) in plains, and
+`AlphaMaskedTintTest` the conditions and the copies. A holding permutation that states
+`minecraft:material_instances` replaces the tints whole, as it replaces the instances
+(`BlockDefinition.tintsFor`). A block item in the hand takes no mark, so it is drawn as Java draws it.
+
+## Marks only an add-on carries
+
+Bedbug writes two marks into the labPBR sidecars of an add-on's textures: an edge form heightmap texel
+as an `_n` blue under 255 (`TextureSet.normals`) and a tint mask as an `_s` blue from 1 to 64
+(`AlphaMaskedTint`). A labPBR resource pack writes the same channels for the game's own blocks with
+ambient occlusion and porosity, which hold any value, so no value in them is free. The pack reads the
+marks only on an add-on block's terrain: `VibrantPack.follow` names every add-on block as
+`block.10200` in the pack's `block.properties` (`ADDON_BLOCK` in `common.glsl`). Iris reads that file
+only as it loads the pack, and a world opened later reuses the load, so when the list grows (a joined
+server's add-ons, a dropped add-on) while Iris has the pack chosen, with a world open or not, it has
+Iris load the pack again. A failed write is logged and tried again on the next activation. Decided here:
+an entity's sidecars carry no mark the pack reads, because Iris (1.11.4) draws every submit under the
+`entityId` of the entity that made it, so a vanilla item or armour piece an add-on entity wears would
+read as the add-on's. An edge form heightmap on an add-on entity's texture is therefore read as heights,
+and a block item in the hand takes no mark. `LabPbrPackClientGameTest` lays a resource pack with ambient
+occlusion in its `_n` and porosity in its `_s` over the game's blocks and finds them drawn as without,
+and `AddonMarkReloadClientGameTest` joins a server serving an add-on with the pack chosen and finds the
+add-on's block among the ids Iris draws the world with.
+
 ## Block tags
 
 A block's tags are its `minecraft:tags` list and every `tag:<name>` component, the form packs wrote
@@ -7793,7 +7850,20 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `tp:tilt` paints its tilt with green low, so the other convention fails its test.
 - **A heightmap slopes a texel only within a twelfth of a texel of each edge**, by the difference of
   the two heights across it, at a depth of 0.25, which is what Bedrock's gather-based heightmap path
-  does. It is read from the labPBR sidecar's alpha.
+  does. It is read from the labPBR sidecar's alpha. Read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE sections 53.6 and 98.3), every heightmap is read per texel and at a strength of one: a
+  texel whose red, green and blue are equal is a height, read by its red, and any other texel is the
+  slopes at its four edges, red the top, green the right, blue the bottom and alpha the left, each
+  `2c - 1` within a twelfth of a texel of its edge (the top and left taken negative) and flat under
+  0.005. `TextureSet.normals` writes such a texel's `_n` with its red in alpha, the height its
+  neighbours read, and its left, right and bottom in red, green and blue, the bottom held at 254 or
+  under; `surface_normal` reads a texel whose blue is under 255 that way on an add-on block only, since every height texel and normal map Bedbug writes carries a blue of 255 and a labPBR
+  resource pack's `_n` holds ambient occlusion in blue (see "Marks only an add-on carries"). Decided here: the bottom slope of a texel stating 255 there
+  reads as 0.992. A heightmap written as a value is dropped, and a set naming both `heightmap` and
+  `normal` is refused whole and named among the pack's answers, so its texture is one no set
+  describes. A grey PNG is read by its stored bytes (`TextureSet.withGreyKept`), since Java's `getRGB`
+  maps a grey image through a linear grey colour space. `BlockPbrClientGameTest` reads `tp:ridge`, an
+  edge form heightmap sloping every band a whole one, at 0.84 of `tp:level`'s light at noon.
 - **Subsurface scattering is Bedrock's**, read from the Bedrock client 1.26.65.1 (FINDINGS-RE section
   52.3), in the deferred pass of the Bedbug Vibrant pack under PBR (`surface_direct`,
   `SurfaceLight.Scattering`). The share s is the texture set's MERS alpha, which `TextureSet` writes into
@@ -8399,7 +8469,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   texel with no texture set the world's up as its normal, a roughness of one and no metalness, emission
   or subsurface (FINDINGS-RE sections 53.4, 54.2 and 55.5). The conversion gives every texture
   `terrain_texture.json` names and no set describes an `_n` whose red and green are nothing
-  (`TextureSet.undescribed`), which no normal map holds, and `gbuffer_fragment.glsl` turns such a texel's
+  and whose blue is whole (`TextureSet.undescribed`), which no normal map or heightmap holds, and `gbuffer_fragment.glsl` turns such a texel's
   normal to the world's up. Iris's default `_s` already reads as the rest of that surface. Only a pack's
   own blocks are marked: every vanilla block texture Bedrock's pack stack names has a texture set
   (FINDINGS-RE 95.3), so the game's blocks keep the face's own normal. `BlockPbrClientGameTest`
@@ -8437,12 +8507,6 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   then the same of the terracotta behind a cracked `tp:glaze`, against the terracotta with no glaze. The
   glaze states no collision box, since Java's ambient occlusion darkens a face behind a block whose
   collision shape is whole.
-- **Neither the heightmap's strength nor Bedrock's edge map form is drawn.** Bedrock scales a
-  heightmap's slopes by `clamp(2 - min(w15 - w13, w15), 0, 1)` of its texture set record, and reads a
-  heightmap texel whose channels differ as four edge slopes (flag 16, FINDINGS-RE sections 53.4, 53.6
-  and 66.9). What words 13 and 15 hold, and which sets carry flag 16 and which flag 8 (under which a
-  coloured texel is read by its red, as here), is not known (FINDINGS-RE 53.14), and every record read
-  gives a strength of one, so the heightmap is read as flag 8 at a strength of one.
 - **Java's sky light takes the hue of the sun or the moon** (`LightingDefinition.Moment`, slot 53 and
   `directionalHue` in `state.glsl`). Java has no moon of its own: its night sky light is its day
   light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet
@@ -8538,9 +8602,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   them. `CloudCoverClientGameTest` reads ice over white concrete at midnight no brighter than the bare
   concrete beside it, and `ReflectionsClientGameTest` reads `tp:pane`, the mirror's metal at half
   alpha in a blended material, over black concrete at noon: 60 steps bluer than red, where the rough
-  dielectric with no ambient specular gave 15. Not drawn: a material instance's `alpha_masked_tint`
-  (95.4), which only an opaque block can state and the converter does not read; Bedrock gives no
-  vanilla block the mask.
+  dielectric with no ambient specular gave 15. A material instance's `alpha_masked_tint` (95.4)
+  needs `render_method` `opaque`, so no translucent block carries the mask (see "Block tints").
 - **A translucent block and a blended particle are fogged at their own depth** (FINDINGS-RE 91.4).
   Bedrock fogs such a fragment and lays the air over it before the blend, over a frame its deferred
   pass already fogged at its own depth, so what lies behind glass is fogged once. With the eye out of

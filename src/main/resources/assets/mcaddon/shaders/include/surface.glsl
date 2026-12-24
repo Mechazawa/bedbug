@@ -153,13 +153,39 @@ vec3 surface_height_normal(sampler2D normals, vec2 uv) {
     return normalize(vec3(slopeX, slopeY, 0.25));
 }
 
+// A heightmap texel in its edge form, which TextureSet.normals marks by a blue under one in an add-on's
+// `_n` (a labPBR resource pack keeps ambient occlusion there): the
+// slopes at its left, right, bottom and top edges in red, green, blue and alpha. Each slopes the
+// surface only within a twelfth of a texel of its own edge, and a slope under 0.005 is flat, as
+// Bedrock's shaders read the form (FINDINGS-RE 53.6).
+vec3 surface_edge_normal(vec4 edges, vec2 within) {
+    float slopeX = (within.x >= 11.0 / 12.0 ? 2.0 * edges.g - 1.0 : 0.0)
+        - (within.x <= 1.0 / 12.0 ? 2.0 * edges.r - 1.0 : 0.0);
+    float slopeY = (within.y >= 11.0 / 12.0 ? 2.0 * edges.b - 1.0 : 0.0)
+        - (within.y <= 1.0 / 12.0 ? 2.0 * edges.a - 1.0 : 0.0);
+    if (abs(slopeX) < 0.005) slopeX = 0.0;
+    if (abs(slopeY) < 0.005) slopeY = 0.0;
+    return normalize(vec3(slopeX, slopeY, 0.25));
+}
+
 // The normal in the frame of the texture: x along u, y along v, which runs down the image, and z out
 // of the surface. The labPBR sidecar keeps a normal map's x and y and a heightmap in its alpha.
-vec3 surface_normal(sampler2D normals, vec2 uv) {
+// `edges` reads Bedbug's edge form mark, which only an add-on's sidecar carries.
+vec3 surface_normal(sampler2D normals, vec2 uv, bool edges) {
+    vec2 position = uv * vec2(textureSize(normals, 0));
+    vec4 own = texelFetch(normals, clamp(ivec2(floor(position)), ivec2(0), textureSize(normals, 0) - 1), 0);
+    if (edges && own.b < 254.5 / 255.0) return surface_edge_normal(own, fract(position));
     vec3 sloped = surface_height_normal(normals, uv);
     if (sloped.x != 0.0 || sloped.y != 0.0) return sloped;
     vec2 xy = texture(normals, uv).rg * 2.0 - 1.0;
     return vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
+}
+
+// A block texture no texture set describes, whose `_n` TextureSet.undescribed writes with red and
+// green of nothing and a whole blue. Read at the full size: a smaller mip level need not keep the mark.
+bool surface_undescribed(sampler2D normals, vec2 uv) {
+    vec3 mark = textureLod(normals, uv, 0.0).rgb;
+    return max(mark.r, mark.g) < 0.02 && mark.b > 254.5 / 255.0;
 }
 
 // Turns a normal from the texture's frame into the frame `position` is in, from how the position and

@@ -30,6 +30,7 @@ tile.tp:mirror.name=Test Mirror
 tile.tp:pane.name=Test Pane
 tile.tp:gloss.name=Test Gloss
 tile.tp:bare.name=Test Bare
+tile.tp:sod.name=Test Sod
 tile.tp:paling.name=Test Paling
 tile.tp:step.name=Test Step
 tile.tp:crown.name=Test Crown

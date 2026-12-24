@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
+import at.ioexception.mcaddon.pack.SemVer;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -34,7 +35,7 @@ import java.util.function.Predicate;
  */
 public record BlockDefinition(String identifier, Map<String, String> faceTextures, String geometry,
     boolean transparent, JsonObject components, Map<String, List<JsonElement>> states,
-    List<Permutation> permutations, JsonObject events, JsonObject traits) {
+    List<Permutation> permutations, JsonObject events, JsonObject traits, Map<String, MaterialTint> faceTints) {
 
     /**
      * The states a trait adds, by the name `enabled_states` turns each on with, and the values each
@@ -57,7 +58,7 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
         Map.of("minecraft:vertical_half", List.of("bottom", "top")));
 
     /** One `permutations` entry: the components that apply while its Molang condition holds. */
-    public record Permutation(String condition, JsonObject components) {
+    public record Permutation(String condition, JsonObject components, Map<String, MaterialTint> tints) {
     }
 
     public static List<BlockDefinition> readAll(BedrockPack pack) {
@@ -85,6 +86,7 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
         if (identifier == null) return null;
 
         JsonObject components = object(body, "components");
+        SemVer format = SemVer.tryFrom(root.get("format_version"));
 
         Map<String, String> faces = new LinkedHashMap<>();
         boolean transparent = false;
@@ -119,15 +121,17 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
         for (JsonElement element : Json.list(body, "permutations")) {
             if (!element.isJsonObject()) continue;
             JsonObject permutation = element.getAsJsonObject();
-            permutations.add(new Permutation(Json.text(permutation, "condition", "1"),
-                object(permutation, "components")));
+            JsonObject changed = object(permutation, "components");
+            permutations.add(new Permutation(Json.text(permutation, "condition", "1"), changed,
+                MaterialTint.of(changed.get("minecraft:material_instances"), format)));
         }
 
         JsonObject traits = object(description, "traits");
         traitStates(traits).forEach(states::putIfAbsent);
 
         return new BlockDefinition(identifier, faces, geometry(components), transparent,
-            components, states, permutations, object(body, "events"), traits);
+            components, states, permutations, object(body, "events"), traits,
+            MaterialTint.of(components.get("minecraft:material_instances"), format));
     }
 
     /**
@@ -175,6 +179,31 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
             permutation.components().entrySet().forEach(entry -> merged.add(entry.getKey(), entry.getValue()));
         }
         return merged;
+    }
+
+    /**
+     * The tint of each face or instance name while the block holds these states. A holding permutation
+     * that states `minecraft:material_instances` replaces the instances whole, as
+     * {@link #componentsFor} lays it, so its tints replace every tint before it.
+     */
+    public Map<String, MaterialTint> tintsFor(Map<String, JsonElement> chosen) {
+        Map<String, MaterialTint> tints = new LinkedHashMap<>(faceTints);
+        if (permutations.isEmpty()) return tints;
+
+        MolangEnvironment environment = BlockStateQueries.of(chosen).environment();
+        permutations.stream()
+            .filter(permutation -> MolangParser.parse(permutation.condition()).evaluate(environment).truthy())
+            .filter(permutation -> permutation.components().has("minecraft:material_instances"))
+            .forEach(permutation -> {
+                tints.clear();
+                tints.putAll(permutation.tints());
+            });
+        return tints;
+    }
+
+    /** Whether any face, in any permutation, is tinted. */
+    public boolean tinted() {
+        return !faceTints.isEmpty() || permutations.stream().anyMatch(permutation -> !permutation.tints().isEmpty());
     }
 
     /**

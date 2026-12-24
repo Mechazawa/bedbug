@@ -53,6 +53,11 @@ import java.util.stream.Stream;
 public final class VibrantPack {
     public static final String NAME = "Bedbug Vibrant";
     public static final Identifier STATE = McAddon.id("dynamic/vibrant_state");
+    /** The `mc_Entity` of an add-on block, `ADDON_BLOCK` in common.glsl. */
+    static final int ADDON_BLOCK = 10200;
+    private static final java.util.function.Supplier<Path> ROOT =
+        () -> FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(NAME);
+    private static String namedBlocks;
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** Bedrock's split sum table ({@link BrdfTable}), which the pack reads as `brdfTable`. */
@@ -123,7 +128,9 @@ public final class VibrantPack {
 
     public static void register() {
         if (!IRIS) return;
-        install(FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(NAME));
+        install(ROOT.get());
+        namedBlocks = null;
+        nameAddons();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level != null && !client.isPaused()) MOTES.tick(client.level.getGameTime());
             write(state(client));
@@ -206,6 +213,41 @@ public final class VibrantPack {
      */
     public static boolean encodesFrames() {
         return framesEncoded && drawing();
+    }
+
+    /**
+     * Names every add-on block to the pack as {@link #ADDON_BLOCK}, and has Iris read the pack again
+     * when the list grew while Iris has it chosen, with a world open or not: Iris reads
+     * `block.properties` only as it loads the pack, and opening a world reuses that load. Only an add-on
+     * block's textures carry Bedbug's own marks in their labPBR sidecars: an edge form heightmap texel
+     * in `_n` and a tint mask in `_s` (`AlphaMaskedTint`). A labPBR resource pack's own sidecars for the
+     * game's blocks hold ambient occlusion and porosity in the same channels.
+     */
+    public static void follow() {
+        if (IRIS && nameAddons() && IrisIntegration.chosen(NAME)) {
+            Minecraft.getInstance().execute(IrisIntegration::reload);
+        }
+    }
+
+    /** Writes the add-on blocks' names into the pack's `block.properties`, and answers whether they changed. */
+    private static boolean nameAddons() {
+        String blocks = at.ioexception.mcaddon.registry.AddonBlocks.all().values().stream()
+            .map(block -> net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).toString())
+            .sorted().collect(java.util.stream.Collectors.joining(" "));
+        if (blocks.equals(namedBlocks)) return false;
+        var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
+        try {
+            String shipped = Files.readString(mod.findPath("shaderpack/shaders/block.properties").orElseThrow());
+            String named = blocks.isEmpty() ? ""
+                : "# Every add-on block, whose sidecars carry Bedbug's own marks.\nblock." + ADDON_BLOCK + " = "
+                    + blocks + "\n";
+            Files.writeString(ROOT.get().resolve("shaders/block.properties"), shipped + named);
+        } catch (IOException failed) {
+            McAddon.LOGGER.warn("Could not name the add-on blocks to the {} shader pack: {}", NAME, failed.toString());
+            return false;
+        }
+        namedBlocks = blocks;
+        return true;
     }
 
     /**

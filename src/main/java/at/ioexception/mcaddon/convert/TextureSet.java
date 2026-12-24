@@ -8,7 +8,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import javax.imageio.ImageIO;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.Raster;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,6 +42,12 @@ public record TextureSet(String colour, String normal, String heightmap, String 
 
             String relative = pack.relative(file).toString().replace('\\', '/');
             String directory = relative.substring(0, relative.lastIndexOf('/') + 1);
+            // Bedrock refuses such a set whole and draws its texture as one no set describes
+            // (FINDINGS-RE 98.3).
+            if (body.has("heightmap") && body.has("normal")) {
+                pack.gaps().unloaded(relative + " (a texture set naming both a heightmap and a normal map)");
+                return null;
+            }
 
             JsonElement combined = body.has("metalness_emissive_roughness")
                 ? body.get("metalness_emissive_roughness") : body.get("metalness_emissive_roughness_subsurface");
@@ -48,7 +56,7 @@ public record TextureSet(String colour, String normal, String heightmap, String 
             return new TextureSet(
                 resolve(directory, Json.text(body, "color", null)),
                 resolve(directory, Json.text(body, "normal", null)),
-                resolve(directory, Json.text(body, "heightmap", null)),
+                resolve(directory, imageName(body.get("heightmap"))),
                 uniform == null && combined != null && combined.isJsonPrimitive()
                     ? resolve(directory, combined.getAsString()) : null,
                 uniform);
@@ -88,6 +96,16 @@ public record TextureSet(String colour, String normal, String heightmap, String 
         image.setRGB(0, 0, (subsurface ? channels[3] : 0xFF) << 24 | channels[0] << 16 | channels[1] << 8
             | channels[2]);
         return image;
+    }
+
+    /**
+     * The image a layer names, or null for a layer written as a number, an array or a hex value.
+     * Bedrock drops a heightmap given as a value: the face keeps its own normal (FINDINGS-RE 98.3).
+     */
+    private static String imageName(JsonElement layer) {
+        if (layer == null || !layer.isJsonPrimitive() || !layer.getAsJsonPrimitive().isString()) return null;
+        String name = layer.getAsString();
+        return name.startsWith("#") ? null : name;
     }
 
     private static String resolve(String directory, String name) {
@@ -219,7 +237,17 @@ public record TextureSet(String colour, String normal, String heightmap, String 
     public record Sidecar(String suffix, BufferedImage image) {
     }
 
-    /** `_n`: the normal in red and green, ambient occlusion in blue, and the height in alpha. */
+    /**
+     * `_n`: the normal in red and green, ambient occlusion in blue, and the height in alpha.
+     *
+     * Bedrock reads every heightmap texel on its own (FINDINGS-RE 53.6 and 98.3). A texel whose red,
+     * green and blue are equal is a height, read by its red. Any other texel is the slopes at its four
+     * edges: red the top, green the right, blue the bottom and alpha the left. Such a texel keeps its
+     * red in alpha, which is the height its neighbours read, and carries the left, right and bottom
+     * slopes in red, green and blue, the bottom held under 255, which marks every texel of no edge
+     * form and of every normal map Bedbug writes. Bedbug Vibrant reads the mark on an add-on block
+     * only, since a labPBR resource pack keeps ambient occlusion in that blue.
+     */
     private static BufferedImage normals(BufferedImage base, BufferedImage normalMap, BufferedImage height) {
         BufferedImage result = new BufferedImage(base.getWidth(), base.getHeight(),
             BufferedImage.TYPE_INT_ARGB);
@@ -227,11 +255,19 @@ public record TextureSet(String colour, String normal, String heightmap, String 
         for (int y = 0; y < base.getHeight(); y++) {
             for (int x = 0; x < base.getWidth(); x++) {
                 int facing = normalMap == null ? 0x7F7F : sample(normalMap, base, x, y) >> 8 & 0xFFFF;
-                int alpha = height == null ? 255 : sample(height, base, x, y) >> 16 & 0xFF;
-                result.setRGB(x, y, alpha << 24 | (facing & 0xFFFF) << 8 | 255);
+                result.setRGB(x, y, height == null
+                    ? 0xFF000000 | facing << 8 | 255 : heightTexel(sample(height, base, x, y)));
             }
         }
         return result;
+    }
+
+    private static int heightTexel(int argb) {
+        int top = argb >> 16 & 0xFF;
+        int right = argb >> 8 & 0xFF;
+        int bottom = argb & 0xFF;
+        if (top == right && right == bottom) return top << 24 | 0x7F7F << 8 | 255;
+        return top << 24 | (argb >>> 24) << 16 | right << 8 | Math.min(bottom, 254);
     }
 
     /**
@@ -285,13 +321,34 @@ public record TextureSet(String colour, String normal, String heightmap, String 
         Path targa = pack.file(path + ".tga");
 
         try {
-            if (Files.isRegularFile(png)) return ImageIO.read(png.toFile());
+            if (Files.isRegularFile(png)) return withGreyKept(ImageIO.read(png.toFile()));
             if (Files.isRegularFile(targa)) return TgaReader.read(Files.readAllBytes(targa));
             return null;
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.warn("Could not read the texture {}.", path);
             return null;
         }
+    }
+
+    /**
+     * A grey image as the same values in red, green and blue. Java reads a grey PNG in a linear grey
+     * colour space and `getRGB` turns a value of 100 into 168, where Bedrock reads the stored byte.
+     */
+    private static BufferedImage withGreyKept(BufferedImage image) {
+        if (image == null || image.getColorModel().getColorSpace().getType() != ColorSpace.TYPE_GRAY) return image;
+
+        Raster raster = image.getRaster();
+        int highest = (1 << raster.getSampleModel().getSampleSize(0)) - 1;
+        boolean alpha = raster.getNumBands() > 1;
+        BufferedImage argb = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int grey = raster.getSample(x, y, 0) * 255 / highest;
+                int opacity = alpha ? raster.getSample(x, y, 1) * 255 / highest : 255;
+                argb.setRGB(x, y, opacity << 24 | grey << 16 | grey << 8 | grey);
+            }
+        }
+        return argb;
     }
 
     /** Every set a pack ships, so a caller can walk them once and use each for several things. */

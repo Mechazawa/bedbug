@@ -43,6 +43,7 @@ import java.util.function.Consumer;
  */
 public final class AddonBlocks {
     private static final Map<String, Block> BY_IDENTIFIER = new LinkedHashMap<>();
+    private static final List<Block> TINTED = new ArrayList<>();
 
     /**
      * The answers of the two `identifierOf`, which a filter or a sensor asks every tick and which
@@ -57,6 +58,11 @@ public final class AddonBlocks {
 
     public static Map<String, Block> all() {
         return BY_IDENTIFIER;
+    }
+
+    /** The blocks a material instance tints, which the drawing side gives Java's biome colours. */
+    public static List<Block> tinted() {
+        return TINTED;
     }
 
     /** The block a Bedrock name refers to, a pack's own or the game's, under either edition's spelling. */
@@ -187,6 +193,7 @@ public final class AddonBlocks {
             : Platform.buildStatefulBlock(settings, id, properties));
         Registry.register(BuiltInRegistries.BLOCK, id, block);
         BY_IDENTIFIER.put(definition.identifier(), block);
+        if (definition.tinted()) TINTED.add(block);
         AddonRegistry.built(declared.shape());
         components.registerFlammability(block);
 

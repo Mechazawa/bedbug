@@ -26,6 +26,8 @@ uniform mat4 gbufferModelView;
 in vec2 uv;
 in vec2 lightCoord;
 in vec4 tint;
+in float occlusion;
+flat in int addonBlock;
 in vec3 viewNormal;
 in vec3 worldNormal;
 in vec3 viewPosition;
@@ -54,10 +56,25 @@ bool afterTranslucentTerrain() {
 }
 
 void main() {
+    // Only an add-on block's sidecars carry Bedbug's marks (ADDON_BLOCK in common.glsl). An entity is not
+    // told apart: Iris draws every submit under the id of the entity that made it, the items and armour
+    // the entity wears included.
+    bool fromAddon = addonBlock == 1;
 #if defined UNTEXTURED
     vec4 albedo = tint;
 #else
-    vec4 albedo = texture(gtexture, uv) * tint;
+    vec4 texel = texture(gtexture, uv);
+    vec4 albedo = texel * tint;
+#endif
+#if defined LIT && !defined UNTEXTURED
+    // A tint mask (AlphaMaskedTint): an `_s` blue of 1 to 64 holds the texture's alpha a, and the
+    // texel is Bedrock's mix(t, t x tint, a) at an alpha of one (FINDINGS-RE 53.3). The tint carries
+    // the occlusion, so mix(t, t x c, a) x occlusion is t x mix(occlusion, tint, a).
+    float tintMask = fromAddon
+        ? texelFetch(specular, ivec2(uv * vec2(textureSize(specular, 0))), 0).b * 255.0 : 0.0;
+    if (tintMask > 0.5 && tintMask < 64.5) {
+        albedo = vec4(texel.rgb * mix(vec3(occlusion), tint.rgb, (tintMask - 1.0) / 63.0), 1.0);
+    }
 #endif
     if (albedo.a < alphaTestRef) discard;
     // From 26.3 Java draws the enchantment glint in the pass of the surface it lies on, where Iris hands
@@ -103,10 +120,8 @@ void main() {
     else subsurface = 0.0;
     // A block texture no texture set describes carries an `_n` of red and green nothing
     // (TextureSet.undescribed): Bedrock lights it facing the world's up on every face.
-    vec3 mapped = surface_to_world(surface_normal(normals, uv), face, viewPosition, uv);
-    // Read at the full size: a smaller mip level of the normal atlas need not keep the mark.
-    vec2 facing = textureLod(normals, uv, 0.0).rg;
-    if (max(facing.r, facing.g) < 0.02) mapped = mat3(gbufferModelView) * vec3(0.0, 1.0, 0.0);
+    vec3 mapped = surface_to_world(surface_normal(normals, uv, fromAddon), face, viewPosition, uv);
+    if (surface_undescribed(normals, uv)) mapped = mat3(gbufferModelView) * vec3(0.0, 1.0, 0.0);
     float emission = smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a;
     if (flame) {
         metalness = 0.0;

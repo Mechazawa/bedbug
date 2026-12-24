@@ -59,6 +59,7 @@ in vec4 tint;
 in vec3 worldNormal;
 in vec3 playerPosition;
 flat in int water;
+flat in int addonBlock;
 
 /* RENDERTARGETS: 0,5,12,13 */
 layout(location = 0) out vec4 colour;
@@ -96,7 +97,8 @@ void layOn(vec3 lit, float alpha) {
 void main() {
     // Worked out before any branch, since it reads how the texture point changes across the screen.
     vec3 textured = textureNormal(normalize(worldNormal));
-    vec3 mapped = surface_to_world(surface_normal(normals, uv), normalize(worldNormal), playerPosition, uv);
+    vec3 mapped = surface_to_world(surface_normal(normals, uv, addonBlock == 1), normalize(worldNormal),
+        playerPosition, uv);
     vec4 albedo = texture(gtexture, uv) * tint;
     translucent = vec4(0.0);
     translucentDistance = vec4(0.0);
@@ -124,8 +126,7 @@ void main() {
             mer = vec3(stored >= 229.5 ? 1.0 : (stored <= 10.5 ? 0.0 : stored / 229.0),
                 smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a, rough * rough);
             subsurface = clamp((smoothReflectEmit.b * 255.0 - 65.0) / 190.0, 0.0, 1.0);
-            vec2 facing = textureLod(normals, uv, 0.0).rg;
-            normal = max(facing.r, facing.g) < 0.02 ? vec3(0.0, 1.0, 0.0) : mapped;
+            normal = surface_undescribed(normals, uv) ? vec3(0.0, 1.0, 0.0) : mapped;
         }
         vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
         vec3 player = blockyShadows()

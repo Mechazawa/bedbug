@@ -15,6 +15,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The labPBR channels a Bedrock texture set is rewritten into, and where its layers are looked up.
@@ -148,6 +149,76 @@ class TextureSetTest {
 
         assertNull(set.combined());
         assertEquals(hex(expected), set.layers(pack()).combined().getRGB(0, 0));
+    }
+
+    /** Bedrock drops a heightmap written as a value, and the face keeps its own normal. */
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = {"0.5", "\"#808080\"", "[128, 128, 128]"})
+    void dropsAHeightmapWrittenAsAValue(String value) throws IOException {
+        texture(COLOUR, BufferedImage.TYPE_INT_RGB, 0xFF808080);
+        Path file = write("textures/blocks/stone.texture_set.json",
+            "{\"minecraft:texture_set\": {\"color\": \"stone\", \"heightmap\": " + value + "}}");
+
+        TextureSet set = TextureSet.tryFrom(pack(), file);
+
+        assertNull(set.heightmap());
+        assertEquals(List.of(), suffixes(set));
+    }
+
+    /** Bedrock refuses a set naming both a heightmap and a normal map whole, and the pack is told. */
+    @Test
+    void refusesASetNamingBothAHeightmapAndANormalMap() throws IOException {
+        BedrockPack pack = pack();
+        Path file = write("textures/blocks/stone.texture_set.json", """
+            {
+              "minecraft:texture_set": {
+                "color": "stone",
+                "normal": "stone_normal",
+                "heightmap": "stone_height"
+              }
+            }
+            """);
+
+        assertNull(TextureSet.tryFrom(pack, file));
+        assertTrue(pack.gaps().answers().stream().anyMatch(line -> line.strip().startsWith(
+            "textures/blocks/stone.texture_set.json")), pack.gaps().answers().toString());
+    }
+
+    /**
+     * A heightmap texel with equal channels is a height, kept in alpha with a flat normal. One whose
+     * channels differ is the slopes at its top, right, bottom and left edges: its top stays in alpha,
+     * where its neighbours read a height, and the left, right and bottom go to red, green and blue,
+     * the bottom held under 255.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "FF646464, 647F7FFF",
+        "40109CFF, 10409CFE",
+        "FF10C020, 10FFC020",
+    })
+    void writesEachHeightmapTexelInItsOwnForm(String height, String expected) throws IOException {
+        texture(COLOUR, BufferedImage.TYPE_INT_RGB, 0xFF808080);
+        texture("textures/blocks/stone_height", BufferedImage.TYPE_INT_ARGB, hex(height));
+
+        List<TextureSet.Sidecar> sidecars = TextureSet.shaderSidecars(
+            new TextureSet(COLOUR, null, "textures/blocks/stone_height", null, null).layers(pack()));
+
+        assertEquals(hex(expected), sidecars.getFirst().image().getRGB(0, 0));
+    }
+
+    /** A grey heightmap is read by the bytes it stores, which Java's grey colour space would change. */
+    @Test
+    void readsAGreyHeightmapByItsStoredValue() throws IOException {
+        texture(COLOUR, BufferedImage.TYPE_INT_RGB, 0xFF808080);
+        BufferedImage grey = new BufferedImage(1, 1, BufferedImage.TYPE_BYTE_GRAY);
+        grey.getRaster().setSample(0, 0, 0, 100);
+        Path file = directory.resolve("textures/blocks/stone_height.png");
+        ImageIO.write(grey, "png", file.toFile());
+
+        List<TextureSet.Sidecar> sidecars = TextureSet.shaderSidecars(
+            new TextureSet(COLOUR, null, "textures/blocks/stone_height", null, null).layers(pack()));
+
+        assertEquals(0x647F7FFF, sidecars.getFirst().image().getRGB(0, 0));
     }
 
     @Test
