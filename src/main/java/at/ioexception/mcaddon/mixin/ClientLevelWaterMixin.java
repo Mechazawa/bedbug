@@ -27,11 +27,7 @@ public abstract class ClientLevelWaterMixin {
     @Inject(method = "setSectionDirtyWithNeighbors", at = @At("HEAD"))
     private void mcaddon$readLightAgain(int x, int y, int z, CallbackInfo info) {
         UnderwaterLight.changed(x, y, z);
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                for (int dz = -1; dz <= 1; dz++) WaterLight.changed(x + dx, y + dy, z + dz);
-            }
-        }
+        WaterLight.changedAround(x, y, z);
     }
 
     @Inject(method = "setSectionRangeDirty", at = @At("HEAD"))

@@ -35,8 +35,8 @@ import java.util.Arrays;
  * height is a tile of the image, {@link #TILES} tiles across. A texel's red is the sky light of the
  * block (in water the level `UnderwaterLight.spread` gives) and its green the block
  * light, each times 17; its blue is 255 where the block stops the sun's light, and its alpha 255 where
- * the block is known. A section is read again when it comes into reach and when the client marks it
- * for meshing again, which it does when a block or the light in it changes.
+ * the block is known. A section is read again when it comes into reach and when a block or the light
+ * in it or in a section beside it changes.
  */
 public final class WaterLight {
     public static final Identifier IMAGE = McAddon.id("dynamic/water_light");
@@ -59,6 +59,18 @@ public final class WaterLight {
     public static void changed(int sectionX, int sectionY, int sectionZ) {
         long pos = SectionPos.asLong(sectionX, sectionY, sectionZ);
         if (HELD[place(sectionX, sectionY, sectionZ)] == pos) CHANGED.add(pos);
+    }
+
+    /**
+     * {@link #changed} for a section and the sections around it, whose levels in water come from paths
+     * into it (`UnderwaterLight`).
+     */
+    public static void changedAround(int sectionX, int sectionY, int sectionZ) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) changed(sectionX + dx, sectionY + dy, sectionZ + dz);
+            }
+        }
     }
 
     public static void loaded(LevelChunk chunk) {
@@ -100,6 +112,13 @@ public final class WaterLight {
 
     public static BlockPos corner() {
         return corner;
+    }
+
+    /** The sky light the image holds for a block it holds. */
+    public static int skyLight(BlockPos block) {
+        int layer = Math.floorMod(block.getY(), SIDE);
+        return (image.getPixel(layer % TILES * SIDE + Math.floorMod(block.getX(), SIDE),
+            layer / TILES * SIDE + Math.floorMod(block.getZ(), SIDE)) >> 16 & 0xFF) / 17;
     }
 
     /** A world coordinate modulo the side, where the image holds that block. */

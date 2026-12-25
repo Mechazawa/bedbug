@@ -507,6 +507,11 @@ These are the checks it runs, and what each one catches:
     and a flake in one of them turned that frame from 41494e to 8c8592, which lifted the average to
     4a5056: two runs in 57 locally, and two CI runs. A test that reads pixels near a biome
     with ambient particles sets the particles to `MINIMAL` and clears them first, as the capture does.
+  - **A water mote crosses a pixel a test reads under water** (a client game test). The motes drift
+    for as long as the client runs, so where they stand depends on the classes before, and one adds
+    blue to the pixel it covers: `WaterLightClientGameTest` read the dim water under a roof as 1a1b36
+    where it is 020316, and failed. A test reading dim water from under it takes the median of a
+    square (`VibrantShaders.middle`).
   - **Process-wide drift state carries over from earlier classes** (a client game test). `VibrantPack`'s
     `MoteDrift` moves for as long as the client runs, so where the water motes' layers stood when
     `WaterMotesClientGameTest` began depended on the classes before it, and a mote is 0.03 blocks wide, so
@@ -7346,7 +7351,9 @@ Decided where Mojang publishes nothing:
   the client's light engine changes its light (`ClientChunkCacheWaterMixin`, on
   `ClientChunkCache.onLightUpdate`, which marks the section for meshing through the level renderer
   and not through `ClientLevel`). Without the last the image kept the light from before a block
-  change, and `waterSunTrace` lit water under a new roof as if it stood in the open.
+  change, and `waterSunTrace` lit water under a new roof as if it stood in the open. Each of the three
+  marks the sections around the changed one too, since a level in water comes from paths across
+  sections and the client tick reads the image before the frame runs the light engine.
   Decided here, since Java has no shadow map: **the sun reaches a place found by walking the blocks
   toward the sun** (`waterSunTrace`), up to 32 blocks: a block that stops light shades it, a block
   whose sky light is 15, which Java gives only a block open to the sky straight above, lights it, and

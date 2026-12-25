@@ -1,17 +1,17 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.client.render.WaterLight;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The water is lit where the light is, as Bedrock lights each cell of its volume: by the sun where the
@@ -24,17 +24,24 @@ import java.util.concurrent.atomic.AtomicInteger;
  * all water a few blocks on, and a light the same all over would draw both alike. The view through the
  * water under the hole has to be the brighter. It is read with Bedbug Vibrant, first with Sun Shadows
  * off, where the sun is found by walking the blocks toward it (`waterSunTrace`), and then on, where the
- * shadow map decides.
+ * shadow map decides. Each view is the median of a square in the middle of the frame, since a mote
+ * drifting in the water may cover the middle pixel.
  *
  * Then a pool in the open, out past the blocks `WaterLight` holds around the camera, is seen from high
  * above the stage at noon with Sun Shadows off and the waves held still. The image holds each block at
  * its place modulo its side, so the block a side nearer the camera stands where the pool would be read.
  * That block is air and then stone, and the pool, open to the sky either way, has to be drawn alike.
+ *
+ * Last, a deep pool is covered and the sky light the image holds at its foot has to fall to nothing.
  */
 public final class WaterLightClientGameTest implements FabricClientGameTest {
     /** In steps of eight bits of luminance. */
     private static final double BRIGHTER = 10;
+    /** The side of the square a view is read over, in pixels, wider than twice a mote's. */
+    private static final int READ_SIDE = 41;
     private static final int FLOOR = Stage.FLOOR;
+    /** The top block of a section, and of the covered pool's water. */
+    private static final int SURFACE = 143;
     private static final Vec3 EYE = new Vec3(0.5, FLOOR + 5.6, 0.5);
     /** `WaterLight`'s side, in blocks. */
     private static final int SIDE = 80;
@@ -67,12 +74,13 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             context.waitTicks(20);
 
-            compare(context, world, "with Bedbug Vibrant and no shadow map");
+            compare(context, world, shaders, "with Bedbug Vibrant and no shadow map");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             context.waitTicks(20);
-            compare(context, world, "with Bedbug Vibrant and Sun Shadows");
+            compare(context, world, shaders, "with Bedbug Vibrant and Sun Shadows");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
             farPool(context, world, shaders);
+            coveredPool(context, world);
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, false);
                 Platform.hideHud(client, false);
@@ -115,32 +123,55 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
                 + "nearer is air and " + stone + " once it is stone.");
     }
 
+    /**
+     * A pool 24 blocks deep whose surface is at the top of a section, covered a block above. The cover
+     * is two sections over the pool's foot, and the foot's own light is nothing before and after, so
+     * only the light change in the section between them says the foot has to be read again.
+     */
+    private static void coveredPool(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("tp @a " + EYE.x + " " + (EYE.y - 1.62) + " " + EYE.z);
+        context.waitFor(client -> client.player.getEyePosition().distanceTo(EYE) < 1e-3);
+        world.getServer().runCommand("fill 19 " + FLOOR + " -12 27 " + SURFACE + " -4 minecraft:stone");
+        world.getServer().runCommand("fill 20 " + (FLOOR + 1) + " -11 26 " + SURFACE + " -5 minecraft:water");
+        Worlds.waitForChunks(world);
+        context.waitTicks(20);
+        BlockPos foot = new BlockPos(23, FLOOR + 1, -8);
+        int open = heldSkyLight(context, foot);
+        Assert.that(open == 15, () -> "WaterLight holds sky light " + open + " at the foot of an open pool.");
+        world.getServer().runCommand("fill 19 " + (SURFACE + 1) + " -12 27 " + (SURFACE + 1) + " -4 minecraft:stone");
+        context.waitTicks(20);
+        int covered = heldSkyLight(context, foot);
+        Assert.that(covered == 0,
+            () -> "WaterLight holds sky light " + covered + " at the foot of a pool under a cover.");
+    }
+
+    /** The sky light `WaterLight`'s image holds for a block. */
+    private static int heldSkyLight(ClientGameTestContext context, BlockPos block) {
+        return context.computeOnClient(client -> WaterLight.skyLight(block));
+    }
+
     private static double brightness(int[] pixels) {
         return IntStream.of(pixels).mapToDouble(VibrantShaders::luminance).average().orElseThrow();
     }
 
     /** The view turned toward the hole is brighter than the same view turned the other way. */
-    private static void compare(ClientGameTestContext context, TestSingleplayerContext world, String how) {
-        int lit = centre(context, world, new Vec3(EYE.x + 2, EYE.y, EYE.z + 3));
-        int roofed = centre(context, world, new Vec3(EYE.x - 2, EYE.y, EYE.z + 3));
+    private static void compare(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, String how) {
+        int lit = centre(context, world, shaders, new Vec3(EYE.x + 2, EYE.y, EYE.z + 3));
+        int roofed = centre(context, world, shaders, new Vec3(EYE.x - 2, EYE.y, EYE.z + 3));
         Assert.that(VibrantShaders.luminance(lit) > VibrantShaders.luminance(roofed) + BRIGHTER,
             () -> how + " the water seen under the hole in the roof is " + Integer.toHexString(lit & 0xFFFFFF)
                 + " and the same view turned under the roof " + Integer.toHexString(roofed & 0xFFFFFF) + ".");
     }
 
-    private static int centre(ClientGameTestContext context, TestSingleplayerContext world, Vec3 toward) {
+    private static int centre(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, Vec3 toward) {
         Stage.lookAt(context, toward);
         world.getServer().runCommand("time set noon");
         VibrantShaders.waitForUnderwaterSky(context);
-        AtomicInteger pixel = new AtomicInteger();
-        AtomicBoolean read = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
-            try (image) {
-                pixel.set(image.getPixel(image.getWidth() / 2, image.getHeight() / 2));
-            }
-            read.set(true);
-        }));
-        context.waitFor(client -> read.get());
-        return pixel.get();
+        return IntStream.of(shaders.middle(READ_SIDE)).boxed()
+            .sorted(Comparator.comparingDouble(VibrantShaders::luminance))
+            .toList()
+            .get(READ_SIDE * READ_SIDE / 2);
     }
 }
