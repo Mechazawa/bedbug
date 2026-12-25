@@ -8,6 +8,9 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.util.Mth;
+import net.minecraft.world.attribute.EnvironmentAttributeProbe;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -117,6 +120,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final int MORNING = 2000;
     /** The least angle from the zenith the camera's sun reads once the clock is set to {@link #MORNING}. */
     private static final float MORNING_SUN = 45;
+    /** How near the camera's eye, in blocks, stands to the player's once it has eased to it. */
+    private static final double EYE_SETTLED = 0.01;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -323,8 +328,17 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("time set " + MORNING);
         world.getServer().runCommand("attribute @p minecraft:scale base set " + GIANT);
         world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " 0.5");
-        context.waitFor(client -> client.player.getX() == 0.5 && client.player.getScale() == GIANT
-            && Math.abs(CameraSkyLight.sunAngle()) > MORNING_SUN);
+        // The first person box stands round the camera, whose eye eases toward the grown player's over
+        // several ticks, and the camera's sun angle eases over the tick after the clock moved. Read while
+        // either moves, the sun put the chest's point beside the feet and the box under the chest.
+        context.waitFor(client -> {
+            EnvironmentAttributeProbe probe = Platform.mainCamera(client).attributeProbe();
+            float sun = probe.getValue(EnvironmentAttributes.SUN_ANGLE, 1f);
+            double eyeGap = Platform.mainCamera(client).position().y - client.player.getEyeY();
+            return client.player.getX() == 0.5 && client.player.getScale() == GIANT
+                && probe.getValue(EnvironmentAttributes.SUN_ANGLE, 0f) == sun
+                && Mth.degreesDifferenceAbs(sun, 0) > MORNING_SUN && Math.abs(eyeGap) < EYE_SETTLED;
+        });
         Worlds.waitForChunks(world);
         double tan = Math.tan(Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle())));
         double eye = context.computeOnClient(client -> client.player.getEyeHeight());
