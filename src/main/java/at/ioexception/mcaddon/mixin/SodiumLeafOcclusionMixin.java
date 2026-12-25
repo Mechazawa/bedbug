@@ -26,19 +26,39 @@ public abstract class SodiumLeafOcclusionMixin {
         int x = pos.getX() + (offset ? direction.getStepX() : 0);
         int y = pos.getY() + (offset ? direction.getStepY() : 0);
         int z = pos.getZ() + (offset ? direction.getStepZ() : 0);
-        float front = shade(cache.get(x, y, z));
-        float e0 = shade(cache.get(x, y, z, faces[0]));
-        float e1 = shade(cache.get(x, y, z, faces[1]));
-        float e2 = shade(cache.get(x, y, z, faces[2]));
-        float e3 = shade(cache.get(x, y, z, faces[3]));
-        ao[0] = (e3 + e0 + shade(cache.get(x, y, z, faces[0], faces[3])) + front) * 0.25F;
-        ao[1] = (e2 + e0 + shade(cache.get(x, y, z, faces[0], faces[2])) + front) * 0.25F;
-        ao[2] = (e2 + e1 + shade(cache.get(x, y, z, faces[1], faces[2])) + front) * 0.25F;
-        ao[3] = (e3 + e1 + shade(cache.get(x, y, z, faces[1], faces[3])) + front) * 0.25F;
+        net.minecraft.world.level.BlockGetter level = cache.getLevel();
+        float front = shade(level, cache.get(x, y, z), x, y, z);
+        float e0 = side(level, cache, x, y, z, faces[0]);
+        float e1 = side(level, cache, x, y, z, faces[1]);
+        float e2 = side(level, cache, x, y, z, faces[2]);
+        float e3 = side(level, cache, x, y, z, faces[3]);
+        ao[0] = (e3 + e0 + diagonal(level, cache, x, y, z, faces[0], faces[3]) + front) * 0.25F;
+        ao[1] = (e2 + e0 + diagonal(level, cache, x, y, z, faces[0], faces[2]) + front) * 0.25F;
+        ao[2] = (e2 + e1 + diagonal(level, cache, x, y, z, faces[1], faces[2]) + front) * 0.25F;
+        ao[3] = (e3 + e1 + diagonal(level, cache, x, y, z, faces[1], faces[3]) + front) * 0.25F;
     }
 
-    private static float shade(int word) {
-        return net.caffeinemc.mods.sodium.client.model.light.data.LightDataAccess.unpackAO(word);
+    private static float side(net.minecraft.world.level.BlockGetter level,
+        net.caffeinemc.mods.sodium.client.model.light.data.LightDataAccess cache, int x, int y, int z,
+        net.minecraft.core.Direction side) {
+        return shade(level, cache.get(x, y, z, side),
+            x + side.getStepX(), y + side.getStepY(), z + side.getStepZ());
+    }
+
+    private static float diagonal(net.minecraft.world.level.BlockGetter level,
+        net.caffeinemc.mods.sodium.client.model.light.data.LightDataAccess cache, int x, int y, int z,
+        net.minecraft.core.Direction first, net.minecraft.core.Direction second) {
+        return shade(level, cache.get(x, y, z, first, second), x + first.getStepX() + second.getStepX(),
+            y + first.getStepY() + second.getStepY(), z + first.getStepZ() + second.getStepZ());
+    }
+
+    // Java's occlusion counts a block of full collision; of those a block that renders solid counts
+    // without reading its state again, and any other (a leaf, ice) is asked of `LeafOcclusion`.
+    private static float shade(net.minecraft.world.level.BlockGetter level, int word, int x, int y, int z) {
+        float ao = net.caffeinemc.mods.sodium.client.model.light.data.LightDataAccess.unpackAO(word);
+        if (ao >= 1 || net.caffeinemc.mods.sodium.client.model.light.data.LightDataAccess.unpackFO(word)) return ao;
+        return at.ioexception.mcaddon.client.render.LeafOcclusion.counts(
+            level.getBlockState(new net.minecraft.core.BlockPos(x, y, z))) ? ao : 1;
     }
     //?}
 }

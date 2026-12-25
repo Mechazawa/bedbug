@@ -28,6 +28,7 @@
     "ParticleEngineMixin",
     "ParticleMotionAccessor",
     "SkyPassAccessor",
+    "SodiumMeshedLeafMixin",
     "SoundManagerMixin",
     "UndrawnTicksMixin",
     "UngradedFrameMixin"

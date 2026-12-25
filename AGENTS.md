@@ -8195,13 +8195,30 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   with the same step, but where both side blocks are view blocking they read a side block in place of
   the diagonal. Leaves are never view blocking, so a crown of leaves is lit the same either way; a
   corner between two logs or two stone blocks with air on the diagonal takes 0.6 where Java gives 0.4.
-  Decided here, since 113 saw only leaves and logs: a block counts when Java's own occlusion counts it
-  (a full collision shape), so stone counts and a slab does not. The mixin reads Sodium's `faces` local
-  by type. `LeafOcclusionClientGameTest` reads Sodium's corners of a lone leaf over air, a leaf beside
-  it, a leaf on the diagonal, two logs, two stone blocks and a slab, and a stone block's corners, which
-  keep Java's rule. Bedrock draws a leaf with culling off and turns its normal toward the eye
-  (113.2, 113.4); Bedbug draws Java's leaf faces with back faces culled, so every leaf fragment drawn
-  already faces the eye, and the backs Bedrock draws are not drawn.
+  A leaf, a log and stone count one step, and glass, ice and a bottom slab count nothing (114.4).
+  Java counts every block of a full collision shape save glass (`TransparentBlock`), ice among them,
+  so a block of full collision that does not render solid counts only when it is a leaf
+  (`LeafOcclusion.counts`). Decided here for the blocks 114 did not read: every other such block
+  (slime, a spawner) counts nothing, and a block Java does not count (a top slab, a stair) counts
+  nothing. The mixin reads Sodium's `faces` local by type. `LeafOcclusionClientGameTest` reads
+  Sodium's corners of a lone leaf over air, a leaf beside it, a leaf on the diagonal, two logs, two
+  stone blocks, a slab, glass and ice, and a stone block's corners, which keep Java's rule.
+- **Two touching leaves keep one face between them while Bedbug Vibrant draws** (`LeafPairs`,
+  `SodiumLeafPairsMixin`, FINDINGS-RE 113.4 and 114.4, read from the Bedrock client 1.26.65.1): of an
+  x pair the +x face of the leaf with the lower x, of a z pair the +z face of the leaf with the lower
+  z, and of a y pair the -y face of the upper leaf, any kinds of leaves. It is drawn only while each
+  leaf has a neighbour that leaves a face open, glass and ice counting as open and stone as closed, so
+  a leaf with no such neighbour draws no face at all and no face is drawn toward it. The quad is drawn
+  from both sides (below) and keeps its own vertex colour, its front block counting one occlusion
+  step. Java draws both faces of every pair. The mixin answers Sodium's `shouldDrawSide` for a leaf
+  facing a leaf. Decided here for the blocks 114 did not read: a neighbour leaves a face open when it
+  is no leaf and its face toward the leaf does not occlude the whole face, so a slab, a fence and
+  water are open. `LeafPairsClientGameTest` counts the faces Sodium meshes for each leaf (the test
+  source set's `SodiumMeshedLeafMixin` hands them to `Meshed`) in pairs along x, z and y, an oak and a
+  birch pair, a cube of eight leaves (36 faces, Java 48), a leaf beside glass, and a pair whose second
+  leaf glass or stone closes in. Measured on 26.2 in a dark forest of seed 12345 at render distance 5: 76,000
+  leaf faces meshed against Java's 237,000, and Sodium's mesh time per section the same within the
+  noise of six rounds (medians 2.6 and 2.9 ms).
 - **A lone oak's crown edge at dusk takes Bedrock's terms** (FINDINGS-RE section 87, the same scene:
   forest foliage, a trunk of six on two dirt blocks, 12400, Mojang's default visuals and block
   materials). Over the down-facing leaf texels at sky 14 to 15, in the grade's scene light: `F0 A + B`
@@ -8266,11 +8283,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   pipeline while Bedbug Vibrant is the chosen pack; Iris builds its shadow pipelines with no culling.
   `gbuffer_fragment.glsl` discards a back face of any cut out block but a leaf (block id 10002), since
   a crossed plant carries a quad for each side, and turns a leaf back face's normal round; its shade
-  stays the face's own, as Bedrock's mesher bakes it into the colour. Decided here: Java's faces are
-  kept, two between two leaves where Bedrock draws one quad per pair touching air (113.4). Measured on
-  the oak pair of 87 (sky inside the crown, Bedrock 0.0255 side and 0.0319 under): 0.0642 and 0.1021
-  culled, 0.0174 and 0.0292 drawn from both sides. The crown now shows a little less sky than Bedrock's
-  from the side, which fits Java's extra faces between leaves (202 against Bedrock's 69 on this tree).
+  stays the face's own, as Bedrock's mesher bakes it into the colour. Between two leaves one face is
+  kept (`LeafPairs`, above). Measured on the oak pair of 87 (sky inside the crown, the leaf mask closed
+  by a 12 pixel disc, sky told by colour; Bedrock 0.0275 side and 0.0328 under): 0.0672 and 0.1021
+  culled, 0.0271 and 0.0385 with both sides and one face per pair. The down faces of the top sky bin,
+  the backs of up faces counted with them as Bedrock's G-buffer counts them, read a green albedo byte
+  of 56.2 under (Bedrock 55.8), 9.5 percent of them backs of up faces (Bedrock 7.3).
   `LeafFacesClientGameTest` reads one leaf three blocks off in front of red concrete: 0.33 of it shows
   concrete without the pack and 0.12 with it, on OpenGL and on 26.4's Vulkan. Its cost was measured on
   26.2 on an RTX 3060 at 1920 by 1080 under gamescope, render distance 12, in a dark forest of seed 12345
