@@ -198,12 +198,14 @@ public final class VibrantPack {
     }
 
     /**
-     * Whether this pack lights the world with Bedrock's light: it draws, and Sun Shadows, PBR or Point
-     * Lights is on. Bedrock's light is measured for a frame its auto exposure lifts.
+     * Whether this pack lights the world with Bedrock's light: it draws, and Sun Shadows, PBR or a Block
+     * Light Quality that lights surfaces is on, as `bedrockLight()` in the pack's `state.glsl` decides.
+     * Volumetric Lights alone leaves every surface in Java's light. Bedrock's light is measured for a
+     * frame its auto exposure lifts.
      */
     public static boolean drawsBedrockLight() {
-        return drawing() && (VibrantVisuals.SUN_SHADOWS.on()
-            || VibrantVisuals.PBR.on() || VibrantVisuals.POINT_LIGHTS.on());
+        return drawing() && (VibrantVisuals.SUN_SHADOWS.on() || VibrantVisuals.PBR.on()
+            || VibrantVisuals.POINT_LIGHTS.on() && BlockLightQuality.OPTION.get().lightsSurfaces());
     }
 
     /**

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.render.BlockLightQuality;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -27,6 +28,10 @@ import java.util.stream.IntStream;
  *
  * Then `tp:haze` fills the room. With Volumetric Fog on and Point Lights off a closed room's air
  * scatters no light; with both on the air round the torch scatters its light toward the player.
+ *
+ * Then the torch goes and the room is dark. Volumetric Lights alone relights no surface, so the floor
+ * keeps the brightness Java gives it, as under Standard: the colour grade exposes only a frame the pack
+ * lights with Bedrock's light.
  *
  * Then a brown mushroom and then glowstone stand where the torch stood. Mojang's lighting
  * customisation page names the blocks Bedrock makes point lights, and neither is among them, so the
@@ -72,6 +77,11 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     /** The floor beside a block that sheds light and is no point light, Point Lights on against off. */
     private static final double STATIC = 1.1;
     private static final int SCENE_WINDOW = 5;
+    /**
+     * A dark floor under Volumetric Lights alone against Standard. Neither relights a surface, so the
+     * frame keeps Java's light; exposed as Bedrock's light, the dark room came out several times brighter.
+     */
+    private static final double JAVAS_LIGHT = 1.1;
     /** The floor behind the wall with Point Lights on against off; a light through it doubles it. */
     private static final double WALLED = 1.1;
     /**
@@ -133,6 +143,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
                 + " in Java's colours.");
 
             hazeScatters(context, world, shaders, wall, javaWall, pointWall);
+            volumetricLightsKeepJavasLight(context, world, shaders, floor);
             staticLights(context, world, floor);
             wallStopsLight(context, world, shaders, floor);
             ceilingOnTheGridsTop(context, world, shaders, floor);
@@ -142,6 +153,24 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Platform.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
+    }
+
+    private static void volumetricLightsKeepJavasLight(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, int floor) {
+        world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:air");
+        Vec3 dark = new Vec3(1.5, floor + 1, 0.5);
+        Stage.lookAt(context, dark);
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+            BlockPos.containing(dark.add(0, 0.5, 0))) == 0, PATIENCE, () -> "the room never went dark.");
+        Worlds.waitForChunks(world);
+        int standard = shaders.pixelAt(dark);
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.VOLUMETRIC_LIGHTS));
+        int volumetric = shaders.pixelAt(dark);
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD));
+        double share = (VibrantShaders.luminance(volumetric) + 1) / (VibrantShaders.luminance(standard) + 1);
+        Assert.that(share <= JAVAS_LIGHT && share >= 1 / JAVAS_LIGHT, () -> "under Volumetric Lights alone the"
+            + " dark floor is " + Integer.toHexString(volumetric & 0xFFFFFF) + " against "
+            + Integer.toHexString(standard & 0xFFFFFF) + " under Standard.");
     }
 
     private static void staticLights(ClientGameTestContext context, TestSingleplayerContext world, int floor) {
