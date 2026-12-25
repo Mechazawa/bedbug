@@ -8400,8 +8400,13 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   the gel blended, and Iris draws Java's translucent gel into the map, so `shadow.fsh` drops a
   slime's translucent texels (`entity.properties` id 20002), the gel's alpha being 180 of 255 and the
   core's 255. A magma cube casts whole, core and outer layer (FINDINGS-RE 112), as Java draws it,
-  opaque in one layer. Decided here: a sulfur cube casts as Java
-  draws it, since 105 does not read it. `SunShadowsClientGameTest` reads the ground under glass, a
+  opaque in one layer. **A sulfur cube casts its core
+  alone** (FINDINGS-RE 114.5): Bedrock draws the outer layer blended, and no cascade holds it, its
+  opaque texels included. Java (26.2 on) draws the outer layer as the renderer's own model and the
+  core as a translucent render layer, and the outer texture has a few opaque texels, so
+  `LivingEntityRendererMixin` gives that model no render type while Iris draws Bedbug Vibrant's
+  shadow map. A block the cube holds is drawn in the core's place and casts as Java draws it
+  (decided here: 114.7 does not read it). `SunShadowsClientGameTest` reads the ground under glass, a
   grate and rails as bright as open ground, under iron bars, a torch and item frames shaded, and under a
   slime's gel as bright
   as open ground beside its shaded core. **The player's body shades the ground in first
