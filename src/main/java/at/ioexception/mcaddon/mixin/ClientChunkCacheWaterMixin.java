@@ -12,13 +12,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Tells `WaterLight` and `UnderwaterLight` of every section whose light the client's light engine
- * changed, which it marks for meshing through the level renderer and not through `ClientLevel`.
+ * changed, which it marks for meshing through the level renderer and not through `ClientLevel`. Both
+ * forget the sections around it too, since a level in water comes from paths across sections.
  */
 @Mixin(ClientChunkCache.class)
 public abstract class ClientChunkCacheWaterMixin {
     @Inject(method = "onLightUpdate", at = @At("HEAD"))
     private void mcaddon$readWaterLightAgain(LightLayer layer, SectionPos section, CallbackInfo info) {
-        WaterLight.changed(section.x(), section.y(), section.z());
+        WaterLight.changedAround(section.x(), section.y(), section.z());
         UnderwaterLight.changed(section.x(), section.y(), section.z());
     }
 }

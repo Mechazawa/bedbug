@@ -7351,7 +7351,9 @@ Decided where Mojang publishes nothing:
   the client's light engine changes its light (`ClientChunkCacheWaterMixin`, on
   `ClientChunkCache.onLightUpdate`, which marks the section for meshing through the level renderer
   and not through `ClientLevel`). Without the last the image kept the light from before a block
-  change, and `waterSunTrace` lit water under a new roof as if it stood in the open.
+  change, and `waterSunTrace` lit water under a new roof as if it stood in the open. Each of the three
+  marks the sections around the changed one too, since a level in water comes from paths across
+  sections and the client tick reads the image before the frame runs the light engine.
   Decided here, since Java has no shadow map: **the sun reaches a place found by walking the blocks
   toward the sun** (`waterSunTrace`), up to 32 blocks: a block that stops light shades it, a block
   whose sky light is 15, which Java gives only a block open to the sky straight above, lights it, and
