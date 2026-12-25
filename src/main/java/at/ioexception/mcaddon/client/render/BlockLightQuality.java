@@ -25,6 +25,11 @@ public enum BlockLightQuality implements OptionChoice {
         this.name = name;
     }
 
+    /** Whether point lights reach surfaces, which the pack then relights with Bedrock's light. */
+    public boolean lightsSurfaces() {
+        return compareTo(POINT_LIGHTS) >= 0;
+    }
+
     @Override
     public String getSerializedName() {
         return name;

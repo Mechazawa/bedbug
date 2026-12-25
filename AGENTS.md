@@ -2958,14 +2958,17 @@ copy and the draw, unless Bedbug Vibrant lights the world (below).
 maps every frame under Vibrant Visuals, and its measured ambient terms are made for that: a room lit
 only by block light comes out about seven times darker than Java before the exposure. So while
 `VibrantPack.drawsBedrockLight` holds (Iris draws with Bedbug Vibrant itself, not any shader pack, and
-Sun Shadows, PBR or Point Lights is on), `ColourGrading.at` hands `GradePass` at least
+Sun Shadows, PBR, or a Block Light Quality that lights surfaces, as the pack's `bedrockLight()`
+decides), `ColourGrading.at` hands `GradePass` at least
 `ColourGrading.EXPOSED`: no grade, `generic` and the auto and local exposure. Decided here: a pack's
 grade (its bands, temperature and operator) stays behind the Colour Grading option, since the option
 is the player's choice and the exposure only repairs the light they turned on; `generic` is the
 operator there because it gives a bright Java frame back unchanged. With the option on, a grade naming
 no operator, and a biome with no grade, take `generic` and the exposure under that light too. PBR with
 no shader pack shades add-on entities only, so it exposes nothing: lifting Java's own caves is not
-asked for. `SunShadowsClientGameTest` reads a block lit closed room with Colour Grading off at no less
+asked for. Volumetric Lights alone scatters point lights in the air and leaves every surface in Java's
+light, so it exposes nothing either; `PointLightsClientGameTest` reads a dark room's floor under it at
+the brightness Standard gives. `SunShadowsClientGameTest` reads a block lit closed room with Colour Grading off at no less
 than half of Java's linear light. `VibrantShaders.pixelAt` reads an exposed frame whose exposure starts
 afresh at the one the adaptation ends at: the exposure adapts by wall clock time and a client test
 ticks at the machine's pace, so a pixel read once it changed by a step or less over five ticks

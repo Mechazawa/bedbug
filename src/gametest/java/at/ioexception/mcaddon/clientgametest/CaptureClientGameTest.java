@@ -514,9 +514,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             } else if (toggle.equals("debug")) {
                 // The pack draws a term only on the pixels it relights; anywhere else an ordinary frame
                 // would be saved under the term's name. Volumetric Lights alone relights none.
-                boolean relit = context.computeOnClient(client -> VibrantPack.drawing()
-                    && (VibrantVisuals.SUN_SHADOWS.on() || VibrantVisuals.PBR.on() || VibrantVisuals.POINT_LIGHTS.on()
-                        && BlockLightQuality.OPTION.get() != BlockLightQuality.VOLUMETRIC_LIGHTS));
+                boolean relit = context.computeOnClient(client -> VibrantPack.drawsBedrockLight());
                 Assert.that(relit, "Scene " + name + " toggles debug, which needs `iris` and Bedrock's light: "
                     + "sun_shadows, pbr or point lights in `also`.");
                 context.waitTicks(10);
