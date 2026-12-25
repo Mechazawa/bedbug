@@ -3,6 +3,13 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.12.1
+
+### Vibrant Visuals
+- With Block Light Quality set to Volumetric Lights, the world keeps Java's light. Before, dark
+  places came out several times too bright, because the frame was exposed as if the surfaces were
+  lit the Bedrock way.
+
 ## v1.12.0
 
 ### Add-ons
