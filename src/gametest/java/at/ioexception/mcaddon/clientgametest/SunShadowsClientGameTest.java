@@ -39,8 +39,8 @@ import java.util.stream.IntStream;
  * point of a block of ground under it keeps at least {@link #UNSHADED} of the sunlit ground's
  * brightness, where stone shades them. Iron bars, which Bedrock draws alpha tested, shade them.
  *
- * A big slime casts its opaque core's shadow alone, as Bedrock draws its outer gel blended: ground
- * under the gel beside the core is as bright as open ground.
+ * A big slime and a sulfur cube cast their core's shadow alone, as Bedrock draws their outer layer
+ * blended: ground under that layer beside the core is as bright as open ground.
  *
  * In first person the player's own body shades the ground at their feet, as Bedrock draws it into a
  * shadow layer of its own: the ground where the body's shadow falls keeps at most {@link #OWN_SHADOW}
@@ -136,6 +136,9 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             groundInShadow(context, world, shaders);
             blendedBlocksShadeNothing(context, world, shaders);
             slimeShadesByItsCore(context, world, shaders);
+            //? if >=26.2 {
+            sulfurCubeShadesByItsCore(context, world, shaders);
+            //?}
             torchAndItemFramesShade(context, world, shaders);
             ownShadow(context, world, shaders);
             ownShadowInItsBox(context, world, shaders);
@@ -225,32 +228,56 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
 
     /**
      * Reads the ground under a slime of size 8 hung six blocks over it at noon. Its gel is four blocks
-     * wide and its core three, and it faces west, so the ground 1.75 blocks north and south of its
-     * middle lies under the gel alone. Runs on the ground {@link #groundInShadow} laid, from where it
-     * left the player.
+     * wide and its core three.
      */
     private static void slimeShadesByItsCore(ClientGameTestContext context, TestSingleplayerContext world,
         VibrantShaders shaders) {
+        world.getServer().runCommand("difficulty easy");
+        shadesByItsCore(context, world, shaders, "slime", "{Size:7,NoAI:1b,NoGravity:1b,Rotation:[90f,0f]}",
+            1.75);
+        world.getServer().runCommand("difficulty peaceful");
+        context.waitTicks(10);
+    }
+
+    //? if >=26.2 {
+    /**
+     * Reads the ground under a large sulfur cube of four times its size. Its outer layer is four and a
+     * half blocks wide and its core four.
+     */
+    private static void sulfurCubeShadesByItsCore(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        shadesByItsCore(context, world, shaders, "sulfur_cube",
+            "{Size:1,NoAI:1b,NoGravity:1b,Rotation:[90f,0f],attributes:[{id:\"minecraft:scale\",base:4}]}",
+            2.125);
+        world.getServer().runCommand("kill @e[type=minecraft:sulfur_cube]");
+        context.waitTicks(30);
+    }
+    //?}
+
+    /**
+     * Hangs a `mob` facing west six blocks over the ground at noon and reads the ground under its core
+     * and, `gel` blocks north and south of its middle, under its outer layer alone. Runs on the ground
+     * {@link #groundInShadow} laid, from where it left the player.
+     */
+    private static void shadesByItsCore(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, String mob, String data, double gel) {
         int bottom = Stage.FLOOR + 7;
         double sunAngle = Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
         double centre = 0.5 + (bottom + 2 - Stage.FLOOR - 1) * Math.tan(sunAngle);
         Vec3 sunlit = new Vec3(0.5, Stage.FLOOR + 1, -5.5);
-        world.getServer().runCommand("difficulty easy");
-        world.getServer().runCommand("summon minecraft:slime 0.5 " + bottom + " 0.5"
-            + " {Size:7,NoAI:1b,NoGravity:1b,Rotation:[90f,0f]}");
+        world.getServer().runCommand("summon minecraft:" + mob + " 0.5 " + bottom + " 0.5 " + data);
         context.waitTicks(20);
 
         double open = VibrantShaders.luminance(shaders.pixelAt(sunlit));
         double core = VibrantShaders.luminance(shaders.pixelAt(new Vec3(centre, Stage.FLOOR + 1, 0.5))) / open;
-        double north = VibrantShaders.luminance(shaders.pixelAt(new Vec3(centre, Stage.FLOOR + 1, -1.25))) / open;
-        double south = VibrantShaders.luminance(shaders.pixelAt(new Vec3(centre, Stage.FLOOR + 1, 2.25))) / open;
-        world.getServer().runCommand("difficulty peaceful");
-        context.waitTicks(10);
+        double north = VibrantShaders.luminance(shaders.pixelAt(new Vec3(centre, Stage.FLOOR + 1, 0.5 - gel))) / open;
+        double south = VibrantShaders.luminance(shaders.pixelAt(new Vec3(centre, Stage.FLOOR + 1, 0.5 + gel))) / open;
 
-        Assert.that(core <= BEDROCK_SHADED, () -> "the ground under a slime's core is " + core
+        Assert.that(core <= BEDROCK_SHADED, () -> "the ground under the core of a " + mob + " is " + core
             + " of the sunlit ground's brightness.");
-        Assert.that(Math.min(north, south) >= UNSHADED, () -> "the ground under a slime's gel beside its core is "
-            + north + " and " + south + " of the sunlit ground's brightness, where the gel casts no shadow.");
+        Assert.that(Math.min(north, south) >= UNSHADED, () -> "the ground under the outer layer of a " + mob
+            + " beside its core is " + north + " and " + south
+            + " of the sunlit ground's brightness, where that layer casts no shadow.");
     }
 
     /**

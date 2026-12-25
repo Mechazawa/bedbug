@@ -184,6 +184,11 @@ public final class VibrantPack {
         return IRIS && IrisIntegration.packInUse(NAME);
     }
 
+    /** Whether Iris is drawing Bedbug Vibrant's shadow map. */
+    public static boolean drawingShadows() {
+        return drawing() && IrisIntegration.renderingShadows();
+    }
+
     /**
      * Whether this pack is the one Iris's config draws with. Iris builds no pipeline outside a world,
      * so a screen outside one asks this rather than {@link #drawing}.

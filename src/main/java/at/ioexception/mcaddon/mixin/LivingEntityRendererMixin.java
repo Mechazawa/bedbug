@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.client.render.AddonClientAssets;
 import at.ioexception.mcaddon.client.render.AttachableLayer;
 import at.ioexception.mcaddon.client.render.JavaModelPoses;
 import at.ioexception.mcaddon.client.render.RenderStates;
+import at.ioexception.mcaddon.client.render.VibrantPack;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
@@ -13,6 +14,9 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+//? if >=26.2 {
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+//?}
 
 /**
  * Gives every living entity a layer that draws what an add-on says it is wearing, records which
@@ -26,6 +30,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * model is posed for the layers right after `submit` poses it, and `ModelFeatureRendererMixin`
  * poses it again where the body is drawn. Before that `render` draws the body and the layers in
  * one call, handed the entity itself.
+ *
+ * A sulfur cube's own model is its blended outer layer, which casts no sun shadow under Bedbug
+ * Vibrant; its core is a render layer and casts.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
@@ -40,6 +47,19 @@ public abstract class LivingEntityRendererMixin {
     private void mcaddon$addAttachableLayer(CallbackInfo info) {
         addLayer(new AttachableLayer((net.minecraft.client.renderer.entity.RenderLayerParent) this));
     }
+
+    //? if >=26.2 {
+    @Inject(method = "getRenderType", at = @At("HEAD"), cancellable = true)
+    private void mcaddon$noShadowOfTheOuterCube(
+        net.minecraft.client.renderer.entity.state.LivingEntityRenderState state, boolean bodyVisible,
+        boolean forceTransparent, boolean glowing,
+        CallbackInfoReturnable<net.minecraft.client.renderer.rendertype.RenderType> info) {
+        if (state instanceof net.minecraft.client.renderer.entity.state.SulfurCubeRenderState
+            && VibrantPack.drawingShadows()) {
+            info.setReturnValue(null);
+        }
+    }
+    //?}
 
     //? if >=1.21.2 {
     @Inject(method = "extractRenderState", at = @At("RETURN"))
