@@ -5,13 +5,11 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.Screenshot;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The water is lit where the light is, as Bedrock lights each cell of its volume: by the sun where the
@@ -24,7 +22,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * all water a few blocks on, and a light the same all over would draw both alike. The view through the
  * water under the hole has to be the brighter. It is read with Bedbug Vibrant, first with Sun Shadows
  * off, where the sun is found by walking the blocks toward it (`waterSunTrace`), and then on, where the
- * shadow map decides.
+ * shadow map decides. Each view is the median of a square in the middle of the frame, since a mote
+ * drifting in the water may cover the middle pixel.
  *
  * Then a pool in the open, out past the blocks `WaterLight` holds around the camera, is seen from high
  * above the stage at noon with Sun Shadows off and the waves held still. The image holds each block at
@@ -34,6 +33,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class WaterLightClientGameTest implements FabricClientGameTest {
     /** In steps of eight bits of luminance. */
     private static final double BRIGHTER = 10;
+    /** The side of the square a view is read over, in pixels, wider than twice a mote's. */
+    private static final int READ_SIDE = 41;
     private static final int FLOOR = Stage.FLOOR;
     private static final Vec3 EYE = new Vec3(0.5, FLOOR + 5.6, 0.5);
     /** `WaterLight`'s side, in blocks. */
@@ -67,10 +68,10 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             context.waitTicks(20);
 
-            compare(context, world, "with Bedbug Vibrant and no shadow map");
+            compare(context, world, shaders, "with Bedbug Vibrant and no shadow map");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             context.waitTicks(20);
-            compare(context, world, "with Bedbug Vibrant and Sun Shadows");
+            compare(context, world, shaders, "with Bedbug Vibrant and Sun Shadows");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
             farPool(context, world, shaders);
             context.runOnClient(client -> {
@@ -120,27 +121,23 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
     }
 
     /** The view turned toward the hole is brighter than the same view turned the other way. */
-    private static void compare(ClientGameTestContext context, TestSingleplayerContext world, String how) {
-        int lit = centre(context, world, new Vec3(EYE.x + 2, EYE.y, EYE.z + 3));
-        int roofed = centre(context, world, new Vec3(EYE.x - 2, EYE.y, EYE.z + 3));
+    private static void compare(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, String how) {
+        int lit = centre(context, world, shaders, new Vec3(EYE.x + 2, EYE.y, EYE.z + 3));
+        int roofed = centre(context, world, shaders, new Vec3(EYE.x - 2, EYE.y, EYE.z + 3));
         Assert.that(VibrantShaders.luminance(lit) > VibrantShaders.luminance(roofed) + BRIGHTER,
             () -> how + " the water seen under the hole in the roof is " + Integer.toHexString(lit & 0xFFFFFF)
                 + " and the same view turned under the roof " + Integer.toHexString(roofed & 0xFFFFFF) + ".");
     }
 
-    private static int centre(ClientGameTestContext context, TestSingleplayerContext world, Vec3 toward) {
+    private static int centre(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, Vec3 toward) {
         Stage.lookAt(context, toward);
         world.getServer().runCommand("time set noon");
         VibrantShaders.waitForUnderwaterSky(context);
-        AtomicInteger pixel = new AtomicInteger();
-        AtomicBoolean read = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
-            try (image) {
-                pixel.set(image.getPixel(image.getWidth() / 2, image.getHeight() / 2));
-            }
-            read.set(true);
-        }));
-        context.waitFor(client -> read.get());
-        return pixel.get();
+        return IntStream.of(shaders.middle(READ_SIDE)).boxed()
+            .sorted(Comparator.comparingDouble(VibrantShaders::luminance))
+            .toList()
+            .get(READ_SIDE * READ_SIDE / 2);
     }
 }
