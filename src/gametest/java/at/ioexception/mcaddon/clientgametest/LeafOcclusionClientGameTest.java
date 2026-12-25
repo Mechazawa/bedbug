@@ -21,8 +21,8 @@ import java.util.List;
  * Each case stands a lone leaf in the air with blocks under it and reads the occlusion Sodium gives the
  * corners of its underside, sorted. Two logs beside a corner with air between them leave it at 0.6,
  * where Java's smooth lighting reads a log in place of the air and gives 0.4; a block of stone and
- * Java's own lighting keep 0.4. A bottom slab, whose collision shape is not a full block, counts for
- * nothing, as in Java's occlusion.
+ * Java's own lighting keep 0.4. A bottom slab counts for nothing, and so do glass and ice, which
+ * Bedrock reads as air beside a leaf (114.4), where Java's occlusion counts ice.
  */
 public final class LeafOcclusionClientGameTest implements FabricClientGameTest {
     private static final int HEIGHT = Stage.FLOOR + 12;
@@ -42,7 +42,11 @@ public final class LeafOcclusionClientGameTest implements FabricClientGameTest {
         new Arrangement("two stone blocks beside a corner of air", "minecraft:stone",
             List.of(new int[] {1, 0}, new int[] {0, 1}), new float[] {0.6F, 0.8F, 0.8F, 1}),
         new Arrangement("a bottom slab beside it", "minecraft:stone_slab[type=bottom]",
-            List.of(new int[] {1, 0}), new float[] {1, 1, 1, 1}));
+            List.of(new int[] {1, 0}), new float[] {1, 1, 1, 1}),
+        new Arrangement("glass under it and beside a corner", "minecraft:glass",
+            List.of(new int[] {0, 0}, new int[] {1, 0}, new int[] {0, 1}), new float[] {1, 1, 1, 1}),
+        new Arrangement("ice under it and beside a corner", "minecraft:ice",
+            List.of(new int[] {0, 0}, new int[] {1, 0}, new int[] {0, 1}), new float[] {1, 1, 1, 1}));
 
     private static final float[] JAVAS_LOG_CORNER = {0.4F, 0.8F, 0.8F, 1};
 

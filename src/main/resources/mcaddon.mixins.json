@@ -136,6 +136,7 @@
     "SamplerBindingMixin",
     "SodiumCornerLightMixin",
     "SodiumLeafOcclusionMixin",
+    "SodiumLeafPairsMixin",
     "PlayerEffectsMixin",
     "EndFlashLightMixin",
     "EndSkyMixin",
