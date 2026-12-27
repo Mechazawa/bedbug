@@ -431,7 +431,7 @@ public final class VibrantPack {
         slots.put(PROBE_SKY_SLOT, ProbeSky.slots(client, camera));
         Vector3f airAmbient = CameraSkyLight.airAmbient(client.level, camera);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
-        slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());
+        slots.put(43, CameraSkyLight.lighting(camera, 1).emissiveDesaturation());
         slots.put(104, new float[] {ColourGrading.current().toneMaps() ? 1 : 0, EngineValues.GENERIC_CONTRAST,
             EngineValues.GENERIC_SCALE, EngineValues.GENERIC_OFFSET, EngineValues.GENERIC_CROSSTALK,
             EngineValues.GENERIC_CROSS_SATURATION, AutoExposure.REFERENCE});

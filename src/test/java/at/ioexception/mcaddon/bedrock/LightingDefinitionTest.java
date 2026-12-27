@@ -352,14 +352,17 @@ class LightingDefinitionTest {
     void aBlendWeighsEachBiomesLighting() {
         LightingDefinition.Ambient floor = LightingDefinition.Ambient.VANILLA;
         LightingDefinition.Moment.Blend blend = new LightingDefinition.Moment.Blend();
-        blend.add(new LightingDefinition.Moment(new Vector3f(195 / 255f, 216 / 255f, 1), 0.05f, 1.25f, 0.6f, floor), 1);
-        blend.add(new LightingDefinition.Moment(new Vector3f(1, 1, 1), 1, 25, 1, new LightingDefinition.Ambient(
+        blend.add(new LightingDefinition.Moment(new Vector3f(195 / 255f, 216 / 255f, 1), 0.05f, 1.25f, 0.6f, 0.2f,
+            floor), 1);
+        blend.add(new LightingDefinition.Moment(new Vector3f(1, 1, 1), 1, 25, 1, 0,
+            new LightingDefinition.Ambient(
             0, 0, 1, 0.1f)), 3);
         LightingDefinition.Moment blended = blend.result();
 
         assertEquals(0.7625f, blended.brightness(), 1e-6f);
         assertEquals((1.25f + 75) / 4, blended.skyStrength(), 1e-5f);
         assertEquals((0.6f + 3) / 4, blended.skyIntensity(), 1e-6f);
+        assertEquals(0.05f, blended.emissiveDesaturation(), 1e-6f);
         assertEquals((195 / 255f + 3) / 4, blended.hue().x, 1e-6f);
         assertEquals(0.25f, blended.floor().red(), 1e-6f);
         assertEquals((0.02f + 0.3f) / 4, blended.floor().illuminance(), 1e-6f);
