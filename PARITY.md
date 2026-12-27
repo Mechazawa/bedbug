@@ -69,9 +69,9 @@ ambiguous, so a cloud there can still move their numbers.
   decides how far the clouds reach.
 - **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn.
 - **The fog easing (81.3).** Whether Bedrock eases the fog and air per frame or per second is open.
-- **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: Bedbug's bright
-  dash pieces are brighter (median about 105 against 86), it has more runs per frame (42.7 against
-  37.4), and its slow swell is weaker (low frequency power .024 against .041).
+- **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: its slow swell
+  turns over more weakly half a loop on (envelope correlation -.31 at lag 32 against -.44), and its
+  largest bright pieces peak brighter (172 levels against 148).
 - **The stars (56.7).** How the star sphere turns and what the star colour is in rain are not read.
 - **The sky probe (92).** The probe holds clouds, stars and Java's moon tile; whether its moon's
   brightness matches the frame's is not tested, since a mirror at night shows the moon's own highlight.

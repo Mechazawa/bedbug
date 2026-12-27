@@ -4,7 +4,7 @@
 Bedrock draws its water's caustics from a texture of its own, which is not shipped here. This builds
 one from the physics instead. A wave height field that tiles a unit square and loops over the frames
 bends parallel sunlight coming straight down; each ray is followed to a floor below and counted where
-it lands, so the light gathers into bright, branching lines over dim gaps. The light is gathered four
+it lands, so the light gathers into bright, branching lines over dim gaps. The light is gathered eight
 times finer than a texel, blurred by a fraction of a texel, and each texel takes the value at its own
 middle: a line thinner than a texel is caught where it crosses a texel's middle and missed where it
 passes beside it, so it reads as a chain of dots and short dashes along its own way.
@@ -13,7 +13,8 @@ Two things a single sheet of rays does not give are laid over the gathered light
 the floor is not even: a broad, slow swell of brightness over a quarter to a half of the tile drifts
 round the loop, and the whole frame brightens and dims a little from frame to frame, so lines and
 floor rise and fall together. And light scattered in the water lifts the middle of each cell, while
-the band right beside a line, which the line drew its light from, stays dark. The values are then
+the band right beside a line, which the line drew its light from, stays dark. The brightest values
+then go to the pieces where lines meet rather than to a short dash on its own. The values are then
 mapped onto the spread of Bedrock's own texture and written as a vertical strip of square frames, the
 layout a pack's own caustics texture has.
 
@@ -43,13 +44,13 @@ TARGET = ROOT / "src/main/resources/assets/mcaddon/textures/misc/caustics.png"
 FRAMES = 64
 SIZE = 32
 # How much finer than a texel the light is gathered, and how far it is blurred there, in fine cells.
-FINE = 4
-BLUR = 0.68
+FINE = 8
+BLUR = 1.0
 # Water's index of refraction.
 WATER = 1.33
 # The swell of light over the tile as (kx, ky, turns over the loop): the eight longest waves the tile
-# holds, at an amplitude falling as 1 / |k|, mostly one turn over the loop so the swell is gone half
-# a loop on, with two of them at two turns so it does not come back turned over either.
+# holds, all at one amplitude, mostly one turn over the loop so the swell is gone half a loop on, with
+# two of them at two turns so it does not come back turned over either.
 SWELL = [(1, 0, 1), (0, 1, 1), (1, 1, 2), (1, -1, -2), (2, 0, 1), (0, 2, 1), (2, 1, 1), (1, 2, 1)]
 # How many frames the whole frame's brightness holds before it wanders on.
 FLICKER_FRAMES = 1.5
@@ -60,6 +61,12 @@ SCATTERED = [0.0, 0.0, 0.0, 0.5, 0.8, 1.0, 1.0]
 # this many of its standard deviations below its mean left dark.
 SCATTER_BLUR = 1.5
 SCATTER_GATE = -0.81
+# The weight a bright texel's light takes, by the size of its 8-connected piece of bright texels, when
+# the values of the bright tail are handed out again: a short dash on its own gives way to the long
+# pieces where lines meet. Any other size weighs one.
+DASH_WEIGHT = {2: 0.8, 3: 0.9}
+# The share of texels that are bright, the top tenth.
+BRIGHT = 0.9
 # Bedrock's spread (FINDINGS-RE 19.4 and 82.2) as (share of texels at or under, value): exactly 0
 # for 17.9 %, the first levels falling from there, then its quartiles and upper percentiles.
 SPREAD = [(0.179, 0.0), (0.243, 1 / 255), (0.293, 2 / 255), (0.338, 3 / 255), (0.377, 4 / 255),
@@ -135,7 +142,7 @@ def swell(seed: int, strength: float, flicker: float) -> np.ndarray:
     x, y = np.meshgrid(across, across)
     time = 2 * math.pi * np.arange(FRAMES)[:, None, None] / FRAMES
     field = sum(np.cos(2 * math.pi * (kx * x + ky * y) + turns * time + random.uniform(0, 2 * math.pi))
-                / math.hypot(kx, ky) for kx, ky, turns in SWELL)
+                for kx, ky, turns in SWELL)
     steps = random.standard_normal(FRAMES)
     offsets = np.minimum(np.arange(FRAMES), FRAMES - np.arange(FRAMES))
     kernel = np.exp(-offsets ** 2 / (2 * FLICKER_FRAMES ** 2))
@@ -169,6 +176,39 @@ def scattered(frames: np.ndarray, seed: int, strength: float) -> np.ndarray:
     return np.stack(lifted)
 
 
+def piece_sizes(mask: np.ndarray) -> np.ndarray:
+    """The size of the 8-connected piece of a frame's mask each texel lies in, wrapping round the
+    frame's edges, and nothing outside the mask."""
+    size = mask.shape[0]
+    sizes = np.zeros(mask.shape, int)
+    for start in zip(*np.nonzero(mask)):
+        if sizes[start]:
+            continue
+        piece, open_ = {start}, [start]
+        while open_:
+            y, x = open_.pop()
+            for near in (((y + dy) % size, (x + dx) % size) for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
+                if mask[near] and near not in piece:
+                    piece.add(near)
+                    open_.append(near)
+        for texel in piece:
+            sizes[texel] = len(piece)
+    return sizes
+
+
+def dashes_weighed(gathered: np.ndarray) -> np.ndarray:
+    """The light with the bright tail's values handed out again by each texel's light times
+    `DASH_WEIGHT` of its piece, so the bright texels and the spread stay as they were and only which
+    of them holds the brightest values changes."""
+    bright = gathered > np.quantile(gathered, BRIGHT)
+    sizes = np.stack([piece_sizes(frame) for frame in bright])[bright]
+    weight = np.array([DASH_WEIGHT.get(int(piece), 1.0) for piece in sizes])
+    order = np.argsort(np.argsort(gathered[bright] * weight))
+    weighed = gathered.copy()
+    weighed[bright] = np.sort(gathered[bright])[order]
+    return weighed
+
+
 def mapped(gathered: np.ndarray) -> np.ndarray:
     """Each texel as the value Bedrock's spread holds at the middle of the share of texels with as
     much light or less, so the histogram is Bedrock's."""
@@ -194,7 +234,7 @@ def main() -> int:
     parser.add_argument("--highest", type=float, default=8.4, help="the most crests a wave puts across a tile")
     parser.add_argument("--slope", type=float, default=1.65)
     parser.add_argument("--seed", type=int, default=16)
-    parser.add_argument("--swell", type=float, default=0.103, help="the swell's strength, as an exponent")
+    parser.add_argument("--swell", type=float, default=0.14, help="the swell's strength, as an exponent")
     parser.add_argument("--flicker", type=float, default=0.035, help="the frame brightness's, as an exponent")
     parser.add_argument("--scatter", type=float, default=0.33, help="the scattered light, in frame means")
     arguments = parser.parse_args()
@@ -203,7 +243,7 @@ def main() -> int:
     starts = np.random.default_rng(arguments.seed + 1).random((2, int(SIZE * SIZE * arguments.rays)))
     gathered = np.stack([light(frame, field, arguments.depth, starts) for frame in range(FRAMES)])
     gathered *= swell(arguments.seed + 2, arguments.swell, arguments.flicker)
-    gathered = scattered(gathered, arguments.seed + 3, arguments.scatter)
+    gathered = dashes_weighed(scattered(gathered, arguments.seed + 3, arguments.scatter))
     texels = np.round(mapped(gathered) * 255) / 255
     print(f"caustics: zero {(texels == 0).mean():.3f}, mean {texels.mean():.4f}, median {np.median(texels):.4f}, "
           f"q99 {np.quantile(texels, 0.99):.3f}, max {texels.max():.3f}")

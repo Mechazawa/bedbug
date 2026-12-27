@@ -7,7 +7,11 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
+import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Bedbug's own caustics texture against the measures FINDINGS-RE sections 82 and 94 take of
  * Bedrock's: its spread, its cells, how broken its lines are, the runs of its dots, where its darkest
- * texels lie, its slow swell, no favoured axis, and how its frames change over the loop. Every
- * frame wraps at its edges, as the texture is read.
+ * texels lie, how bright its short dashes are, its slow swell, no favoured axis, and how its frames
+ * change over the loop. Every frame wraps at its edges, as the texture is read.
  */
 class CausticsTextureTest {
     private static double[][][] frames;
@@ -199,7 +203,7 @@ class CausticsTextureTest {
      * On the ridge (the top 20 % of the field blurred 3 by 3), Bedrock's texels correlate 0.26 with the
      * next texel along the local line, and its runs of texels over its 90th percentile, stepped along
      * the line from a ridge texel whose texel one step back is not bright, are 1.575 long (FINDINGS-RE
-     * 94.1): 0.127 of them three or four long and under 0.012 five or more.
+     * 94.1): 0.127 of them three or four long and under 0.012 five or more, 37.4 runs a frame.
      */
     @Test
     void itsDotsLineUpAlongTheLinesAsBedrocksDo() {
@@ -254,6 +258,7 @@ class CausticsTextureTest {
         assertEquals(1.575, runLength / (double) runs, 0.05);
         assertEquals(0.127, middling / (double) runs, 0.03);
         assertTrue(longRuns / (double) runs < 0.02, "runs of five or more " + longRuns / (double) runs);
+        assertEquals(37.4, runs / (double) frames.length, 3.7);
     }
 
     private static double pairCorrelation(int dy, int dx) {
@@ -292,7 +297,8 @@ class CausticsTextureTest {
 
     /**
      * Bedrock's frame carries a slow swell of brightness: blurred by a Gaussian of sigma 4 a frame
-     * varies by 0.148 of its mean, and the frame's own mean by 0.073 over the loop (94.3).
+     * varies by 0.148 of its mean, the frame's own mean by 0.073 over the loop, and the rings of one
+     * and two cycles across the frame hold 0.041 of its power (94.3).
      */
     @Test
     void itsLightSwellsSlowlyAsBedrocksDoes() {
@@ -309,6 +315,89 @@ class CausticsTextureTest {
                 .average().orElseThrow()) / mean;
         }).average().orElseThrow();
         assertEquals(0.148, swell, 0.03);
+        assertEquals(0.041, lowRingsShare(), 0.004);
+    }
+
+    /**
+     * The share of the power away from the mean that lies at a whole radius of one or two cycles a
+     * frame, out of all of it up to sixteen, over every frame.
+     */
+    private static double lowRingsShare() {
+        double[] rings = new double[size / 2 + 1];
+        for (double[][] frame : frames) {
+            double mean = Arrays.stream(frame).flatMapToDouble(Arrays::stream).average().orElseThrow();
+            double[][] real = new double[size][size];
+            double[][] imaginary = new double[size][size];
+            for (int row = 0; row < size; row++) {
+                for (int k = 0; k < size; k++) {
+                    for (int column = 0; column < size; column++) {
+                        double angle = -2 * Math.PI * k * column / size;
+                        real[row][k] += (frame[row][column] - mean) * Math.cos(angle);
+                        imaginary[row][k] += (frame[row][column] - mean) * Math.sin(angle);
+                    }
+                }
+            }
+            for (int ky = 0; ky < size; ky++) {
+                for (int kx = 0; kx < size; kx++) {
+                    double sumReal = 0;
+                    double sumImaginary = 0;
+                    for (int row = 0; row < size; row++) {
+                        double angle = -2 * Math.PI * ky * row / size;
+                        sumReal += real[row][kx] * Math.cos(angle) - imaginary[row][kx] * Math.sin(angle);
+                        sumImaginary += real[row][kx] * Math.sin(angle) + imaginary[row][kx] * Math.cos(angle);
+                    }
+                    int radius = (int) Math.rint(Math.hypot(signed(kx), signed(ky)));
+                    if (radius < rings.length) rings[radius] += sumReal * sumReal + sumImaginary * sumImaginary;
+                }
+            }
+        }
+        double whole = Arrays.stream(rings, 1, rings.length).sum();
+        return (rings[1] + rings[2]) / whole;
+    }
+
+    private static int signed(int frequency) {
+        return frequency < size / 2 ? frequency : frequency - size;
+    }
+
+    /**
+     * Bedrock's brightest values lie where lines meet: of its 8-connected pieces of texels over its
+     * 90th percentile, the brightest texel of a piece of two has a median of 86 levels (94.4).
+     */
+    @Test
+    void itsShortDashesAreNoBrighterThanBedrocks() {
+        double[] sorted = Arrays.stream(texels()).sorted().toArray();
+        double bright = sorted[(int) (0.9 * (sorted.length - 1))];
+        List<Double> peaks = new ArrayList<>();
+        for (double[][] frame : frames) {
+            boolean[][] seen = new boolean[size][size];
+            for (int row = 0; row < size; row++) {
+                for (int column = 0; column < size; column++) {
+                    if (seen[row][column] || frame[row][column] <= bright) continue;
+                    seen[row][column] = true;
+                    Deque<int[]> open = new ArrayDeque<>(List.of(new int[] {row, column}));
+                    int members = 0;
+                    double peak = 0;
+                    while (!open.isEmpty()) {
+                        int[] texel = open.pop();
+                        members++;
+                        peak = Math.max(peak, frame[texel[0]][texel[1]]);
+                        for (int dy = -1; dy <= 1; dy++) {
+                            for (int dx = -1; dx <= 1; dx++) {
+                                int nearRow = Math.floorMod(texel[0] + dy, size);
+                                int nearColumn = Math.floorMod(texel[1] + dx, size);
+                                if (!seen[nearRow][nearColumn] && frame[nearRow][nearColumn] > bright) {
+                                    seen[nearRow][nearColumn] = true;
+                                    open.push(new int[] {nearRow, nearColumn});
+                                }
+                            }
+                        }
+                    }
+                    if (members == 2) peaks.add(peak * 255);
+                }
+            }
+        }
+        double median = peaks.stream().sorted().skip(peaks.size() / 2).findFirst().orElseThrow();
+        assertEquals(86, median, 9);
     }
 
     /**
