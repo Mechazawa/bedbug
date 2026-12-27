@@ -13,6 +13,9 @@ import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.material.FogType;
+import org.joml.Vector3f;
+
+import java.util.Arrays;
 
 /**
  * The fog a pack describes is the fog a frame is drawn with.
@@ -35,6 +38,15 @@ public final class FogClientGameTest implements FabricClientGameTest {
     private static final int GLADE = 0xD2661E;
     private static final float GLADE_WATER_END = 18f;
     private static final float GLADE_WATER_INITIAL_END = 0.01f;
+    private static final float GLADE_AIR_END = 0.85f;
+    private static final int GLADE_WATER = 0x1ED2A0;
+    /** The water of the definition at the bottom of Bedrock's fog stack (FINDINGS-RE 117.1). */
+    private static final float BOTTOM_WATER_END = 15f;
+    private static final int BOTTOM_WATER = 0x44AFF5;
+    /** The places of Bedrock's biome fog layer round the camera's block, across and up. */
+    private static final int[][] LAYER = {{0, 0}, {-12, 0}, {-8, -8}, {0, -12}, {8, -8}, {12, 0}, {8, 8}, {0, 12},
+        {-8, 8}};
+    private static final int[] LAYER_RISES = {0, -3, 3};
     /** A drawn frame of 50 milliseconds moves the following fog about a tenth of a block. */
     private static final float FOLLOW_TOLERANCE = 0.3f;
     /** The camera may sink a little toward the barrier it stands on, which moves its depth's share. */
@@ -46,6 +58,7 @@ public final class FogClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             stack(context, world);
             biome(context, world);
+            fallback(context, world);
             eases(context, world);
             transition(context, world);
             media(context, world);
@@ -94,6 +107,8 @@ public final class FogClientGameTest implements FabricClientGameTest {
         // The flat world's floor is four blocks above the bottom of the world, so the fill reaches down to it,
         // under the biome fog layer's lowest places three blocks below the camera.
         world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~-4 ~-16 ~16 ~8 ~16 tp:glade");
+        Worlds.waitForClient(context, client -> gladeShare(client) == 1, PATIENCE,
+            () -> "tp:glade was filled round the camera again and the client never held it.");
         Worlds.waitForClient(context, client -> (fogColour(client, standing) & 0xFFFFFF) == GLADE, PATIENCE,
             () -> "the player stands in " + Minecraft.getInstance().level.getBiome(standing).getRegisteredName()
                 + ", whose client biome names tp:fog_glade, and the fog colour there is "
@@ -113,6 +128,66 @@ public final class FogClientGameTest implements FabricClientGameTest {
             client.level.environmentAttributes().getValue(EnvironmentAttributes.WATER_FOG_END_DISTANCE, standing));
         Assert.near(waterEnd, GLADE_WATER_END, DISTANCE_TOLERANCE,
             "where tp:glade's water fog ends, the eighteen blocks tp:fog_glade states for water");
+    }
+
+    /**
+     * Bedrock's fog stack ends in a definition built into its code that states every medium, so a place
+     * whose fogs state none takes that one's: its air ends at the render distance and its water is
+     * `#44AFF5` up to fifteen blocks. `tp:glade` is left on the cell of the camera's column alone, so the
+     * places of the biome fog layer on plains, which no add-on fogs, take the bottom's air and water.
+     */
+    private static void fallback(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~-4 ~-16 ~16 ~8 ~16 minecraft:plains");
+        world.getServer().runCommand("execute as @p at @s run fillbiome ~ ~-4 ~ ~ ~8 ~ tp:glade");
+        float distance = context.computeOnClient(client -> PlayerFog.renderDistanceBlocks());
+        Worlds.waitForClient(context, client -> {
+            float glade = gladeShare(client);
+            return glade > 0 && glade < 1 && Math.abs(Worlds.fog(client).environmentalEnd
+                - mix(glade, GLADE_AIR_END, 1) * distance) < DISTANCE_TOLERANCE;
+        }, PATIENCE, () -> gladeShare(Minecraft.getInstance()) + " of the biome fog layer stands in tp:glade, and"
+            + " the air fog ends at " + Worlds.fog(Minecraft.getInstance()).environmentalEnd + " blocks where the"
+            + " glade's places end it at 85 hundredths of the render distance, " + distance
+            + ", and the others at the whole of it.");
+
+        world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ water");
+        Worlds.waitForClient(context, client -> Worlds.cameraMedium(client) == FogType.WATER,
+            PATIENCE, () -> "the water set at the camera never reached the camera.");
+        float wentIn = context.computeOnClient(FogClientGameTest::entry);
+        Worlds.waitForClient(context, client -> Math.abs(Worlds.fog(client).environmentalEnd - waterEnd(client, wentIn))
+            < DISTANCE_TOLERANCE, PATIENCE, () -> "the water fog ends at "
+            + Worlds.fog(Minecraft.getInstance()).environmentalEnd + " blocks, where eighteen blocks at the glade's"
+            + " places and fifteen at the others end it at " + waterEnd(Minecraft.getInstance(), wentIn) + ".");
+        float glade = context.computeOnClient(FogClientGameTest::gladeShare);
+        Vector3f colour = context.computeOnClient(client -> PlayerFog.waterColour(client.level, Worlds.camera(client)));
+        for (int channel = 0; channel < 3; channel++) {
+            int shift = 16 - 8 * channel;
+            Assert.near(colour.get(channel), mix(glade, (GLADE_WATER >> shift & 0xFF) / 255f,
+                (BOTTOM_WATER >> shift & 0xFF) / 255f), COLOUR_TOLERANCE,
+                "the water fog colour, the glade's at its places and #44AFF5 at the others, in channel " + channel);
+        }
+        dry(context, world);
+        world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~-4 ~-16 ~16 ~8 ~16 tp:glade");
+        Worlds.waitForClient(context, client -> gladeShare(client) == 1, PATIENCE,
+            () -> "tp:glade was filled round the camera again and the client never held it.");
+    }
+
+    /** The share of the biome fog layer's places round the camera that stand in `tp:glade`. */
+    private static float gladeShare(Minecraft client) {
+        BlockPos camera = Worlds.camera(client).blockPosition();
+        long glade = Arrays.stream(LAYER_RISES).boxed()
+            .flatMap(rise -> Arrays.stream(LAYER).map(across -> camera.offset(across[0], rise, across[1])))
+            .filter(place -> client.level.getBiome(place).getRegisteredName().equals("tp:glade"))
+            .count();
+        return glade / (float) (LAYER.length * LAYER_RISES.length);
+    }
+
+    private static float waterEnd(Minecraft client, float wentIn) {
+        return mix(gladeShare(client), GLADE_WATER_END, BOTTOM_WATER_END)
+            * depthShare(wentIn, Platform.cameraPosition().y);
+    }
+
+    private static float mix(float share, float glade, float other) {
+        return glade * share + other * (1 - share);
     }
 
     /**
@@ -222,7 +297,9 @@ public final class FogClientGameTest implements FabricClientGameTest {
      * then ends at about half of the eighteen blocks it ended at on top.
      */
     private static void depth(ClientGameTestContext context, TestSingleplayerContext world) {
-        world.getServer().runCommand("execute as @p at @s run fillbiome ~-12 ~97 ~-12 ~12 ~143 ~12 tp:glade");
+        // Wide enough that no place of the biome fog layer, top or bottom, reads the plains beside it.
+        world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~102 ~-16 ~16 ~114 ~16 tp:glade");
+        world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~132 ~-16 ~16 ~144 ~16 tp:glade");
         world.getServer().runCommand("execute as @p at @s run fill ~-2 ~99 ~-2 ~2 ~141 ~2 glass");
         world.getServer().runCommand("execute as @p at @s run fill ~-1 ~100 ~-1 ~1 ~140 ~1 water");
         world.getServer().runCommand("execute as @p at @s run setblock ~ ~137 ~ barrier");

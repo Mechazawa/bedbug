@@ -216,7 +216,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                     + " fog colour in force at the eye's light, " + expected + ".");
             Assert.that(entered.z < expected.z / 2, () -> "as the eyes go under the sky's colour is already "
                 + entered + ", where Bedrock's starts at 0.2 of " + expected + ".");
-            Assert.that(expected.distance(air) > 0.5f, () -> "the pool's water leaves the sky's"
+            // Plains name no water fog here, so the water is the bottom of the fog stack's #44AFF5.
+            Assert.that(expected.distance(air) > 0.1f, () -> "the pool's water leaves the sky's"
                 + " colour at " + expected + ", too near the air's to tell the two apart.");
         }
     }

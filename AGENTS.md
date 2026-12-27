@@ -1840,15 +1840,18 @@ biome fog and the bottom of the stack, and the setting is the mean over the plac
 nothing passes its share down. The settings are the fog distances of each medium (start, end, type and
 colour together), the water block's `transition_fog`, the volumetric density, the coefficients and
 the asymmetry, each alone: a water block stating no transition takes one from a layer under it, as
-Bedrock resolves the transition by a getter of its own (FINDINGS-RE 47.4). The biome fog of a place is an add-on's (`AddonFogs.forBiome`) for the
-distances, and an add-on's else the one Mojang's own client biome names (`BiomeFogs`) for the water
-fog colour and the volumetric media. The bottom is `minecraft:fog_default` in place of the engine's
-default fog, whose own values were read only for the air (below). Bedrock's fallback behaves as `minecraft:fog_default` for the
-distances (FINDINGS-RE 47.4), so a place whose fogs state no water block takes `fog_default`'s, an
-add-on's else Mojang's where Bedrock's default visuals lie under the add-ons, once some add-on's fog
-states water at all. Decided here: a place where no fog states a distance takes the distances the
-game computed, and a place where not even `fog_default` states a water block is left out of the water
-distances' mean. This kernel differs from the lighting's.
+Bedrock resolves the transition by a getter of its own (FINDINGS-RE 47.4). The biome fog of a place is
+an add-on's (`AddonFogs.forBiome`), else the one Mojang's own client biome names (`BiomeFogs`), which 39
+of them name `minecraft:fog_default`. The bottom is a definition the Bedrock client 1.26.65.1 builds in
+its code, `FogDefinition.FALLBACK` (FINDINGS-RE 117.1), which states every medium: air `#ABD2FF` from
+0.92 to 1 of the render distance, weather `#666666` from 0.23 to 0.7 of it, water `#44AFF5` from 0 to 15
+blocks, lava `#991A00` from 0 to 0.64 blocks, lava resistance from 2 to 4 and powder snow `#9FBBC8`
+from 0 to 2, a zero `transition_fog` that clears at once, and the volumetric air, weather and water of
+"The air in force". So no setting falls past it and no place is left out of a mean; a pack's
+`minecraft:fog_default` changes only the biomes naming it. Decided here, so a world no add-on fogs
+keeps Java's own fog: a medium is painted only while the pushed fog or an add-on's fog at one of the
+places states it, or in weather while the Bedbug Vibrant pack draws (below). This kernel differs from
+the lighting's.
 
 **A pack's water fog is drawn by the client, clearing through its `transition_fog`.** Read from the
 Bedrock client 1.26.65.1 (FINDINGS-RE 71.3, `FogDefinition.Transition`): the share of the way cleared
@@ -7266,11 +7269,10 @@ first, under the add-ons, the way Bedrock stacks its own pack under every pack:
 - Mojang's client biomes name the game's biomes by Bedrock's ids; `ClientBiomeDefinition.collectionsNamed`
   reads a `minecraft:` biome through `BedrockBiomeNames.toJava`, which is also what an add-on naming
   `minecraft:ice_plains_spikes` means.
-- Fogs reach only the volumetric media: `BiomeFogs` is the fog Mojang's client biome names, read by
-  `PlayerFog.volumetric` and `asymmetry` for a biome no add-on gives a fog. `AddonFogs` and the server
-  are left alone, and so is Java's distance fog but in weather under the Bedbug Vibrant pack, where
-  `PlayerFog.paint` falls through to Mojang's `minecraft:fog_default`, since Java's own rain fog is kept
-  out of those frames.
+- Fogs enter as the biome fog of a biome no add-on gives a fog (`BiomeFogs`, "Bedrock's fog stack and
+  its biome layer"). `AddonFogs` and the server are left alone, and Java's distance fog stays while no
+  add-on's fog states a medium, but in weather under the Bedbug Vibrant pack, since Java's own rain fog
+  is kept out of those frames.
 - `VibrantSettings` keeps the settings with and without the layer, and `active()` answers the one
   without while the graphics mode is Classic, so Classic draws as without the download (the End flash
   included, which reads the settings in either mode).
@@ -7695,14 +7697,22 @@ and `L` the rain level at the partial tick. Thunder takes no part. At midnight t
 while `L` is at most 5/27 and gone from 1/3. Bedrock draws no stars while `StarsColor` is nothing.
 `VibrantPack.frame` writes it into state slot 220 each drawn frame in a dimension with the overworld's
 sky. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way and
-discards them at nothing. Decided here: Java's star positions and sizes stay, turned by Java's
-`STAR_ANGLE`, which vanilla keys as its `SUN_ANGLE`, as Bedrock turns its sphere by the sun's angle.
-Java draws its stars whenever its own star brightness is over nothing, which holds whenever
-`StarsColor` does. Each star's alpha is a hash of its index in Java's star buffer. Java adds a star
-onto the sky already drawn, so the program hands on the sky with the star less the sky alone.
+discards them at nothing. **The stars are Bedrock's field** while Bedbug Vibrant draws (FINDINGS-RE
+117.3, `bedrock.StarField`): Java's old star algorithm fed by MT19937 seeded 10842, each draw a 32 bit
+output over 2^32; of 1500 tries, a point in the cube from -1 to 1 and a half width of `0.15 + 0.1 u`,
+kept where the point's squared length lies between 0.01 and 1, then the kept star's alpha
+`floor(255 (0.7 + 0.3 u))` and its turn `2 pi u`, which keeps 748 stars. `SkyStarsMixin` builds a
+second star buffer with Java's own `buildStars`, its `nextFloat` and `nextDouble` answered from
+`StarField.Draws` (the turn passes the alpha draw by), and `renderStars` draws it in place of Java's
+while `VibrantPack.drawing()`; Java's field stands otherwise. Each star's alpha reaches
+`gbuffers_skybasic.vsh` as the texel of its index in `starAlphas` (`ProbeSky.STAR_ALPHAS`), four
+vertices a star. Java turns the stars by its `STAR_ANGLE`, which vanilla keys as its `SUN_ANGLE`, as
+Bedrock turns its sphere by the sun's angle (92.3). Java draws its stars whenever its own star
+brightness is over nothing, which holds whenever `StarsColor` does. Java adds a star onto the sky
+already drawn, so the program hands on the sky with the star less the sky alone.
 `MidnightClientGameTest` finds the stars of a frame in scene light at midnight, under two rain levels
-and at 13000, reads the middle one between the faintest and the brightest star, and finds none at a
-rain level of 0.4.
+and at 13000, reads the middle one between the faintest and the brightest star, finds a star pixel at
+the middle of nearly every star of Bedrock's field in view, and finds none at a rain level of 0.4.
 
 ## Vibrant Visuals: the sun's disc
 
@@ -7921,8 +7931,8 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   is still pushed to full brightness in its own hue. The fog colour in force (`PlayerFog.waterColour`)
   is the water block blended down the fog stack in bytes (see "Bedrock's fog stack and its biome
   layer"): at pair 16a Bedrock's colour was 21 27ths of the flower forest's and 6 of the extreme
-  hills' to a thousandth (FINDINGS-RE 38.2). Decided here: where no fog states a water block, the
-  water fog colour Java gives that place's biome stands for it; and weather changes nothing, since its
+  hills' to a thousandth (FINDINGS-RE 38.2). A place where no fog states a water block takes the
+  bottom of the stack's `#44AFF5` (FINDINGS-RE 117.1). Decided here: weather changes nothing, since its
   effect on `D` was not reproducible in Bedrock.
   The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick and
   each drawn frame (`GameRendererFrameMixin`, at the head of `renderLevel`). Read from the Bedrock
@@ -8173,11 +8183,10 @@ mountain fades into the sky behind it, and the rain's fog is the rain sky's grey
 fog file's weather colour. The fog's distances in weather are `PlayerFog`'s, the air's and the
 weather's fractions mixed, while the Bedbug Vibrant pack draws by the weather weight
 (`WeatherWeights`), which lags the rain by seconds, as Bedrock's does; else by the rain level. A
-place whose fog states no `weather` block takes the weather block of `minecraft:fog_default`, an
-add-on's, else in weather Mojang's where Bedrock's default visuals lie under the add-ons, as
-Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's ice plains fog states
-only water, and Bedrock fogs its snowfall by the default's 0.23 to 0.7 of the render distance (read
-from the Bedrock client 1.26.65.1, FINDINGS-RE section 26.1). The start is then held at no more than
+place whose fog states no `weather` block takes the bottom of the stack's, 0.23 to 0.7 of the render
+distance, as Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's ice plains
+fog states only water, and Bedrock fogs its snowfall by those distances (read from the Bedrock client
+1.26.65.1, FINDINGS-RE sections 26.1 and 117.1). The start is then held at no more than
 `R - clamp((R - 40) / 2, 4, 96)` (`PlayerFog.held`). **These distances reach the pack through its
 state image** (`PlayerFog.painted`, slots 146 and 147, `paintedFogDistances()` in `state.glsl`):
 Iris hands a pack its own copy of the game's fog, which `PlayerFog.paint` does not reach, and in rain
@@ -9188,8 +9197,8 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   (1 + 10) times dimmer than the frame's, each faded by the same rule with no floor. The sun is the
   rings of the frame's disc (`sunRing`); the moon is tonight's tile, point sampled, as the frame draws
   it (below), both where Java draws them (`sunPosition`, `moonPosition`). The stars are their alpha
-  times StarsColor (`starsColour()`), faded likewise: `client/render/StarMap` lays Java's own star
-  field (`SkyRenderer.buildStars`, with the alphas `gbuffers_skybasic.vsh` gives) into an octahedral
+  times StarsColor (`starsColour()`), faded likewise: `client/render/StarMap` lays Bedrock's star
+  field (`StarField`, each star turned as Java's `buildStars` turns a quad) into an octahedral
   map of 256 texels a side, each holding the stars' alpha times the share of the texel they cover, the
   pack's custom texture `probeStars`, read in the frame Java turns the stars by `STAR_ANGLE` (slot
   222). A cloud replaces the texel at the light the frame gives it, unfaded, fogged toward the sky as

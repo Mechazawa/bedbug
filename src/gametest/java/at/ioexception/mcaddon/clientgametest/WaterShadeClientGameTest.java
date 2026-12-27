@@ -34,7 +34,7 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
     /** How far the blue over green of the water beside the shaft may stand from the scattered light's. */
     private static final float HUE_SHARE = 0.1f;
     /** The water `fog_color` of the test pack's `tp:clear`, its bytes over 255. */
-    private static final Vector3f CLEAR_WATER = new Vector3f(0x2A, 0x6A, 0x8C).div(255);
+    private static final Vector3f CLEAR_WATER = new Vector3f(0x2A, 0x8C, 0x6A).div(255);
 
     @Override
     public void runTest(ClientGameTestContext context) {
