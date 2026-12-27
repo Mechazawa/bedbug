@@ -29,55 +29,24 @@ ambiguous, so a cloud there can still move their numbers.
 
 ## Owner feedback to look at
 
-- **Leaf undersides at dusk look grey at the edge of a lone tree's crown.** Every lighting term and
-  every post chain stage matches Bedrock at the crown edge texels of 87.2 and 87.5; the difference was
-  the albedo. Bedrock's mesher shades a leaf's vertex colour by `(shade x occlusion)^0.8` (87.7), and
-  Bedbug Vibrant does the same (see AGENTS.md, "The albedo carries Java's shade of the face"): an
-  unoccluded leaf down face is 0.569 of its tint, against 0.5 under the opaque rule. Over the top sky bin of 87.6 that
-  raises Bedbug's albedo bytes by 1.15 to 1.17 (Java's mean occlusion 0.92), from (23, 45, 12) to about
-  (27, 52, 14), against Bedrock's (28, 55, 15) in 87.7's sample and (29, 56, 16) in 87.6; this is worked
-  out from the rule, not read again from a Bedbug frame. Left: 87.7 replaces 87.6's irradiance with the
-  irradiance target itself, (3.53, 3.99, 5.41) in Bedrock's top bin, close to Bedbug's (3.5 to 3.8,
-  4.0 to 4.2, 5.4 to 5.7), but Bedrock's share of texels with red irradiance over green is 0.12 there
-  against Bedbug's 0.23 to 0.31, so the light through the leaf at the crown edge wants a look on 87.7's
-  tree, whose blocks 87.7 records. Bedbug applies the power to Java's occlusion, whose steps are not
-  Bedrock's.
-  The change v1.8.13 made is small, from about (30, 40, 27) to Bedrock's (33, 46, 26), and Bedrock's
-  own undersides there are dark olive (87). If the tester still calls them grey, show a Bedrock and
-  Bedbug pair of the same tree before changing more.
 - **The fire box's decided details (84.2).** Corners at 1.0 blocks rather than 0.99, the texture's u
   running left to right as seen from the eye, and the fire hidden where Iris's hand depth band holds
   the hand rather than by a real depth test.
-- **The air's point light shadows are a voxel walk (88.7).** Bedrock compares each froxel against the
-  light's cube shadow atlas; Bedbug walks its grid of solid blocks from the middle of the step's block
-  to the light, so a slab or a fence stops light as a whole block and cutout blocks stop none.
-- **Point Lights+ blocks light as whole solid blocks.** Bedrock's point light shadow atlas (FINDINGS-RE
-  76.3) is not read for which blocks it draws; Bedbug's walk counts the solid terrain stage only.
 
 ## Open questions for the Bedrock research
 
 - **Bedrock's fog eases in slowly.** About 1 % a frame, so the hidden game at about one frame a
   second takes minutes to settle (81). A Bedrock pair with an add-on fog has to wait that long before
   it is shot; pair 22's Bedrock picture should be taken again.
-- **Point light transmission (91.9).** Bedbug's is its voxel walk, a whole block at a time.
-- **Gel layers in the cascades (105.3).** The sulfur cube is not read. Bedbug casts it as Java draws
-  it.
-- **The water fog (71.4, 71.8).** The second depth factor `f2` is left out, as its source was not
-  found, and the colour factor `m` the target is multiplied by is not identified.
 - **The clouds (64.7).** Java's cloud picture matches Bedrock's in its count of cloudy texels and is
   taken as the same picture; it was not compared texel by texel. Java's cloud range option still
   decides how far the clouds reach.
-- **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn.
-- **The fog easing (81.3).** Whether Bedrock eases the fog and air per frame or per second is open.
 - **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: Bedbug's bright
   dash pieces are brighter (median about 105 against 86), it has more runs per frame (42.7 against
   37.4), and its slow swell is weaker (low frequency power .024 against .041).
-- **The stars (56.7).** How the star sphere turns and what the star colour is in rain are not read.
 - **The sky probe (92).** The probe holds clouds, stars and Java's moon tile; whether its moon's
   brightness matches the frame's is not tested, since a mirror at night shows the moon's own highlight.
-- **First person shadows (62.6).** Whether Bedrock also draws the first person player into its
-  cascades, beside its own layer, is not read.
-- **The open ledger rows.** Of 631 rows, 424 are known, 186 partial and 21 unknown. Most partial rows
+- **The open ledger rows.** Of 648 rows, 454 are known, 181 partial and 13 unknown. Most partial rows
   are CPU writers whose value rule is known and whose code is not fully read. Ten rules Bedbug
   decided itself still have no Bedrock reading behind them.
 
@@ -85,6 +54,10 @@ ambiguous, so a cloud there can still move their numbers.
 
 These stay close approximations. Do not spend time on them unless the platform changes.
 
+- Bedrock shadows a point light with a cube shadow atlas holding the real shapes of opaque and
+  alpha tested blocks and of entities (115.3). Bedbug walks a grid of whole solid blocks, in the air
+  (88.7) and under Point Lights+, so a slab or a fence stops light as a whole block and cutout blocks
+  and entities stop none.
 - Iris gives a pack one shadow map, where Bedrock draws up to four cascades.
 - The volumetric air is marched per pixel each frame, where Bedrock keeps a volume of depth slices and
   blends it over frames.
