@@ -6123,29 +6123,50 @@ first standing place; 0, the default, checks every place in one tick and picks t
   at its age before the step, runs its `per_update_expression`, moves, ages, raises its timeline and
   then asks whether it has expired, in the same order; its size, colour and `per_render_expression`
   are read once a tick after that. A particle made by no emitter has a map of its own.
+- **An emitter moves on once a client tick by a twentieth of a second, on the ticks Java's particles
+  move** (not while the game is paused or the level's ticks are frozen, which `ParticleClientGameTest.frozen`
+  reads). Read from the Bedrock client
+  1.26.65.1 (FINDINGS-RE 115.7): Bedrock updates its emitters once a drawn frame by the frame's wall
+  clock seconds, held to 0.1, and drops paused time. Decided here: Java moves its particles a tick at a
+  time and draws a particle made between two ticks first on the next, so a frame's update would place
+  nothing sooner, and a clock of game ticks keeps an effect the same at every frame rate and in a test.
+  Bedrock's frame rate artefacts follow from that: at 20 updates a second a steady rate under 20 a second
+  makes nothing on its first update, where Bedrock at 60 frames a second makes nothing under 60.
+- **An emitter's first update is the update after it is made.** A new emitter, also one an emitter's
+  event makes, waits for the next update (115.7). As it is made the first loop starts (its times, the
+  four emitter randoms, an age of nothing), then the `pre_effect_script`, then `creation_expression`, so
+  the first loop's times read nothing `creation_expression` sets, and no emitter built-in is written
+  before the first update. The creation event is raised on the first update after its particles (`tp:heralded`).
+  Java's particle engine moves a particle first on the tick after it is made, where Bedrock moves a
+  newborn once in the update that made it.
 - An emitter runs in loops. `emitter_lifetime_once` has one loop, and an
   `emitter_lifetime_expression` or no lifetime component one loop for its whole life, with an active
-  time of 1,000,000 seconds. `active_time`, `sleep_time` and an instant rate's `num_particles` are
-  evaluated once as each loop starts, `v.emitter_age` counts from the loop's start and
-  `v.emitter_lifetime` is the loop's `active_time`. The timeline fires on every loop. An emitter's
-  tick runs in Bedrock's order (FINDINGS-RE 109): it ages and writes `emitter_age`,
-  `emitter_lifetime` and `entity_scale`; its lifetime decides whether it is active; its
-  `per_update_expression` runs; a loop that is due starts, which evaluates its times, rolls the four
-  emitter randoms again and resets the age last; its lifetime decides whether it is over, raising the
-  expiration event; and it makes particles if it is active and either not over or on its first tick.
-  So `activation_expression` reads what the last tick's `per_update_expression` set and
-  `expiration_expression` what this tick's did. An emitter with no expression is active up to and
-  including its `active_time`, and on its first tick whatever that time is. A loop is due once the
-  age is past `active_time` plus `sleep_time`, so with no sleep the tick that passes the active time
-  makes nothing. `tp:relooped`, `tp:toggled`, `tp:expiring`, `tp:momentary`, `tp:lapped` and
-  `tp:endless` read the order back.
-- A steady rate's `max_particles` caps the emitter's particles alive at once, evaluated as each loop
-  starts. The provider hands each particle it makes to `AddonEmitters.adopt`, which keeps it in the
-  emitter's `alive` list.
+  time of 1,000,000 seconds. `active_time` and `sleep_time` are evaluated once as each loop starts,
+  `v.emitter_age` counts from the loop's start and `v.emitter_lifetime` is the loop's `active_time`.
+  The timeline fires on every loop. An emitter's update runs in Bedrock's order (FINDINGS-RE 109 and
+  115.7): it ages and writes `emitter_age`, `emitter_lifetime` and `entity_scale`; its lifetime decides
+  whether it is active; its `per_update_expression` runs; a loop that is due starts, which evaluates
+  its times, rolls the four emitter randoms again and resets the age last; its lifetime decides whether
+  it is over, raising the expiration event; and it makes particles if it is active and either not over
+  or on its first update. So `activation_expression` reads what the last update's
+  `per_update_expression` set and `expiration_expression` what this update's did. An emitter with no
+  expression is active up to and including its `active_time`, and on its first update whatever that
+  time is. A loop is due once the age is at or past `active_time` plus `sleep_time`, so with no sleep
+  the update on which the age reaches the active time is still active and the one that passes it makes
+  nothing. `tp:relooped`, `tp:toggled`, `tp:expiring`, `tp:momentary`, `tp:lapped`, `tp:endless`,
+  `tp:paced` and `tp:primed` read the order back.
+- **The rates** (115.7). An instant rate makes `num_particles`, held to 1000, on each loop's first
+  spawning update. A steady rate gathers the seconds of every spawning update in one sum that no loop
+  start resets, makes `floor(sum x spawn_rate)` particles and keeps the sum modulo `1 / spawn_rate`, in
+  floats. `max_particles`, held to 1000, is read on each loop's first spawning update and caps the
+  emitter's particles alive at once; `spawn_rate` is read then and again after every update that made
+  particles, so a rate that rises while nothing is made waits for the next particle (`tp:sluggish`).
+  The provider hands each particle it makes to `AddonEmitters.adopt`, which keeps it in the emitter's
+  `alive` list.
 - A collision's `enabled` is evaluated each tick before the particle moves, and its
   `collision_radius` sizes the particle whether or not it collides at birth.
 - An animation's or a controller state's `pre_effect_script` runs in the effect's emitter as it
-  starts, after the emitter randoms and before `creation_expression`. An emitter an entity's
+  is made, after the first loop's start and before `creation_expression`. An emitter an entity's
   animation started answers that entity's queries, which is what Mojang's own scripts read
   (`query.surface_particle_color`).
 - An effect an animation starts at a locator stands where the drawn model puts that locator at each
