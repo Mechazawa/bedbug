@@ -2,8 +2,11 @@
 
 ## Set up a server
 
-1. Install Bedbug on the server and on every client. The client's Bedbug version must match the
-   server's.
+1. Install Bedbug on the server and on every client. A client can join when its Bedbug speaks the
+   same join protocol as the server's. Releases that change only one side, such as how a client
+   draws, keep the protocol, so players do not have to update with every server update. The
+   changelog says when a release changes the protocol. A client that cannot join is told the
+   server's Bedbug version and its own.
 2. Put the packs in the server's `addons/` folder. Clients need no packs.
 
 The server runs the game. The client draws it.

@@ -93,7 +93,7 @@ public final class ServedArchives {
         entries.addAll(development(served));
         entries.addAll(dormant(entries));
         McAddon.LOGGER.info("Serving {} add-ons to clients that join.", entries.size());
-        return new AddonManifest(McAddon.VERSION, List.copyOf(entries));
+        return new AddonManifest(McAddon.VERSION, McAddon.PROTOCOL, List.copyOf(entries));
     }
 
     /**

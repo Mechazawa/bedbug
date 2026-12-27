@@ -20,7 +20,7 @@ class OutgoingTest {
     private static final long MINUTE = 60_000;
 
     private final List<Component> refused = new ArrayList<>();
-    private final Outgoing outgoing = new Outgoing(new AddonManifest("1", List.of()), new Outgoing.Link() {
+    private final Outgoing outgoing = new Outgoing(new AddonManifest("1", 1, List.of()), new Outgoing.Link() {
         @Override
         public void send(Transfer.Piece piece) {
         }
@@ -58,7 +58,7 @@ class OutgoingTest {
         Outgoing[] transfers = new Outgoing[2];
         for (int i = 0; i < transfers.length; i++) {
             int index = i;
-            transfers[i] = new Outgoing(new AddonManifest("1", List.of()), new Outgoing.Link() {
+            transfers[i] = new Outgoing(new AddonManifest("1", 1, List.of()), new Outgoing.Link() {
                 @Override
                 public void send(Transfer.Piece piece) {
                 }

@@ -16,10 +16,13 @@ import java.util.regex.Pattern;
  * for the messages a player reads. An archive the server holds only so that its registry entries
  * have a source is listed as not active: a client registers it and offers none of it.
  *
- * @param modVersion the version of this mod the server runs, because what an archive registers is
- *                   a function of the converter as much as of the archive
+ * A build before the protocol number writes no `protocol`, which reads as 0 and matches no build.
+ * `modVersion` stays where those builds read it, so they name both versions when they refuse.
+ *
+ * @param modVersion the version of this mod the server runs, named when a client refuses it
+ * @param protocol   the server's {@link at.ioexception.mcaddon.McAddon#PROTOCOL}
  */
-public record AddonManifest(String modVersion, List<Entry> entries) {
+public record AddonManifest(String modVersion, int protocol, List<Entry> entries) {
     /** The most characters a manifest may take on the wire. */
     public static final int MAX_LENGTH = 262_144;
 
@@ -86,12 +89,13 @@ public record AddonManifest(String modVersion, List<Entry> entries) {
      * Why a client refuses to take these add-ons, in the words the player reads, or nothing when it
      * takes them. Asked before anything is requested, so a refused server costs no download.
      *
-     * @param ownVersion the version of this mod the client runs
+     * @param ownProtocol the protocol number of the build the client runs
+     * @param ownVersion  the version of this mod the client runs, named when the numbers differ
      * @param held       the archives the client already holds
      * @param free       the bytes free where the client keeps what it receives
      */
-    public Optional<LangText> refusal(String ownVersion, Set<String> held, long free) {
-        if (!modVersion.equals(ownVersion)) {
+    public Optional<LangText> refusal(int ownProtocol, String ownVersion, Set<String> held, long free) {
+        if (protocol != ownProtocol) {
             return Optional.of(LangText.of("mcaddon.join.version", modVersion, ownVersion));
         }
         if (entries.size() > MAX_ARCHIVES) {
