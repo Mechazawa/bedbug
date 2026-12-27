@@ -172,6 +172,24 @@ class Nbt:
         return struct.pack("<b", cls.COMPOUND) + cls.encode(cls.STRING, "") + cls.encode(cls.COMPOUND, root)
 
 
+@dataclass(frozen=True)
+class LevelDat:
+    """A world's level.dat: the storage version and the NBT compound behind its eight byte header."""
+    storage: int
+    tags: dict
+
+    @classmethod
+    def read(cls, path: Path) -> LevelDat:
+        raw = path.read_bytes()
+        return cls(struct.unpack_from("<i", raw)[0], Nbt.read(raw[8:]))
+
+    def write(self, path: Path, **changes: tuple) -> None:
+        """Writes the file with `changes`, stamped as played now: the game lists worlds by `LastPlayed`, and
+        `--menu` opens the first one."""
+        body = Nbt.write({**self.tags, **changes, "LastPlayed": (Nbt.LONG, int(time.time()))})
+        path.write_bytes(struct.pack("<ii", self.storage, len(body)) + body)
+
+
 class BedrockMcp:
     """The MCP server BedrockMCP serves from inside the game, over streamable HTTP."""
 
@@ -295,10 +313,12 @@ class BedrockInstall:
         self.options.write_text("\n".join(lines) + "\n")
 
     def copy_world(self, kept: Path) -> Path:
-        """The kept world put in place, its land and trees as they were, with today's pair functions."""
+        """The kept world put in place, listed first, its land and trees as they were, with today's pair
+        functions."""
         folder = self.worlds / WORLD_FOLDER
         shutil.rmtree(folder, ignore_errors=True)
         shutil.copytree(kept, folder)
+        LevelDat.read(folder / "level.dat").write(folder / "level.dat")
         shutil.rmtree(folder / "behavior_packs" / "bedbug_pairs", ignore_errors=True)
         write_pack(folder)
         return folder
@@ -319,13 +339,12 @@ class BedrockInstall:
         folder = self.worlds / WORLD_FOLDER
         shutil.rmtree(folder, ignore_errors=True)
         (folder / "db").mkdir(parents=True)
-        raw = template.read_bytes()
-        storage = struct.unpack_from("<i", raw)[0]
-        level = Nbt.read(raw[8:])
+        source = LevelDat.read(template)
+        level = dict(source.tags)
         name = f"Bedbug pairs {seed}"
         level.update({"RandomSeed": (Nbt.LONG, int(seed)), "LevelName": (Nbt.STRING, name),
                       "GameType": (Nbt.INT, 1), "commandsEnabled": (Nbt.BYTE, 1), "hasBeenLoadedInCreative": (Nbt.BYTE, 1),
-                      "Generator": (Nbt.INT, 1), "LastPlayed": (Nbt.LONG, int(time.time())),
+                      "Generator": (Nbt.INT, 1),
                       "Difficulty": (Nbt.INT, 0)})
         for key in ("SpawnX", "SpawnZ"):
             level[key] = (Nbt.INT, 0)
@@ -334,8 +353,7 @@ class BedrockInstall:
         for rule in ("dodaylightcycle", "doweathercycle", "domobspawning", "randomtickspeed", "sendcommandfeedback"):
             if rule in level:
                 level[rule] = (level[rule][0], 0)
-        body = Nbt.write(level)
-        (folder / "level.dat").write_bytes(struct.pack("<ii", storage, len(body)) + body)
+        source.write(folder / "level.dat", **level)
         (folder / "levelname.txt").write_text(name)
         write_pack(folder)
         return folder
