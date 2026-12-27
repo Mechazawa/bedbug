@@ -21,6 +21,7 @@ import net.minecraft.server.network.ConfigurationTask;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 //?}
@@ -94,6 +95,11 @@ public final class AddonSyncTask implements ConfigurationTask {
             if (!modded && manifest.entries().isEmpty()) return;
             if (!modded) {
                 handler.disconnect(LangText.of("mcaddon.join.needs_mod", McAddon.VERSION).component());
+                return;
+            }
+            Optional<String> changed = ServedArchives.changed();
+            if (changed.isPresent()) {
+                handler.disconnect(LangText.of("mcaddon.join.host_changed", changed.get()).component());
                 return;
             }
             AddonSyncTask task = new AddonSyncTask(handler, server, manifest);

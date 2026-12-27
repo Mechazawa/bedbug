@@ -119,9 +119,20 @@ public final class AddonBlocks {
             shapes.byIdentifier().forEach((identifier, shape) -> named.put(identifier, shape.toAabbs().toString()));
             return new AddonRegistry.Shape("block", definition.identifier(), pack.displayName(),
                 definition + " " + appearance + " " + named,
-                AddonBlock.propertiesOf(definition).values().stream()
-                    .map(property -> property.getName() + "=" + property.getPossibleValues())
-                    .toList() + (definition.waterlogged() ? " waterlogged" : ""));
+                synced());
+        }
+
+        /**
+         * Each state's Java property with the Bedrock values its indices stand for, in order, since
+         * a build that orders the values otherwise turns the same index into another value.
+         */
+        String synced() {
+            Map<String, net.minecraft.world.level.block.state.properties.Property<?>> properties =
+                AddonBlock.propertiesOf(definition);
+            return definition.states().entrySet().stream()
+                .map(state -> properties.get(state.getKey()).getName() + "=" + properties.get(state.getKey())
+                    .getPossibleValues() + state.getValue())
+                .toList() + (definition.waterlogged() ? " waterlogged" : "");
         }
     }
 

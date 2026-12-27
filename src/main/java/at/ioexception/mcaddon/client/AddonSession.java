@@ -405,33 +405,56 @@ public final class AddonSession {
             visit.ready(true, "");
             return nothing;
         }
-        // Asked before anything else, since a client already playing the server's set registered
-        // those archives with its own reading of them.
-        Map<AddonManifest.Entry, Archive> archives = new LinkedHashMap<>();
-        manifest.entries().forEach(entry -> archives.put(entry, Archive.read(entry)));
-        LangText otherwise = archives.entrySet().stream()
-            .flatMap(archive -> archive.getKey().builtOtherwise(
-                AddonRegistry.syncedDigest(new PackSet(archive.getValue().packs(), List.of())),
-                manifest.modVersion(), McAddon.VERSION).stream())
-            .findFirst().orElse(null);
-        if (otherwise != null) {
-            visit.refuse(otherwise);
-            return nothing;
-        }
         Set<String> wanted = manifest.entries().stream().filter(AddonManifest.Entry::active)
             .map(AddonManifest.Entry::sha256).collect(Collectors.toSet());
         List<BedrockPack> current = ActiveAddons.active().packs().packs();
         if (manifest.entries().stream().allMatch(AddonManifest.Entry::active)
             && current.stream().allMatch(pack -> pack.archive() != null)
             && wanted.equals(current.stream().map(BedrockPack::archive).collect(Collectors.toSet()))) {
-            visit.ready(true, "");
+            // The client registered these archives with its own reading of them, already parsed.
+            Optional<LangText> refused = refusal(manifest, read(manifest));
+            if (refused.isPresent()) {
+                visit.refuse(refused.get());
+            } else {
+                visit.ready(true, "");
+            }
             return nothing;
         }
 
         status(Component.translatable("mcaddon.join.converting"));
         ticksToDraw = TICKS_TO_DRAW;
         drawn = new CompletableFuture<>();
-        return drawn.thenCompose(ignored -> replace(archives, visit, wanted.size()));
+        return drawn.thenCompose(ignored -> {
+            if (visit.closed) return nothing;
+            Map<AddonManifest.Entry, Archive> archives = read(manifest);
+            Optional<LangText> refused = refusal(manifest, archives);
+            if (refused.isPresent()) {
+                visit.refuse(refused.get());
+                return nothing;
+            }
+            return replace(archives, visit, wanted.size());
+        });
+    }
+
+    private static Map<AddonManifest.Entry, Archive> read(AddonManifest manifest) {
+        Map<AddonManifest.Entry, Archive> archives = new LinkedHashMap<>();
+        manifest.entries().forEach(entry -> archives.put(entry, Archive.read(entry)));
+        return archives;
+    }
+
+    /**
+     * Why the client turns these archives down before it registers anything: one it could not read,
+     * or one whose objects it reads into other registry entries than the server did.
+     */
+    private static Optional<LangText> refusal(AddonManifest manifest, Map<AddonManifest.Entry, Archive> archives) {
+        return archives.entrySet().stream()
+            .flatMap(archive -> (archive.getValue().packs().isEmpty()
+                ? Optional.of(LangText.of("mcaddon.join.unread", archive.getKey().name(),
+                    archive.getValue().problems().stream().map(LangText::english).collect(Collectors.joining(" "))))
+                : archive.getKey().builtOtherwise(
+                    AddonRegistry.syncedDigest(new PackSet(archive.getValue().packs(), List.of())),
+                    manifest.modVersion(), McAddon.VERSION)).stream())
+            .findFirst();
     }
 
     private static CompletableFuture<Void> replace(Map<AddonManifest.Entry, Archive> archives, Visit visit,
@@ -479,7 +502,6 @@ public final class AddonSession {
             .map(Map.Entry::getValue).toList();
         List<LangText> problems = new ArrayList<>(kind.stream()
             .flatMap(archive -> archive.problems().stream()).toList());
-        problems.forEach(problem -> McAddon.LOGGER.warn("The server's add-ons: {}", problem.english()));
         return PackOrder.sort(kind.stream().flatMap(archive -> archive.packs().stream()).toList(), problems);
     }
 
@@ -492,11 +514,16 @@ public final class AddonSession {
                 .toList();
             if (!installed.isEmpty()) return new Archive(installed, List.of());
             List<LangText> problems = new ArrayList<>();
+            List<BedrockPack> packs;
             try {
-                return new Archive(ReceivedArchives.inCache().read(entry.sha256(), entry.name(), problems), problems);
+                packs = ReceivedArchives.inCache().read(entry.sha256(), entry.name(), problems);
             } catch (IOException failure) {
-                throw new java.io.UncheckedIOException(failure);
+                McAddon.LOGGER.warn("Could not read the server's copy of {}.", entry.name(), failure);
+                problems.add(LangText.of("mcaddon.join.unread_cause", failure.toString()));
+                packs = List.of();
             }
+            problems.forEach(problem -> McAddon.LOGGER.warn("The server's add-ons: {}", problem.english()));
+            return new Archive(packs, problems);
         }
     }
 

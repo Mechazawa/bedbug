@@ -4704,11 +4704,15 @@ accepted numbers, and a release says in `CHANGELOG.md` when it raises it.
 **A client compares what each archive syncs before it registers or plays anything.** Each manifest
 entry carries `registry`, `AddonRegistry.syncedDigest` of the archive's packs as the server's build
 reads them: a sha256 over every object's `Shape.synced`, sorted by kind and identifier. That is a
-block's Java properties with their values in order and whether it is waterlogged, an item's
-components and an entity type's population and size. `AddonSession.activate` reads each archive
-itself, before the shortcut for a set already active, and `AddonManifest.Entry.builtOtherwise`
-refuses a digest of its own that differs (`mcaddon.join.registry`, naming the add-on and both
-versions). So a converter change that moves a block state refuses the join even when nobody raised
+block's Java properties, each with the Bedrock values its indices stand for, in order, and whether
+it is waterlogged, an item's components and an entity type's population and size.
+`AddonSession.activate` reads each archive itself (for a set already active at once, else after the
+converting status has drawn), logs what reading it found, refuses an archive it could not read
+(`mcaddon.join.unread`), and `AddonManifest.Entry.builtOtherwise` refuses a digest of its own that
+differs (`mcaddon.join.registry`, naming the add-on and both versions). A host whose installed
+add-on changed on disk after it started (an archive's bytes, or a folder whose zipped copy no
+longer syncs what was registered from it) turns every guest away (`ServedArchives.changed`,
+`mcaddon.join.host_changed`). So a converter change that moves a block state refuses the join even when nobody raised
 the protocol. `Shape.built`, which `conflict` compares, also holds what only one side uses (a
 block's textures and appearance), so it is left out of the digest. A new kind of object a client
 and a server must agree on adds its own `synced`. `ShapeDigestTest` holds the digest to a value
