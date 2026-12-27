@@ -2497,7 +2497,8 @@ read the easing as 0.99 to the power of a whole number of frames.
   settings in `options.txt`, keeping the original for `restore`. **Bedrock places its trees anew in
   every world made from one seed**, so the first `restore` keeps the world in
   `scratchpad/pairs/bedrock-world/` and every later `prepare` copies that world in place of making
-  one, with the pair functions written again. A `prepare` that finds no kept world but a
+  one, with the pair functions written again. Either way `prepare` sets the world's `LastPlayed` to
+  now, since the game lists worlds by it and `--menu` opens the first one. A `prepare` that finds no kept world but a
   `bedbug-pairs` world in the game keeps that one first. Delete that folder only to start a new world, and then
   shoot every pair again: a Bedrock picture from another world compares other trees.
   **An add-on pair** names a folder of `tools/capture/pair_addons.py` (`Pair.addon`), each holding one
