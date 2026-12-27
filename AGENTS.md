@@ -8639,8 +8639,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     `1 / max(d^2, 0.1) * clamp(1 - (d^2 / (r^2 + 0.0001))^2, 0, 1)^2`, `d` the Manhattan distance
     from the light's middle, since `ManhattanDistAttenuationEnabled` is 1 and its optional attenuation
     window is off (FINDINGS-RE 14.3 and 116.4.7: code defaults no file key sets). The way toward the
-    light stays the straight line. `SurfaceLightTest` and `SubsurfaceClientGameTest` read a light off
-    the diagonal. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
+    light stays the straight line. `PointLightsClientGameTest` reads what a torch adds to the floor 2.5
+    blocks along X and as far off on the diagonal: 1.01 times as much by a straight line, and over
+    1.5 times by the Manhattan distance. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
   - The point light blocks are the ones Mojang's lighting customisation page names (torches,
