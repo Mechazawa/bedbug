@@ -2533,10 +2533,7 @@ read the easing as 0.99 to the power of a whole number of frames.
   `--menu` step, times 20) into `bedrock/clocks.json`, and `java` (and `pair_gate.py`, from the folder
   of the picture it compares with) stands Java's clouds at that clock, else at the pair's own
   `cloud_clock`, which is fitted on the gate's baseline picture (FINDINGS-RE 83.2). A shot with
-  `--menu ""` records no clock. Bedrock stops its clouds for an idle player (FINDINGS-RE 116.1), so
-  a run also records no clock once more than 90 seconds pass with no key, click or typed line
-  (`pairs.IDLE_SECONDS`, such as a long `--settle-seconds`), for that shot and every later one, and
-  `shoot` prints why. **The rain and snow pairs (16, 18) are shot
+  `--menu ""` records no clock. **The rain and snow pairs (16, 18) are shot
   last**, `shoot` ordering the chosen pairs so any with weather come after the clear ones: Bedrock's
   weather weight lingers for minutes after the weather is cleared and the next pair would carry it. When
   shooting them alone or in another run, wait five minutes after them before the next pair. Still look at each Bedrock picture. `drive picture <file>`,
@@ -9118,9 +9115,13 @@ of the block at `H`, as its warm curve (`surface_block_light`) quantised as Bedr
 (`bedrock.pbr.ColumnLight`, FINDINGS-RE 115.6): with `m` the largest channel over 6, an intensity of
 63 when `m` is over one and else `ceil(63 max(m, 1/63))`, and a share a channel of
 `trunc(15 min(1, (c / 6) / (I / 63)))`, read back as `6 (I / 63) (share / 15)`. So level 1 gives no
-light, level 4 an intensity of 1 with shares (11, 7, 4) and level 15 0.978 of white. Decided here:
-`y` is the height of each fragment of Java's tall quads, where Bedrock takes a drop's head, and the map
-follows light changes at once, where Bedrock's waits for the column to be read again.
+light, level 4 an intensity of 1 with shares (11, 7, 4) and level 15 0.978 of white. `y` is the height
+of the drop's head, one value for the whole drop (FINDINGS-RE 117.9). Decided here, since Java draws a
+column as one tall quad with its drops painted on it: a drop is a run of drawn texels down the rain or
+snow texture, its head is the run's upper end, which `headAbove` walks up to (Java lays 4 blocks of
+height on the texture's height, v growing downward), and a run longer than a block counts as a block.
+Decided here: the map follows light changes at once, where Bedrock's waits for the column to be read
+again.
 `WeatherLightClientGameTest` averages the frame
 over a black wall at noon in clear weather and in full rain. A drop's share of a pixel is the same in
 every channel, so red and green give the share the drops cover and the scale of Java's rain texture
@@ -9128,7 +9129,9 @@ lit by Bedrock's light, and the blue has to follow within a tenth of the drops' 
 light map, it missed by a seventh of the frame's blue. At midnight it reads rain over lit column tops
 against rain over dark ones, with and without light blocks floating 17 blocks over them, and rain over
 light blocks of level 1, whose red has to stay within 5 % of the rain's over dark tops: unquantised it
-missed by 36 %.
+missed by 36 %. It then freezes the world with a roof over all but one column and a rain texture of
+block long streaks in place of Java's, and reads that the column top's light adds the same along each
+streak and less to each higher one.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
