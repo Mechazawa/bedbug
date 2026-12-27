@@ -101,7 +101,7 @@ public final class ServedArchives {
                 Path source = McAddonPaths.addons().resolve(origin);
                 Path snapshot = snapshot(source, packs.get(0).archive(), served);
                 boolean moved = snapshot == null
-                    || Files.isDirectory(source) && !syncsAsRegistered(snapshot, origin, packs);
+                    || Files.isDirectory(source) && !syncsAsRegistered(source, origin, packs);
                 if (moved && changed == null) changed = packs.get(0).displayName();
                 if (snapshot != null) entries.add(entry(snapshot, active.contains(origin), packs));
             } catch (IOException failure) {
@@ -136,13 +136,11 @@ public final class ServedArchives {
     }
 
     /**
-     * Whether the zipped copy of a folder add-on still syncs what was registered from it. A folder
-     * has no digest to compare, and its definitions were read once, as the game started.
+     * Whether a folder add-on still syncs what was registered from it. A folder has no digest to
+     * compare, and its definitions were read once, as the game started.
      */
-    private static boolean syncsAsRegistered(Path snapshot, String origin, List<BedrockPack> registered)
-        throws IOException {
-        String sha256 = snapshot.getFileName().toString().replace(".mcaddon", "");
-        List<BedrockPack> now = PackDiscovery.readArchive(snapshot, sha256, origin, new ArrayList<>());
+    static boolean syncsAsRegistered(Path folder, String origin, List<BedrockPack> registered) {
+        List<BedrockPack> now = PackDiscovery.read(folder, origin, new ArrayList<>());
         boolean same = AddonRegistry.syncedDigest(new PackSet(now, List.of()))
             .equals(AddonRegistry.syncedDigest(new PackSet(registered, List.of())));
         if (!same) McAddon.LOGGER.error("{} changed since the server started, so no client can join.", origin);

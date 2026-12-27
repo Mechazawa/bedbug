@@ -1,11 +1,17 @@
 package at.ioexception.mcaddon.registry;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BlockDefinition;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -37,11 +43,28 @@ class ShapeDigestTest {
     }
 
     @Test
+    void followsTheBedrockValuesBehindABlocksStateIndices() {
+        String digest = blockDigest("red", "blue");
+        assertEquals(digest, blockDigest("red", "blue"));
+        assertNotEquals(digest, blockDigest("blue", "red"));
+        assertNotEquals(digest, blockDigest("red", "green"));
+    }
+
+    @Test
     void movesWithAStateAndNotWithWhatStaysOnOneSide() {
         String digest = AddonRegistry.Shape.digest(List.of(LAMP));
         assertNotEquals(digest, AddonRegistry.Shape.digest(List.of(
             new AddonRegistry.Shape("block", "tp:lamp", "Test", "built", "[lit=[false, true], level=[0, 1]]"))));
         assertEquals(digest, AddonRegistry.Shape.digest(List.of(
             new AddonRegistry.Shape("block", "tp:lamp", "Other name", "built otherwise", "[lit=[false, true]]"))));
+    }
+
+    private static String blockDigest(String... colours) {
+        List<JsonElement> values = Arrays.stream(colours)
+            .map(colour -> (JsonElement) new JsonPrimitive(colour)).toList();
+        BlockDefinition definition = new BlockDefinition("tp:dye", Map.of(), null, false, new JsonObject(),
+            Map.of("tp:colour", values), List.of(), new JsonObject(), new JsonObject(), Map.of());
+        return AddonRegistry.Shape.digest(List.of(
+            new AddonRegistry.Shape("block", "tp:dye", "Test", "built", AddonBlocks.synced(definition))));
     }
 }
