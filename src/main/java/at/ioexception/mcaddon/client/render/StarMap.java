@@ -1,28 +1,21 @@
 package at.ioexception.mcaddon.client.render;
 
-import net.minecraft.util.RandomSource;
+import at.ioexception.mcaddon.bedrock.StarField;
 import org.joml.Matrix3f;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Java's star field as the sky probe of the Bedbug Vibrant pack holds it: an octahedral map, in the
- * frame the stars are laid out in before Java turns them with `STAR_ANGLE`, whose texels hold the light
- * of the stars over them.
- *
- * The stars are the ones `SkyRenderer.buildStars` lays out (seed 10842, 1500 tries, a quad of half
- * width 0.15 to 0.25 at a distance of 100, turned at random about the way to it), each with the alpha
- * `gbuffers_skybasic.vsh` gives it from its index. A texel holds the sum of each star's alpha times the
+ * Bedrock's star field ({@link StarField}) as the sky probe of the Bedbug Vibrant pack holds it: an
+ * octahedral map, in the frame the stars are laid out in before Java turns them with `STAR_ANGLE`, whose
+ * texels hold the light of the stars over them. A texel holds the sum of each star's alpha times the
  * share of the texel the star covers, so the map holds the same light as the stars in the frame.
  */
 public final class StarMap {
     public static final int SIZE = 256;
-    private static final long SEED = 10842L;
-    private static final int TRIES = 1500;
-    private static final float DISTANCE = 100;
+    private static final float DISTANCE = StarField.DISTANCE;
     /** Points a side each texel is tested at. */
     private static final int SAMPLES = 8;
     /** Texels either side of a star's middle that are tested. */
@@ -49,30 +42,16 @@ public final class StarMap {
         }
     }
 
+    /**
+     * Each star as Java lays its quad out (`SkyRenderer.buildStars`): turned toward the way to it from the
+     * world's up, then about that way by the star's turn.
+     */
     static List<Star> stars() {
-        RandomSource random = RandomSource.createThreadLocalInstance(SEED);
-        List<Star> stars = new ArrayList<>();
-        for (int i = 0; i < TRIES; i++) {
-            float x = random.nextFloat() * 2 - 1;
-            float y = random.nextFloat() * 2 - 1;
-            float z = random.nextFloat() * 2 - 1;
-            float halfWidth = 0.15f + random.nextFloat() * 0.1f;
-            float lengthSquared = x * x + y * y + z * z;
-            if (lengthSquared <= 0.010000001f || lengthSquared >= 1) continue;
-            Vector3f centre = new Vector3f(x, y, z).normalize(DISTANCE);
-            float spin = (float) (random.nextDouble() * Math.PI * 2);
-            Matrix3f turn = new Matrix3f().rotateTowards(new Vector3f(centre).negate(), new Vector3f(0, 1, 0))
-                .rotateZ(-spin);
-            stars.add(new Star(centre, turn.transpose(), halfWidth, alpha(stars.size())));
-        }
-        return stars;
-    }
-
-    /** The alpha out of one `gbuffers_skybasic.vsh` gives the star drawn `index`th, 178 to 254 out of 255. */
-    static float alpha(int index) {
-        int hash = index * 747796405 + (int) 2891336453L;
-        hash = ((hash >>> ((hash >>> 28) + 4)) ^ hash) * 277803737;
-        return (178 + Integer.remainderUnsigned((hash >>> 22) ^ hash, 77)) / 255f;
+        return StarField.STARS.stream()
+            .map(star -> new Star(star.centre(), new Matrix3f()
+                .rotateTowards(new Vector3f(star.centre()).negate(), new Vector3f(0, 1, 0))
+                .rotateZ(-star.turn()).transpose(), star.halfWidth(), star.alpha() / 255f))
+            .toList();
     }
 
     /** Each texel's star light, row by row, as an alpha of one would light a whole texel. */

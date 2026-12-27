@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Java's star field laid into the sky probe's star map. */
+/** Bedrock's star field laid into the sky probe's star map. */
 class StarMapTest {
     /** The map holds the light of the stars: each texel's light over the solid angle it covers adds up to theirs. */
     @Test
@@ -25,7 +25,7 @@ class StarMapTest {
         assertEquals(1, held / stars, 0.03, "the map holds " + held + " of the stars' " + stars);
     }
 
-    /** Every star lights the texel its middle lies in, so a star is drawn where Java draws it. */
+    /** Every star lights the texel its middle lies in, so a star is drawn where the sky draws it. */
     @Test
     void everyStarLightsTheTexelItsMiddleLiesIn() {
         float[] light = StarMap.texels();

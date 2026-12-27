@@ -11,14 +11,10 @@ import java.util.Map;
 
 /**
  * The fog Mojang's own client biome names for each of the game's biomes, by the biome as Java
- * registers it, and Mojang's `minecraft:fog_default`. It is the biome fog of a biome no add-on gives a
- * fog, and only its volumetric block ({@link PlayerFog#volumetric}) and its water colour
- * ({@link PlayerFog#waterColour}) are read, so Java's own distance fog stays as it is.
- *
- * @param wholeWorld Mojang's `minecraft:fog_default`, or null
+ * registers it. It is the biome fog of a biome no add-on gives a fog ({@link PlayerFog}).
  */
-public record BiomeFogs(Map<String, FogDefinition> byBiome, FogDefinition wholeWorld) {
-    static final BiomeFogs NONE = new BiomeFogs(Map.of(), null);
+public record BiomeFogs(Map<String, FogDefinition> byBiome) {
+    static final BiomeFogs NONE = new BiomeFogs(Map.of());
 
     static BiomeFogs read(BedrockPack mojangs) {
         Map<String, FogDefinition> fogs = FogDefinition.readAll(mojangs);
@@ -29,7 +25,7 @@ public record BiomeFogs(Map<String, FogDefinition> byBiome, FogDefinition wholeW
                 byBiome.put("minecraft:" + BedrockBiomeNames.toJava(id.path()), fogs.get(fog));
             }
         });
-        return new BiomeFogs(Map.copyOf(byBiome), fogs.get(PlayerFog.WHOLE_WORLD));
+        return new BiomeFogs(Map.copyOf(byBiome));
     }
 
     /** Null where Mojang names no fog for the biome. */

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.StarField;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Camera;
@@ -14,13 +15,15 @@ import java.io.InputStream;
 import java.util.Optional;
 
 /**
- * What the Bedbug Vibrant pack's sky probe needs of Java's own sky beside the state image: the star
- * field ({@link StarMap}) as {@link #STARS}, and the moon of tonight's phase as {@link #MOON}, Java's
- * own 32 by 32 tile of `textures/environment/celestial/moon/`, read through the resource packs.
+ * What the Bedbug Vibrant pack's sky needs beside the state image: the star field ({@link StarMap}) as
+ * {@link #STARS}, each star's alpha in the order the sky draws them as {@link #STAR_ALPHAS}, and the moon
+ * of tonight's phase as {@link #MOON}, Java's own 32 by 32 tile of `textures/environment/celestial/moon/`,
+ * read through the resource packs.
  */
 public final class ProbeSky {
     public static final Identifier STARS = McAddon.id("dynamic/probe_stars");
     public static final Identifier MOON = McAddon.id("dynamic/probe_moon");
+    public static final Identifier STAR_ALPHAS = McAddon.id("dynamic/star_alphas");
     private static final float STAR_MEAN = StarMap.meanLight();
     private static final int MOON_TILE = 32;
     /** How often, in client ticks, the moon tile is asked whether the resources were reloaded. */
@@ -58,6 +61,7 @@ public final class ProbeSky {
     static void placeholders() {
         if (MadeImages.pixels(STARS) == null) MadeImages.register(STARS, starImage());
         if (MadeImages.pixels(MOON) == null) MadeImages.register(MOON, darkTile());
+        if (MadeImages.pixels(STAR_ALPHAS) == null) MadeImages.register(STAR_ALPHAS, starAlphas());
     }
 
     /** The star map with each texel's light as sixteen bits, the high byte in red and the low in green. */
@@ -69,6 +73,15 @@ public final class ProbeSky {
                 int value = Math.round(Math.min(light[row * StarMap.SIZE + column], 1f) * 65535);
                 image.setPixelABGR(column, row, 0xFF000000 | (value & 0xFF) << 8 | value >>> 8);
             }
+        }
+        return image;
+    }
+
+    /** One texel a star, its alpha out of 255 in red. */
+    private static NativeImage starAlphas() {
+        NativeImage image = new NativeImage(NativeImage.Format.RGBA, StarField.STARS.size(), 1, false);
+        for (int star = 0; star < StarField.STARS.size(); star++) {
+            image.setPixelABGR(star, 0, 0xFF000000 | StarField.STARS.get(star).alpha());
         }
         return image;
     }

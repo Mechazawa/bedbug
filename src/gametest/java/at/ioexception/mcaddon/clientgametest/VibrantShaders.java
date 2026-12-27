@@ -208,16 +208,33 @@ public final class VibrantShaders implements AutoCloseable {
      * the pixel across and down from the top left.
      */
     int[] placeOf(Vec3 point, int width, int height) {
+        return context.computeOnClient(client -> pixelOf(toClip(), Platform.mainCamera(client).position(), point,
+            width, height));
+    }
+
+    /** Where the frame drawn with the view as it stands shows each point, as {@link #placeOf}, or null behind it. */
+    List<int[]> placesOf(List<Vec3> points, int width, int height) {
         return context.computeOnClient(client -> {
-            Matrix4f toClip = SkyPassAccessor.mcaddon$inverseProjection().invert(new Matrix4f())
-                .mul(SkyPassAccessor.mcaddon$inverseViewRotation().invert(new Matrix4f()));
-            return pixelOf(toClip, Platform.mainCamera(client).position(), point, width, height);
+            Matrix4f toClip = toClip();
+            Vec3 eye = Platform.mainCamera(client).position();
+            return points.stream()
+                .map(point -> clip(toClip, eye, point).w > 0 ? pixelOf(toClip, eye, point, width, height) : null)
+                .toList();
         });
     }
 
-    private static int[] pixelOf(Matrix4f toClip, Vec3 eye, Vec3 point, int width, int height) {
-        Vector4f clip = toClip.transform(new Vector4f((float) (point.x - eye.x), (float) (point.y - eye.y),
+    private static Matrix4f toClip() {
+        return SkyPassAccessor.mcaddon$inverseProjection().invert(new Matrix4f())
+            .mul(SkyPassAccessor.mcaddon$inverseViewRotation().invert(new Matrix4f()));
+    }
+
+    private static Vector4f clip(Matrix4f toClip, Vec3 eye, Vec3 point) {
+        return toClip.transform(new Vector4f((float) (point.x - eye.x), (float) (point.y - eye.y),
             (float) (point.z - eye.z), 1));
+    }
+
+    private static int[] pixelOf(Matrix4f toClip, Vec3 eye, Vec3 point, int width, int height) {
+        Vector4f clip = clip(toClip, eye, point);
         Assert.that(clip.w > 0, () -> point + " lies behind the camera.");
         return new int[] {(int) Math.floor((clip.x / clip.w + 1) / 2 * width),
             (int) Math.floor((1 - clip.y / clip.w) / 2 * height)};

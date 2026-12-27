@@ -1,15 +1,21 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.StarField;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Camera;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * Bedbug Vibrant lights the world at midnight in the hue of Bedrock's moon.
@@ -31,7 +37,9 @@ import java.util.List;
  * 0.069 at 13000, and at midnight in rain 0.5 at a rain level of 0.1, 0.158 at 0.25 and nothing at 0.4.
  * Java's own star brightness is several times as much at 13000 and still draws stars at 0.4. Every pixel
  * brighter than the sky around it by a share of the faintest star is a star, and the middle one of them
- * lies within the range.
+ * lies within the range. Nearly every star of Bedrock's field (`StarField`) in view, turned by Java's star
+ * angle, has a star pixel at its middle (FINDINGS-RE 117.3): Java's own field shares no constellation with
+ * it, and a star of it lies within half a degree of one of Java's one time in sixty.
  */
 public final class MidnightClientGameTest implements FabricClientGameTest {
     private static final float LEAST_HUE = 210;
@@ -49,6 +57,9 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
     private static final float HEAVIER_RAIN = 0.25f;
     private static final float HEAVIER_RAIN_STARS = 0.1582f;
     private static final float STARLESS_RAIN = 0.4f;
+    /** The stars of Bedrock's field in view that have to show, which the moon hides a few of. */
+    private static final float SHOWN_STARS = 0.8f;
+    private static final int LEAST_STARS_IN_VIEW = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -88,6 +99,7 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fillbiome -24 100 -24 24 150 24 minecraft:desert");
             world.getServer().runCommand("tp @a ~ ~ ~ 180 -45");
             stars(context, MIDNIGHT_STARS);
+            bedrocksField(context, shaders);
             context.runOnClient(client -> client.level.setRainLevel(LIGHT_RAIN));
             stars(context, MIDNIGHT_STARS);
             context.runOnClient(client -> client.level.setRainLevel(HEAVIER_RAIN));
@@ -124,6 +136,38 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
                 + " hold " + faintest + " to " + brightest + ".");
     }
 
+    /** Asserts nearly every star of Bedrock's field in view has a star pixel at its middle or beside it. */
+    private static void bedrocksField(ClientGameTestContext context, VibrantShaders shaders) {
+        context.waitTicks(10);
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        float least = STAR_LEAST / 255f * MIDNIGHT_STARS / 3;
+        List<Vec3> middles = context.computeOnClient(client -> {
+            Camera camera = Platform.mainCamera(client);
+            Quaternionf sky = new Quaternionf().rotationY((float) Math.toRadians(-90)).rotateX((float) Math.toRadians(
+                camera.attributeProbe().getValue(EnvironmentAttributes.STAR_ANGLE, 1f)));
+            return StarField.STARS.stream()
+                .map(star -> sky.transform(new Vector3f(star.centre())))
+                .map(way -> camera.position().add(way.x, way.y, way.z))
+                .toList();
+        });
+        List<int[]> inView = shaders.placesOf(middles, frame.width(), frame.height()).stream()
+            .filter(place -> place != null && place[0] > STAR_GAP && place[0] < frame.width() - STAR_GAP - 1
+                && place[1] > STAR_GAP && place[1] < frame.height() - STAR_GAP - 1)
+            .toList();
+        long shown = inView.stream().filter(place -> IntStream.rangeClosed(-1, 1).anyMatch(down ->
+            IntStream.rangeClosed(-1, 1).anyMatch(across -> over(frame, place[0] + across, place[1] + down) > least)))
+            .count();
+        Assert.that(inView.size() >= LEAST_STARS_IN_VIEW && shown >= SHOWN_STARS * inView.size(), () -> shown
+            + " of the " + inView.size() + " stars of Bedrock's field in view show a star pixel at their middle.");
+    }
+
+    /** The green light the pixel holds over the mean of the four pixels three away from it. */
+    private static float over(UngradedFrame.Frame frame, int across, int down) {
+        float around = (frame.sceneAt(across - STAR_GAP, down)[1] + frame.sceneAt(across + STAR_GAP, down)[1]
+            + frame.sceneAt(across, down - STAR_GAP)[1] + frame.sceneAt(across, down + STAR_GAP)[1]) / 4;
+        return frame.sceneAt(across, down)[1] - around;
+    }
+
     /** Asserts the next frame holds no star, down to a third of the faintest one at 13000. */
     private static void noStars(ClientGameTestContext context) {
         List<Float> excess = starPixels(context, STAR_LEAST / 255f * DUSK_STARS / 3);
@@ -141,9 +185,7 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
         List<Float> excess = new ArrayList<>();
         for (int down = STAR_GAP; down < frame.height() - STAR_GAP; down++) {
             for (int across = STAR_GAP; across < frame.width() - STAR_GAP; across++) {
-                float around = (frame.sceneAt(across - STAR_GAP, down)[1] + frame.sceneAt(across + STAR_GAP, down)[1]
-                    + frame.sceneAt(across, down - STAR_GAP)[1] + frame.sceneAt(across, down + STAR_GAP)[1]) / 4;
-                float over = frame.sceneAt(across, down)[1] - around;
+                float over = over(frame, across, down);
                 if (over > least) excess.add(over);
             }
         }

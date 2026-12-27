@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -41,6 +42,22 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
 
     private static final String[] MEDIA = {"air", "lava", "lava_resistance", "powder_snow", "weather",
         "water"};
+
+    /**
+     * The bottom of Bedrock's fog stack, a definition the Bedrock client 1.26.65.1 builds in its code
+     * (FINDINGS-RE 117.1). It states every medium, so every setting a place's fogs leave out ends here.
+     * Its `transition_fog` is all nothing, which clears at once, the same as stating none.
+     */
+    public static final FogDefinition FALLBACK = new FogDefinition("", medium(0xABD2FF, 0.92f, 1f, true),
+        medium(0x991A00, 0, 0.64f, false), medium(0x991A00, 2, 4, false), medium(0x9FBBC8, 0, 2, false),
+        medium(0x666666, 0.23f, 0.7f, true), medium(0x44AFF5, 0, 15, false), null, new Volumetric(
+            Map.of("air", Volumetric.Volume.FALLBACK_AIR.density(), "weather", Volumetric.Volume.FALLBACK_WEATHER,
+                "water", new Volumetric.Density(1, false, 10000, 1000)),
+            Map.of("air", Volumetric.Volume.FALLBACK_AIR.coefficients(),
+                "weather", new Volumetric.Coefficients(new Vector3f(0.01811f, 0.01063f, 0.027953f),
+                    new Vector3f(0.2f, 0.07874f, 0.083465f)),
+                "water", new Volumetric.Coefficients(new Vector3f(0.1f), new Vector3f(0.1f))),
+            Map.of("air", Volumetric.AIR_G, "water", 0.6f)));
 
     /**
      * One fog block: a colour and the two distances it fades between.
@@ -176,6 +193,11 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
                 (float) Json.number(json, "mid_seconds", 0f), (float) Json.number(json, "mid", 1f),
                 (float) Json.number(json, "max_seconds", 0f));
         }
+    }
+
+    private static Medium medium(int rgb, float start, float end, boolean scaledToRenderDistance) {
+        return new Medium((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, start, end,
+            scaledToRenderDistance);
     }
 
     /** The lava block, or the one for fire resistance while the camera entity has it. */
