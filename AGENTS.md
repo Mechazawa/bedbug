@@ -6157,29 +6157,50 @@ first standing place; 0, the default, checks every place in one tick and picks t
   at its age before the step, runs its `per_update_expression`, moves, ages, raises its timeline and
   then asks whether it has expired, in the same order; its size, colour and `per_render_expression`
   are read once a tick after that. A particle made by no emitter has a map of its own.
+- **An emitter moves on once a client tick by a twentieth of a second, on the ticks Java's particles
+  move** (not while the game is paused or the level's ticks are frozen, which `ParticleClientGameTest.frozen`
+  reads). Read from the Bedrock client
+  1.26.65.1 (FINDINGS-RE 115.7): Bedrock updates its emitters once a drawn frame by the frame's wall
+  clock seconds, held to 0.1, and drops paused time. Decided here: Java moves its particles a tick at a
+  time and draws a particle made between two ticks first on the next, so a frame's update would place
+  nothing sooner, and a clock of game ticks keeps an effect the same at every frame rate and in a test.
+  Bedrock's frame rate artefacts follow from that: at 20 updates a second a steady rate under 20 a second
+  makes nothing on its first update, where Bedrock at 60 frames a second makes nothing under 60.
+- **An emitter's first update is the update after it is made.** A new emitter, also one an emitter's
+  event makes, waits for the next update (115.7). As it is made the first loop starts (its times, the
+  four emitter randoms, an age of nothing), then the `pre_effect_script`, then `creation_expression`, so
+  the first loop's times read nothing `creation_expression` sets, and no emitter built-in is written
+  before the first update. The creation event is raised on the first update after its particles (`tp:heralded`).
+  Java's particle engine moves a particle first on the tick after it is made, where Bedrock moves a
+  newborn once in the update that made it.
 - An emitter runs in loops. `emitter_lifetime_once` has one loop, and an
   `emitter_lifetime_expression` or no lifetime component one loop for its whole life, with an active
-  time of 1,000,000 seconds. `active_time`, `sleep_time` and an instant rate's `num_particles` are
-  evaluated once as each loop starts, `v.emitter_age` counts from the loop's start and
-  `v.emitter_lifetime` is the loop's `active_time`. The timeline fires on every loop. An emitter's
-  tick runs in Bedrock's order (FINDINGS-RE 109): it ages and writes `emitter_age`,
-  `emitter_lifetime` and `entity_scale`; its lifetime decides whether it is active; its
-  `per_update_expression` runs; a loop that is due starts, which evaluates its times, rolls the four
-  emitter randoms again and resets the age last; its lifetime decides whether it is over, raising the
-  expiration event; and it makes particles if it is active and either not over or on its first tick.
-  So `activation_expression` reads what the last tick's `per_update_expression` set and
-  `expiration_expression` what this tick's did. An emitter with no expression is active up to and
-  including its `active_time`, and on its first tick whatever that time is. A loop is due once the
-  age is past `active_time` plus `sleep_time`, so with no sleep the tick that passes the active time
-  makes nothing. `tp:relooped`, `tp:toggled`, `tp:expiring`, `tp:momentary`, `tp:lapped` and
-  `tp:endless` read the order back.
-- A steady rate's `max_particles` caps the emitter's particles alive at once, evaluated as each loop
-  starts. The provider hands each particle it makes to `AddonEmitters.adopt`, which keeps it in the
-  emitter's `alive` list.
+  time of 1,000,000 seconds. `active_time` and `sleep_time` are evaluated once as each loop starts,
+  `v.emitter_age` counts from the loop's start and `v.emitter_lifetime` is the loop's `active_time`.
+  The timeline fires on every loop. An emitter's update runs in Bedrock's order (FINDINGS-RE 109 and
+  115.7): it ages and writes `emitter_age`, `emitter_lifetime` and `entity_scale`; its lifetime decides
+  whether it is active; its `per_update_expression` runs; a loop that is due starts, which evaluates
+  its times, rolls the four emitter randoms again and resets the age last; its lifetime decides whether
+  it is over, raising the expiration event; and it makes particles if it is active and either not over
+  or on its first update. So `activation_expression` reads what the last update's
+  `per_update_expression` set and `expiration_expression` what this update's did. An emitter with no
+  expression is active up to and including its `active_time`, and on its first update whatever that
+  time is. A loop is due once the age is at or past `active_time` plus `sleep_time`, so with no sleep
+  the update on which the age reaches the active time is still active and the one that passes it makes
+  nothing. `tp:relooped`, `tp:toggled`, `tp:expiring`, `tp:momentary`, `tp:lapped`, `tp:endless`,
+  `tp:paced` and `tp:primed` read the order back.
+- **The rates** (115.7). An instant rate makes `num_particles`, held to 1000, on each loop's first
+  spawning update. A steady rate gathers the seconds of every spawning update in one sum that no loop
+  start resets, makes `floor(sum x spawn_rate)` particles and keeps the sum modulo `1 / spawn_rate`, in
+  floats. `max_particles`, held to 1000, is read on each loop's first spawning update and caps the
+  emitter's particles alive at once; `spawn_rate` is read then and again after every update that made
+  particles, so a rate that rises while nothing is made waits for the next particle (`tp:sluggish`).
+  The provider hands each particle it makes to `AddonEmitters.adopt`, which keeps it in the emitter's
+  `alive` list.
 - A collision's `enabled` is evaluated each tick before the particle moves, and its
   `collision_radius` sizes the particle whether or not it collides at birth.
 - An animation's or a controller state's `pre_effect_script` runs in the effect's emitter as it
-  starts, after the emitter randoms and before `creation_expression`. An emitter an entity's
+  is made, after the first loop's start and before `creation_expression`. An emitter an entity's
   animation started answers that entity's queries, which is what Mojang's own scripts read
   (`query.surface_particle_color`).
 - An effect an animation starts at a locator stands where the drawn model puts that locator at each
@@ -9078,15 +9099,25 @@ quads, so their shape, speed and reach stay Java's. The block light `B` is that 
 column, whole up to half a block over it and faded out over the next 10.2 blocks
 (`1 - clamp((y - 0.5 - H) 25/255, 0, 1)`, FINDINGS-RE sections 63.7 and 93.1), at Bedrock's 5.625 lux.
 `client/render/WeatherColumns` holds the columns of 64 blocks a side round the camera, as Bedrock's
-occlusion map does, written each tick it rains: `H`, Java's `MOTION_BLOCKING` height, and the block
-light there, which `surface_block_light` reads into Bedrock's warm curve. Decided here: `y` is the
-height of each fragment of Java's tall quads, where Bedrock takes a drop's head, and Bedrock's loss of
-level 1 to its quantiser is left out. `WeatherLightClientGameTest` averages the frame
+occlusion map does, written each tick it rains. `H` is one block over the highest block that stops
+rain, water included (FINDINGS-RE section 115.6). Decided here, since 115.6 reads the block property
+Bedrock stops the walk on with medium confidence: Java's `MOTION_BLOCKING` height, which Java's own
+rain falls to, holds every block that stops motion and every fluid, leaves included. The light is that
+of the block at `H`, as its warm curve (`surface_block_light`) quantised as Bedrock's map quantises it
+(`bedrock.pbr.ColumnLight`, FINDINGS-RE 115.6): with `m` the largest channel over 6, an intensity of
+63 when `m` is over one and else `ceil(63 max(m, 1/63))`, and a share a channel of
+`trunc(15 min(1, (c / 6) / (I / 63)))`, read back as `6 (I / 63) (share / 15)`. So level 1 gives no
+light, level 4 an intensity of 1 with shares (11, 7, 4) and level 15 0.978 of white. Decided here:
+`y` is the height of each fragment of Java's tall quads, where Bedrock takes a drop's head, and the map
+follows light changes at once, where Bedrock's waits for the column to be read again.
+`WeatherLightClientGameTest` averages the frame
 over a black wall at noon in clear weather and in full rain. A drop's share of a pixel is the same in
 every channel, so red and green give the share the drops cover and the scale of Java's rain texture
 lit by Bedrock's light, and the blue has to follow within a tenth of the drops' own blue. Lit by Java's
 light map, it missed by a seventh of the frame's blue. At midnight it reads rain over lit column tops
-against rain over dark ones, with and without light blocks floating 17 blocks over them.
+against rain over dark ones, with and without light blocks floating 17 blocks over them, and rain over
+light blocks of level 1, whose red has to stay within 5 % of the rain's over dark tops: unquantised it
+missed by 36 %.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw

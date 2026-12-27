@@ -33,6 +33,9 @@ import java.util.Arrays;
  * The block light of a drop is that at the top of its column (FINDINGS-RE section 93.1). At midnight,
  * light blocks on the floor, the top of the columns in view, light the rain over them. Light blocks
  * floating by the camera, 17 blocks over the floor, leave the column tops dark, and so the rain.
+ * Bedrock's map quantises the light (FINDINGS-RE section 115.6), which leaves nothing of level 1: rain
+ * over light blocks of level 1 on the floor adds as much red as rain over dark column tops, where the
+ * warm curve unquantised would add about half as much again.
  */
 public final class WeatherLightClientGameTest implements FabricClientGameTest {
     private static final int WALL = 9;
@@ -47,6 +50,8 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
     private static final float LIT_GAIN = 3;
     /** How much of the lit gain floating lights may add to the rain over dark column tops. */
     private static final float FLOATING_SHARE = 0.2f;
+    /** How far the rain over column tops at block light 1, which Bedrock's map quantises to none, may move. */
+    private static final float FAINT_SHARE = 0.05f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -126,45 +131,53 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
             + " minecraft:black_concrete");
         context.waitFor(client -> client.level.getRainLevel(1) <= 0, RAIN_TICKS);
         context.runOnClient(client -> WeatherWeights.settle());
-        float[] clear = gains(context, world);
+        float[][] clear = gains(context, world);
 
         world.getServer().runCommand("weather rain");
         context.waitFor(client -> client.level.getRainLevel(1) >= 1, RAIN_TICKS);
         context.runOnClient(client -> WeatherWeights.settle());
-        float[] rainy = gains(context, world);
+        float[][] rainy = gains(context, world);
 
-        float dark = rainy[0] - clear[0];
-        float lit = rainy[1] - clear[1];
-        float darkHigh = rainy[2] - clear[2];
-        float floating = rainy[3] - clear[3];
+        float dark = rainy[0][1] - clear[0][1];
+        float lit = rainy[1][1] - clear[1][1];
+        float darkHigh = rainy[2][1] - clear[2][1];
+        float floating = rainy[3][1] - clear[3][1];
+        float darkRed = rainy[0][0] - clear[0][0];
+        float faintRed = rainy[4][0] - clear[4][0];
         Assert.that(lit > LIT_GAIN * Math.max(dark, 0), () -> "rain over lit column tops added " + lit
             + " to the frame's green, against " + dark + " over dark ones.");
         Assert.that(floating - darkHigh < FLOATING_SHARE * lit, () -> "rain by floating lights over dark column"
             + " tops added " + floating + " to the frame's green, against " + darkHigh + " with no lights and "
             + lit + " over lit tops.");
+        Assert.that(Math.abs(faintRed - darkRed) < FAINT_SHARE * Math.abs(darkRed), () -> "rain over column"
+            + " tops at block light 1 added " + faintRed + " to the frame's red, against " + darkRed
+            + " over dark ones.");
     }
 
     /**
-     * The frame's green with no light and with light blocks on the floor, seen from the floor, then with
-     * no light and with light blocks floating round the camera {@link #HIGH} up.
+     * The frame's scene light with no light and with light blocks of level 15 on the floor, seen from the
+     * floor, then with no light and with light blocks floating round the camera {@link #HIGH} up, then
+     * with light blocks of level 1 on the floor, seen from the floor.
      */
-    private static float[] gains(ClientGameTestContext context, TestSingleplayerContext world) {
-        float[] green = new float[4];
-        int[] heights = {Stage.FLOOR + 1, HIGH};
-        for (int view = 0; view < heights.length; view++) {
-            int height = heights[view];
-            world.getServer().runCommand("tp @a 0.5 " + (view == 0 ? height : height - 1) + " 0.5 0 0");
-            for (int lit = 0; lit < 2; lit++) {
-                String lights = "fill -" + LIT_REACH + " " + height + " -" + LIT_REACH + " " + LIT_REACH + " "
-                    + height + " " + LIT_REACH;
-                if (lit == 1) world.getServer().runCommand(lights + " minecraft:light[level=15] replace minecraft:air");
-                Worlds.waitForChunks(world);
-                context.waitTicks(20);
-                green[2 * view + lit] = averaged(context)[1];
-                if (lit == 1) world.getServer().runCommand(lights + " minecraft:air replace minecraft:light");
+    private static float[][] gains(ClientGameTestContext context, TestSingleplayerContext world) {
+        int floor = Stage.FLOOR + 1;
+        int[][] setups = {{floor, 0}, {floor, 15}, {HIGH, 0}, {HIGH, 15}, {floor, 1}};
+        float[][] frames = new float[setups.length][];
+        for (int setup = 0; setup < setups.length; setup++) {
+            int height = setups[setup][0];
+            int level = setups[setup][1];
+            world.getServer().runCommand("tp @a 0.5 " + (height == HIGH ? height - 1 : height) + " 0.5 0 0");
+            String lights = "fill -" + LIT_REACH + " " + height + " -" + LIT_REACH + " " + LIT_REACH + " "
+                + height + " " + LIT_REACH;
+            if (level > 0) {
+                world.getServer().runCommand(lights + " minecraft:light[level=" + level + "] replace minecraft:air");
             }
+            Worlds.waitForChunks(world);
+            context.waitTicks(20);
+            frames[setup] = averaged(context);
+            if (level > 0) world.getServer().runCommand(lights + " minecraft:air replace minecraft:light");
         }
-        return green;
+        return frames;
     }
 
     /** The scene light of the middle half of the frame, each channel averaged over {@link #FRAMES} frames. */

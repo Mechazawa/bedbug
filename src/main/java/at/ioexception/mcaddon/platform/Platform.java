@@ -373,8 +373,8 @@ public final class Platform {
         *///?}
     }
 
-    /** Whether the level's scheduled ticks run this tick, which `/tick freeze` stops. */
-    public static boolean ticksRunNormally(ServerLevel level) {
+    /** Whether the level's ticks run this tick, which `/tick freeze` stops. */
+    public static boolean ticksRunNormally(Level level) {
         //? if >=1.21 {
         return level.tickRateManager().runsNormally();
         //?} else {

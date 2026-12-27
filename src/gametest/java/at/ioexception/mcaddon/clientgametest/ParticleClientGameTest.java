@@ -73,6 +73,8 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             relooped(context, world);
             looped(context, world);
             ordered(context, world);
+            cadence(context, world);
+            frozen(context, world);
             capped(context, world);
             settling(context, world);
             flare(context, world);
@@ -432,6 +434,57 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             + " each loop starts, and its particles stand at " + heights("tp:lapped", start));
         Assert.that(heights("tp:endless", start).equals(Set.of(1.0)), "tp:endless reads an emitter_lifetime of"
             + " 1,000,000 and placed its particles at " + heights("tp:endless", start));
+        context.runOnClient(client -> AddonEmitters.clear());
+    }
+
+    /**
+     * An emitter's loop, first update and steady rate as Bedrock runs them, each effect counting its
+     * updates in `variable.n` or placing its particles by what it read.
+     *
+     * `tp:paced` loops every tenth of a second, two updates: its age reaches the active time on the
+     * second, which is still active, and the loop starts again there, so every update makes a
+     * particle. `tp:heralded` raises its creation event after its first particle, which therefore
+     * reads the event's variable unset. `tp:primed` starts its first loop before its
+     * `creation_expression`, so that loop reads the default active time of a tenth. `tp:sluggish`
+     * reads a rate of five on its first update and again only after an update made particles, so its
+     * first particle comes on the fourth update, though its rate is forty from the second.
+     */
+    private static void cadence(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(client -> Born.clear());
+        double start = context.computeOnClient(client -> client.player.getY()) + 1;
+        for (String effect : List.of("paced", "heralded", "primed", "sluggish")) {
+            world.getServer().runCommand("bedrock execute as @p at @s run particle tp:" + effect + " ~ ~1 ~3");
+        }
+        Worlds.waitForClient(context, client -> Born.of("tp:paced").size() >= 8, PATIENCE,
+            () -> "tp:paced makes a particle every update and made " + Born.of("tp:paced").size() + ".");
+
+        Set<Double> paced = heights("tp:paced", start).stream().filter(height -> height <= 3.0)
+            .collect(Collectors.toSet());
+        Assert.that(paced.equals(Set.of(0.5, 1.0, 1.5, 2.0, 2.5, 3.0)), "tp:paced starts a loop on the update"
+            + " its age reaches the active time, and its first six updates placed particles at " + paced);
+        Assert.that(heights("tp:heralded", start).equals(Set.of(0.0)), "tp:heralded raises its creation event"
+            + " after its first particle, which stands at " + heights("tp:heralded", start));
+        Assert.that(heights("tp:primed", start).contains(0.1), "tp:primed's first loop starts before its"
+            + " creation_expression and lasts a tenth, and its particles stand at " + heights("tp:primed", start));
+        double first = heights("tp:sluggish", start).stream().mapToDouble(Double::doubleValue).min().orElse(-1);
+        Assert.that(first == 2.0, "tp:sluggish reads its rate again only after an update made particles, so"
+            + " its first particle comes on the fourth update, at 2.0, and came at " + first);
+        context.runOnClient(client -> AddonEmitters.clear());
+    }
+
+    /** An emitter moves on only while Java's particles do, so `tp:endless` makes nothing under `/tick freeze`. */
+    private static void frozen(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(client -> Born.clear());
+        world.getServer().runCommand("tick freeze");
+        Worlds.waitForClient(context, client -> !client.level.tickRateManager().runsNormally(), PATIENCE,
+            () -> "the client never saw the level frozen.");
+        world.getServer().runCommand("bedrock execute as @p at @s run particle tp:endless ~ ~1 ~3");
+        context.waitTicks(20);
+        int made = context.computeOnClient(client -> Born.of("tp:endless").size());
+        world.getServer().runCommand("tick unfreeze");
+        Assert.that(made == 0, "tp:endless made " + made + " particles in a second while the level was frozen.");
+        Worlds.waitForClient(context, client -> !Born.of("tp:endless").isEmpty(), PATIENCE,
+            () -> "tp:endless made nothing once the level ran again.");
         context.runOnClient(client -> AddonEmitters.clear());
     }
 
