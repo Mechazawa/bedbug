@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.pbr.ColumnLight;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -42,9 +43,9 @@ public final class WeatherColumns {
         for (int x = camera.getX() - SIDE / 2; x < camera.getX() + SIDE / 2; x++) {
             for (int z = camera.getZ() - SIDE / 2; z < camera.getZ() + SIDE / 2; z++) {
                 int height = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-                int light = level.getBrightness(LightLayer.BLOCK, top.set(x, height, z));
-                image.setPixelABGR(Math.floorMod(x, SIDE), Math.floorMod(z, SIDE),
-                    0xFF000000 | light * 17 << 16 | height + HEIGHT_OFFSET);
+                ColumnLight light = ColumnLight.of(level.getBrightness(LightLayer.BLOCK, top.set(x, height, z)));
+                image.setPixelABGR(Math.floorMod(x, SIDE), Math.floorMod(z, SIDE), light.green() << 28
+                    | light.red() << 24 | light.intensity() << 16 | light.blue() << 12 | height + HEIGHT_OFFSET);
             }
         }
         MadeImages.upload(IMAGE);

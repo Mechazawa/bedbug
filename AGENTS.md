@@ -9039,15 +9039,25 @@ quads, so their shape, speed and reach stay Java's. The block light `B` is that 
 column, whole up to half a block over it and faded out over the next 10.2 blocks
 (`1 - clamp((y - 0.5 - H) 25/255, 0, 1)`, FINDINGS-RE sections 63.7 and 93.1), at Bedrock's 5.625 lux.
 `client/render/WeatherColumns` holds the columns of 64 blocks a side round the camera, as Bedrock's
-occlusion map does, written each tick it rains: `H`, Java's `MOTION_BLOCKING` height, and the block
-light there, which `surface_block_light` reads into Bedrock's warm curve. Decided here: `y` is the
-height of each fragment of Java's tall quads, where Bedrock takes a drop's head, and Bedrock's loss of
-level 1 to its quantiser is left out. `WeatherLightClientGameTest` averages the frame
+occlusion map does, written each tick it rains. `H` is one block over the highest block that stops
+rain, water included (FINDINGS-RE section 115.6). Decided here, since 115.6 reads the block property
+Bedrock stops the walk on with medium confidence: Java's `MOTION_BLOCKING` height, which Java's own
+rain falls to, holds every block that stops motion and every fluid, leaves included. The light is that
+of the block at `H`, as its warm curve (`surface_block_light`) quantised as Bedrock's map quantises it
+(`bedrock.pbr.ColumnLight`, FINDINGS-RE 115.6): with `m` the largest channel over 6, an intensity of
+63 when `m` is over one and else `ceil(63 max(m, 1/63))`, and a share a channel of
+`trunc(15 min(1, (c / 6) / (I / 63)))`, read back as `6 (I / 63) (share / 15)`. So level 1 gives no
+light, level 4 an intensity of 1 with shares (11, 7, 4) and level 15 0.978 of white. Decided here:
+`y` is the height of each fragment of Java's tall quads, where Bedrock takes a drop's head, and the map
+follows light changes at once, where Bedrock's waits for the column to be read again.
+`WeatherLightClientGameTest` averages the frame
 over a black wall at noon in clear weather and in full rain. A drop's share of a pixel is the same in
 every channel, so red and green give the share the drops cover and the scale of Java's rain texture
 lit by Bedrock's light, and the blue has to follow within a tenth of the drops' own blue. Lit by Java's
 light map, it missed by a seventh of the frame's blue. At midnight it reads rain over lit column tops
-against rain over dark ones, with and without light blocks floating 17 blocks over them.
+against rain over dark ones, with and without light blocks floating 17 blocks over them, and rain over
+light blocks of level 1, whose red has to stay within 5 % of the rain's over dark tops: unquantised it
+missed by 36 %.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw

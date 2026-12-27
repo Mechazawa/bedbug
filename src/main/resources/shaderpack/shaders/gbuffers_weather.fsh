@@ -28,17 +28,19 @@ in vec2 lightCoord;
 in vec4 tint;
 in vec3 viewPosition;
 
-// The block light Bedrock gives this fragment of a drop (FINDINGS-RE sections 63.7 and 93.1): the warm
-// curve of the level at the top of its column, whole up to half a block over it and gone 10.2 blocks
-// above that.
+// The block light Bedrock gives this fragment of a drop (FINDINGS-RE sections 63.7, 93.1 and 115.6):
+// the warm curve of the level at the top of its column as the map quantises it (ColumnLight), whole up
+// to half a block over it and gone 10.2 blocks above that.
 vec3 columnBlockLight() {
     vec3 local = mat3(gbufferModelViewInverse) * viewPosition + gbufferModelViewInverse[3].xyz
         + cameraPositionFract;
     ivec3 block = cameraPositionInt + ivec3(floor(local));
     uvec4 column = uvec4(round(texelFetch(weatherColumns, block.xz & 63, 0) * 255.0));
-    int top = int(column.r | (column.g << 8u)) - 2048;
+    int top = int(column.r | ((column.g & 15u) << 8u)) - 2048;
     float above = float(cameraPositionInt.y - top) + local.y - 0.5;
-    return surface_block_light(float(column.b) / 255.0) * (1.0 - clamp(above * 25.0 / 255.0, 0.0, 1.0));
+    vec3 shares = vec3(column.a & 15u, column.a >> 4u, column.g >> 4u);
+    vec3 light = 0.4 / 63.0 * float(column.b) * shares;
+    return light * (1.0 - clamp(above * 25.0 / 255.0, 0.0, 1.0));
 }
 
 /* RENDERTARGETS: 10,11 */
