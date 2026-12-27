@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.animation.BonePose;
 import at.ioexception.mcaddon.bedrock.entity.EntityAnimator;
 import at.ioexception.mcaddon.bedrock.model.BakedBone;
 import at.ioexception.mcaddon.bedrock.model.BakedGeometry;
+import at.ioexception.mcaddon.bedrock.model.BakedLocator;
 import at.ioexception.mcaddon.bedrock.model.BakedQuad;
 import at.ioexception.mcaddon.bedrock.model.BakedVertex;
 import at.ioexception.mcaddon.bedrock.model.UvShift;
@@ -26,6 +27,9 @@ import java.util.function.Predicate;
  */
 public final class BedrockModelRenderer {
     private static final float PIXEL = 1f / 16f;
+
+    /** The bone's own place, which a name answers with when it is a bone rather than a locator. */
+    private static final BakedLocator BONE_ITSELF = new BakedLocator(new Vector3f(), new Quaternionf(), false);
 
     private BedrockModelRenderer() {
     }
@@ -144,8 +148,11 @@ public final class BedrockModelRenderer {
      * Where a locator sits in a posed model, and how its bone turns it, in the space the model
      * itself is drawn in.
      *
-     * A locator is written under one bone and moves with it. A name that is a bone rather than a
-     * locator answers with the bone's own place. Null where the model has neither.
+     * A locator is written under one bone and moves with it, and its own rotation turns it after its
+     * offset as a bone's turns it after its pivot. One ignoring inherited scale keeps the turns and
+     * places of the bones above it and none of their scale; Mojang publishes no more than the field's
+     * name, so that reading is decided here. A name that is a bone rather than a locator answers
+     * with the bone's own place. Null where the model has neither.
      */
     public static Matrix4f locatorOf(BakedGeometry geometry, EntityAnimator animator, String locator) {
         PoseStack poseStack = new PoseStack();
@@ -161,16 +168,21 @@ public final class BedrockModelRenderer {
         poseStack.pushPose();
         Quaternionf turn = poseBone(bone, parentTurn, animator, poseStack);
 
-        Vector3f offset = bone.locators().get(locator);
-        if (offset == null && bone.name().equalsIgnoreCase(locator)) offset = new Vector3f();
-        Matrix4f found = offset == null ? null : new Matrix4f(poseStack.last().pose())
-            .translate(offset.x * PIXEL, offset.y * PIXEL, offset.z * PIXEL);
+        BakedLocator at = bone.locators().get(locator);
+        if (at == null && bone.name().equalsIgnoreCase(locator)) at = BONE_ITSELF;
+        Matrix4f found = at == null ? null : placed(new Matrix4f(poseStack.last().pose()), at);
         for (BakedBone child : bone.children()) {
             if (found != null) break;
             found = searchLocator(child, turn, animator, locator, poseStack);
         }
         poseStack.popPose();
         return found;
+    }
+
+    private static Matrix4f placed(Matrix4f bone, BakedLocator at) {
+        Matrix4f frame = at.ignoresInheritedScale() ? bone.normalize3x3() : bone;
+        Vector3f offset = at.offset();
+        return frame.translate(offset.x * PIXEL, offset.y * PIXEL, offset.z * PIXEL).rotate(at.turn());
     }
 
     private static Matrix4f searchBone(BakedBone bone, Quaternionf parentTurn, EntityAnimator animator,

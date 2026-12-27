@@ -635,6 +635,9 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         framed(context, "tp:tether_plane", new Vector3f(0, 1, 0), right,
             "stands at the tip locator of the spark bone, which the flare's clip turns 90 degrees about X, so"
                 + " its XY plane takes the locator's orientation and faces up");
+        framed(context, "tp:tether_plane_vane", right, new Vector3f(0, -1, 0),
+            "stands at the vane locator of the same bone, which the geometry turns a further 90 degrees about"
+                + " Y, so its XY plane faces the flare's right");
     }
 
     /** Asserts the last particle of an effect faces `normal` with its quad's X along `across`. */

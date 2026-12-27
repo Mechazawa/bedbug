@@ -34,6 +34,10 @@
             "effect": "plane_still"
           },
           {
+            "effect": "plane_vane",
+            "locator": "vane"
+          },
+          {
             "effect": "fling",
             "locator": "tip"
           }

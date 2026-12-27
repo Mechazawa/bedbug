@@ -76,14 +76,11 @@ public final class GeometryParser {
             }
         }
 
-        Map<String, Vector3f> locators = new LinkedHashMap<>();
+        Map<String, BedrockLocator> locators = new LinkedHashMap<>();
         if (json.has("locators")) {
             for (Map.Entry<String, JsonElement> locator : json.getAsJsonObject("locators").entrySet()) {
-                // A locator is normally a point, but may be an object carrying a rotation as well.
-                JsonElement value = locator.getValue();
-                JsonArray offset = value.isJsonArray() ? value.getAsJsonArray()
-                    : value.getAsJsonObject().getAsJsonArray("offset");
-                if (offset != null) locators.put(locator.getKey(), vector(offset));
+                BedrockLocator read = readLocator(locator.getValue());
+                if (read != null) locators.put(locator.getKey(), read);
             }
         }
 
@@ -99,6 +96,18 @@ public final class GeometryParser {
             List.copyOf(cubes),
             List.copyOf(textureMeshes),
             Map.copyOf(locators));
+    }
+
+    /** A locator written as a point, or as an object naming its offset; null where it names none. */
+    private static BedrockLocator readLocator(JsonElement value) {
+        if (value.isJsonArray()) return new BedrockLocator(vector(value.getAsJsonArray()), new Vector3f(), false);
+
+        JsonObject json = value.getAsJsonObject();
+        if (!json.has("offset")) return null;
+        return new BedrockLocator(
+            vector(json.getAsJsonArray("offset")),
+            optionalVector(json, "rotation"),
+            json.has("ignore_inherited_scale") && json.get("ignore_inherited_scale").getAsBoolean());
     }
 
     private static BedrockTextureMesh readTextureMesh(JsonObject json) {

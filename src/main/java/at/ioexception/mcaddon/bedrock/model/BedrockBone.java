@@ -24,6 +24,6 @@ public record BedrockBone(
     MolangExpression binding,
     List<BedrockCube> cubes,
     List<BedrockTextureMesh> textureMeshes,
-    Map<String, Vector3f> locators
+    Map<String, BedrockLocator> locators
 ) {
 }

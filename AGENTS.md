@@ -6257,11 +6257,16 @@ first standing place; 0, the default, checks every place in one tick and picks t
   its body yaw about the vertical, the yaw taken as nothing unless `rotation` is set, so `position`
   alone turns the frame half a circle. Decided here, as the client was read only for the structure:
   the yaw is the body yaw at the frame's partial tick, and a locator's orientation is the one the
-  anchor had at the particle's last tick. A locator's own `rotation` in the geometry is not read.
-  `ParticleClientGameTest.planes` reads the three planes back from a camera looking away from every
-  axis, and `turned` reads the turned flare's `tp:tether_plane_body` (facing the flare's back),
-  `tp:tether_plane_still` (facing north) and `tp:tether_plane` at the `tip` locator of a bone the
-  flare's clip turns 90 degrees about X (facing up).
+  anchor had at the particle's last tick. A locator written as an object (format 1.16 and later)
+  states its own `rotation`, which `BedrockModelRenderer.locatorOf` applies after its offset as a
+  bone's rotation is applied after its pivot, and `ignore_inherited_scale`, which keeps the places
+  and turns of the bones above it and drops their scale; Mojang publishes neither rule, so both are
+  decided here. `ParticleClientGameTest.planes` reads the three planes back from a camera looking
+  away from every axis, and `turned` reads the turned flare's `tp:tether_plane_body` (facing the
+  flare's back), `tp:tether_plane_still` (facing north), `tp:tether_plane` at the `tip` locator of a
+  bone the flare's clip turns 90 degrees about X (facing up) and `tp:tether_plane_vane` at the
+  `vane` locator of that bone, which the geometry turns 90 degrees about Y (facing the flare's
+  right).
 - `query.effect_emitter_count` and `query.effect_particle_count` count the running emitters and the
   live particles of the effect whose own Molang asks, as Mojang's query list says ("the callee's
   particle effect type"). An emitter answers them before it hands a query to its entity, and its

@@ -21,6 +21,6 @@ public record BakedBone(
     List<BakedQuad> quads,
     List<BakedBone> children,
     // The points a pack hangs effects off, in model space and measured from this bone's pivot.
-    Map<String, Vector3f> locators
+    Map<String, BakedLocator> locators
 ) {
 }
