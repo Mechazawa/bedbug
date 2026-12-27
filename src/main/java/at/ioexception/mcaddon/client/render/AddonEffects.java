@@ -16,7 +16,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
+import org.joml.Matrix4f;
 
 import java.util.List;
 
@@ -114,7 +114,7 @@ public final class AddonEffects {
         String locator) {
         Vec3 feet = entity.position();
         List<AddonModels.Pass> passes = locator == null ? List.of() : models.resolve(animator);
-        Vector3f placed = passes.isEmpty() ? null
+        Matrix4f placed = passes.isEmpty() ? null
             : BedrockModelRenderer.locatorOf(passes.get(0).geometry(), animator, locator);
         if (placed == null) return AddonEmitters.Anchor.at(feet);
 
@@ -122,7 +122,7 @@ public final class AddonEffects {
         AddonEntityRenderer.applyModelSpace(modelSpace,
             entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot(),
             entity instanceof AddonEntity addon ? AddonEntityRenderer.drawnScale(addon, animator) : animator.scale());
-        Vector3f moved = modelSpace.last().pose().transformPosition(placed);
-        return new AddonEmitters.Anchor(feet, new Vec3(moved.x(), moved.y(), moved.z()), animator.posedAt() * 20f);
+        return AddonEmitters.Anchor.atLocator(feet, modelSpace.last().pose().mul(placed),
+            animator.posedAt() * 20f);
     }
 }

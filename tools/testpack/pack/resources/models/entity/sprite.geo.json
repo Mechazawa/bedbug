@@ -1,5 +1,5 @@
 {
-  "format_version": "1.12.0",
+  "format_version": "1.16.0",
   "minecraft:geometry": [
     {
       "description": {
@@ -42,7 +42,11 @@
             }
           ],
           "locators": {
-            "tip": [0, 11, 0]
+            "tip": [0, 11, 0],
+            "vane": {
+              "offset": [0, 11, 0],
+              "rotation": [0, 90, 0]
+            }
           }
         },
         {

@@ -28,12 +28,29 @@
             "locator": "tip"
           },
           {
+            "effect": "plane_body"
+          },
+          {
+            "effect": "plane_still"
+          },
+          {
+            "effect": "plane_vane",
+            "locator": "vane"
+          },
+          {
             "effect": "fling",
             "locator": "tip"
           }
         ]
       },
       "bones": {
+        "spark": {
+          "rotation": [
+            90,
+            0,
+            0
+          ]
+        },
         "body": {
           "position": {
             "0.0": [

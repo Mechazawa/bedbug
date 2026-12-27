@@ -17,9 +17,15 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
+import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -71,23 +77,50 @@ public final class AddonEmitters {
      * entity's space: they keep their place relative to the anchor as it moves and, when `turns`,
      * as the entity turns.
      */
-    public record Space(Supplier<Vec3> anchor, Entity entity, boolean turns) {
+    public record Space(Supplier<Anchor> anchor, Entity entity, boolean turns) {
         /** The way the entity faces, which is the way its drawn model is turned. */
         public float yaw() {
             return entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
         }
+
+        /**
+         * The emitter's transform, read from the Bedrock client 1.26.65.1: the whole orientation of
+         * the locator the emitter stands at, whatever `turns` says, else the entity's model turn of
+         * 180 degrees less its yaw about the vertical, the yaw taken as nothing unless `turns`.
+         */
+        public Quaternionf frame(Anchor at, float partialTick) {
+            if (at.turn() != null) return new Quaternionf(at.turn());
+
+            float yaw = !turns ? 0f : entity instanceof LivingEntity living
+                ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot) : entity.getYRot();
+            return new Quaternionf().rotationY((float) Math.toRadians(180f - yaw));
+        }
     }
 
     /**
-     * Where an emitter stands: the place it is bound to, the offset of the locator it hangs off, and
-     * the moment of the entity's pose that offset was read from, in ticks of the entity's life.
+     * Where an emitter stands: the place it is bound to, the offset of the locator it hangs off, the
+     * moment of the entity's pose that offset was read from, in ticks of the entity's life, and the
+     * locator's orientation in the world, null where the emitter stands at no locator.
      *
      * The place moves once a tick. The locator moves with the pose, which is drawn at whatever
      * moment the last frame landed on, so the ticks between two poses vary with the frame rate.
      */
-    public record Anchor(Vec3 place, Vec3 offset, float posedAt) {
+    public record Anchor(Vec3 place, Vec3 offset, float posedAt, Quaternionfc turn) {
         public static Anchor at(Vec3 place) {
-            return new Anchor(place, Vec3.ZERO, 0f);
+            return new Anchor(place, Vec3.ZERO, 0f, null);
+        }
+
+        /**
+         * An emitter at a locator, from the matrix the drawn model places the locator with in the
+         * world. That matrix draws Bedrock's Y down with X mirrored, a half turn about Z, which is
+         * taken back off so the turn is the one Bedrock's own model frame gives the locator, and
+         * each axis is cut to unit length, so no scale of the entity or its bones turns it.
+         */
+        public static Anchor atLocator(Vec3 place, Matrix4fc world, float posedAt) {
+            Vector3f offset = world.getTranslation(new Vector3f());
+            Quaternionf turn = new Matrix4f(world).scale(-1f, -1f, 1f).normalize3x3()
+                .getUnnormalizedRotation(new Quaternionf());
+            return new Anchor(place, new Vec3(offset.x(), offset.y(), offset.z()), posedAt, turn);
         }
 
         public Vec3 position() {
@@ -165,7 +198,7 @@ public final class AddonEmitters {
 
             ParticleDefinition.Emitter.LocalSpace local = definition.emitter().localSpace();
             this.space = local == null || !local.position() || following == null ? null
-                : new Space(() -> anchor.get().position(), following, local.rotation());
+                : new Space(anchor, following, local.rotation());
 
             environment.setQueries((name, arguments) -> switch (name) {
                 case "effect_emitter_count" -> MolangValue.of(emitters(definition));

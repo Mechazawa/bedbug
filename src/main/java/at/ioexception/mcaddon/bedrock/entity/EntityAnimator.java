@@ -114,7 +114,7 @@ public final class EntityAnimator {
 
         for (BedrockBone bone : geometry.bones()) {
             bonesByName.putIfAbsent(bone.name(), bone);
-            bone.locators().forEach(locators::putIfAbsent);
+            bone.locators().forEach((name, locator) -> locators.putIfAbsent(name, locator.offset()));
         }
     }
 

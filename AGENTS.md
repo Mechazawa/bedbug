@@ -6249,13 +6249,28 @@ first standing place; 0, the default, checks every place in one tick and picks t
   `coefficient_of_restitution` sends a landing particle back up at that share of the speed it came
   down at; a horizontal collision stops that axis, as Java's move does.
 
-- The three `emitter_transform_*` modes lay the quad in that plane of the emitter's transform, its
-  face towards the positive third axis (`AddonParticle.lay`). Mojang's particle documentation says
-  only that the billboard plane matches the transform's plane, so which side faces out is decided
-  here. The transform is the world's, turned by the entity's body yaw where the emitter's
-  `emitter_local_space` has `position` and `rotation`, the same turn `carry` applies; a locator's
-  own orientation is not used. `ParticleClientGameTest.planes` reads the three planes back from a
-  camera looking away from every axis, and `turned` reads `tp:tether_plane` on the turned flare.
+- The three `emitter_transform_*` modes lay the quad in that plane of the emitter's transform
+  (`AddonParticle.lay`), read from the Bedrock client 1.26.65.1 (FINDINGS-RE 117.5): `xy` along the
+  transform's X and Y, `xz` along X and -Z and `yz` along -Z and Y, the face towards the positive
+  third axis, the roll turning the quad about its own normal. The transform (`Space.frame`) is the
+  world's unless the emitter's `emitter_local_space` has `position` and the effect is bound to an
+  entity. Then it is the whole orientation of the locator the emitter stands at, the bone's posed
+  turn times the entity's model turn, whatever `rotation` says (`Anchor.atLocator` takes Java's
+  model space flip back off it and cuts each axis to unit length, so no scale turns it,
+  `LocatorAnchorTest`); with no locator, it is the entity's model turn, 180 degrees less
+  its body yaw about the vertical, the yaw taken as nothing unless `rotation` is set, so `position`
+  alone turns the frame half a circle. Decided here, as the client was read only for the structure:
+  the yaw is the body yaw at the frame's partial tick, and a locator's orientation is the one the
+  anchor had at the particle's last tick. A locator written as an object (format 1.16 and later)
+  states its own `rotation`, which `BedrockModelRenderer.locatorOf` applies after its offset as a
+  bone's rotation is applied after its pivot, and `ignore_inherited_scale`, which keeps the places
+  and turns of the bones above it and drops their scale; Mojang publishes neither rule, so both are
+  decided here. `ParticleClientGameTest.planes` reads the three planes back from a camera looking
+  away from every axis, and `turned` reads the turned flare's `tp:tether_plane_body` (facing the
+  flare's back), `tp:tether_plane_still` (facing north), `tp:tether_plane` at the `tip` locator of a
+  bone the flare's clip turns 90 degrees about X (facing up) and `tp:tether_plane_vane` at the
+  `vane` locator of that bone, which the geometry turns 90 degrees about Y (facing the flare's
+  right).
 - `query.effect_emitter_count` and `query.effect_particle_count` count the running emitters and the
   live particles of the effect whose own Molang asks, as Mojang's query list says ("the callee's
   particle effect type"). An emitter answers them before it hands a query to its entity, and its

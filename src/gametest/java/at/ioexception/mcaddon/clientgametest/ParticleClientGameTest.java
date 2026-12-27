@@ -34,8 +34,8 @@ import java.util.stream.Collectors;
  * `tp:fade` is painted and sized by curves, one of each of the four kinds. `tp:shared`'s particles
  * read the variables their emitter goes on changing after their birth.
  *
- * The three `tp:plane_*` effects lie in a plane of their emitter, and `tp:tether_plane` in one that
- * turns with the flare. `tp:census` is painted by its own effect counts.
+ * The three `tp:plane_*` effects lie in a plane of their emitter, and the `tp:tether_plane*` effects in
+ * the flare's frame. `tp:census` is painted by its own effect counts.
  */
 public final class ParticleClientGameTest implements FabricClientGameTest {
     private static final double SPEED_TOLERANCE = 1e-4;
@@ -89,8 +89,9 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
 
     /**
      * `tp:plane_xy`, `tp:plane_xz` and `tp:plane_yz` lay their quad in a plane of the emitter's
-     * transform, which for an emitter bound to nothing is the world's. The camera looks away from
-     * every axis, so a quad facing it lies in none of the three planes.
+     * transform, which for an emitter bound to nothing is the world's, each facing the positive third
+     * axis. The camera looks away from every axis, so a quad facing it lies in none of the three
+     * planes.
      */
     private static void planes(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("tp @p ~ ~ ~ 45 30");
@@ -109,8 +110,8 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             () -> effect + " emits one particle at once and none was made.");
         Vector3f face = context.computeOnClient(client -> face(Born.drawn(Born.of(effect).get(0).particle(),
             Worlds.camera(client))));
-        Assert.that(Math.abs(face.dot(axis)) > 0.999f, effect + " lies in the plane at right angles to " + axis
-            + ", and its quad faces " + face + ".");
+        Assert.that(face.dot(axis) > 0.999f, effect + " lies in the plane at right angles to " + axis
+            + " and faces along it, and its quad faces " + face + ".");
     }
 
     /** The way a drawn quad faces, which is Java's quad normal turned by the quad's rotation. */
@@ -624,11 +625,30 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         float yaw = context.computeOnClient(client -> flare.yBodyRot);
         Vector3f forward = new Vector3f((float) -Math.sin(Math.toRadians(yaw)), 0,
             (float) Math.cos(Math.toRadians(yaw)));
-        Vector3f face = context.computeOnClient(client -> face(Born.drawn(Born.of("tp:tether_plane").getLast()
-            .particle(), Worlds.camera(client))));
-        Assert.that(Math.abs(face.dot(forward)) > 0.999f, "tp:tether_plane lies in the XY plane of an emitter"
-            + " turning with the flare's body, so it faces the way the flare faces, " + forward + ", and it faces "
-            + face + ".");
+        Vector3f right = new Vector3f(-forward.z, 0, forward.x);
+        framed(context, "tp:tether_plane_body", new Vector3f(forward).negate(), right,
+            "lies in the XY plane of the flare's model turn, 180 degrees less its body's yaw, so it faces"
+                + " the flare's back");
+        framed(context, "tp:tether_plane_still", new Vector3f(0, 0, -1), new Vector3f(-1, 0, 0),
+            "moves in the flare's space without its rotation, which turns the model frame half a circle"
+                + " whatever the yaw, so it faces north");
+        framed(context, "tp:tether_plane", new Vector3f(0, 1, 0), right,
+            "stands at the tip locator of the spark bone, which the flare's clip turns 90 degrees about X, so"
+                + " its XY plane takes the locator's orientation and faces up");
+        framed(context, "tp:tether_plane_vane", right, new Vector3f(0, -1, 0),
+            "stands at the vane locator of the same bone, which the geometry turns a further 90 degrees about"
+                + " Y, so its XY plane faces the flare's right");
+    }
+
+    /** Asserts the last particle of an effect faces `normal` with its quad's X along `across`. */
+    private static void framed(ClientGameTestContext context, String effect, Vector3f normal, Vector3f across,
+        String what) {
+        Born.Quad quad = context.computeOnClient(client -> Born.drawn(Born.of(effect).getLast().particle(),
+            Worlds.camera(client)));
+        Vector3f face = face(quad);
+        Vector3f x = quad.rotation().transform(new Vector3f(1, 0, 0));
+        Assert.that(face.dot(normal) > 0.999f && x.dot(across) > 0.999f, effect + " " + what + ", " + normal
+            + " with its X along " + across + ", and it faces " + face + " with its X along " + x + ".");
     }
 
     /**

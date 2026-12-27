@@ -104,8 +104,10 @@ public final class GeometryBaker {
             children.add(bakeBone(child, geometry, textures, childrenOf, byName, pivot));
         }
 
-        Map<String, Vector3f> locators = new HashMap<>();
-        bone.locators().forEach((name, point) -> locators.put(name, toModelSpace(point).sub(pivot)));
+        Map<String, BakedLocator> locators = new HashMap<>();
+        bone.locators().forEach((name, locator) -> locators.put(name, new BakedLocator(
+            toModelSpace(locator.offset()).sub(pivot), rotationOf(locator.rotation()),
+            locator.ignoresInheritedScale())));
 
         // A Java model part is positioned relative to its parent, so the absolute pivot becomes an offset.
         BakedBone baked = new BakedBone(
