@@ -29,6 +29,11 @@ import java.util.stream.IntStream;
  * Then `tp:haze` fills the room. With Volumetric Fog on and Point Lights off a closed room's air
  * scatters no light; with both on the air round the torch scatters its light toward the player.
  *
+ * Then two points of the floor stand as far from the torch's middle, one straight along X and one on
+ * the diagonal. Bedrock's point lights fall off by the Manhattan distance, so the light the torch adds to
+ * the first is {@link #MANHATTAN} times or more what it adds to the second, where a straight line would
+ * give both the same.
+ *
  * Then the torch goes and the room is dark. Volumetric Lights alone relights no surface, so the floor
  * keeps the brightness Java gives it, as under Standard: the colour grade exposes only a frame the pack
  * lights with Bedrock's light.
@@ -74,6 +79,11 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final double SHARPER = 1.2;
     /** The light the air round the torch scatters to a wall beyond it, in steps of the red channel. */
     private static final int SCATTERED = 4;
+    /**
+     * What the torch adds to the floor 2.5 blocks along X against what it adds on the diagonal as far
+     * off: 1.83 by the Manhattan distance, 1 by a straight line.
+     */
+    private static final double MANHATTAN = 1.5;
     /** The floor beside a block that sheds light and is no point light, Point Lights on against off. */
     private static final double STATIC = 1.1;
     private static final int SCENE_WINDOW = 5;
@@ -143,6 +153,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
                 + " in Java's colours.");
 
             hazeScatters(context, world, shaders, wall, javaWall, pointWall);
+            manhattanFalloff(context, floor);
             volumetricLightsKeepJavasLight(context, world, shaders, floor);
             staticLights(context, world, floor);
             wallStopsLight(context, world, shaders, floor);
@@ -153,6 +164,25 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Platform.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
+    }
+
+    private static void manhattanFalloff(ClientGameTestContext context, int floor) {
+        // Sun Shadows lights the frame with Bedrock's light either way, so only the point lights differ.
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+        double across = Math.sqrt(2.5 * 2.5 / 2);
+        double[] added = List.of(new Vec3(3, floor + 1, 0.5), new Vec3(0.5 + across, floor + 1, 0.5 + across))
+            .stream().mapToDouble(point -> {
+                Stage.lookAt(context, point);
+                double off = sceneLuminance(context);
+                context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
+                double on = sceneLuminance(context);
+                context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
+                return on - off;
+            }).toArray();
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
+        double ratio = added[0] / Math.max(added[1], 1e-6);
+        Assert.that(ratio >= MANHATTAN, () -> "the torch adds " + added[0] + " lux to the floor 2.5 blocks along X"
+            + " and " + added[1] + " on the diagonal as far off, " + ratio + " times as much.");
     }
 
     private static void volumetricLightsKeepJavasLight(ClientGameTestContext context, TestSingleplayerContext world,

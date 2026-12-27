@@ -166,7 +166,7 @@ Caustics caustics() {
     return Caustics(state(32) > 0.5, state(33), state(34), state(35), state(36));
 }
 
-// `emissive.desaturation` of the whole-world lighting: how far a glowing pixel's light is mixed toward grey.
+// `emissive.desaturation` of the lighting around the camera: how far a glowing pixel's light is mixed toward grey.
 float emissiveDesaturation() {
     return state(43);
 }
@@ -293,4 +293,9 @@ const int DEBUG_SPLIT = 8;
 
 int debugTerm() {
     return int(state(229));
+}
+
+// The sky intensity of the lighting around the camera, which scales the sky probe (skyReflectionWeight).
+float skyIntensity() {
+    return state(230);
 }

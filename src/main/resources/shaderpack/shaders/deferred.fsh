@@ -145,8 +145,8 @@ void main() {
     int term = debugTerm();
     float skyLevel = lightLevel(surface.w);
     if (term == DEBUG_SKY) {
-        lit = vec3(skyLevel, skyReflectionWeight(skyLevel), subsurface > 0.0 ? faceIndex(toWorld * face) : 0.0)
-            * SURFACE_PER_LUX;
+        lit = vec3(skyLevel, skyReflectionWeight(skyLevel, skyIntensity()),
+            subsurface > 0.0 ? faceIndex(toWorld * face) : 0.0) * SURFACE_PER_LUX;
     } else if (term == DEBUG_AMBIENT) {
         lit = bedrockAmbient(surface.zw);
     } else if (term == DEBUG_DIRECT) {

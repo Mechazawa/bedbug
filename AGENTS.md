@@ -4392,10 +4392,12 @@ block (its height included), weighed trilinearly by where the camera stands in t
 easing in time. The lattice does not move with the camera, so a blend reaches at most one cell into
 the next biome. The colour grading and the sky scattering take the same corners. Bedrock's sky
 ambient colour does not blend: it is the camera block's biome's (section 27). The air does not take
-these corners: it is blended down the fog stack over its 27-place biome layer (`PlayerFog.air`). The emissive
-desaturation stays the whole-world collection's, since the conversion writes it into the textures.
-`LightingClientGameTest` stands in `tp:glade`, whose `tp:glade_lighting` states a 60 lux sun and a sky
-intensity of 0.6, and reads both back.
+these corners: it is blended down the fog stack over its 27-place biome layer (`PlayerFog.air`). The sky
+intensity and the emissive desaturation blend over the same corners, as Bedrock sums both per biome
+while its per-biome lighting is on (FINDINGS-RE 116.4.4 and 116.4.5; `BiomeBlendingParameters.x` is 1
+in every PC log). The glowing copy the conversion writes keeps the whole-world collection's
+desaturation. `LightingClientGameTest` stands in `tp:glade`, whose `tp:glade_lighting` states a 60 lux
+sun, a sky intensity of 0.6 and no desaturation, and reads all three back.
 
 ## The End flash and emissive desaturation
 
@@ -7958,12 +7960,14 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   share's luminance, times the metalness (`surface_environment`, `SurfaceLight.Ambient.local`, which
   the Bedbug Vibrant pack's indirect specular takes too). The probe is Java's sky colour fogged toward
   its fog colour, as the shader pack's is, until a sky probe is drawn. Bedrock's documentation says
-  the sky intensity scales the sky's specular light as well; the probe here is not scaled by it.
+  the sky intensity scales the sky's specular light as well, and so it does here: the probe's
+  weight carries it (`skyReflectionWeight`, see Reflections).
 - **Emission** adds the albedo mixed toward its Rec. 709 luminance by `emissive.desaturation` of the
-  whole-world lighting, times the emissive channel, times 64 pi lux (`SurfaceLight.EMISSIVE_LUX`):
-  the emissive term of Bedrock's `DoDeferredShading`, whose `EmissiveMultiplier` is 64 pi (read from
-  the Bedrock client 1.26.65.1). `SkyScattering.Atmospheres.wholeWorld`
-  answers the value. Bedbug Vibrant reads it from
+  lighting around the camera, times the emissive channel, times 64 pi lux (`SurfaceLight.EMISSIVE_LUX`):
+  the emissive term of Bedrock's `DoDeferredShading`, whose `EmissiveMultiplier` is
+  `4 pi b^2 m^2` with `b` 4 and `emissive_brightness_multiplier` `m` 1 (read from the Bedrock client
+  1.26.65.1, FINDINGS-RE 116.4.4). `CameraSkyLight.lighting` blends the value over the biome corners
+  as the rest of the lighting around the camera. Bedbug Vibrant reads it from
   state slot 43 (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
   `SurfaceLight.emission` are the same arithmetic as `TextureSet.desaturated`. A pack naming
   none states 0. `BlockPbrClientGameTest` reads what the emitting `tp:glow` shows over the same block with no emission,
@@ -8635,8 +8639,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     middle, its radius `r` L blocks, Java's reach of the light. The radius and the intensity per
     light are set on the CPU, where no writer was found. The falloff is read from the Bedrock client
     (1.26.65.1, static analysis): nothing at `d^2 >= r^2`, else
-    `1 / max(d^2, 0.1) * clamp(1 - (d^2 / (r^2 + 0.0001))^2, 0, 1)^2`. Bedrock's optional
-    attenuation window and Manhattan distance are left off, since their settings were not found. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
+    `1 / max(d^2, 0.1) * clamp(1 - (d^2 / (r^2 + 0.0001))^2, 0, 1)^2`, `d` the Manhattan distance
+    from the light's middle, since `ManhattanDistAttenuationEnabled` is 1 and its optional attenuation
+    window is off (FINDINGS-RE 14.3 and 116.4.7: code defaults no file key sets). The way toward the
+    light stays the straight line. `PointLightsClientGameTest` reads what a torch adds to the floor 2.5
+    blocks along X and as far off on the diagonal: 1.01 times as much by a straight line, and over
+    1.5 times by the Manhattan distance. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
   - The point light blocks are the ones Mojang's lighting customisation page names (torches,
@@ -9196,7 +9204,10 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   weighs it (`skyReflectionWeight` in `sky_reflection.glsl`): the cube of `(16 s - 12) / 3`, `s` the
   sky light over 15, so whole from level 14.06 and gone at 11.25 (`start_ibl_fade_light_level` 15 and
   `end_ibl_fade_light_level` 12, which Bedrock reads against sixteen times its 0 to 1 sky light), times
-  `ibl_indirect_contribution_multiplier` 0.5. Where it is brighter, a metal reflects the floor of
+  `ibl_indirect_contribution_multiplier` 0.5, times the `sky.intensity` of the lighting around the
+  camera, blended as the sky ambient's is (`IBLParameters.z`, FINDINGS-RE 116.4.5, read from the
+  Bedrock client 1.26.65.1; state slot 230). Mojang's own files state an intensity of 1, and the test
+  pack's 0.8, which `LeafDuskClientGameTest` reads in the probe's weight. Where it is brighter, a metal reflects the floor of
   0.02 lux mixed toward its block light (Java's light map less what it holds where no light reaches)
   by the block light's luminance, times its metalness (`surface_environment`; read from the Bedrock
   client 1.26.65.1).

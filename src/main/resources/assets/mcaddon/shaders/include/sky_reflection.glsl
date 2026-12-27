@@ -10,13 +10,19 @@ const float REFLECT_PI = 3.14159265;
 const float WATER_ROUGHNESS = 0.085;
 const float WATER_METALNESS = 18.0 / 255.0;
 
-// How much of the sky a surface reflects by its sky light from 0 to 1, as Bedrock weighs its sky
-// probe: Bedrock reads its fade levels 15 and 12 against sixteen times the sky light, so the fade is
-// whole from level 14.06 and nothing at 11.25 and below. The cube of the way between, times its
-// indirect light multiplier of 0.5.
-float skyReflectionWeight(float skyLevel) {
+// How far Bedrock's sky probe reaches a surface by its sky light from 0 to 1: Bedrock reads its fade
+// levels 15 and 12 against sixteen times the sky light, so the fade is whole from level 14.06 and
+// nothing at 11.25 and below, and the probe takes the cube of the way between.
+float skyReflectionFade(float skyLevel) {
     float fade = clamp((skyLevel * 16.0 - 12.0) / 3.0, 0.0, 1.0);
-    return fade * fade * fade * 0.5;
+    return fade * fade * fade;
+}
+
+// How much of the sky a surface reflects: the fade times `IBLParameters.z`, which is the indirect light
+// multiplier of 0.5 times the lighting's `sky.intensity` (FINDINGS-RE 116.4.5, read from the Bedrock
+// client 1.26.65.1).
+float skyReflectionWeight(float skyLevel, float skyIntensity) {
+    return skyReflectionFade(skyLevel) * 0.5 * skyIntensity;
 }
 
 // The share of the sky Bedrock's probe keeps toward `direction` (SurfaceLight.probeFade), read from the

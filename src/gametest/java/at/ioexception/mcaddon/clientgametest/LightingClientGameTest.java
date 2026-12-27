@@ -137,6 +137,9 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         Assert.near(glade.skyStrength(), 0.25f * 0.6f * 60.02f, 1e-3f,
             "the sky ambient's strength in tp:glade at noon");
         Assert.near(glade.hue().y / glade.hue().x, 238 / 255f, 1e-4f, "the green of tp:glade's noon sun");
+        Assert.near(glade.skyIntensity(), 0.6f, 1e-6f, "the sky intensity in tp:glade");
+        // The whole-world collection states a desaturation of 0.15 and tp:glade_lighting none.
+        Assert.near(glade.emissiveDesaturation(), 0, 1e-6f, "the emissive desaturation in tp:glade");
         Vector3f sky = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
         Assert.that(sky.equals(new Vector3f(121 / 255f, 166 / 255f, 1), 1e-6f), () -> "the sky ambient's colour in"
             + " tp:glade, whose client biome states a sky colour of #79a6ff, is " + sky + ".");

@@ -69,7 +69,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER + 13;
+    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER + 14;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -108,6 +108,8 @@ public final class VibrantPack {
     private static final int CLOUDS_DRAWN_SLOT = PROBE_SKY_SLOT + 5;
     /** The term {@link VibrantDebug} draws in place of every lit pixel, its ordinal. */
     private static final int DEBUG_SLOT = CLOUDS_DRAWN_SLOT + 2;
+    /** The sky intensity of the lighting around the camera. */
+    private static final int SKY_INTENSITY_SLOT = DEBUG_SLOT + 1;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -341,6 +343,7 @@ public final class VibrantPack {
         //?}
         SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
         slots.put(DEBUG_SLOT, VibrantDebug.drawn().ordinal());
+        slots.put(SKY_INTENSITY_SLOT, ambient.skyIntensity());
         slots.put(47, new float[] {ambient.skyStrength(), ambient.cameraSky(), ambient.floorColour().x,
             ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
         if (client.level == null) return slots;
@@ -428,7 +431,7 @@ public final class VibrantPack {
         slots.put(PROBE_SKY_SLOT, ProbeSky.slots(client, camera));
         Vector3f airAmbient = CameraSkyLight.airAmbient(client.level, camera);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
-        slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());
+        slots.put(43, CameraSkyLight.lighting(camera, 1).emissiveDesaturation());
         slots.put(104, new float[] {ColourGrading.current().toneMaps() ? 1 : 0, EngineValues.GENERIC_CONTRAST,
             EngineValues.GENERIC_SCALE, EngineValues.GENERIC_OFFSET, EngineValues.GENERIC_CROSSTALK,
             EngineValues.GENERIC_CROSS_SATURATION, AutoExposure.REFERENCE});

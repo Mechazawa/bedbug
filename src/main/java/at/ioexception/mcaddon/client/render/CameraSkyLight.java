@@ -109,7 +109,8 @@ public final class CameraSkyLight {
         LightingDefinition.Moment lighting = lighting(camera, 1);
         LightingDefinition.Ambient floor = lighting.floor();
         return new SurfaceLight.Ambient(UnderwaterSky.colour(sky),
-            lighting.skyStrength(), new Vector3f(floor.red(), floor.green(), floor.blue()), floor.illuminance(),
+            lighting.skyStrength(), lighting.skyIntensity(),
+            new Vector3f(floor.red(), floor.green(), floor.blue()), floor.illuminance(),
             eased);
     }
 
