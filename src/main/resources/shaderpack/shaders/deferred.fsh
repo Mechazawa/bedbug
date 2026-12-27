@@ -130,11 +130,16 @@ void main() {
     vec3 direct = surface_direct(linearAlbedo, normal, view, light, mer, sunLightAt(surface.w) * SURFACE_DIRECT, sunlit,
         vec2(subsurface, through));
     directOut = vec4(direct, 1.0);
-    vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * bedrockAmbient(surface.zw)
+    vec3 blockLight = surface_block_light(lightLevel(surface.z));
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+    vec3 gridPoint = cameraPosition + player - vec3(voxelOrigin(cameraPosition));
+    blockLight = staticBlockLight(gridPoint, toWorld * face, lightLevel(surface.z));
+#endif
+    vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * bedrockAmbient(surface.zw, blockLight)
         + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     if (points) {
-        lit += pointLit(cameraPosition + player - vec3(voxelOrigin(cameraPosition)), toWorld * face, linearAlbedo,
+        lit += pointLit(gridPoint, toWorld * face, linearAlbedo,
             toWorld * normal, -normalize(player), mer, subsurface, surface.z * 16.0 - 0.5,
             blockLightQuality() == BLOCK_LIGHT_SHADOWED);
     }
@@ -148,7 +153,7 @@ void main() {
         lit = vec3(skyLevel, skyReflectionWeight(skyLevel, skyIntensity()),
             subsurface > 0.0 ? faceIndex(toWorld * face) : 0.0) * SURFACE_PER_LUX;
     } else if (term == DEBUG_AMBIENT) {
-        lit = bedrockAmbient(surface.zw);
+        lit = bedrockAmbient(surface.zw, blockLight);
     } else if (term == DEBUG_DIRECT) {
         lit = surface_direct(vec3(1.0), normal, view, light, mer, sunLightAt(surface.w) * SURFACE_DIRECT, sunlit,
             vec2(subsurface, through));

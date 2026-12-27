@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
+import at.ioexception.mcaddon.bedrock.LocalLighting;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.StarsColour;
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
@@ -18,6 +19,7 @@ import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -58,6 +60,10 @@ public final class VibrantPack {
     private static final java.util.function.Supplier<Path> ROOT =
         () -> FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(NAME);
     private static String namedBlocks;
+    /** The point lights' colours by index ({@link PointLightBlocks}), which the pack reads as `pointLightColours`. */
+    public static final Identifier POINT_LIGHT_COLOURS = McAddon.id("dynamic/point_light_colours");
+    private static int[] pointLightColours = new int[PointLightBlocks.COLOURS];
+    private static int[] pointLightColoursShown;
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** Bedrock's split sum table ({@link BrdfTable}), which the pack reads as `brdfTable`. */
@@ -134,7 +140,7 @@ public final class VibrantPack {
         if (!IRIS) return;
         install(ROOT.get());
         namedBlocks = null;
-        nameAddons();
+        nameBlocks();
         BlockAtlasMips.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level != null && !client.isPaused()) MOTES.tick(client.level.getGameTime());
@@ -228,37 +234,34 @@ public final class VibrantPack {
     }
 
     /**
-     * Names every add-on block to the pack as {@link #ADDON_BLOCK}, and has Iris read the pack again
-     * when the list grew while Iris has it chosen, with a world open or not: Iris reads
-     * `block.properties` only as it loads the pack, and opening a world reuses that load. Only an add-on
-     * block's textures carry Bedbug's own marks in their labPBR sidecars: an edge form heightmap texel
-     * in `_n` and a tint mask in `_s` (`AlphaMaskedTint`). A labPBR resource pack's own sidecars for the
-     * game's blocks hold ambient occlusion and porosity in the same channels.
+     * Names every add-on block and every point light block to the pack ({@link PointLightBlocks}), and
+     * has Iris read the pack again when the names changed while Iris has it chosen, with a world open
+     * or not: Iris reads `block.properties` only as it loads the pack, and opening a world reuses that
+     * load. Only an add-on block's textures carry Bedbug's own marks in their labPBR sidecars: an edge
+     * form heightmap texel in `_n` and a tint mask in `_s` (`AlphaMaskedTint`). A labPBR resource
+     * pack's own sidecars for the game's blocks hold ambient occlusion and porosity in the same
+     * channels.
      */
     public static void follow() {
-        if (IRIS && nameAddons() && IrisIntegration.chosen(NAME)) {
+        if (IRIS && nameBlocks() && IrisIntegration.chosen(NAME)) {
             Minecraft.getInstance().execute(IrisIntegration::reload);
         }
     }
 
-    /** Writes the add-on blocks' names into the pack's `block.properties`, and answers whether they changed. */
-    private static boolean nameAddons() {
-        String blocks = at.ioexception.mcaddon.registry.AddonBlocks.all().values().stream()
-            .map(block -> net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).toString())
-            .sorted().collect(java.util.stream.Collectors.joining(" "));
-        if (blocks.equals(namedBlocks)) return false;
+    /** Writes the blocks' names into the pack's `block.properties`, and answers whether they changed. */
+    private static boolean nameBlocks() {
+        PointLightBlocks blocks = PointLightBlocks.of(LocalLighting.of(ActiveAddons.active().converted()));
+        pointLightColours = blocks.colours();
+        if (blocks.properties().equals(namedBlocks)) return false;
         var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
         try {
             String shipped = Files.readString(mod.findPath("shaderpack/shaders/block.properties").orElseThrow());
-            String named = blocks.isEmpty() ? ""
-                : "# Every add-on block, whose sidecars carry Bedbug's own marks.\nblock." + ADDON_BLOCK + " = "
-                    + blocks + "\n";
-            Files.writeString(ROOT.get().resolve("shaders/block.properties"), shipped + named);
+            Files.writeString(ROOT.get().resolve("shaders/block.properties"), shipped + blocks.properties());
         } catch (IOException failed) {
-            McAddon.LOGGER.warn("Could not name the add-on blocks to the {} shader pack: {}", NAME, failed.toString());
+            McAddon.LOGGER.warn("Could not name the blocks to the {} shader pack: {}", NAME, failed.toString());
             return false;
         }
-        namedBlocks = blocks;
+        namedBlocks = blocks.properties();
         return true;
     }
 
@@ -504,6 +507,24 @@ public final class VibrantPack {
         WeatherColumns.image();
         if (MadeImages.pixels(BRDF_TABLE) == null) MadeImages.register(BRDF_TABLE, brdfTable());
         ProbeSky.placeholders();
+        showPointLightColours();
+    }
+
+    /** Hands the point lights' colours to the pack, once each time they change. */
+    private static void showPointLightColours() {
+        int[] colours = pointLightColours;
+        if (colours == pointLightColoursShown) return;
+        pointLightColoursShown = colours;
+        NativeImage image = MadeImages.pixels(POINT_LIGHT_COLOURS);
+        if (image == null) {
+            image = new NativeImage(NativeImage.Format.RGBA, PointLightBlocks.COLOURS, 1, false);
+            MadeImages.register(POINT_LIGHT_COLOURS, image);
+        }
+        for (int i = 0; i < colours.length; i++) {
+            int rgb = colours[i];
+            image.setPixelABGR(i, 0, 0xFF000000 | (rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16 & 0xFF);
+        }
+        MadeImages.upload(POINT_LIGHT_COLOURS);
     }
 
     private static NativeImage brdfTable() {

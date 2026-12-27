@@ -137,12 +137,15 @@ float distanceFog(vec3 player) {
 // What every point light of the cell holding `at` gives a water surface there: Bedrock's DeferredWater
 // adds the sun glint's BRDF per light and no diffuse term (FINDINGS-RE section 110, read from the Bedrock
 // client 1.26.65.1), from water's 0.02 at the texel's roughness, by the water normal and the view in
-// world axes. A light reaches the surface as it reaches an opaque face in pointLit: Java's block light
-// at the surface `blockLevel` gates it, and under Point Lights+ (`shadowed`) so does the voxel walk.
+// world axes. A light reaches the surface as it reaches an opaque face in pointLit (pointGate): Java's
+// block light at the surface `blockLevel` near the light and the walk past its reach, and under Point
+// Lights+ (`shadowed`) the voxel walk from the surface too.
 // The factor of pi matches the sun glint's directionalLight, which holds pi.
 vec3 pointGlint(vec3 at, vec3 normal, vec3 view, float roughness, float blockLevel, bool shadowed) {
     ivec3 cell;
     int count = lightsAround(at + normal / 16.0, cell);
+    if (count == 0) return vec3(0.0);
+    WalkedAround around = walkedAround(at + normal / 16.0);
     vec3 front = at + normal * 0.5;
     vec3 glint = vec3(0.0);
     for (int i = 0; i < count; i++) {
@@ -150,8 +153,7 @@ vec3 pointGlint(vec3 at, vec3 normal, vec3 view, float roughness, float blockLev
         ivec3 source;
         float emission;
         vec3 light = pointLightAt(cell, i, at, toward, source, emission);
-        float reach = pointReach(source, emission, front);
-        float reaches = smoothstep(0.0, 0.5 * emission, reach) * clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
+        float reaches = pointGate(cell, i, source, emission, front, blockLevel, around);
         if (reaches <= 0.0 || !any(greaterThan(light, vec3(0.0)))) continue;
         if (shadowed && !pointLightReaches(at + normal / 20.0, source)) continue;
         glint += light * reaches * waterSunSpecular(normal, view, toward, roughness);

@@ -196,31 +196,34 @@ class SurfaceLightTest {
     }
 
     /**
-     * A torch, emission 14, sheds 1262.665 lumens, 100.47970 candela. One block from its middle that
-     * is 100.47970 lux times the window `(1 - (1 / 196.0001)^2)^2 = 0.99994794`, which over the
-     * 100 lux of the sun the 0.8 of Java's sky light stands for is 0.80379567. Four blocks off the
-     * window is `(1 - (16 / 196.0001)^2)^2 = 0.98671664` and the light a sixteenth of that over 1:
-     * 0.04957249. At its radius it gives nothing. Half a block off, where a torch on a floor meets the
-     * floor under it, it gives what it gives a block off, not four times that.
+     * A torch, emission 14, has an intensity of 4 pi 14^2 = 2463.0086 lux a block off (FINDINGS-RE
+     * 117.6.2). One block from its middle the window `(1 - (1 / 2463.0086)^2)^2` is all but 1, which over
+     * the 100 lux of the sun the 0.8 of Java's sky light stands for is 19.704063. Four blocks off the
+     * window is `(1 - (16 / 2463.0086)^2)^2 = 0.99991562` and the light a sixteenth of that over 1:
+     * 1.2314004. Fourteen blocks off, past where Java's light reaches, it still gives 0.0992618, and at
+     * its radius of sqrt(2463.0086) = 49.6287 blocks nothing. Half a block off, where a torch on a floor
+     * meets the floor under it, it gives what it gives a block off, not four times that.
      */
     @Test
     void aPointLightFallsOffByTheInverseSquareToNothingAtItsRadius() {
-        assertEquals(0.80379567f, SurfaceLight.pointLight(14, new Vector3f(1, 0, 0)), DELTA);
-        assertEquals(0.8038f, SurfaceLight.pointLight(14, new Vector3f(0, -0.5f, 0)), 1e-4f);
-        assertEquals(0.04957249f, SurfaceLight.pointLight(14, new Vector3f(0, 0, 4)), DELTA);
-        assertEquals(0, SurfaceLight.pointLight(14, new Vector3f(14, 0, 0)), DELTA);
+        assertEquals(19.704063f, SurfaceLight.pointLight(14, new Vector3f(1, 0, 0)), 2e-4f);
+        assertEquals(19.704063f, SurfaceLight.pointLight(14, new Vector3f(0, -0.5f, 0)), 2e-4f);
+        assertEquals(1.2314004f, SurfaceLight.pointLight(14, new Vector3f(0, 0, 4)), 2e-5f);
+        assertEquals(0.0992618f, SurfaceLight.pointLight(14, new Vector3f(14, 0, 0)), 2e-6f);
+        assertEquals(0, SurfaceLight.pointLight(14, new Vector3f(49.63f, 0, 0)), DELTA);
         assertEquals(0, SurfaceLight.pointLight(0, new Vector3f(1, 0, 0)), DELTA);
     }
 
     /**
-     * A point light falls off by the Manhattan distance (FINDINGS-RE 14.3 and 116.4.7): a point two
-     * blocks east and two north of a torch takes what a point four blocks east does, and one seven blocks
-     * east and seven north, inside the torch's sphere of 14 blocks, takes nothing.
+     * A point light falls off by the Manhattan distance (FINDINGS-RE 14.3, 116.4.7 and 117.6.6): a point
+     * two blocks east and two north of a torch takes what a point four blocks east does, and one 25
+     * blocks east and 25 north, 35.4 blocks off in a straight line and inside the torch's reach of 49.6
+     * blocks, takes nothing.
      */
     @Test
     void aPointLightFallsOffByTheManhattanDistance() {
-        assertEquals(0.04957249f, SurfaceLight.pointLight(14, new Vector3f(2, 0, -2)), DELTA);
-        assertEquals(0, SurfaceLight.pointLight(14, new Vector3f(7, 0, -7)), DELTA);
+        assertEquals(1.2314004f, SurfaceLight.pointLight(14, new Vector3f(2, 0, -2)), 2e-5f);
+        assertEquals(0, SurfaceLight.pointLight(14, new Vector3f(25, 0, -25)), DELTA);
     }
 
     @Test

@@ -1,12 +1,13 @@
 // Reading the light cells: what Bedrock's point lights give a surface and the air. Needs
 // light_cells.glsl, light_walk.glsl, surface.glsl and common.glsl first.
 
-// The colours of block.properties' ids 10101 to 10106 as Bedrock gives them, the bytes over 255 that
-// Bedrock does not decode, as it uses a lighting file's colours. No other block is a point light.
+// The colour of a listed light by the index its block's id carries (lightColourIndex): the bytes over 255,
+// which Bedrock does not decode, as it uses a lighting file's colours. VibrantPack writes them from the
+// active packs' local_lighting.json over the colours Mojang's lighting customisation page gives.
+uniform sampler2D pointLightColours;
+
 vec3 pointLightColour(int index) {
-    const vec3 BEDROCK[6] = vec3[](vec3(0xEF, 0xE3, 0x9D), vec3(0xFF, 0x00, 0x00), vec3(0xFF, 0xFF, 0xFF),
-        vec3(0xCE, 0x81, 0x33), vec3(0x00, 0xFF, 0xFF), vec3(0xB8, 0xEF, 0x8D));
-    return BEDROCK[clamp(index, 1, 6) - 1] / 255.0;
+    return texelFetch(pointLightColours, ivec2(index, 0), 0).rgb;
 }
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
@@ -22,10 +23,12 @@ int lightsAround(vec3 at, out ivec3 cell) {
 }
 
 // The light of the cell's `slot`th light at `at`: its colour times surface_point_light at the
-// Manhattan distance, as Bedrock's `ManhattanDistAttenuationEnabled` is 1 (FINDINGS-RE 14.3 and
-// 116.4.7), with the way toward it, its block and its emission.
+// Manhattan distance, as Bedrock's `ManhattanDistAttenuationEnabled` is 1 (FINDINGS-RE 14.3, 116.4.7
+// and 117.6.6), with the way toward it, its block and its emission. A listed light that is no point
+// light this frame gives nothing.
 vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 source, out float emission) {
     uint entry = imageLoad(lightCells, lightSlot(cell, slot + 1)).r;
+    if (!isPointLight(entry)) return vec3(0.0);
     source = lightBlock(entry);
     vec3 centre = vec3(source) + 0.5;
     toward = centre - at;
@@ -33,7 +36,7 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 sour
     float manhattan = across.x + across.y + across.z;
     toward *= inversesqrt(max(dot(toward, toward), 1e-6));
     emission = lightEmission(entry);
-    return pointLightColour(int(entry >> 24u)) * surface_point_light(emission, manhattan * manhattan);
+    return pointLightColour(lightColour(entry)) * surface_point_light(emission, manhattan * manhattan);
 }
 
 // What every point light reaching `at` gives a surface there, by the BRDF the sun's light takes.
@@ -41,14 +44,17 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 sour
 // surface along its normal: a face lying on the boundary of two cells, or of the grid, otherwise takes
 // either cell from one pixel to the next, as the depth it was read back from rounds.
 //
-// The block light Java spread decides whether a light reaches the surface. Java's light falls one
-// level a block along the shortest open way, so a light of level L a Manhattan distance d from the
+// The block light Java spread decides whether a light near the surface reaches it. Java's light falls
+// one level a block along the shortest open way, so a light of level L a Manhattan distance d from the
 // point in front of the face gives it about L - d where nothing stands between them, and no more than
 // L - d - 2 where a wall does. The face's block light `blockLevel` (0 to 15), as its corners blend it,
 // may fall a level short of that, so the light fades out between one and two levels short and is gone
-// behind a wall. Java's light also reaches nothing past d = L, where a point light still reaches L
-// blocks in a straight line, so the light fades out over the outer half of L in d too. Both are
-// measured from the point, so neither steps at a block's edge.
+// behind a wall. Java's light reaches nothing past d = L, where a point light reaches lightRadius, so
+// over the outer half of L the walk of shadowcomp1 takes over from the block light: whether nothing
+// stops the light on its way to the middles of the blocks round the point a sixteenth of a block in
+// front of the face (`lightReach`), blended between the eight nearest middles as a texture is between
+// its texels (WalkedAround), leaving out the blocks that stop light, so the blend never reaches past a
+// wall. Both are measured from points, so neither steps at a block's edge.
 //
 // Under Point Lights+ (`shadowed`) a light that a block stops on its way to the point a twentieth of a
 // block in front of the face (`face`, the face's own normal) gives the face's front nothing.
@@ -62,7 +68,8 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 sour
 // which shades nothing, all of it comes through. The light from behind is gated by Java's block light
 // too, against the point half a block behind the face: Java's light reaches the face round the texel's
 // own block, so up to BACK_SLACK levels short of a straight line through it, and from behind a wall
-// it reaches far shorter or not at all.
+// it reaches far shorter or not at all. It fades out over the outer half of Java's reach, as the walk
+// from the block in front of the face says nothing of the way behind it.
 const float BACK_SLACK = 4.0;
 
 // The levels a light of `emission` at `source` would still have at `point` were Java's light to spread
@@ -72,10 +79,74 @@ float pointReach(ivec3 source, float emission, vec3 point) {
     return emission - (apart.x + apart.y + apart.z);
 }
 
+// The walk's answers of the eight blocks whose middles stand round a point, with the share each takes of
+// it: trilinear, and nothing for a block that stops light or lies outside the grid.
+struct WalkedAround {
+    ivec3 blocks[8];
+    uint reached[8];
+    float weights[8];
+};
+
+WalkedAround walkedAround(vec3 point) {
+    WalkedAround around;
+    vec3 low = point - 0.5;
+    ivec3 base = ivec3(floor(low));
+    vec3 share = low - vec3(base);
+    for (int corner = 0; corner < 8; corner++) {
+        ivec3 step = ivec3(corner & 1, corner >> 1 & 1, corner >> 2 & 1);
+        ivec3 block = base + step;
+        vec3 along = mix(1.0 - share, share, vec3(step));
+        bool inGrid = all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID));
+        bool open = inGrid && imageLoad(lightStops, block).r == 0u;
+        around.blocks[corner] = block;
+        around.reached[corner] = open ? imageLoad(lightReach, block).r : 0u;
+        around.weights[corner] = open ? along.x * along.y * along.z : 0.0;
+    }
+    return around;
+}
+
+// The share of the walks round a point that found nothing stopping `entry`, the `slot`th light of
+// `cell`. A block in another cell keeps its own list, where the same light has a slot of its own or none.
+float walkedShare(WalkedAround around, ivec3 cell, int slot, uint entry) {
+    float reached = 0.0;
+    float total = 0.0;
+    for (int corner = 0; corner < 8; corner++) {
+        float weight = around.weights[corner];
+        if (weight <= 0.0) continue;
+        ivec3 other = around.blocks[corner] / LIGHT_CELL;
+        int at = slot;
+        if (other != cell) {
+            at = -1;
+            int count = min(int(imageLoad(lightCells, lightSlot(other, 0)).r), LIGHTS_PER_CELL);
+            for (int i = 0; i < count && at < 0; i++) {
+                if (imageLoad(lightCells, lightSlot(other, i + 1)).r == entry) at = i;
+            }
+            if (at < 0) continue;
+        }
+        total += weight;
+        reached += weight * float(around.reached[corner] >> uint(at) & 1u);
+    }
+    return total > 0.0 ? reached / total : 0.0;
+}
+
+// The share of the cell's `slot`th light that reaches the face whose point in front of it is `front`:
+// Java's block light `blockLevel` measures it near the light, and the walks `around` past Java's reach.
+float pointGate(ivec3 cell, int slot, ivec3 source, float emission, vec3 front, float blockLevel,
+    WalkedAround around) {
+    float reach = pointReach(source, emission, front);
+    float near = smoothstep(0.0, 0.5 * emission, reach);
+    float gate = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
+    if (near >= 1.0) return gate;
+    uint entry = imageLoad(lightCells, lightSlot(cell, slot + 1)).r;
+    return mix(walkedShare(around, cell, slot, entry), gate, near);
+}
+
 vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float subsurface, float blockLevel,
     bool shadowed) {
     ivec3 cell;
     int count = lightsAround(at + normal / 16.0, cell);
+    if (count == 0) return vec3(0.0);
+    WalkedAround around = walkedAround(at + normal / 16.0);
     vec3 front = at + normal * 0.5;
     vec3 back = at - normal * 0.5;
     vec3 lit = vec3(0.0);
@@ -84,18 +155,17 @@ vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer,
         ivec3 source;
         float emission;
         vec3 light = pointLightAt(cell, i, at, toward, source, emission);
-        float reach = pointReach(source, emission, front);
-        float fade = smoothstep(0.0, 0.5 * emission, reach);
-        if (fade <= 0.0 || !any(greaterThan(light, vec3(0.0)))) continue;
-        float reaches = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
+        if (!any(greaterThan(light, vec3(0.0)))) continue;
+        float reaches = pointGate(cell, i, source, emission, front, blockLevel, around);
         if (shadowed && reaches > 0.0 && !pointLightReaches(at + face / 20.0, source)) reaches = 0.0;
         float through = 0.0;
         if (subsurface > 0.0) {
-            through = clamp(blockLevel + BACK_SLACK - pointReach(source, emission, back), 0.0, 1.0);
+            float behind = pointReach(source, emission, back);
+            through = clamp(blockLevel + BACK_SLACK - behind, 0.0, 1.0) * smoothstep(0.0, 0.5 * emission, behind);
             if (shadowed && through > 0.0 && !pointLightReaches(at - face / 20.0, source)) through = 0.0;
         }
-        if (reaches <= 0.0 && subsurface <= 0.0) continue;
-        lit += surface_direct(albedo, normal, view, toward, mer, light * fade, reaches, vec2(subsurface, through));
+        if (reaches <= 0.0 && through <= 0.0) continue;
+        lit += surface_direct(albedo, normal, view, toward, mer, light, reaches, vec2(subsurface, through));
     }
     return lit;
 }
@@ -118,5 +188,37 @@ vec3 pointScattered(vec3 at, vec3 direction, float g) {
         scattered += light * henyeyGreenstein(g, dot(direction, toward));
     }
     return scattered * 3.14159265 / SURFACE_DIRECT;
+}
+// The static block light a surface at `at` takes at the block level `level` (0 to 1), as
+// surface_block_light gives it: Bedrock's warm curve, or where a block a pack's local_lighting.json names
+// lights it, that block's colour times the level term b^2, in place of the warm curve, whatever the
+// block's light_type (FINDINGS-RE 118.4, read from the Bedrock client 1.26.65.1).
+//
+// Java's light keeps a level and no source. Decided here: a named block lights the surface where Java's
+// light from it alone would give the surface its level, the way pointGate measures a point light: its
+// emission less the Manhattan distance to the point in front of the face is no more than a level above
+// the face's level (else a wall stands between) and no more than a level below it (else a brighter light
+// gives the level), fading out over the next level either way. Of the named blocks in the light cell, the one that most fully does
+// decides, and the colour is mixed toward the warm curve by how fully it does.
+vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
+    vec3 warm = surface_block_light(level);
+    ivec3 cell;
+    int count = lightsAround(at + normal / 16.0, cell);
+    if (count == 0 || level <= 0.0) return warm;
+    vec3 front = at + normal * 0.5;
+    float blockLevel = level * 15.0;
+    float best = 0.0;
+    vec3 colour = vec3(1.0);
+    for (int i = 0; i < count; i++) {
+        uint entry = imageLoad(lightCells, lightSlot(cell, i + 1)).r;
+        if (!isTintedLight(entry)) continue;
+        float reach = pointReach(lightBlock(entry), lightEmission(entry), front);
+        float share = clamp(blockLevel + 2.0 - reach, 0.0, 1.0) * clamp(reach + 2.0 - blockLevel, 0.0, 1.0);
+        if (share > best) {
+            best = share;
+            colour = pointLightColour(lightColour(entry));
+        }
+    }
+    return mix(warm, colour * level * level, best);
 }
 #endif

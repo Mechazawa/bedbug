@@ -1,0 +1,16 @@
+{
+  "format_version": "1.21.120",
+  "minecraft:local_light_settings": {
+    "minecraft:soul_lantern": {
+      "light_color": "#FF0000",
+      "light_type": "point_light"
+    },
+    "minecraft:end_rod": {
+      "light_type": "static_light"
+    },
+    "tp:lamp": {
+      "light_color": [0, 255, 0],
+      "light_type": "point_light"
+    }
+  }
+}

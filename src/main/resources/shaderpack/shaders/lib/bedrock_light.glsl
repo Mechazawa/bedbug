@@ -22,12 +22,17 @@ vec3 sunLightAt(float skyCoord) {
     return skyLightAt(partOn(PART_SUN_SHADOWS) || endFlashLight() ? 15.5 / 16.0 : skyCoord);
 }
 
+// The same with the static block light `block` a surface takes (staticBlockLight).
+vec3 bedrockAmbient(vec2 lightCoord, vec3 block) {
+    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
+    return surface_ambient(ambient, lightLevel(lightCoord.y), block);
+}
+
 // Bedrock's ambient light (surface_ambient). `lightCoord` is the light map coordinate as the face's
 // corners blend it, as Bedrock's G-buffer keeps the interpolated levels; the block level is read into
 // Bedrock's own block light.
 vec3 bedrockAmbient(vec2 lightCoord) {
-    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
-    return surface_ambient(ambient, lightLevel(lightCoord.y), surface_block_light(lightLevel(lightCoord.x)));
+    return bedrockAmbient(lightCoord, surface_block_light(lightLevel(lightCoord.x)));
 }
 
 // The light Bedrock's weather pass gives rain, snow and the under-water motes (FINDINGS-RE section 63.7,

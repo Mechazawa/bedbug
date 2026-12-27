@@ -40,7 +40,7 @@ void main() {
     if (renderStage == MC_RENDER_STAGE_TERRAIN_SOLID || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT
         || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED) {
         occlusion = gl_Color.a;
-        addonBlock = int(mc_Entity.x + 0.5) == ADDON_BLOCK ? 1 : 0;
+        addonBlock = isAddonBlock(int(mc_Entity.x + 0.5)) ? 1 : 0;
         leafBlock = int(mc_Entity.x + 0.5) == LEAVES ? 1 : 0;
         float leafLift = int(mc_Entity.x + 0.5) == LEAVES
             ? pow(max(javaShade(normalize(worldNormal)) * occlusion, 1e-3), -0.2) : 1.0;
