@@ -97,8 +97,10 @@ WORLD_FOLDER = "bedbug-pairs"
 KEPT_WORLD = ROOT / "scratchpad/pairs/bedrock-world"
 
 # The settings every Bedrock run takes beside the Vibrant Visuals ones: no pause screen when the
-# hidden window has no focus, no HUD, hand or view bobbing, and the render distance Java uses.
-BEDROCK_CAMERA = {"pause_menu_on_focus_lost": "0", "gfx_hidehud": "1", "gfx_hidehand": "1", "gfx_viewbobbing": "0",
+# hidden window has no focus, no HUD, hand or view bobbing, and the render distance Java uses. With
+# vsync on a hidden game draws one frame a second and its clouds drift at about a fifth of their rate
+# (FINDINGS-RE 117.13), which the clock `shoot` records does not allow for.
+BEDROCK_CAMERA = {"gfx_vsync": "0", "pause_menu_on_focus_lost": "0", "gfx_hidehud": "1", "gfx_hidehand": "1", "gfx_viewbobbing": "0",
                   "deferred_viewdistance": str(pairs.RENDER), "content_log_gui": "0"}
 
 
@@ -178,7 +180,6 @@ class BedrockMcp:
         self.token = token
         self.session = None
         self.sequence = 0
-        self.inputs: list[float] = []  # when each key, click and typed line was sent
 
     @classmethod
     def from_config(cls) -> BedrockMcp:
@@ -220,8 +221,6 @@ class BedrockMcp:
         result = self.request("tools/call", {"name": tool, "arguments": arguments})
         if result.get("isError"):
             raise RuntimeError(f"{tool}: {result['content']}")
-        if tool in ("key", "click", "type"):
-            self.inputs.append(time.monotonic())
         return result
 
     def chat(self, line: str) -> None:
@@ -516,9 +515,8 @@ def open_world(arguments, mcp: BedrockMcp, pictures: Path) -> float:
 def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
     """Takes each scene's picture in the open world, and records beside the pictures where Bedrock's
     clouds stood in each (`pairs.CLOCKS`): the client ticks since the world opened, which Bedrock drifts
-    its clouds by (FINDINGS-RE 83), counted as 20 a second from the last `--menu` step. No clock is
-    recorded with no `--menu`, where the world was opened earlier, or once the run has been idle long
-    enough for Bedrock to stop its clouds (`pairs.cloud_clock`)."""
+    its clouds by (FINDINGS-RE 83), counted as 20 a second from the last `--menu` step. With no `--menu`
+    the world was opened earlier and no clock is recorded."""
     pictures = out / "bedrock"
     pictures.mkdir(parents=True, exist_ok=True)
     clocks = pairs.recorded_clocks(pictures)
@@ -532,15 +530,11 @@ def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
         mcp.chat(f"/function pairs/{pair.tag}")
         time.sleep(arguments.settle_seconds)
         mcp.picture(*arguments.size).save(pictures / f"{pair.name}.png")
-        clock = None if opened is None else pairs.cloud_clock(opened, mcp.inputs, time.monotonic())
         clocks.pop(pair.name, None)
-        if clock is not None:
-            clocks[pair.name] = clock
+        if opened is not None:
+            clocks[pair.name] = round((time.monotonic() - opened) * 20) % pairs.CLOUD_ROUND
         (pictures / pairs.CLOCKS).write_text(json.dumps(clocks, indent=1, sort_keys=True) + "\n")
-        unknown = "the world was opened before this run" if opened is None else \
-            f"over {pairs.IDLE_SECONDS} s passed with no input, in which Bedrock stops its clouds"
-        print(f"pairs: Bedrock {pair.name}, " + (f"cloud clock {clock}" if clock is not None else
-              f"no cloud clock ({unknown}); Java takes the pair's cloud_clock"))
+        print(f"pairs: Bedrock {pair.name}, cloud clock {clocks.get(pair.name, 'not known')}")
 
 
 def drive(arguments) -> None:

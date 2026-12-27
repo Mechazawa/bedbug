@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
+import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.WeatherWeights;
 import at.ioexception.mcaddon.platform.Platform;
@@ -14,7 +15,10 @@ import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * While Bedbug Vibrant lights with Bedrock's light, rain is lit as Bedrock's weather pass lights it: its
@@ -36,6 +40,8 @@ import java.util.Arrays;
  * Bedrock's map quantises the light (FINDINGS-RE section 115.6), which leaves nothing of level 1: rain
  * over light blocks of level 1 on the floor adds as much red as rain over dark column tops, where the
  * warm curve unquantised would add about half as much again.
+ *
+ * The light fades with the height of a drop's head over the column top (FINDINGS-RE section 117.9).
  */
 public final class WeatherLightClientGameTest implements FabricClientGameTest {
     private static final int WALL = 9;
@@ -52,6 +58,17 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
     private static final float FLOATING_SHARE = 0.2f;
     /** How far the rain over column tops at block light 1, which Bedrock's map quantises to none, may move. */
     private static final float FAINT_SHARE = 0.05f;
+    private static final Identifier RAIN = Identifier.withDefaultNamespace("textures/environment/rain.png");
+    /** The z of the one column rain falls on in the head height check. */
+    private static final int COLUMN = 5;
+    /** The least red scene light the column top's light adds to a pixel of a streak. */
+    private static final float ADDED = 0.05f;
+    /** The least rows of a run that is read as a streak. */
+    private static final int STREAK_ROWS = 20;
+    /** How far the added light may vary along a streak, as a share of it. */
+    private static final float ALONG_STREAK = 0.02f;
+    /** The most light the highest streak takes, as a share of the lowest one's. */
+    private static final float FADED = 0.9f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -82,8 +99,7 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
             context.waitTicks(10);
             float[] rainy = averaged(context);
             float[] wanted = context.computeOnClient(client -> {
-                float[][] texel = rainTexel(client.getResourceManager().getResource(
-                    Identifier.withDefaultNamespace("textures/environment/rain.png")).orElseThrow());
+                float[][] texel = rainTexel(client.getResourceManager().getResource(RAIN).orElseThrow());
                 SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
                 Vector3f sky = new Vector3f(ambient.skyColour()).mul(ambient.skyStrength());
                 Vector3f directional = CameraSkyLight.directional(Platform.mainCamera(client), 1)
@@ -95,6 +111,7 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
             });
 
             blockLight(context, world);
+            headHeight(context, world);
 
             world.getServer().runCommand("weather clear");
             world.getServer().runCommand("gamerule advance_weather true");
@@ -152,6 +169,77 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
         Assert.that(Math.abs(faintRed - darkRed) < FAINT_SHARE * Math.abs(darkRed), () -> "rain over column"
             + " tops at block light 1 added " + faintRed + " to the frame's red, against " + darkRed
             + " over dark ones.");
+    }
+
+    /**
+     * Each drop takes the block light faded by the height of its head, the upper end of its streak: with
+     * the world frozen, a single column of streaks a block long and no other rain in view, what the light
+     * of its column top adds to a streak is the same along the whole streak, and less to each streak
+     * higher up.
+     */
+    private static void headHeight(ClientGameTestContext context, TestSingleplayerContext world) {
+        int top = Stage.FLOOR + 1;
+        int roof = Stage.FLOOR + 30;
+        world.getServer().runCommand("fill -8 " + top + " " + WALL + " 8 " + (HIGH + 10) + " " + WALL
+            + " minecraft:air");
+        world.getServer().runCommand("fill -20 " + roof + " -20 20 " + roof + " 20 minecraft:black_concrete");
+        world.getServer().runCommand("setblock 0 " + roof + " " + COLUMN + " minecraft:air");
+        world.getServer().runCommand("tp @a 0.5 " + top + " 0.5 0 -35");
+        context.runOnClient(client -> MadeImages.register(RAIN, blockLongStreaks()));
+        Worlds.waitForChunks(world);
+        context.waitTicks(20);
+        world.getServer().runCommand("tick freeze");
+        context.waitTicks(10);
+        UngradedFrame.Frame dark = UngradedFrame.next(context);
+        String light = "setblock 0 " + top + " " + COLUMN + " ";
+        world.getServer().runCommand(light + "minecraft:light[level=15]");
+        context.waitTicks(20);
+        UngradedFrame.Frame lit = UngradedFrame.next(context);
+        world.getServer().runCommand(light + "minecraft:air");
+        world.getServer().runCommand("tick unfreeze");
+        context.runOnClient(client -> MadeImages.release(RAIN));
+
+        List<List<Float>> streaks = streaks(dark, lit);
+        Assert.that(streaks.size() >= 2, () -> "the lit column top showed " + streaks.size()
+            + " whole streaks in the middle of the frame, too few to compare.");
+        List<String> spread = streaks.stream()
+            .map(streak -> Collections.min(streak) + " to " + Collections.max(streak))
+            .toList();
+        Assert.that(streaks.stream().allMatch(
+                streak -> Collections.max(streak) - Collections.min(streak) < ALONG_STREAK * Collections.max(streak)),
+            () -> "what the column top's light added varied along a streak, from the top of the frame down: "
+                + spread);
+        Assert.that(Collections.max(streaks.getFirst()) < FADED * Collections.min(streaks.getLast()),
+            () -> "the higher streak took no less light than the lower one: " + spread);
+    }
+
+    /**
+     * What the lit frame adds in red down the middle of the frame, a list for each run of rows it adds
+     * to, top first, without the runs the frame's edges cut.
+     */
+    private static List<List<Float>> streaks(UngradedFrame.Frame dark, UngradedFrame.Frame lit) {
+        int across = dark.width() / 2;
+        List<List<Float>> runs = new ArrayList<>();
+        List<Float> run = new ArrayList<>();
+        for (int down = 0; down < dark.height(); down++) {
+            float added = lit.sceneAt(across, down)[0] - dark.sceneAt(across, down)[0];
+            if (added > ADDED) {
+                run.add(added);
+                continue;
+            }
+            if (!run.isEmpty() && run.size() < down) runs.add(run);
+            run = new ArrayList<>();
+        }
+        return runs.stream().filter(streak -> streak.size() >= STREAK_ROWS).toList();
+    }
+
+    /** A rain texture of Java's size holding opaque white streaks a block long, a block apart. */
+    private static NativeImage blockLongStreaks() {
+        NativeImage image = new NativeImage(64, 256, false);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) image.setPixel(x, y, (y / 64) % 2 == 0 ? -1 : 0);
+        }
+        return image;
     }
 
     /**
