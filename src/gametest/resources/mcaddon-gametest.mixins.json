@@ -27,6 +27,7 @@
     "ModelDrawMixin",
     "ParticleEngineMixin",
     "ParticleMotionAccessor",
+    "ServedDigestMixin",
     "SkyPassAccessor",
     "SodiumMeshedLeafMixin",
     "SoundManagerMixin",

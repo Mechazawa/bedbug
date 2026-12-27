@@ -33,6 +33,15 @@ public final class McAddon implements ModInitializer {
         .getModContainer(MOD_ID)
         .map(container -> container.getMetadata().getVersion().getFriendlyString())
         .orElse("dev");
+    /**
+     * What a client and a server running this mod must agree on to share a world. A client joins a
+     * server whose number equals its own, whatever either's version.
+     *
+     * Raise it with any change to a payload format or an instruction body the two exchange, or to
+     * conversion output that reaches a registry or a value the server syncs, since each side converts
+     * the server's archives itself.
+     */
+    public static final int PROTOCOL = 1;
     public static final Logger LOGGER = LoggerFactory.getLogger("Bedrock Add-ons");
 
     private static PackSet packs = new PackSet(List.of(), List.of());

@@ -4685,6 +4685,40 @@ finds `sw` served as not active, registered on the client and not active there. 
 test server writes `level.dat` itself and never calls the hook on the client, so the pending list is
 taken by the server.
 
+**A client joins a server of the same protocol number, whatever either's version.** The manifest
+carries `McAddon.PROTOCOL` beside `McAddon.VERSION`, and `AddonManifest.refusal` compares the
+numbers; when they differ the refusal (`mcaddon.join.version`) names both versions. **Raise
+`McAddon.PROTOCOL` with any change to** the format of a payload on `SyncChannels`, `LoginChannels` or
+`Channels`, the kinds or the bodies of what `Channels.sendInstruction` and `sendRequest` carry, or
+conversion output that reaches a registry or a value the server syncs (a block state, an item
+component, an entity type, a sound event, a particle type), because each side converts the server's
+archives with its own converter. Fabric's registry sync names an id one side lacks and disconnects,
+but it rebuilds block state ids from each side's own blocks and compares no state count, so a block
+with one more state on one side shifts every state id after it with nothing said. A change that
+stays on one side (a client's drawing, its exposure, a server's gameplay rule) leaves the number
+alone. A build from before the number writes no `protocol`, which reads as 0 and matches nothing,
+and reads `modVersion` where it always stood, so either side of such a pair refuses with both
+versions named. Decided here: the number is one integer for the whole mod, with no range of
+accepted numbers, and a release says in `CHANGELOG.md` when it raises it.
+
+**A client compares what each archive syncs before it registers or plays anything.** Each manifest
+entry carries `registry`, `AddonRegistry.syncedDigest` of the archive's packs as the server's build
+reads them: a sha256 over every object's `Shape.synced`, sorted by kind and identifier. That is a
+block's Java properties, each with the Bedrock values its indices stand for, in order, and whether
+it is waterlogged, an item's components and an entity type's population and size.
+`AddonSession.activate` reads each archive itself (for a set already active at once, else after the
+converting status has drawn), logs what reading it found, refuses an archive it could not read
+(`mcaddon.join.unread`), and `AddonManifest.Entry.builtOtherwise` refuses a digest of its own that
+differs (`mcaddon.join.registry`, naming the add-on and both versions). A host whose installed
+add-on changed on disk after it started (an archive's bytes, or a folder whose zipped copy no
+longer syncs what was registered from it) turns every guest away (`ServedArchives.changed`,
+`mcaddon.join.host_changed`). So a converter change that moves a block state refuses the join even when nobody raised
+the protocol. `Shape.built`, which `conflict` compares, also holds what only one side uses (a
+block's textures and appearance), so it is left out of the digest. A new kind of object a client
+and a server must agree on adds its own `synced`. `ShapeDigestTest` holds the digest to a value
+worked out apart from the code, and `ForeignBuildClientGameTest` has a server describe its archives
+as another build (`ServedDigestMixin`).
+
 **A same-id copy is checked before anything is registered.** `AddonRegistry.conflict` compares the
 shape every registered object was built from (an entity type's population and size, a block's whole
 definition, an item's whole component map) against another set's, and names the add-on whose copy

@@ -321,7 +321,7 @@ public final class AddonItems {
     private record Declared(BedrockPack pack, ItemDefinition definition) {
         AddonRegistry.Shape shape() {
             return new AddonRegistry.Shape("item", definition.identifier(), pack.displayName(),
-                definition.components().toString());
+                definition.components().toString(), definition.components().toString());
         }
     }
 

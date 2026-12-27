@@ -70,7 +70,7 @@ public final class Incoming {
     public void start(Set<String> installed, long free) {
         Set<String> held = new java.util.HashSet<>(installed);
         held.addAll(received.held());
-        LangText refusal = manifest.refusal(McAddon.VERSION, held, free).orElse(null);
+        LangText refusal = manifest.refusal(McAddon.PROTOCOL, McAddon.VERSION, held, free).orElse(null);
         if (refusal != null) {
             fail(refusal);
             return;

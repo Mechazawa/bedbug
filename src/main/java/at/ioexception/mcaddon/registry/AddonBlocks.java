@@ -118,8 +118,23 @@ public final class AddonBlocks {
             java.util.SortedMap<String, String> named = new java.util.TreeMap<>();
             shapes.byIdentifier().forEach((identifier, shape) -> named.put(identifier, shape.toAabbs().toString()));
             return new AddonRegistry.Shape("block", definition.identifier(), pack.displayName(),
-                definition + " " + appearance + " " + named);
+                definition + " " + appearance + " " + named,
+                synced(definition));
         }
+    }
+
+    /**
+     * What a client and a server sharing a block must agree on: each state's Java property with the
+     * Bedrock values its indices stand for, in order, since a build that orders the values otherwise
+     * turns the same index into another value.
+     */
+    static String synced(BlockDefinition definition) {
+        Map<String, net.minecraft.world.level.block.state.properties.Property<?>> properties =
+            AddonBlock.propertiesOf(definition);
+        return definition.states().entrySet().stream()
+            .map(state -> properties.get(state.getKey()).getName() + "=" + properties.get(state.getKey())
+                .getPossibleValues() + state.getValue())
+            .toList() + (definition.waterlogged() ? " waterlogged" : "");
     }
 
     /** The shape each block these packs declare is built with. */

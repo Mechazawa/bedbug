@@ -28,7 +28,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -409,21 +411,58 @@ public final class AddonSession {
         if (manifest.entries().stream().allMatch(AddonManifest.Entry::active)
             && current.stream().allMatch(pack -> pack.archive() != null)
             && wanted.equals(current.stream().map(BedrockPack::archive).collect(Collectors.toSet()))) {
-            visit.ready(true, "");
+            // The client registered these archives with its own reading of them, already parsed.
+            Optional<LangText> refused = refusal(manifest, read(manifest));
+            if (refused.isPresent()) {
+                visit.refuse(refused.get());
+            } else {
+                visit.ready(true, "");
+            }
             return nothing;
         }
 
         status(Component.translatable("mcaddon.join.converting"));
         ticksToDraw = TICKS_TO_DRAW;
         drawn = new CompletableFuture<>();
-        return drawn.thenCompose(ignored -> replace(manifest, visit, wanted.size()));
+        return drawn.thenCompose(ignored -> {
+            if (visit.closed) return nothing;
+            Map<AddonManifest.Entry, Archive> archives = read(manifest);
+            Optional<LangText> refused = refusal(manifest, archives);
+            if (refused.isPresent()) {
+                visit.refuse(refused.get());
+                return nothing;
+            }
+            return replace(archives, visit, wanted.size());
+        });
     }
 
-    private static CompletableFuture<Void> replace(AddonManifest manifest, Visit visit, int count) {
+    private static Map<AddonManifest.Entry, Archive> read(AddonManifest manifest) {
+        Map<AddonManifest.Entry, Archive> archives = new LinkedHashMap<>();
+        manifest.entries().forEach(entry -> archives.put(entry, Archive.read(entry)));
+        return archives;
+    }
+
+    /**
+     * Why the client turns these archives down before it registers anything: one it could not read,
+     * or one whose objects it reads into other registry entries than the server did.
+     */
+    private static Optional<LangText> refusal(AddonManifest manifest, Map<AddonManifest.Entry, Archive> archives) {
+        return archives.entrySet().stream()
+            .flatMap(archive -> (archive.getValue().packs().isEmpty()
+                ? Optional.of(LangText.of("mcaddon.join.unread", archive.getKey().name(),
+                    archive.getValue().problems().stream().map(LangText::english).collect(Collectors.joining(" "))))
+                : archive.getKey().builtOtherwise(
+                    AddonRegistry.syncedDigest(new PackSet(archive.getValue().packs(), List.of())),
+                    manifest.modVersion(), McAddon.VERSION)).stream())
+            .findFirst();
+    }
+
+    private static CompletableFuture<Void> replace(Map<AddonManifest.Entry, Archive> archives, Visit visit,
+        int count) {
         CompletableFuture<Void> nothing = CompletableFuture.completedFuture(null);
         if (visit.closed) return nothing;
-        PackSet active = packsOf(manifest, true);
-        PackSet dormant = packsOf(manifest, false);
+        PackSet active = packsOf(archives, true);
+        PackSet dormant = packsOf(archives, false);
         List<BedrockPack> every = new ArrayList<>(active.packs());
         every.addAll(dormant.packs());
         PackSet served = new PackSet(every, List.of());
@@ -457,25 +496,35 @@ public final class AddonSession {
         }
     }
 
-    /** The packs inside the manifest's archives of one kind, from the installed copy where there is one. */
-    private static PackSet packsOf(AddonManifest manifest, boolean active) {
-        List<BedrockPack> packs = new ArrayList<>();
-        List<LangText> problems = new ArrayList<>();
-        for (AddonManifest.Entry entry : manifest.entries()) {
-            if (entry.active() != active) continue;
+    /** The packs inside the archives of one kind, in the order they load. */
+    private static PackSet packsOf(Map<AddonManifest.Entry, Archive> archives, boolean active) {
+        List<Archive> kind = archives.entrySet().stream().filter(archive -> archive.getKey().active() == active)
+            .map(Map.Entry::getValue).toList();
+        List<LangText> problems = new ArrayList<>(kind.stream()
+            .flatMap(archive -> archive.problems().stream()).toList());
+        return PackOrder.sort(kind.stream().flatMap(archive -> archive.packs().stream()).toList(), problems);
+    }
+
+    /** The packs inside one of the manifest's archives and what reading them found. */
+    private record Archive(List<BedrockPack> packs, List<LangText> problems) {
+        /** Reads the installed copy where there is one, else the one the server sent. */
+        static Archive read(AddonManifest.Entry entry) {
             List<BedrockPack> installed = ActiveAddons.installed().packs().packs().stream()
                 .filter(pack -> entry.sha256().equals(pack.archive()))
                 .toList();
+            if (!installed.isEmpty()) return new Archive(installed, List.of());
+            List<LangText> problems = new ArrayList<>();
+            List<BedrockPack> packs;
             try {
-                packs.addAll(installed.isEmpty()
-                    ? ReceivedArchives.inCache().read(entry.sha256(), entry.name(), problems)
-                    : installed);
+                packs = ReceivedArchives.inCache().read(entry.sha256(), entry.name(), problems);
             } catch (IOException failure) {
-                throw new java.io.UncheckedIOException(failure);
+                McAddon.LOGGER.warn("Could not read the server's copy of {}.", entry.name(), failure);
+                problems.add(LangText.of("mcaddon.join.unread_cause", failure.toString()));
+                packs = List.of();
             }
+            problems.forEach(problem -> McAddon.LOGGER.warn("The server's add-ons: {}", problem.english()));
+            return new Archive(packs, problems);
         }
-        problems.forEach(problem -> McAddon.LOGGER.warn("The server's add-ons: {}", problem.english()));
-        return PackOrder.sort(packs, problems);
     }
 
     private static Set<String> installedArchives() {

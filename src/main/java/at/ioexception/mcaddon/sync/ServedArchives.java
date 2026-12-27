@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackDiscovery;
+import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.pack.ReceivedArchives;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonRegistry;
@@ -18,6 +19,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -37,6 +39,8 @@ import java.util.stream.Stream;
  */
 public final class ServedArchives {
     private static AddonManifest manifest;
+    /** An installed add-on whose files changed since this process registered it, which no guest can join over. */
+    private static String changed;
     private static final Map<String, Path> FILES = new HashMap<>();
 
     private ServedArchives() {
@@ -64,7 +68,17 @@ public final class ServedArchives {
     /** Forgets the manifest, so the next client to need one is handed what is registered then. */
     public static synchronized void forget() {
         manifest = null;
+        changed = null;
         FILES.clear();
+    }
+
+    /**
+     * The installed add-on whose files changed since this process registered it, or nothing. A guest
+     * reading it now would build other blocks, items or mobs than the ones registered here.
+     */
+    public static synchronized Optional<String> changed() {
+        manifest();
+        return Optional.ofNullable(changed);
     }
 
     /** The copy of an archive the manifest lists, or null for one it does not. */
@@ -84,7 +98,11 @@ public final class ServedArchives {
         byOrigin.forEach((origin, packs) -> {
             try {
                 Files.createDirectories(served);
-                Path snapshot = snapshot(McAddonPaths.addons().resolve(origin), packs.get(0).archive(), served);
+                Path source = McAddonPaths.addons().resolve(origin);
+                Path snapshot = snapshot(source, packs.get(0).archive(), served);
+                boolean moved = snapshot == null
+                    || Files.isDirectory(source) && !syncsAsRegistered(source, origin, packs);
+                if (moved && changed == null) changed = packs.get(0).displayName();
                 if (snapshot != null) entries.add(entry(snapshot, active.contains(origin), packs));
             } catch (IOException failure) {
                 McAddon.LOGGER.error("Could not prepare {} to hand to clients.", origin, failure);
@@ -93,7 +111,7 @@ public final class ServedArchives {
         entries.addAll(development(served));
         entries.addAll(dormant(entries));
         McAddon.LOGGER.info("Serving {} add-ons to clients that join.", entries.size());
-        return new AddonManifest(McAddon.VERSION, List.copyOf(entries));
+        return new AddonManifest(McAddon.VERSION, McAddon.PROTOCOL, List.copyOf(entries));
     }
 
     /**
@@ -110,11 +128,23 @@ public final class ServedArchives {
         String sha256 = Archives.sha256(copy);
         if (loaded != null && !loaded.equals(sha256)) {
             Files.delete(copy);
-            McAddon.LOGGER.error("{} changed since the server started, so it is not handed to clients.",
+            McAddon.LOGGER.error("{} changed since the server started, so no client can join.",
                 source.getFileName());
             return null;
         }
         return Files.move(copy, served.resolve(sha256 + ".mcaddon"), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /**
+     * Whether a folder add-on still syncs what was registered from it. A folder has no digest to
+     * compare, and its definitions were read once, as the game started.
+     */
+    static boolean syncsAsRegistered(Path folder, String origin, List<BedrockPack> registered) {
+        List<BedrockPack> now = PackDiscovery.read(folder, origin, new ArrayList<>());
+        boolean same = AddonRegistry.syncedDigest(new PackSet(now, List.of()))
+            .equals(AddonRegistry.syncedDigest(new PackSet(registered, List.of())));
+        if (!same) McAddon.LOGGER.error("{} changed since the server started, so no client can join.", origin);
+        return same;
     }
 
     private static AddonManifest.Entry entry(Path snapshot, boolean active, List<BedrockPack> packs)
@@ -124,7 +154,7 @@ public final class ServedArchives {
         return new AddonManifest.Entry(sha256, Files.size(snapshot), active, packs.stream()
             .map(pack -> new AddonManifest.PackId(pack.manifest().uuid().toString(),
                 pack.manifest().version().toString(), pack.displayName()))
-            .toList());
+            .toList(), AddonRegistry.syncedDigest(new PackSet(packs, List.of())));
     }
 
     /**
