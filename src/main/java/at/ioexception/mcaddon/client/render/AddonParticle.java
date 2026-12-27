@@ -66,7 +66,7 @@ public class AddonParticle extends SingleQuadParticle {
 
     /** The entity's space this particle moves in, and where the anchor stood and the entity faced last tick. */
     private AddonEmitters.Space space;
-    private Vec3 anchorWas;
+    private AddonEmitters.Anchor anchorWas;
     private float yawWas;
 
     AddonParticle(ClientLevel level, double x, double y, double z,
@@ -196,21 +196,23 @@ public class AddonParticle extends SingleQuadParticle {
     private void carry() {
         if (space == null || space.entity().isRemoved()) return;
 
-        Vec3 anchor = space.anchor().get();
+        AddonEmitters.Anchor now = space.anchor().get();
+        Vec3 anchor = now.position();
+        Vec3 was = anchorWas.position();
         float yaw = space.yaw();
         double turn = space.turns() ? Math.toRadians(yaw - yawWas) : 0;
         double cos = Math.cos(turn);
         double sin = Math.sin(turn);
 
-        double across = x - anchorWas.x;
-        double along = z - anchorWas.z;
-        setPos(anchor.x + across * cos - along * sin, anchor.y + y - anchorWas.y,
+        double across = x - was.x;
+        double along = z - was.z;
+        setPos(anchor.x + across * cos - along * sin, anchor.y + y - was.y,
             anchor.z + across * sin + along * cos);
         double speedAcross = xd;
         xd = speedAcross * cos - zd * sin;
         zd = speedAcross * sin + zd * cos;
 
-        anchorWas = anchor;
+        anchorWas = now;
         yawWas = yaw;
     }
 
@@ -535,7 +537,7 @@ public class AddonParticle extends SingleQuadParticle {
         at.ioexception.mcaddon.bedrock.particle.FacingCameraMode mode = billboard == null
             ? at.ioexception.mcaddon.bedrock.particle.FacingCameraMode.ROTATE_XYZ : billboard.facing();
 
-        if (aim(store, mode, partialTick) || lay(store, mode)) return;
+        if (aim(store, mode, partialTick) || lay(store, mode, partialTick)) return;
         if (mode == at.ioexception.mcaddon.bedrock.particle.FacingCameraMode.ROTATE_Y
             || mode == at.ioexception.mcaddon.bedrock.particle.FacingCameraMode.LOOKAT_Y) {
             FacingCameraMode.LOOKAT_Y.setRotation(store, camera, partialTick);
@@ -574,10 +576,12 @@ public class AddonParticle extends SingleQuadParticle {
     /**
      * Lays the quad, which Java draws in its own XY plane, in the plane of the emitter's transform an
      * `emitter_transform_*` mode names, its face towards the positive third axis. The emitter's
-     * transform is the world's, turned by the entity's body where the emitter's `emitter_local_space`
-     * turns with it. False for any other mode.
+     * transform is the world's, or the entity's frame (`Space.frame`, as the anchor stood at the
+     * particle's last tick) where the emitter's `emitter_local_space` puts it in the entity's
+     * space. False for any other mode.
      */
-    private boolean lay(Quaternionf store, at.ioexception.mcaddon.bedrock.particle.FacingCameraMode mode) {
+    private boolean lay(Quaternionf store, at.ioexception.mcaddon.bedrock.particle.FacingCameraMode mode,
+        float partialTick) {
         Quaternionf plane = switch (mode) {
             case EMITTER_TRANSFORM_XY -> new Quaternionf();
             case EMITTER_TRANSFORM_XZ -> new Quaternionf().rotationX((float) -Math.PI / 2);
@@ -586,8 +590,8 @@ public class AddonParticle extends SingleQuadParticle {
         };
         if (plane == null) return false;
 
-        float turn = space != null && space.turns() ? (float) -Math.toRadians(space.yaw()) : 0f;
-        store.rotationY(turn).mul(plane);
+        if (space == null) store.set(plane);
+        else store.set(space.frame(anchorWas, partialTick)).mul(plane);
         return true;
     }
 

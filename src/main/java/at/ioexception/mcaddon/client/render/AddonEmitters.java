@@ -17,9 +17,12 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -71,23 +74,37 @@ public final class AddonEmitters {
      * entity's space: they keep their place relative to the anchor as it moves and, when `turns`,
      * as the entity turns.
      */
-    public record Space(Supplier<Vec3> anchor, Entity entity, boolean turns) {
+    public record Space(Supplier<Anchor> anchor, Entity entity, boolean turns) {
         /** The way the entity faces, which is the way its drawn model is turned. */
         public float yaw() {
             return entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
         }
+
+        /**
+         * The emitter's transform, read from the Bedrock client 1.26.65.1: the whole orientation of
+         * the locator the emitter stands at, whatever `turns` says, else the entity's model turn of
+         * 180 degrees less its yaw about the vertical, the yaw taken as nothing unless `turns`.
+         */
+        public Quaternionf frame(Anchor at, float partialTick) {
+            if (at.turn() != null) return new Quaternionf(at.turn());
+
+            float yaw = !turns ? 0f : entity instanceof LivingEntity living
+                ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot) : entity.getYRot();
+            return new Quaternionf().rotationY((float) Math.toRadians(180f - yaw));
+        }
     }
 
     /**
-     * Where an emitter stands: the place it is bound to, the offset of the locator it hangs off, and
-     * the moment of the entity's pose that offset was read from, in ticks of the entity's life.
+     * Where an emitter stands: the place it is bound to, the offset of the locator it hangs off, the
+     * moment of the entity's pose that offset was read from, in ticks of the entity's life, and the
+     * locator's orientation in the world, null where the emitter stands at no locator.
      *
      * The place moves once a tick. The locator moves with the pose, which is drawn at whatever
      * moment the last frame landed on, so the ticks between two poses vary with the frame rate.
      */
-    public record Anchor(Vec3 place, Vec3 offset, float posedAt) {
+    public record Anchor(Vec3 place, Vec3 offset, float posedAt, Quaternionfc turn) {
         public static Anchor at(Vec3 place) {
-            return new Anchor(place, Vec3.ZERO, 0f);
+            return new Anchor(place, Vec3.ZERO, 0f, null);
         }
 
         public Vec3 position() {
@@ -165,7 +182,7 @@ public final class AddonEmitters {
 
             ParticleDefinition.Emitter.LocalSpace local = definition.emitter().localSpace();
             this.space = local == null || !local.position() || following == null ? null
-                : new Space(() -> anchor.get().position(), following, local.rotation());
+                : new Space(anchor, following, local.rotation());
 
             environment.setQueries((name, arguments) -> switch (name) {
                 case "effect_emitter_count" -> MolangValue.of(emitters(definition));

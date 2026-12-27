@@ -141,29 +141,30 @@ public final class BedrockModelRenderer {
     }
 
     /**
-     * Where a locator sits in a posed model, in the space the model itself is drawn in.
+     * Where a locator sits in a posed model, and how its bone turns it, in the space the model
+     * itself is drawn in.
      *
      * A locator is written under one bone and moves with it. A name that is a bone rather than a
      * locator answers with the bone's own place. Null where the model has neither.
      */
-    public static Vector3f locatorOf(BakedGeometry geometry, EntityAnimator animator, String locator) {
+    public static Matrix4f locatorOf(BakedGeometry geometry, EntityAnimator animator, String locator) {
         PoseStack poseStack = new PoseStack();
         for (BakedBone root : geometry.roots()) {
-            Vector3f found = searchLocator(root, new Quaternionf(), animator, locator, poseStack);
+            Matrix4f found = searchLocator(root, new Quaternionf(), animator, locator, poseStack);
             if (found != null) return found;
         }
         return null;
     }
 
-    private static Vector3f searchLocator(BakedBone bone, Quaternionf parentTurn, EntityAnimator animator,
+    private static Matrix4f searchLocator(BakedBone bone, Quaternionf parentTurn, EntityAnimator animator,
         String locator, PoseStack poseStack) {
         poseStack.pushPose();
         Quaternionf turn = poseBone(bone, parentTurn, animator, poseStack);
 
         Vector3f offset = bone.locators().get(locator);
         if (offset == null && bone.name().equalsIgnoreCase(locator)) offset = new Vector3f();
-        Vector3f found = offset == null ? null : poseStack.last().pose()
-            .transformPosition(offset.x * PIXEL, offset.y * PIXEL, offset.z * PIXEL, new Vector3f());
+        Matrix4f found = offset == null ? null : new Matrix4f(poseStack.last().pose())
+            .translate(offset.x * PIXEL, offset.y * PIXEL, offset.z * PIXEL);
         for (BakedBone child : bone.children()) {
             if (found != null) break;
             found = searchLocator(child, turn, animator, locator, poseStack);

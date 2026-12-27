@@ -46,8 +46,7 @@
         "max_particles": 20
       },
       "minecraft:emitter_local_space": {
-        "position": true,
-        "rotation": true
+        "position": true
       }
     }
   }
