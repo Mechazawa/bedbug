@@ -68,8 +68,8 @@ class MaterialDefinitionTest {
 
     @Test
     void isInvisibleWhenThePassWritesNoColour() {
-        assertTrue(material("entity", "", "DisableColorWrite", "").invisible());
-        assertFalse(material("entity", "", "Blending", "").invisible());
+        assertTrue(material("entity", "", "DisableColorWrite", "").masksDepth());
+        assertFalse(material("entity", "", "Blending", "").masksDepth());
     }
 
     @Test
@@ -84,12 +84,12 @@ class MaterialDefinitionTest {
             }
             """);
 
-        assertTrue(materials.get("mask").invisible());
+        assertTrue(materials.get("mask").masksDepth());
         assertEquals(0.8f, materials.get("mask").keptAlpha(0.625f), 1e-6);
         assertTrue(materials.get("child").testsEqualDepth());
         assertFalse(materials.get("mask").testsEqualDepth());
 
-        assertTrue(MaterialDefinition.ofGame("entity_dissolve_layer0.skinning").invisible());
+        assertTrue(MaterialDefinition.ofGame("entity_dissolve_layer0.skinning").masksDepth());
         assertEquals(0.25f, MaterialDefinition.ofGame("entity_dissolve_layer0").keptAlpha(2f), 1e-6);
         assertTrue(MaterialDefinition.ofGame("entity_dissolve_layer1.skinning").testsEqualDepth());
         assertEquals(0.5f, material("entity_alphatest", "", "DisableColorWrite", "").keptAlpha(1f), 1e-6);
@@ -181,8 +181,8 @@ class MaterialDefinitionTest {
         MaterialDefinition child = materials.get("child");
         assertTrue(child.emissive());
         assertTrue(child.blends());
-        assertTrue(child.invisible());
-        assertFalse(materials.get("middle").invisible());
+        assertTrue(child.masksDepth());
+        assertFalse(materials.get("middle").masksDepth());
     }
 
     /**

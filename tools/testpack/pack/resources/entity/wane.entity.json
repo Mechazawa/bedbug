@@ -8,7 +8,7 @@
         "drawn": "entity_dissolve_layer1.skinning"
       },
       "textures": {
-        "default": "textures/entity/tailor_base",
+        "default": "textures/entity/wane_skin",
         "mask": "textures/entity/wane_mask"
       },
       "geometry": {

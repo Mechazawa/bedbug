@@ -29,9 +29,8 @@ ambiguous, so a cloud there can still move their numbers.
 
 ## Owner feedback to look at
 
-- **The fire box's decided details (84.2).** Corners at 1.0 blocks rather than 0.99, the texture's u
-  running left to right as seen from the eye, and the fire hidden where Iris's hand depth band holds
-  the hand rather than by a real depth test.
+- **The fire box's hand (84.2).** The fire is hidden where Iris's hand depth band holds the hand, not
+  by a real depth test.
 
 ## Open questions for the Bedrock research
 

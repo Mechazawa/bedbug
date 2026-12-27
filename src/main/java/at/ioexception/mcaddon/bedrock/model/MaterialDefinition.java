@@ -183,13 +183,12 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
     }
 
     /**
-     * A pass that writes no colour, which only writes the depth of the texels it keeps.
-     *
-     * What it is drawn for is a later pass testing for that same depth, which then draws only where
-     * this pass kept a texel. The game's `entity_dissolve_layer0` is one, under its ender dragon's
+     * A pass drawn for the depth of the texels it keeps, which a later pass testing for that same depth
+     * draws over. Bedrock's classic renderer writes no colour for it and Vibrant Visuals does
+     * (FINDINGS-RE 117.10). The game's `entity_dissolve_layer0` is one, under its ender dragon's
      * `entity_dissolve_layer1` as it dies.
      */
-    public boolean invisible() {
+    public boolean masksDepth() {
         return states.contains("DisableColorWrite") || DISSOLVE_MASK.equals(parent);
     }
 

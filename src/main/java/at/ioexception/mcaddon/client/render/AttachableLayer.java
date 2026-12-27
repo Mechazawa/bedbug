@@ -168,7 +168,7 @@ public class AttachableLayer<S extends LivingEntityRenderState, M extends Entity
         boolean pushed = intoModelSpace(poseStack, entity, 0);
         for (Attachables.Drawn each : worn) {
             AddonModels.Pass pass = each.pass();
-            collector.submitCustomGeometry(poseStack, pass.renderType(),
+            collector.order(pass.order()).submitCustomGeometry(poseStack, pass.renderType(),
                 (pose, buffer) -> {
                     PoseStack local = new PoseStack();
                     local.last().set(pose);

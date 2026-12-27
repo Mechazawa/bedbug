@@ -201,7 +201,7 @@ public class AddonEntityRenderer extends EntityRenderer<AddonEntity, AddonEntity
         for (Attachables.Drawn each : state.drawing.passes()) {
             AddonModels.Pass pass = each.pass();
             EntityAnimator animator = each.animator();
-            collector.submitCustomGeometry(poseStack, pass.renderType(),
+            collector.order(pass.order()).submitCustomGeometry(poseStack, pass.renderType(),
                 (pose, buffer) -> {
                     PoseStack local = new PoseStack();
                     local.last().set(pose);

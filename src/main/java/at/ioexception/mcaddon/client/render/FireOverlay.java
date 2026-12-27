@@ -26,14 +26,15 @@ import java.nio.ByteBuffer;
 
 /**
  * Draws the fire a burning player sees as Bedrock draws it under Bedbug Vibrant, read from the Bedrock
- * client 1.26.65.1 (FINDINGS-RE section 84.2), in place of Java's two tilted quads.
+ * client 1.26.65.1 (FINDINGS-RE sections 84.2 and 117.4), in place of Java's two tilted quads.
  *
  * Bedrock's overlay is a box locked to the camera: four walls of a square turned 45 degrees about the
- * vertical, its corners a block from the eye, from 1.2 blocks under the eye to 0.2 over it, and a
+ * vertical, its corners 0.98995 blocks from the eye, from 1.2 blocks under the eye to 0.2 over it, and a
  * floor, seen through the hand's projection. Each wall carries the fire texture once, its top at the
- * wall's top. A texel under half alpha is dropped and the rest is laid over the graded frame at 0.9
- * opacity, unlit, ungraded and unbloomed. The overlay is tested against the depth of the held item and
- * arm, so they show in front of it.
+ * wall's top, and the two walls ahead mirror each other about the corner between them. A texel under half
+ * alpha is dropped and the rest is laid over the graded frame at 0.9 opacity, unlit, ungraded and
+ * unbloomed. The overlay is tested against the depth of the held item and arm, so they show in front of
+ * it.
  *
  * `fire_overlay.glsl` finds each pixel's point on the box from one screen covering triangle. The hand
  * Iris drew is in the main target's depth until Java clears it for its own hand, so {@link #keepHandDepth}

@@ -88,7 +88,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
     private static final int CHARGER_DYE = 0xFFFF8080;
 
     /** The vertex colour that keeps an inverted mask's texels up to 127. */
-    private static final int WANE_KEPT = 0x7FFFFFFF;
+    private static final int WANE_KEPT = 0xAFFFFFFF;
 
     private static final int NO_OVERLAY = OverlayTexture.NO_OVERLAY;
     private static final int HURT_RED = OverlayTexture.pack(OverlayTexture.u(0f), OverlayTexture.v(true));
@@ -508,15 +508,15 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
     }
 
     /**
-     * A pass writing only depth masks the later pass that tests for equal depth, which then draws
-     * only where the mask kept a texel.
+     * With no shader pack a mask pass masks the later pass that tests for equal depth, which then
+     * draws only where the mask kept a texel, and draws no colour of its own.
      *
      * `tp:wane` draws the game's ender dragon dissolve: `entity_dissolve_layer0` over a mask whose
-     * bands are opaque, at 128, at 127 and clear, under a whole overlay, and then
+     * bands are opaque, at 128, at 127 and clear, under an overlay of alpha 1.6, and then
      * `entity_dissolve_layer1` over its skin. The mask keeps a texel whose alpha times the overlay's
-     * is at least half, so the skin is drawn over the first two bands alone. Java draws that as one
-     * pass dissolved by the mask with its alpha inverted, which keeps a texel where that alpha is no
-     * more than the vertex colour's: 127.
+     * is at least half, so the skin is drawn over the first three bands. Java draws that as one pass
+     * dissolved by the mask with its alpha inverted, which keeps a texel where that alpha is no more
+     * than the vertex colour's: 175.
      */
     private static void depthMask(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("summon tp:wane ~-6 ~ ~");
@@ -530,7 +530,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
             .mapToObj(x -> PackTextures.alphaAt(drawn.mask().texture(), x, 8)).toList());
         Assert.that(mask.equals(List.of(0, 127, 128, 255)), "tp:wane's mask is bound with its alpha inverted,"
             + " and holds " + mask + ".");
-        int skin = context.computeOnClient(client -> PackTextures.colourAt(drawn.texture(), 8, 8));
+        int skin = context.computeOnClient(client -> PackTextures.colourAt(drawn.texture(), 24, 8));
         Assert.that(skin == TAILOR_BASE, "tp:wane's dissolved pass draws its skin, and bound " + drawn.texture()
             + ".");
 
