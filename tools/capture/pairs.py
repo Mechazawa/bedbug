@@ -45,6 +45,20 @@ CLOUD_ROUND = 204800
 # The file beside a run's Bedrock pictures that holds each picture's cloud clock, by pair name.
 CLOCKS = "clocks.json"
 
+# The longest Bedrock goes without input while its clouds surely still drift: it stops them for an
+# idle player (FINDINGS-RE 116.1).
+IDLE_SECONDS = 90
+
+
+def cloud_clock(opened: float, inputs: list[float], taken: float) -> int | None:
+    """The cloud clock of a picture `taken` in a world `opened` at that time, all in seconds: the client
+    ticks since, at 20 a second, within one cloud round. None once any stretch between two `inputs`, or
+    up to the picture, is over `IDLE_SECONDS`, since the ticks lost in it are not known."""
+    times = [opened, *(sent for sent in inputs if sent > opened), taken]
+    if any(later - earlier > IDLE_SECONDS for earlier, later in zip(times, times[1:])):
+        return None
+    return round((taken - opened) * 20) % CLOUD_ROUND
+
 
 def recorded_clocks(pictures: Path) -> dict[str, int]:
     """The cloud clocks `bedrock_pair.py shoot` recorded in a folder of Bedrock pictures, if any."""

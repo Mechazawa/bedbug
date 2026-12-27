@@ -2533,7 +2533,10 @@ read the easing as 0.99 to the power of a whole number of frames.
   `--menu` step, times 20) into `bedrock/clocks.json`, and `java` (and `pair_gate.py`, from the folder
   of the picture it compares with) stands Java's clouds at that clock, else at the pair's own
   `cloud_clock`, which is fitted on the gate's baseline picture (FINDINGS-RE 83.2). A shot with
-  `--menu ""` records no clock. **The rain and snow pairs (16, 18) are shot
+  `--menu ""` records no clock. Bedrock stops its clouds for an idle player (FINDINGS-RE 116.1), so
+  a run also records no clock once more than 90 seconds pass with no key, click or typed line
+  (`pairs.IDLE_SECONDS`, such as a long `--settle-seconds`), for that shot and every later one, and
+  `shoot` prints why. **The rain and snow pairs (16, 18) are shot
   last**, `shoot` ordering the chosen pairs so any with weather come after the clear ones: Bedrock's
   weather weight lingers for minutes after the weather is cleared and the next pair would carry it. When
   shooting them alone or in another run, wait five minutes after them before the next pair. Still look at each Bedrock picture. `drive picture <file>`,
