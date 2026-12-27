@@ -40,6 +40,12 @@ public final class AddonEmitters {
     /** The active time of an emitter whose lifetime states none. */
     private static final float UNSTATED_ACTIVE_TIME = 1_000_000f;
 
+    /** The seconds an emitter moves on by in one update, which is one client tick. */
+    private static final float UPDATE_SECONDS = 1f / 20f;
+
+    /** The most particles an instant rate makes and a steady rate keeps alive. */
+    private static final int MAXIMUM_PARTICLES = 1000;
+
     /** A running effect cannot outlive this, however its expressions behave. */
     private static final float MAXIMUM_SECONDS = 120f;
 
@@ -124,8 +130,15 @@ public final class AddonEmitters {
         private float awake;
         private float asleep;
 
-        private float owed;
-        private int made;
+        /** Seconds a steady rate has spawned for and not yet made a whole particle of. */
+        private float accumulated;
+
+        /** The steady rate as last read, which is read again only after an update that made particles. */
+        private float rate;
+        private boolean rateStale = true;
+
+        /** Whether this loop's first spawning update is still to come, which reads its counts. */
+        private boolean freshLoop;
 
         /** The particles this emitter made that are still alive, which a steady rate is capped by. */
         private final List<AddonParticle> alive = new ArrayList<>();
@@ -159,21 +172,18 @@ public final class AddonEmitters {
                 case "effect_particle_count" -> MolangValue.of(particles(definition));
                 default -> queries == null ? MolangValue.ZERO : queries.query(name, arguments);
             });
-            randomise(environment, "emitter_random_");
-            environment.setVariable("emitter_age", MolangValue.ZERO);
+            beginLoop();
             preEffectScript.forEach(statement -> statement.evaluate(environment));
             ParticleDefinition.Emitter.Initialization start = definition.emitter().initialization();
             if (start != null) start.creation().evaluate(environment);
-            beginLoop();
         }
 
-        /** Starts a loop: its times are evaluated once here, and an instant emitter owes its burst again. */
+        /**
+         * Starts a loop: its times are evaluated with the variables as they stand, then the emitter
+         * randoms are rolled again and the age resets. The first loop starts before
+         * `creation_expression` runs, so its times read nothing that expression sets.
+         */
         private void beginLoop() {
-            made = 0;
-            if (definition.emitter().rate() instanceof EmitterRate.Steady steady) {
-                cap = (int) steady.maxParticles().asFloat(environment);
-            }
-
             switch (definition.emitter().lifetime()) {
                 case EmitterLifetime.Once once -> awake = once.activeTime().asFloat(environment);
                 case EmitterLifetime.Looping looping -> {
@@ -182,19 +192,17 @@ public final class AddonEmitters {
                 }
                 case null, default -> awake = UNSTATED_ACTIVE_TIME;
             }
-        }
-
-        /**
-         * Starts the next loop once a looping emitter has made particles and rested. The new loop's
-         * times are evaluated at the old age and with the old randoms, and the age resets last.
-         */
-        private void loopIfDue() {
-            if (!(definition.emitter().lifetime() instanceof EmitterLifetime.Looping) || age <= awake + asleep) {
-                return;
-            }
-            beginLoop();
             randomise(environment, "emitter_random_");
             age = 0f;
+            freshLoop = true;
+            rateStale = true;
+        }
+
+        /** Starts the next loop once a looping emitter's age reaches its active and sleep time. */
+        private void loopIfDue() {
+            if (definition.emitter().lifetime() instanceof EmitterLifetime.Looping && age >= awake + asleep) {
+                beginLoop();
+            }
         }
 
         private Vec3 where() {
@@ -227,19 +235,24 @@ public final class AddonEmitters {
 
         Running effect = new Running(definition, type, following, anchor, depth, queries, preEffectScript);
         RUNNING.add(effect);
-        raise(effect, definition.emitter().events().creation());
         return () -> effect.ended = true;
     }
 
     /**
-     * Advances every running effect by one tick, dropping the ones that are over.
+     * Advances every running effect by one update, dropping the ones that are over.
      *
-     * An effect's events may start other effects as it advances, so the effects of this tick are
-     * walked from a copy and anything started meanwhile first moves on the tick after.
+     * An update is a client tick on which Java's particles move: none while the game is paused or
+     * the level's ticks are frozen. A new effect first moves on the update after it was made, and
+     * an effect's events may start other effects as it advances, so the effects of this update are
+     * walked from a copy and anything started meanwhile first moves on the next one.
      */
     public static void tick() {
         PARTICLES.removeIf(particle -> !particle.isAlive());
-        if (RUNNING.isEmpty() || Minecraft.getInstance().level == null) return;
+        Minecraft client = Minecraft.getInstance();
+        if (RUNNING.isEmpty() || client.level == null || client.isPaused()
+            || !Platform.ticksRunNormally(client.level)) {
+            return;
+        }
 
         for (Running effect : List.copyOf(RUNNING)) {
             if (!advance(effect)) RUNNING.remove(effect);
@@ -327,13 +340,14 @@ public final class AddonEmitters {
      *
      * A tick runs in Bedrock's order: the emitter ages and its built-ins are written, its lifetime
      * decides whether it is active, its `per_update_expression` runs, a loop that is due starts, its
-     * lifetime decides whether it is over, and only then are its particles made.
+     * lifetime decides whether it is over, and only then are its particles made. On the first update
+     * the creation event comes after the particles.
      */
     private static boolean advance(Running effect) {
         boolean first = effect.lived == 0f;
         float was = effect.age;
-        effect.lived += 1f / 20f;
-        effect.age += 1f / 20f;
+        effect.lived += UPDATE_SECONDS;
+        effect.age += UPDATE_SECONDS;
         if (effect.ended || effect.lived > MAXIMUM_SECONDS
             || effect.following != null && effect.following.isRemoved()) {
             expire(effect);
@@ -356,6 +370,7 @@ public final class AddonEmitters {
         boolean over = over(effect);
         if (over) expire(effect);
         if (active && (!over || first)) emit(effect);
+        if (first) raise(effect, effect.definition.emitter().events().creation());
         return !over;
     }
 
@@ -419,41 +434,54 @@ public final class AddonEmitters {
     }
 
     /**
-     * Makes this tick's particles.
+     * Makes this update's particles.
      *
-     * A steady rate is particles per second, so a tick is owed a fraction of one and the fractions
-     * are carried until they add up. An instant rate makes its whole count the first time it runs.
+     * An instant rate makes its whole count on each loop's first spawning update. A steady rate
+     * gathers the seconds of every spawning update, across loops, makes a particle for each whole
+     * `1 / spawn_rate` of them and keeps the rest. Its `max_particles` is read on each loop's first
+     * spawning update, and its `spawn_rate` then and after every update that made particles.
      */
     private static void emit(Running effect) {
-        EmitterRate rate = effect.definition.emitter().rate();
-        int wanted = switch (rate) {
-            case null -> effect.made == 0 ? 1 : 0;
-            case EmitterRate.Instant instant -> {
-                int count = (int) instant.numParticles().asFloat(effect.environment);
-                yield effect.made == 0 ? count : 0;
-            }
+        boolean fresh = effect.freshLoop;
+        effect.freshLoop = false;
+        int wanted = switch (effect.definition.emitter().rate()) {
+            case null -> fresh ? 1 : 0;
+            case EmitterRate.Instant instant -> fresh
+                ? Math.clamp((int) instant.numParticles().asFloat(effect.environment), 0, MAXIMUM_PARTICLES) : 0;
             case EmitterRate.Manual ignored -> 0;
-            case EmitterRate.Steady steady -> {
-                effect.owed += steady.spawnRate().asFloat(effect.environment) / 20f;
-                int count = (int) effect.owed;
-                effect.owed -= count;
-
-                effect.alive.removeIf(particle -> !particle.isAlive());
-                yield effect.cap > 0 ? Math.min(count, Math.max(0, effect.cap - effect.alive.size())) : count;
-            }
+            case EmitterRate.Steady steady -> steadyCount(effect, steady, fresh);
         };
         if (wanted <= 0) return;
 
         Vec3 where = effect.where();
         emitting = effect;
         try {
-            for (int i = 0; i < Math.min(wanted, 256); i++) {
+            for (int i = 0; i < Math.min(wanted, MAXIMUM_PARTICLES); i++) {
                 Minecraft.getInstance().level.addParticle(effect.type, where.x, where.y, where.z, 0, 0, 0);
             }
         } finally {
             emitting = null;
         }
-        effect.made += wanted;
+    }
+
+    private static int steadyCount(Running effect, EmitterRate.Steady steady, boolean fresh) {
+        if (fresh) {
+            effect.cap = Math.min((int) steady.maxParticles().asFloat(effect.environment), MAXIMUM_PARTICLES);
+        }
+        if (effect.rateStale) {
+            effect.rate = steady.spawnRate().asFloat(effect.environment);
+            effect.rateStale = false;
+        }
+        effect.accumulated += UPDATE_SECONDS;
+        if (!(effect.rate > 0f)) return 0;
+
+        int count = (int) (effect.accumulated * effect.rate);
+        effect.accumulated %= 1f / effect.rate;
+
+        effect.alive.removeIf(particle -> !particle.isAlive());
+        int made = effect.cap > 0 ? Math.min(count, Math.max(0, effect.cap - effect.alive.size())) : count;
+        effect.rateStale = made > 0;
+        return made;
     }
 
     private static void raise(Running effect, List<String> names) {
