@@ -40,6 +40,18 @@ class CloudClockTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(pairs.recorded_clocks(Path(folder)), {})
 
+    def test_a_shot_of_a_busy_run_counts_the_ticks_since_the_world_opened(self):
+        self.assertEqual(pairs.cloud_clock(10.0, [50.0, 130.0, 200.0], 215.0), 4100)
+
+    def test_a_shot_long_after_the_last_input_has_no_clock(self):
+        self.assertIsNone(pairs.cloud_clock(0.0, [40.0, 70.0], 967.0))
+
+    def test_a_pause_earlier_in_the_run_leaves_later_shots_with_no_clock(self):
+        self.assertIsNone(pairs.cloud_clock(0.0, [40.0, 940.0, 970.0], 985.0))
+
+    def test_inputs_before_the_world_opened_do_not_count(self):
+        self.assertEqual(pairs.cloud_clock(200.0, [1.0, 240.0], 255.0), 1100)
+
 
 if __name__ == "__main__":
     unittest.main()
