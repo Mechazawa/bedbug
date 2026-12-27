@@ -35,20 +35,11 @@ ambiguous, so a cloud there can still move their numbers.
 
 ## Open questions for the Bedrock research
 
-- **Bedrock's fog eases in slowly.** About 1 % a frame, so the hidden game at about one frame a
-  second takes minutes to settle (81). A Bedrock pair with an add-on fog has to wait that long before
-  it is shot; pair 22's Bedrock picture should be taken again.
-- **The clouds (64.7).** Java's cloud picture matches Bedrock's in its count of cloudy texels and is
-  taken as the same picture; it was not compared texel by texel. Java's cloud range option still
-  decides how far the clouds reach.
-- **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: Bedbug's bright
-  dash pieces are brighter (median about 105 against 86), it has more runs per frame (42.7 against
-  37.4), and its slow swell is weaker (low frequency power .024 against .041).
-- **The sky probe (92).** The probe holds clouds, stars and Java's moon tile; whether its moon's
-  brightness matches the frame's is not tested, since a mirror at night shows the moon's own highlight.
-- **The open ledger rows.** Of 648 rows, 454 are known, 181 partial and 13 unknown. Most partial rows
-  are CPU writers whose value rule is known and whose code is not fully read. Ten rules Bedbug
-  decided itself still have no Bedrock reading behind them.
+- **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: its slow swell
+  turns over more weakly half a loop on (envelope correlation -.31 at lag 32 against -.44), and its
+  largest bright pieces peak brighter (172 levels against 148).
+- **The open ledger rows.** Of 648 rows, 529 are known, 106 partial and 13 unknown. Ten rules Bedbug
+  decided itself have no Bedrock reading behind them yet (116.7).
 
 ## Differences Java and Iris cannot remove
 
