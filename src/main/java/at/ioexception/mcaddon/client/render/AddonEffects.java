@@ -17,8 +17,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.List;
 
@@ -110,9 +108,7 @@ public final class AddonEffects {
      * The model is the one the entity's first pass draws, since a render controller may pick another
      * geometry than the one the queries read. The locator is carried through its bone's pose and
      * then through the space the renderer draws the model in, which turns it with the body and
-     * scales it with the entity, so the point lands where the drawn model shows it. That space draws
-     * Bedrock's Y down with X mirrored, a half turn about Z, which is taken back off the locator's
-     * orientation so it is the turn Bedrock's own model frame gives it.
+     * scales it with the entity, so the point lands where the drawn model shows it.
      */
     private static AddonEmitters.Anchor anchor(Entity entity, EntityAnimator animator, AddonModels models,
         String locator) {
@@ -126,10 +122,7 @@ public final class AddonEffects {
         AddonEntityRenderer.applyModelSpace(modelSpace,
             entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot(),
             entity instanceof AddonEntity addon ? AddonEntityRenderer.drawnScale(addon, animator) : animator.scale());
-        Matrix4f world = new Matrix4f(modelSpace.last().pose()).mul(placed);
-        Vector3f moved = world.getTranslation(new Vector3f());
-        Quaternionf turn = world.scale(-1f, -1f, 1f).getNormalizedRotation(new Quaternionf());
-        return new AddonEmitters.Anchor(feet, new Vec3(moved.x(), moved.y(), moved.z()),
-            animator.posedAt() * 20f, turn);
+        return AddonEmitters.Anchor.atLocator(feet, modelSpace.last().pose().mul(placed),
+            animator.posedAt() * 20f);
     }
 }

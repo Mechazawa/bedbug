@@ -21,8 +21,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -105,6 +108,19 @@ public final class AddonEmitters {
     public record Anchor(Vec3 place, Vec3 offset, float posedAt, Quaternionfc turn) {
         public static Anchor at(Vec3 place) {
             return new Anchor(place, Vec3.ZERO, 0f, null);
+        }
+
+        /**
+         * An emitter at a locator, from the matrix the drawn model places the locator with in the
+         * world. That matrix draws Bedrock's Y down with X mirrored, a half turn about Z, which is
+         * taken back off so the turn is the one Bedrock's own model frame gives the locator, and
+         * each axis is cut to unit length, so no scale of the entity or its bones turns it.
+         */
+        public static Anchor atLocator(Vec3 place, Matrix4fc world, float posedAt) {
+            Vector3f offset = world.getTranslation(new Vector3f());
+            Quaternionf turn = new Matrix4f(world).scale(-1f, -1f, 1f).normalize3x3()
+                .getUnnormalizedRotation(new Quaternionf());
+            return new Anchor(place, new Vec3(offset.x(), offset.y(), offset.z()), posedAt, turn);
         }
 
         public Vec3 position() {

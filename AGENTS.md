@@ -6252,8 +6252,9 @@ first standing place; 0, the default, checks every place in one tick and picks t
   third axis, the roll turning the quad about its own normal. The transform (`Space.frame`) is the
   world's unless the emitter's `emitter_local_space` has `position` and the effect is bound to an
   entity. Then it is the whole orientation of the locator the emitter stands at, the bone's posed
-  turn times the entity's model turn, whatever `rotation` says (`AddonEffects.anchor` takes Java's
-  model space flip back off it); with no locator, it is the entity's model turn, 180 degrees less
+  turn times the entity's model turn, whatever `rotation` says (`Anchor.atLocator` takes Java's
+  model space flip back off it and cuts each axis to unit length, so no scale turns it,
+  `LocatorAnchorTest`); with no locator, it is the entity's model turn, 180 degrees less
   its body yaw about the vertical, the yaw taken as nothing unless `rotation` is set, so `position`
   alone turns the frame half a circle. Decided here, as the client was read only for the structure:
   the yaw is the body yaw at the frame's partial tick, and a locator's orientation is the one the
