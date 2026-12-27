@@ -3,6 +3,36 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.13.0
+
+### Joining a server
+- Players on another Bedbug version can join a server as long as both use the same join protocol
+  (protocol 1 from this release). Each add-on also carries a fingerprint of what it registers. When the
+  client would register an add-on differently, it is told which add-on and both versions instead of
+  joining with mismatched blocks.
+- A client that cannot read an add-on the server hands out is told so. A LAN host whose add-on changed
+  on disk since it started turns guests away with a message that says so.
+
+### Add-ons
+- A pack's `local_lighting.json` colours its blocks' light, and decides which blocks are point lights.
+- A geometry locator's own `rotation` and `ignore_inherited_scale` are read, so particles and items at a
+  turned locator face the right way.
+- Particle emitters run on Bedrock's first update, loop and rate rules, and stop while the game is paused
+  or frozen. Particles laid in an emitter's plane follow the locator or the entity as in Bedrock.
+- The dragon's dissolve draws as Bedrock's does.
+
+### Vibrant Visuals
+- Point lights have Bedrock's intensity and reach: a torch lights a room the way Bedrock's code
+  describes, with soft shadow edges.
+- Touching leaves share one face, and glass and ice no longer darken leaf corners, so a tree's crown
+  shows as much sky as in Bedrock.
+- A sulfur cube casts its shadow from its core only.
+- The fog under water with no fog file is Bedrock's own, and the night sky shows Bedrock's stars.
+- Rain and snow take block light by Bedrock's steps, lit evenly along each drop.
+- The caustics, the sky reflection's strength, the glow of emissive textures per biome and the fire over
+  the view follow Bedrock more closely.
+- Water under a cover no longer keeps sunlight at the bottom of a deep pool.
+
 ## v1.12.1
 
 ### Vibrant Visuals
