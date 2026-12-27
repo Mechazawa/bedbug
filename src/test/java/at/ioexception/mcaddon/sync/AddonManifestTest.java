@@ -39,7 +39,7 @@ class AddonManifestTest {
     @Test
     void refusesANameLongerThanAnyPackWrites() {
         AddonManifest.Entry entry = new AddonManifest.Entry(ONE, 10, true,
-            List.of(new AddonManifest.PackId("uuid", "1.0.0", "x".repeat(257))));
+            List.of(new AddonManifest.PackId("uuid", "1.0.0", "x".repeat(257))), TWO);
         String json = manifest(entry).encode();
         assertThrows(IllegalArgumentException.class, () -> AddonManifest.decode(json));
     }
@@ -67,6 +67,21 @@ class AddonManifestTest {
         String old = "{\"modVersion\":\"1.12.0\",\"entries\":[]}";
         String refusal = AddonManifest.decode(old).refusal(PROTOCOL, "1.13.0", Set.of(), FREE).orElseThrow().english();
         assertTrue(refusal.contains("1.12.0") && refusal.contains("1.13.0"), refusal);
+    }
+
+    @Test
+    void refusesAnArchiveItReadsOtherwiseNamingItAndBothVersions() {
+        AddonManifest.Entry entry = entry(ONE, 10, true);
+        assertTrue(entry.builtOtherwise(TWO, "0.1.0", "0.2.0").isEmpty());
+        String refusal = entry.builtOtherwise(ONE, "0.1.0", "0.2.0").orElseThrow().english();
+        assertTrue(refusal.contains("Pack aaaa") && refusal.contains("0.1.0") && refusal.contains("0.2.0"), refusal);
+    }
+
+    @Test
+    void readsAnOldServersArchiveWithNoRegistryDigest() {
+        String old = "{\"modVersion\":\"1.12.0\",\"entries\":[{\"sha256\":\"" + ONE
+            + "\",\"size\":10,\"active\":true,\"packs\":[]}]}";
+        assertEquals(1, AddonManifest.decode(old).entries().size());
     }
 
     @Test
@@ -115,6 +130,6 @@ class AddonManifestTest {
 
     private static AddonManifest.Entry entry(String sha256, long size, boolean active) {
         return new AddonManifest.Entry(sha256, size, active,
-            List.of(new AddonManifest.PackId("uuid", "1.0.0", "Pack " + sha256.substring(0, 4))));
+            List.of(new AddonManifest.PackId("uuid", "1.0.0", "Pack " + sha256.substring(0, 4))), TWO);
     }
 }

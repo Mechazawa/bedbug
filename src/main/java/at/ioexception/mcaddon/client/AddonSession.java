@@ -28,7 +28,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -403,6 +405,19 @@ public final class AddonSession {
             visit.ready(true, "");
             return nothing;
         }
+        // Asked before anything else, since a client already playing the server's set registered
+        // those archives with its own reading of them.
+        Map<AddonManifest.Entry, Archive> archives = new LinkedHashMap<>();
+        manifest.entries().forEach(entry -> archives.put(entry, Archive.read(entry)));
+        LangText otherwise = archives.entrySet().stream()
+            .flatMap(archive -> archive.getKey().builtOtherwise(
+                AddonRegistry.syncedDigest(new PackSet(archive.getValue().packs(), List.of())),
+                manifest.modVersion(), McAddon.VERSION).stream())
+            .findFirst().orElse(null);
+        if (otherwise != null) {
+            visit.refuse(otherwise);
+            return nothing;
+        }
         Set<String> wanted = manifest.entries().stream().filter(AddonManifest.Entry::active)
             .map(AddonManifest.Entry::sha256).collect(Collectors.toSet());
         List<BedrockPack> current = ActiveAddons.active().packs().packs();
@@ -416,14 +431,15 @@ public final class AddonSession {
         status(Component.translatable("mcaddon.join.converting"));
         ticksToDraw = TICKS_TO_DRAW;
         drawn = new CompletableFuture<>();
-        return drawn.thenCompose(ignored -> replace(manifest, visit, wanted.size()));
+        return drawn.thenCompose(ignored -> replace(archives, visit, wanted.size()));
     }
 
-    private static CompletableFuture<Void> replace(AddonManifest manifest, Visit visit, int count) {
+    private static CompletableFuture<Void> replace(Map<AddonManifest.Entry, Archive> archives, Visit visit,
+        int count) {
         CompletableFuture<Void> nothing = CompletableFuture.completedFuture(null);
         if (visit.closed) return nothing;
-        PackSet active = packsOf(manifest, true);
-        PackSet dormant = packsOf(manifest, false);
+        PackSet active = packsOf(archives, true);
+        PackSet dormant = packsOf(archives, false);
         List<BedrockPack> every = new ArrayList<>(active.packs());
         every.addAll(dormant.packs());
         PackSet served = new PackSet(every, List.of());
@@ -457,25 +473,31 @@ public final class AddonSession {
         }
     }
 
-    /** The packs inside the manifest's archives of one kind, from the installed copy where there is one. */
-    private static PackSet packsOf(AddonManifest manifest, boolean active) {
-        List<BedrockPack> packs = new ArrayList<>();
-        List<LangText> problems = new ArrayList<>();
-        for (AddonManifest.Entry entry : manifest.entries()) {
-            if (entry.active() != active) continue;
+    /** The packs inside the archives of one kind, in the order they load. */
+    private static PackSet packsOf(Map<AddonManifest.Entry, Archive> archives, boolean active) {
+        List<Archive> kind = archives.entrySet().stream().filter(archive -> archive.getKey().active() == active)
+            .map(Map.Entry::getValue).toList();
+        List<LangText> problems = new ArrayList<>(kind.stream()
+            .flatMap(archive -> archive.problems().stream()).toList());
+        problems.forEach(problem -> McAddon.LOGGER.warn("The server's add-ons: {}", problem.english()));
+        return PackOrder.sort(kind.stream().flatMap(archive -> archive.packs().stream()).toList(), problems);
+    }
+
+    /** The packs inside one of the manifest's archives and what reading them found. */
+    private record Archive(List<BedrockPack> packs, List<LangText> problems) {
+        /** Reads the installed copy where there is one, else the one the server sent. */
+        static Archive read(AddonManifest.Entry entry) {
             List<BedrockPack> installed = ActiveAddons.installed().packs().packs().stream()
                 .filter(pack -> entry.sha256().equals(pack.archive()))
                 .toList();
+            if (!installed.isEmpty()) return new Archive(installed, List.of());
+            List<LangText> problems = new ArrayList<>();
             try {
-                packs.addAll(installed.isEmpty()
-                    ? ReceivedArchives.inCache().read(entry.sha256(), entry.name(), problems)
-                    : installed);
+                return new Archive(ReceivedArchives.inCache().read(entry.sha256(), entry.name(), problems), problems);
             } catch (IOException failure) {
                 throw new java.io.UncheckedIOException(failure);
             }
         }
-        problems.forEach(problem -> McAddon.LOGGER.warn("The server's add-ons: {}", problem.english()));
-        return PackOrder.sort(packs, problems);
     }
 
     private static Set<String> installedArchives() {

@@ -68,7 +68,7 @@ jobs:
           tasks=()
           for suite in $SUITES; do
             case $suite in
-              checkstyle) tasks+=(":$VERSION:checkstyleMain" ":$VERSION:checkstyleGametest") ;;
+              checkstyle) tasks+=(":$VERSION:checkstyleMain" ":$VERSION:checkstyleGametest" ":$VERSION:checkstyleTest") ;;
               unit) tasks+=(":$VERSION:test") ;;
               server) tasks+=(":$VERSION:runGameTest") ;;
               client|census|reproducible) ;;

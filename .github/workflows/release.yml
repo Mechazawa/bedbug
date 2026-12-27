@@ -54,7 +54,7 @@ jobs:
         run: >
           ./gradlew --no-daemon $VERSION_ARG
           $(for version in $RELEASED; do echo ":$version:assemble :$version:cyclonedxDirectBom"; done)
-          :26.2:checkstyleMain :26.2:test :26.2:runGameTest
+          :26.2:checkstyleMain :26.2:checkstyleTest :26.2:test :26.2:runGameTest
 
       # One jar path a line, which the upload and release steps read as one pattern each.
       - name: List the jars to release

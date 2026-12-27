@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackDiscovery;
+import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.pack.ReceivedArchives;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonRegistry;
@@ -124,7 +125,7 @@ public final class ServedArchives {
         return new AddonManifest.Entry(sha256, Files.size(snapshot), active, packs.stream()
             .map(pack -> new AddonManifest.PackId(pack.manifest().uuid().toString(),
                 pack.manifest().version().toString(), pack.displayName()))
-            .toList());
+            .toList(), AddonRegistry.syncedDigest(new PackSet(packs, List.of())));
     }
 
     /**

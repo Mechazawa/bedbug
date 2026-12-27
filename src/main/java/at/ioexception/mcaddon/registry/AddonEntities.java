@@ -236,8 +236,8 @@ public final class AddonEntities {
         }
 
         AddonRegistry.Shape shape() {
-            return new AddonRegistry.Shape("entity", definition.identifier(), pack.displayName(),
-                population + " " + width() + " " + height() + (siphoned() ? " siphoned" : ""));
+            String built = population + " " + width() + " " + height() + (siphoned() ? " siphoned" : "");
+            return new AddonRegistry.Shape("entity", definition.identifier(), pack.displayName(), built, built);
         }
 
         /** Whether any group lets a hopper reach the entity's inventory, which decides its class. */

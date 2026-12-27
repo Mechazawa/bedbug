@@ -118,7 +118,10 @@ public final class AddonBlocks {
             java.util.SortedMap<String, String> named = new java.util.TreeMap<>();
             shapes.byIdentifier().forEach((identifier, shape) -> named.put(identifier, shape.toAabbs().toString()));
             return new AddonRegistry.Shape("block", definition.identifier(), pack.displayName(),
-                definition + " " + appearance + " " + named);
+                definition + " " + appearance + " " + named,
+                AddonBlock.propertiesOf(definition).values().stream()
+                    .map(property -> property.getName() + "=" + property.getPossibleValues())
+                    .toList() + (definition.waterlogged() ? " waterlogged" : ""));
         }
     }
 

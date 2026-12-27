@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.registry;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -15,7 +16,12 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -61,12 +67,31 @@ public final class AddonRegistry {
      * Two definitions of one identifier with the same shape can share the object registered for
      * the first, and two with different shapes cannot.
      *
-     * @param addOn the name of the add-on declaring it, which is what a player is told
+     * @param addOn  the name of the add-on declaring it, which is what a player is told
+     * @param synced what a client and a server sharing the object must agree on, such as a block's
+     *               states, whose count and order decide the id of every block state after it
      */
-    public record Shape(String kind, String identifier, String addOn, String built) {
+    public record Shape(String kind, String identifier, String addOn, String built, String synced) {
         String key() {
             return kind + " " + identifier;
         }
+
+        /**
+         * One digest of what `shapes` sync, the same for the same shapes in any order, which a
+         * server sends per archive and a client compares with its own reading of that archive.
+         */
+        public static String digest(Collection<Shape> shapes) {
+            MessageDigest sha256 = Archives.digest();
+            shapes.stream().sorted(Comparator.comparing(Shape::key))
+                .forEach(shape -> sha256.update((shape.key() + "\t" + shape.synced() + "\n")
+                    .getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(sha256.digest());
+        }
+    }
+
+    /** The digest of what the objects `packs` declare sync, as {@link Shape#digest} works it out. */
+    public static String syncedDigest(PackSet packs) {
+        return Shape.digest(shapes(packs).toList());
     }
 
     /** Remembers the shape of an object a writer has just built and registered. */

@@ -4701,6 +4701,20 @@ and reads `modVersion` where it always stood, so either side of such a pair refu
 versions named. Decided here: the number is one integer for the whole mod, with no range of
 accepted numbers, and a release says in `CHANGELOG.md` when it raises it.
 
+**A client compares what each archive syncs before it registers or plays anything.** Each manifest
+entry carries `registry`, `AddonRegistry.syncedDigest` of the archive's packs as the server's build
+reads them: a sha256 over every object's `Shape.synced`, sorted by kind and identifier. That is a
+block's Java properties with their values in order and whether it is waterlogged, an item's
+components and an entity type's population and size. `AddonSession.activate` reads each archive
+itself, before the shortcut for a set already active, and `AddonManifest.Entry.builtOtherwise`
+refuses a digest of its own that differs (`mcaddon.join.registry`, naming the add-on and both
+versions). So a converter change that moves a block state refuses the join even when nobody raised
+the protocol. `Shape.built`, which `conflict` compares, also holds what only one side uses (a
+block's textures and appearance), so it is left out of the digest. A new kind of object a client
+and a server must agree on adds its own `synced`. `ShapeDigestTest` holds the digest to a value
+worked out apart from the code, and `ForeignBuildClientGameTest` has a server describe its archives
+as another build (`ServedDigestMixin`).
+
 **A same-id copy is checked before anything is registered.** `AddonRegistry.conflict` compares the
 shape every registered object was built from (an entity type's population and size, a block's whole
 definition, an item's whole component map) against another set's, and names the add-on whose copy
