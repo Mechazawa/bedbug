@@ -361,9 +361,11 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * @param brightness the directional light's lux over 100, Java's whole sky light at noon being the
      *     100 lux of Bedrock's noon sun
      * @param skyStrength Bedrock's sky ambient strength, `SkyAmbient.w`, in lux
+     * @param skyIntensity the lighting's `sky.intensity`, which also scales the sky probe a surface
+     *     reflects (`IBLParameters.z`)
      * @param floor the ambient light's floor
      */
-    public record Moment(Vector3f hue, float brightness, float skyStrength, Ambient floor) {
+    public record Moment(Vector3f hue, float brightness, float skyStrength, float skyIntensity, Ambient floor) {
         /** Bedrock's directional light in Java's terms: {@link #hue} times {@link #brightness}. */
         public Vector3f directional() {
             return new Vector3f(hue).mul(brightness);
@@ -378,6 +380,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
             private final Vector3f floorColour = new Vector3f();
             private float brightness;
             private float skyStrength;
+            private float skyIntensity;
             private float floorLux;
             private float total;
 
@@ -388,6 +391,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
                     .mul(weight));
                 brightness += moment.brightness * weight;
                 skyStrength += moment.skyStrength * weight;
+                skyIntensity += moment.skyIntensity * weight;
                 floorLux += moment.floor.illuminance() * weight;
             }
 
@@ -396,6 +400,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
                 if (total <= 0) return null;
                 Vector3f colour = new Vector3f(floorColour).div(total);
                 return new Moment(new Vector3f(hue).div(total), brightness / total, skyStrength / total,
+                    skyIntensity / total,
                     new Ambient(colour.x, colour.y, colour.z, floorLux / total));
             }
         }
@@ -446,9 +451,10 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         float grey = AtmosphericWeather.RAIN_SKY / 255f;
         hue.lerp(new Vector3f(grey), share);
         Ambient floor = ambient(tick);
-        float skyStrength = SKY_SHARE * skyIntensity(tick)
+        float intensity = skyIntensity(tick);
+        float skyStrength = SKY_SHARE * intensity
             * (sunLux * skyFade(sunHeight) + moonLux * skyFade(moonHeight) + floor.illuminance());
-        return new Moment(hue, brightness, skyStrength, floor);
+        return new Moment(hue, brightness, skyStrength, intensity, floor);
     }
 
     private static Vector3f rgb(List<Float> bytes) {

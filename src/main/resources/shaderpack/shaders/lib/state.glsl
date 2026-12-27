@@ -294,3 +294,8 @@ const int DEBUG_SPLIT = 8;
 int debugTerm() {
     return int(state(229));
 }
+
+// The sky intensity of the lighting around the camera, which scales the sky probe (skyReflectionWeight).
+float skyIntensity() {
+    return state(230);
+}

@@ -234,9 +234,8 @@ public final class SubsurfaceClientGameTest implements FabricClientGameTest {
         for (double torchZ : new double[] {0.5, 3.5}) {
             Vector3f toward = new Vector3f((float) (ROOM_TORCH + 0.5 - veilEast.x), 0,
                 (float) (torchZ - veilEast.z));
-            float distance = toward.length();
             // direct() lights by SurfaceLight.DIRECT of its light, which pointLight already carries.
-            float light = SurfaceLight.pointLight(TORCH, distance) * TORCH_GREEN / SurfaceLight.DIRECT;
+            float light = SurfaceLight.pointLight(TORCH, toward) * TORCH_GREEN / SurfaceLight.DIRECT;
             wanted += light * direct(normal, view, toward.normalize(), new SurfaceLight.Scattering(1, 1));
         }
         return new PointReading(lit, standard, walled, wanted);

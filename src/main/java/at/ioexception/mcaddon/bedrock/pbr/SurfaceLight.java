@@ -97,14 +97,16 @@ public final class SurfaceLight {
      * @param skyColour   `Sky.rgb`: the temperature's colour ({@link #skyColour}), or {@link #underWater}
      *                    while the camera is in water
      * @param skyStrength `Sky.w`, in lux
+     * @param skyIntensity the lighting's `sky.intensity`, which scales the sky probe a surface reflects
      * @param floorColour the whole-world lighting's ambient colour, bytes over 255
      * @param floorLux    the whole-world lighting's ambient illuminance
      * @param cameraSky   the camera's sky light from 0 to 1, as Bedrock eases it
      */
-    public record Ambient(Vector3f skyColour, float skyStrength, Vector3f floorColour, float floorLux,
-        float cameraSky) {
+    public record Ambient(Vector3f skyColour, float skyStrength, float skyIntensity, Vector3f floorColour,
+        float floorLux, float cameraSky) {
         /** Mojang's own lighting at noon in the plains, with the camera under the open sky. */
-        public static final Ambient VANILLA = new Ambient(skyColour(0.8f), 25.005f, new Vector3f(1), 0.02f, 15 / 16f);
+        public static final Ambient VANILLA = new Ambient(skyColour(0.8f), 25.005f, 1, new Vector3f(1), 0.02f,
+            15 / 16f);
 
         /** The weight a full sky light at the eye pushes the colour under water toward its own hue by. */
         private static final float UNDER_WATER_PUSH = 0.55f;
@@ -287,7 +289,7 @@ public final class SurfaceLight {
         Vector3f ambientLight = around.ambient().diffuse(around.skyLevel(), around.block());
         Vector3f reflected = new Vector3f(view).negate().reflect(normal);
         Vector3f skyReflected = prefilteredSky(reflected, rough, around)
-            .mul(skyReflectionWeight(around.skyLevel()));
+            .mul(skyReflectionWeight(around.skyLevel(), around.ambient().skyIntensity()));
         float[] split = BrdfTable.at(facingView, rough);
         Vector3f ambientSpecular = environment(skyReflected, around.ambient().local(around.block(), metalness))
             .mul(new Vector3f(reflectance).mul(split[0]).add(split[1], split[1], split[1]));
@@ -304,10 +306,13 @@ public final class SurfaceLight {
         return luminance(skyReflected) >= luminance(local) ? new Vector3f(skyReflected) : new Vector3f(local);
     }
 
-    /** How much of the sky a surface reflects at this sky light, as `skyReflectionWeight` weighs it. */
-    static float skyReflectionWeight(float skyLevel) {
+    /**
+     * How much of the sky a surface reflects at this sky light under a lighting of this sky intensity,
+     * as `skyReflectionWeight` weighs it.
+     */
+    static float skyReflectionWeight(float skyLevel, float skyIntensity) {
         float fade = Math.clamp((skyLevel * 16 - 12) / 3, 0, 1);
-        return fade * fade * fade * 0.5f;
+        return fade * fade * fade * 0.5f * skyIntensity;
     }
 
     /** Java's sky toward `direction`, linear, as `skyProbe` paints it while the sky scattering paints nothing. */
@@ -372,15 +377,17 @@ public final class SurfaceLight {
     public static final float NEAREST_SQUARED = 1;
 
     /**
-     * The light a block shedding `emission` gives a point `distance` blocks from its middle, as a
-     * share of Java's light map, as `surface_point_light` works it out: Bedrock's point light, its
-     * flux spread evenly over the sphere and falling by the inverse square, with the window
-     * `(1 - (d / r)^4)^2` that takes it to nothing at a radius of `emission` blocks, in lux over
-     * the {@link #SUN_LUX} that {@link #DIRECT} stands for. Nearer than {@link #NEAREST_SQUARED} the light
-     * is held at what it gives there.
+     * The light a block shedding `emission` gives a point `offset` from its middle, as a share of
+     * Java's light map, as `surface_point_light` works it out: Bedrock's point light, its flux spread
+     * evenly over the sphere and falling by the inverse square, with the window `(1 - (d / r)^4)^2`
+     * that takes it to nothing at a radius of `emission` blocks, in lux over the {@link #SUN_LUX} that
+     * {@link #DIRECT} stands for. The distance `d` is the Manhattan distance, as Bedrock's
+     * `ManhattanDistAttenuationEnabled` is 1 (read from the Bedrock client 1.26.65.1). Nearer than
+     * {@link #NEAREST_SQUARED} the light is held at what it gives there.
      */
-    public static float pointLight(float emission, float distance) {
-        float distanceSquared = distance * distance;
+    public static float pointLight(float emission, Vector3f offset) {
+        float manhattan = Math.abs(offset.x) + Math.abs(offset.y) + Math.abs(offset.z);
+        float distanceSquared = manhattan * manhattan;
         float radiusSquared = emission * emission;
         if (distanceSquared >= radiusSquared) return 0;
         float reach = distanceSquared / (radiusSquared + EPSILON);

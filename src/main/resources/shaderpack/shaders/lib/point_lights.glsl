@@ -21,17 +21,19 @@ int lightsAround(vec3 at, out ivec3 cell) {
     return min(int(imageLoad(lightCells, lightSlot(cell, 0)).r), LIGHTS_PER_CELL);
 }
 
-// The light of the cell's `slot`th light at `at`: its colour times surface_point_light, with the way
-// toward it, its block and its emission.
+// The light of the cell's `slot`th light at `at`: its colour times surface_point_light at the
+// Manhattan distance, as Bedrock's `ManhattanDistAttenuationEnabled` is 1 (FINDINGS-RE 14.3 and
+// 116.4.7), with the way toward it, its block and its emission.
 vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 source, out float emission) {
     uint entry = imageLoad(lightCells, lightSlot(cell, slot + 1)).r;
     source = lightBlock(entry);
     vec3 centre = vec3(source) + 0.5;
     toward = centre - at;
-    float distanceSquared = dot(toward, toward);
-    toward *= inversesqrt(max(distanceSquared, 1e-6));
+    vec3 across = abs(toward);
+    float manhattan = across.x + across.y + across.z;
+    toward *= inversesqrt(max(dot(toward, toward), 1e-6));
     emission = lightEmission(entry);
-    return pointLightColour(int(entry >> 24u)) * surface_point_light(emission, distanceSquared);
+    return pointLightColour(int(entry >> 24u)) * surface_point_light(emission, manhattan * manhattan);
 }
 
 // What every point light reaching `at` gives a surface there, by the BRDF the sun's light takes.

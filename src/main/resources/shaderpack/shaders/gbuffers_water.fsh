@@ -159,7 +159,7 @@ void main() {
         if (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR)) {
             SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
             vec3 sky = storedSky(colortex7, reflect(-toEye, normal), mer.b, probeView())
-                * skyReflectionWeight(lightLevel(lightCoord.y));
+                * skyReflectionWeight(lightLevel(lightCoord.y), skyIntensity());
             vec3 environment = surface_environment(sky, ambient, surface_block_light(lightLevel(lightCoord.x)), mer.r);
             vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), mer.b);
             lit += environment * (mix(vec3(SURFACE_DIELECTRIC), linearAlbedo, mer.r) * scale.x + scale.y);

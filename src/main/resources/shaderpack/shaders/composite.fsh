@@ -350,7 +350,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
     SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
     vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, probeView())
-        * skyReflectionWeight(skyLevel), ambient, block, metalness);
+        * skyReflectionWeight(skyLevel, skyIntensity()), ambient, block, metalness);
     // The share of what Screen space shows that is laid over the probe, and the traced block's share
     // over the result.
     float screenShare = reflections() == REFLECTIONS_SCREEN_SPACE ? 1.0 : 0.0;
@@ -636,11 +636,11 @@ void shade() {
                     viewDepthOf(player), false) * cloudShadeAt(player, cameraPosition + player, towardLight, 8,
                     surfaceCloudEdge()) : 1.0;
                 // Bedrock's surface shade: the ambient light by the share its sky reflection leaves
-                // (fade^3, which skyReflectionWeight holds halved) and the sun's glints; the reflection
+                // (fade^3) and the sun's glints; the reflection
                 // itself is the indirect specular, as on any surface.
                 float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
                 SurfaceAmbient around = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
-                vec3 shade = fresnel * (1.0 - 2.0 * skyReflectionWeight(skyLight))
+                vec3 shade = fresnel * (1.0 - skyReflectionFade(skyLight))
                     * surface_ambient(around, skyLight, block)
                     + SURFACE_DIRECT * directionalLight() * waterSunSpecular(normal, -direction, towardLight, roughness)
                     * sunlit;

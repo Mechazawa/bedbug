@@ -8632,8 +8632,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     middle, its radius `r` L blocks, Java's reach of the light. The radius and the intensity per
     light are set on the CPU, where no writer was found. The falloff is read from the Bedrock client
     (1.26.65.1, static analysis): nothing at `d^2 >= r^2`, else
-    `1 / max(d^2, 0.1) * clamp(1 - (d^2 / (r^2 + 0.0001))^2, 0, 1)^2`. Bedrock's optional
-    attenuation window and Manhattan distance are left off, since their settings were not found. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
+    `1 / max(d^2, 0.1) * clamp(1 - (d^2 / (r^2 + 0.0001))^2, 0, 1)^2`, `d` the Manhattan distance
+    from the light's middle, since `ManhattanDistAttenuationEnabled` is 1 and its optional attenuation
+    window is off (FINDINGS-RE 14.3 and 116.4.7: code defaults no file key sets). The way toward the
+    light stays the straight line. `SurfaceLightTest` and `SubsurfaceClientGameTest` read a light off
+    the diagonal. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
   - The point light blocks are the ones Mojang's lighting customisation page names (torches,
@@ -9188,7 +9191,10 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   weighs it (`skyReflectionWeight` in `sky_reflection.glsl`): the cube of `(16 s - 12) / 3`, `s` the
   sky light over 15, so whole from level 14.06 and gone at 11.25 (`start_ibl_fade_light_level` 15 and
   `end_ibl_fade_light_level` 12, which Bedrock reads against sixteen times its 0 to 1 sky light), times
-  `ibl_indirect_contribution_multiplier` 0.5. Where it is brighter, a metal reflects the floor of
+  `ibl_indirect_contribution_multiplier` 0.5, times the `sky.intensity` of the lighting around the
+  camera, blended as the sky ambient's is (`IBLParameters.z`, FINDINGS-RE 116.4.5, read from the
+  Bedrock client 1.26.65.1; state slot 230). Mojang's own files state an intensity of 1, and the test
+  pack's 0.8, which `LeafDuskClientGameTest` reads in the probe's weight. Where it is brighter, a metal reflects the floor of
   0.02 lux mixed toward its block light (Java's light map less what it holds where no light reaches)
   by the block light's luminance, times its metalness (`surface_environment`; read from the Bedrock
   client 1.26.65.1).

@@ -157,16 +157,16 @@ class SurfaceLightTest {
      */
     @Test
     void theSkysAmbientShareFallsFromTheThirdToTheFifthPowerOfTheLevelAsTheCameraGoesUnderground() {
-        assertColour(0.0815058f, 0.1102184f, 0.1643305f, edgeOn(new SurfaceLight.Ambient(PLAINS, 25.005f,
+        assertColour(0.0815058f, 0.1102184f, 0.1643305f, edgeOn(new SurfaceLight.Ambient(PLAINS, 25.005f, 1,
             new Vector3f(1), 0.02f, 15 / 16f)));
-        assertColour(0.0558050f, 0.0746040f, 0.1100329f, edgeOn(new SurfaceLight.Ambient(PLAINS, 25.005f,
+        assertColour(0.0558050f, 0.0746040f, 0.1100329f, edgeOn(new SurfaceLight.Ambient(PLAINS, 25.005f, 1,
             new Vector3f(1), 0.02f, 0)));
     }
 
     /** The sky's share at full sky light is its colour times its strength: 7.505550 lux. */
     @Test
     void theSkysShareIsItsColourTimesItsStrength() {
-        Vector3f found = new SurfaceLight.Ambient(PLAINS, 7.50555f, new Vector3f(1), 0.037f, 1)
+        Vector3f found = new SurfaceLight.Ambient(PLAINS, 7.50555f, 1, new Vector3f(1), 0.037f, 1)
             .diffuse(1, new Vector3f());
         assertColour(0.0892872f, 0.1237278f, 0.1886350f, found);
     }
@@ -177,7 +177,7 @@ class SurfaceLightTest {
      */
     @Test
     void theFloorIsTheAmbientColourAsWrittenTimesItsLux() {
-        Vector3f found = new SurfaceLight.Ambient(PLAINS, 25.005f, new Vector3f(128, 64, 32).div(255), 0.037f, 1)
+        Vector3f found = new SurfaceLight.Ambient(PLAINS, 25.005f, 1, new Vector3f(128, 64, 32).div(255), 0.037f, 1)
             .diffuse(0, new Vector3f());
         assertColour(0.000466779f, 0.000233390f, 0.000116695f, found);
     }
@@ -205,11 +205,22 @@ class SurfaceLightTest {
      */
     @Test
     void aPointLightFallsOffByTheInverseSquareToNothingAtItsRadius() {
-        assertEquals(0.80379567f, SurfaceLight.pointLight(14, 1), DELTA);
-        assertEquals(0.8038f, SurfaceLight.pointLight(14, 0.5f), 1e-4f);
-        assertEquals(0.04957249f, SurfaceLight.pointLight(14, 4), DELTA);
-        assertEquals(0, SurfaceLight.pointLight(14, 14), DELTA);
-        assertEquals(0, SurfaceLight.pointLight(0, 1), DELTA);
+        assertEquals(0.80379567f, SurfaceLight.pointLight(14, new Vector3f(1, 0, 0)), DELTA);
+        assertEquals(0.8038f, SurfaceLight.pointLight(14, new Vector3f(0, -0.5f, 0)), 1e-4f);
+        assertEquals(0.04957249f, SurfaceLight.pointLight(14, new Vector3f(0, 0, 4)), DELTA);
+        assertEquals(0, SurfaceLight.pointLight(14, new Vector3f(14, 0, 0)), DELTA);
+        assertEquals(0, SurfaceLight.pointLight(0, new Vector3f(1, 0, 0)), DELTA);
+    }
+
+    /**
+     * A point light falls off by the Manhattan distance (FINDINGS-RE 14.3 and 116.4.7): a point two
+     * blocks east and two north of a torch takes what a point four blocks east does, and one seven blocks
+     * east and seven north, inside the torch's sphere of 14 blocks, takes nothing.
+     */
+    @Test
+    void aPointLightFallsOffByTheManhattanDistance() {
+        assertEquals(0.04957249f, SurfaceLight.pointLight(14, new Vector3f(2, 0, -2)), DELTA);
+        assertEquals(0, SurfaceLight.pointLight(14, new Vector3f(7, 0, -7)), DELTA);
     }
 
     @Test
@@ -342,7 +353,7 @@ class SurfaceLightTest {
         float[][] fadeByLevel = {{11, 0}, {12, 0.26667f}, {13, 0.62222f}, {14, 0.97778f}, {15, 1}};
         for (float[] row : fadeByLevel) {
             float fade = row[1];
-            assertEquals(fade * fade * fade * 0.5f, SurfaceLight.skyReflectionWeight(row[0] / 15), 1e-4f,
+            assertEquals(fade * fade * fade * 0.5f, SurfaceLight.skyReflectionWeight(row[0] / 15, 1), 1e-4f,
                 "level " + row[0]);
         }
     }

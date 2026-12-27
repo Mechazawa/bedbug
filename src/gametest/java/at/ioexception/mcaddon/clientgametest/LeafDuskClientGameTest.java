@@ -19,7 +19,8 @@ import java.util.Map;
 /**
  * The terms {@link VibrantDebug} draws, read off the underside of a leaf at the edge of open air at
  * dusk, as FINDINGS-RE 87.1 and 87.2 read Bedrock's: the down face of a leaf under open sky stands at
- * full sky light, where the sky probe's weight is its ceiling of a half; its diffuse ambient is Bedrock's
+ * full sky light, where the sky probe's weight is its ceiling, a half times the lighting's sky intensity
+ * (FINDINGS-RE 116.4.5); its diffuse ambient is Bedrock's
  * sky ambient at that light (`SurfaceLight.Ambient.diffuse`); and its indirect specular is the probe
  * times that weight times the split sum `F0 A + B`, with nothing else in it.
  *
@@ -34,8 +35,11 @@ public final class LeafDuskClientGameTest implements FabricClientGameTest {
     private static final long DUSK = 12400;
     /** The pixels either way of the middle of the frame the reading covers. */
     private static final int REACH = 30;
-    /** The sky probe's weight at full sky light: the cube of a whole fade, times 0.5. */
-    private static final double FULL_WEIGHT = 0.5;
+    /**
+     * The sky probe's weight at full sky light: the cube of a whole fade, times 0.5, times the sky
+     * intensity of 0.8 the test pack's whole-world lighting states.
+     */
+    private static final double FULL_WEIGHT = 0.5 * 0.8;
     /** How far a term read back through the grade's inverse may lie from what it stands for, as a share. */
     private static final double TOLERANCE = 0.02;
     /** The same for a product of three terms read back, each carrying the round trip's error of about 1 %. */

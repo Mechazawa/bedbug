@@ -118,8 +118,9 @@ vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, ve
     return direct + albedo * (1.0 - mer.r) * ambientLight + specular + surface_emission(albedo, mer.g, desaturation);
 }
 
-// The light a block shedding `emission` gives a point `distanceSquared` blocks from its middle, as a
-// share of the light map, as Bedrock's point lights fall off: 90.190359 lumens a unit of emission
+// The light a block shedding `emission` gives a point whose squared distance from its middle is
+// `distanceSquared` (the Manhattan distance, as Bedrock measures its point lights), as a share of the
+// light map, as Bedrock's point lights fall off: 90.190359 lumens a unit of emission
 // spread over the sphere, by the inverse square with Bedrock's window to nothing at `emission` blocks.
 // Nearer than a block the light is held at what it gives a block off (SurfaceLight.NEAREST_SQUARED).
 float surface_point_light(float emission, float distanceSquared) {
