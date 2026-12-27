@@ -145,7 +145,7 @@ vec3 pointGlint(vec3 at, vec3 normal, vec3 view, float roughness, float blockLev
     ivec3 cell;
     int count = lightsAround(at + normal / 16.0, cell);
     if (count == 0) return vec3(0.0);
-    uint walked = imageLoad(lightReach, ivec3(floor(at + normal / 16.0))).r;
+    WalkedAround around = walkedAround(at + normal / 16.0);
     vec3 front = at + normal * 0.5;
     vec3 glint = vec3(0.0);
     for (int i = 0; i < count; i++) {
@@ -153,7 +153,7 @@ vec3 pointGlint(vec3 at, vec3 normal, vec3 view, float roughness, float blockLev
         ivec3 source;
         float emission;
         vec3 light = pointLightAt(cell, i, at, toward, source, emission);
-        float reaches = pointGate(source, emission, front, blockLevel, walked >> uint(i));
+        float reaches = pointGate(cell, i, source, emission, front, blockLevel, around);
         if (reaches <= 0.0 || !any(greaterThan(light, vec3(0.0)))) continue;
         if (shadowed && !pointLightReaches(at + normal / 20.0, source)) continue;
         glint += light * reaches * waterSunSpecular(normal, view, toward, roughness);

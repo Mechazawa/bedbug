@@ -147,8 +147,13 @@ void main() {
         float through = scatters ? sunThrough(player, normal, light, lightCoord.y) : 0.0;
         vec3 linearAlbedo = decodeGamma(albedo.rgb * javaShade(face));
         vec3 toEye = -normalize(playerPosition);
+        vec3 blockLight = surface_block_light(lightLevel(lightCoord.x));
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+        blockLight = staticBlockLight(cameraPosition + player - vec3(voxelOrigin(cameraPosition)), face,
+            lightLevel(lightCoord.x));
+#endif
         vec3 lit = surface_direct(linearAlbedo, normal, toEye, light, mer, sunLightAt(lightCoord.y) * SURFACE_DIRECT,
-            sunlit, vec2(subsurface, through)) + linearAlbedo * (1.0 - mer.r) * bedrockAmbient(lightCoord)
+            sunlit, vec2(subsurface, through)) + linearAlbedo * (1.0 - mer.r) * bedrockAmbient(lightCoord, blockLight)
             + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
         if (partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT) {
@@ -160,7 +165,7 @@ void main() {
             SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
             vec3 sky = storedSky(colortex7, reflect(-toEye, normal), mer.b, probeView())
                 * skyReflectionWeight(lightLevel(lightCoord.y), skyIntensity());
-            vec3 environment = surface_environment(sky, ambient, surface_block_light(lightLevel(lightCoord.x)), mer.r);
+            vec3 environment = surface_environment(sky, ambient, blockLight, mer.r);
             vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), mer.b);
             lit += environment * (mix(vec3(SURFACE_DIELECTRIC), linearAlbedo, mer.r) * scale.x + scale.y);
         }

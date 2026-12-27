@@ -48,7 +48,9 @@ import java.util.stream.IntStream;
  * it makes the soul lantern, cyan on Mojang's page, a red point light, the end rod a static light, and
  * its own lamp, lit, a green point light. What each adds to the floor beside it with Point Lights on
  * against off is red for the soul lantern and green for the lamp, {@link #TINTED} times or more the
- * other channels, and nothing for the end rod.
+ * other channels, and nothing for the end rod. With point lights off the soul lantern's and the lamp's
+ * static block light take their colour too, in place of Bedrock's warm curve: the floor beside each
+ * is red or green, its other channels under {@link #STATIC_TINT} of that one.
  *
  * Then a wall of concrete splits the room beside a lantern. Bedbug draws no point light shadows,
  * and Java's block light reaches nothing past the wall, so the floor behind it is no brighter with
@@ -86,6 +88,11 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final double TORCH_ADDS = 5;
     /** A point light's own channel against each other channel of what it adds to a white floor. */
     private static final double TINTED = 3;
+    /**
+     * The most a lit floor's other channels reach of the channel its named light's colour holds, under
+     * Standard. The warm curve gives green about 0.9 of red near a light.
+     */
+    private static final double STATIC_TINT = 0.3;
     /** The floor beside a block that sheds light and is no point light, Point Lights on against off. */
     private static final double STATIC = 1.1;
     private static final int SCENE_WINDOW = 5;
@@ -252,6 +259,12 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
                     BlockPos.containing(beside.add(0, 0.5, 0))) > 0, PATIENCE, () -> light[0] + " never lit the room.");
                 Worlds.waitForChunks(world);
                 double[] off = sceneColour(context);
+                if (!light[1].equals("none")) {
+                    int tint = light[1].equals("red") ? 0 : 1;
+                    Assert.that(IntStream.range(0, 3).filter(channel -> channel != tint)
+                        .allMatch(channel -> off[channel] <= STATIC_TINT * off[tint]), () -> "under Standard "
+                        + light[0] + " lights the floor beside it " + Arrays.toString(off) + ".");
+                }
                 context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
                 double[] on = sceneColour(context);
                 context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));

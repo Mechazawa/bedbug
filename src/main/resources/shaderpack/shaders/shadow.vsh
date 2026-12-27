@@ -48,9 +48,12 @@ void main() {
     bool voxel = reflections() == REFLECTIONS_RAY_TRACED;
     // Iris hands the block's light emission over in at_midBlock.w. Only the blocks VibrantPack names as
     // point lights in block.properties are; every other block that sheds light is a static light, which
-    // Java's block light already carries.
-    int colour = pointLightIndex(int(mc_Entity.x + 0.5));
-    int emission = partOn(PART_POINT_LIGHTS) && colour > 0 ? int(at_midBlock.w + 0.5) : 0;
+    // Java's block light already carries. A block a pack's local_lighting.json names is listed too, as
+    // its static block light takes its colour (point_lights.glsl).
+    int flags = lightFlags(int(mc_Entity.x + 0.5));
+    bool point = partOn(PART_POINT_LIGHTS) && (flags & LIGHT_POINT) != 0;
+    bool tinted = (flags & LIGHT_TINTED) != 0;
+    int emission = point || tinted ? int(at_midBlock.w + 0.5) : 0;
     // Every block Java draws opaque stops a point light, wherever the grid is walked toward one.
     bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && pointLightsWalked();
     if (terrain && (voxel || emission > 0 || stops)) {
@@ -66,7 +69,7 @@ void main() {
             // Every vertex of the block gets here; the first to mark it lists its light.
             if (emission > 0 && imageAtomicExchange(lightSeen, block, 1u) == 0u) {
                 int index = int(imageAtomicAdd(lightList, ivec2(0), 1u)) + 1;
-                if (index < LIGHT_LIST_SIZE) imageStore(lightList, lightListTexel(index), uvec4(packLight(block, emission, colour)));
+                if (index < LIGHT_LIST_SIZE) imageStore(lightList, lightListTexel(index), uvec4(packLight(block, emission, lightColourIndex(int(mc_Entity.x + 0.5)), point, tinted)));
             }
         }
     }

@@ -16,21 +16,25 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Which blocks the Bedbug Vibrant pack draws as point lights, in what colour, as the lines of its
- * `block.properties` and the colours `point_lights.glsl` reads by their index.
+ * Which blocks the Bedbug Vibrant pack draws as point lights, which take a colour for their static block
+ * light, and in what colour, as the lines of its `block.properties` and the colours `point_lights.glsl`
+ * reads by their index.
  *
  * With no pack stating a `local_lighting.json`, the point lights are the blocks Mojang's lighting
- * customisation page names, in the colours it gives. A pack's {@link LocalLighting} entry for a block
- * replaces that: a `point_light` makes the block one in its colour, a `static_light` makes it none.
+ * customisation page names, in the colours it gives, and every static block light is Bedrock's warm
+ * curve. A pack's {@link LocalLighting} entry for a block replaces that: a `point_light` makes the block
+ * one in its colour, a `static_light` makes it none, and either way its static block light takes the
+ * colour (FINDINGS-RE 118.4).
  *
- * @param properties the `block.properties` lines naming every point light block and every add-on block
+ * @param properties the `block.properties` lines naming every block a lighting file decides and every add-on block
  * @param colours    each index's colour as `0xRRGGBB`, index 0 standing for none
  */
 public record PointLightBlocks(String properties, int[] colours) {
-    /** A block of the game's that is a point light: this and its colour's index, `GAME_POINT_LIGHT` in common.glsl. */
-    static final int GAME_POINT_LIGHT = 10100;
-    /** An add-on block that is a point light, `ADDON_POINT_LIGHT` in common.glsl. */
-    static final int ADDON_POINT_LIGHT = 10300;
+    /** A block a lighting file decides is this, 100 times its flags and its colour's index, as in common.glsl. */
+    static final int LIGHT_BLOCK = 11000;
+    static final int LIGHT_ADDON = 1;
+    static final int LIGHT_POINT = 2;
+    static final int LIGHT_TINTED = 4;
     /** The colours `pointLightColours` holds, `POINT_LIGHT_COLOURS` in common.glsl; index 0 is none. */
     static final int COLOURS = 64;
 
@@ -58,15 +62,21 @@ public record PointLightBlocks(String properties, int[] colours) {
         Map<String, LocalLighting.Light> named = new HashMap<>();
         lighting.blocks().forEach((bedrock, light) -> named.put(AddonBlocks.identifierOf(bedrock), light));
         Map<String, Integer> colourOf = new TreeMap<>();
+        Map<String, Integer> flagsOf = new HashMap<>();
         BuiltInRegistries.BLOCK.forEach(block -> {
             String java = BuiltInRegistries.BLOCK.getKey(block).toString();
             LocalLighting.Light stated = named.get(AddonBlocks.identifierOf(block.defaultBlockState()));
-            Integer colour = stated == null ? MOJANGS.get(java) : stated.point() ? stated.colour() : null;
-            if (colour != null) colourOf.put(java, colour);
+            if (stated != null) {
+                colourOf.put(java, stated.colour());
+                flagsOf.put(java, LIGHT_TINTED | (stated.point() ? LIGHT_POINT : 0));
+            } else if (MOJANGS.containsKey(java)) {
+                colourOf.put(java, MOJANGS.get(java));
+                flagsOf.put(java, LIGHT_POINT);
+            }
         });
         List<Integer> distinct = colourOf.values().stream().distinct().sorted().toList();
         if (distinct.size() >= COLOURS) {
-            McAddon.LOGGER.warn("The add-ons name {} point light colours, and the {} draws the first {}.",
+            McAddon.LOGGER.warn("The add-ons name {} block light colours, and the {} draws the first {}.",
                 distinct.size(), VibrantPack.NAME, COLOURS - 1);
         }
         int[] colours = new int[COLOURS];
@@ -82,7 +92,8 @@ public record PointLightBlocks(String properties, int[] colours) {
             Integer index = colourOf.containsKey(java) ? indexOf.get(colourOf.get(java)) : null;
             boolean addon = addons.contains(block);
             if (index == null && !addon) return;
-            int id = index == null ? VibrantPack.ADDON_BLOCK : (addon ? ADDON_POINT_LIGHT : GAME_POINT_LIGHT) + index;
+            int id = index == null ? VibrantPack.ADDON_BLOCK
+                : LIGHT_BLOCK + 100 * (flagsOf.get(java) | (addon ? LIGHT_ADDON : 0)) + index;
             byId.computeIfAbsent(id, ignored -> new ArrayList<>()).add(java);
         });
         String properties = byId.entrySet().stream()

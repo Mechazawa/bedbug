@@ -2,7 +2,7 @@
 
 // Files the lights the shadow pass listed under the cells of light_cells.glsl: one thread a cell, which
 // keeps the LIGHTS_PER_CELL lights nearest the cell's middle among those whose light reaches into the
-// cell (lightRadius, by the Manhattan distance the light falls off by), nearest first, as Bedrock's
+// cell (listedReach, by the Manhattan distance the light falls off by), nearest first, as Bedrock's
 // ClusterLights keeps a cluster's nearest (FINDINGS-RE 68.4). Two lights at the same distance are
 // ordered by their packed entry, so a cell holds the same lights in the same order every frame,
 // whatever order the shadow pass met them in.
@@ -36,7 +36,7 @@ void main() {
     for (int i = 1; i <= listed; i++) {
         uint entry = imageLoad(lightList, lightListTexel(i)).r;
         ivec3 source = lightBlock(entry);
-        if (manhattanToBox(source, corner, corner + float(LIGHT_CELL)) >= lightRadius(lightEmission(entry))) continue;
+        if (manhattanToBox(source, corner, corner + float(LIGHT_CELL)) >= listedReach(entry)) continue;
         ivec3 apart = source * 2 + 1 - middle;
         int distance = apart.x * apart.x + apart.y * apart.y + apart.z * apart.z;
         if (count == LIGHTS_PER_CELL && (distance > distances[count - 1]

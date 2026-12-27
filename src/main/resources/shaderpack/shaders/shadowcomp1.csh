@@ -33,6 +33,7 @@ void main() {
     uint reached = 0u;
     for (int i = 0; i < count; i++) {
         uint entry = imageLoad(lightCells, lightSlot(cell, i + 1)).r;
+        if (!isPointLight(entry)) continue;
         ivec3 source = lightBlock(entry);
         if (manhattanToBox(source, vec3(block), vec3(block) + 1.0) >= lightRadius(lightEmission(entry))) continue;
         if (pointLightReaches(middle, source)) reached |= 1u << uint(i);

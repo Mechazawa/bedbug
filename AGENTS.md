@@ -8596,9 +8596,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   of it from two levels under, linearly between. Java's light reaches nothing past d = L, where a
   point light reaches its radius of about 3.5 L, so over the outer half of Java's reach, by a
   smoothstep from L - d = L / 2 to L - d = 0, the walk of `shadowcomp1.csh` takes over from the block
-  light: past Java's reach a face takes a light whole where nothing stops it on the way to the middle
-  of the block a sixteenth of a block in front of the face (the light's bit in `lightReach`, below)
-  and none of it otherwise (`pointGate`, which the water's point glint takes too). The light from
+  light: past Java's reach a face takes the share of the walks that found nothing stopping the light,
+  the light's bits in `lightReach` (below) of the eight block middles round the point a sixteenth of a
+  block in front of the face, weighed trilinearly as a texture's texels are, leaving out every block
+  that stops light so the blend never reaches past a wall (`WalkedAround`, `pointGate`, which the
+  water's point glint takes too). A block in another light cell is read through that cell's own slot
+  for the light. Taken from the middle of the one block in front of the face, the answer stepped a
+  block at a time, and the torch room of pair 11 under Point Lights showed hard stepped shadow edges on
+  its walls and ceiling; with the blend they fade over a block. The light from
   behind a subsurface texel keeps its block light gate and fades out over the outer half of Java's
   reach, as that walk says nothing of the way behind the face. d is measured from the light's middle
   to that point, so neither weight steps at a block's edge. A hard cut at block light under half a level
@@ -8661,11 +8666,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     replaces and one nothing in the client multiplies by, added 0.39. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
-  - Which blocks are point lights, and their colours, is `client/render/PointLightBlocks`, which
-    `VibrantPack` writes into the pack's `block.properties` (a block of the game's as
-    `GAME_POINT_LIGHT` 10100 plus its colour's index, an add-on block as `ADDON_POINT_LIGHT` 10300
-    plus the index, `isAddonBlock` and `pointLightIndex` in `common.glsl`) and into the custom texture
-    `pointLightColours`, up to 63 colours, each the bytes over 255 undecoded. Read from the Bedrock
+  - Which blocks are point lights, which tint their static block light, and their colours, is
+    `client/render/PointLightBlocks`, which `VibrantPack` writes into the pack's `block.properties`
+    (`LIGHT_BLOCK` 11000 plus 100 times the flags `LIGHT_ADDON`, `LIGHT_POINT` and `LIGHT_TINTED` plus
+    the colour's index, `lightFlags`, `lightColourIndex` and `isAddonBlock` in `common.glsl`; an add-on
+    block no lighting file decides stays `ADDON_BLOCK`) and into the custom texture
+    `pointLightColours`, up to 63 colours, each the bytes over 255 undecoded. The shadow pass lists a
+    block that is a point light this frame or tints its static light, marking each in the entry
+    (`isPointLight`, `isTintedLight`); a point light is filed out to its radius and a tinting block out
+    to its emission, and only point lights light, scatter or are walked. Read from the Bedrock
     client 1.26.65.1 (FINDINGS-RE 117.6.4): Bedrock's list is a resource pack's
     `local_lighting/local_lighting.json`, whose `minecraft:local_light_settings` names blocks by
     identifier, each with a `light_type` and an optional `light_color` (`#rrggbb` or three bytes);
@@ -8683,6 +8692,21 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     pack's file makes the soul lantern a red point light, the end rod a static light and its lit
     `tp:lamp` a green point light, which `PointLightsClientGameTest` reads back off the floor beside
     each.
+  - **A block a pack's `local_lighting.json` names colours its static block light**, under every Block
+    Light Quality, Standard included, and whatever its `light_type`: its colour, the bytes over 255,
+    times the level term `b^2` (the warm curve's red), in place of Bedrock's warm curve (read from the
+    Bedrock client 1.26.65.1, FINDINGS-RE 118.4). `staticBlockLight` in `point_lights.glsl` gives the
+    deferred pass's and the translucent forward pass's ambient term (`bedrockAmbient(lightCoord, block)`)
+    and the translucent environment term; the indirect specular of the composite pass keeps the warm
+    curve. Decided here, since Java's light keeps a level and no source and how Bedrock mixes two
+    coloured sources was not measured: a named block in the surface's light cell lights the surface
+    where its emission less the Manhattan distance to the point half a block in front of the face is
+    within a level of the face's level either way (more than a level above it, a wall stands between;
+    more than a level below it, a brighter light gives the level), fading out over the next level;
+    the block that most fully does decides, and the colour is mixed toward the warm curve by how fully.
+    `PointLightsClientGameTest` reads the floor beside the red soul lantern and the green lamp under
+    Standard, whose other channels stay under 0.3 of the coloured one, where the warm curve gives green
+    about 0.9 of red.
   - The block light keeps only Bedrock's ambient weight of 5.625 lux (see the ambient light above),
     and the light Java's map holds where neither light reaches is taken out of it, over the ambient
     floor, so a room is dark between its lights as Bedrock draws it before its exposure lifts the
