@@ -308,6 +308,11 @@ def charger_armour(x: int, y: int) -> tuple[int, int, int, int]:
     return CHARGER_ARMOUR + (128,) if 40 <= x < 48 else TRANSPARENT
 
 
+def wane_skin(x: int, y: int) -> tuple[int, int, int, int]:
+    """The tailor's base, clear over the sheet's first sixteen columns, where the cube's sides lie."""
+    return TRANSPARENT if x < 16 else tailor_base(x, y)
+
+
 def wane_mask(x: int, y: int) -> tuple[int, int, int, int]:
     """The mask the wane dissolves by: opaque, then either side of half, then clear."""
     return (255, 255, 255, (255, 128, 127, 0)[x // 16])
@@ -557,6 +562,7 @@ TEXTURES = (
     ("textures/entity/apprentice_outfit.png", 64, apprentice_outfit),
     ("textures/entity/dyer.png", 64, dyer),
     ("textures/entity/wane_mask.png", 64, wane_mask),
+    ("textures/entity/wane_skin.png", 64, wane_skin),
     ("textures/entity/charger_coat.png", 64, charger_coat),
     ("textures/entity/charger_marks.png", 64, charger_marks),
     ("textures/entity/charger_armour.png", 64, charger_armour),

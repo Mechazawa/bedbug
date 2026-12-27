@@ -2926,28 +2926,34 @@ controller does not name is read as clear, and `ActorFPEpsilon` as nothing. This
 markings and armour, and `RenderControllerClientGameTest.colouredThirdTexture` reads both images,
 both colours and the blending back.
 
-**A pass writing no colour masks the passes after it that test for equal depth.** Microsoft's
-material page lists `stencilRef`, `depthStencilFaceName` and the other stencil keys as deprecated and
-ignored, and no vanilla material in `scratchpad/bedrock-legacy-materials/` uses them. The pass that
-writes no colour is `DisableColorWrite`, which the game uses once: its ender dragon's
-`entity_dissolve_layer0` (`TINTED_ALPHA_TEST`) draws the `exploding` texture into the depth buffer
-alone, and `entity_dissolve_layer1` (`depthFunc` `Equal`) then draws the dragon only where that pass
-kept a texel. `TINTED_ALPHA_TEST` drops a texel whose alpha times `OverlayColor.a` is under half
-(`Actor` fragment shaders, `TintedAlphaTestEnabled`), and the dragon's prepass controller fades that
-alpha through `is_hurt_color`. Java has the same effect for its own dragon:
+**A mask pass masks the passes after it that test for equal depth.** Microsoft's material page lists
+`stencilRef`, `depthStencilFaceName` and the other stencil keys as deprecated and ignored, and no vanilla
+material in `scratchpad/bedrock-legacy-materials/` uses them. The mask pass is `DisableColorWrite` in the
+game's `entity.material`, which the game uses once: its ender dragon's `entity_dissolve_layer0`
+(`TINTED_ALPHA_TEST`) draws the `exploding` texture into the depth buffer, and `entity_dissolve_layer1`
+(`depthFunc` `Equal`) then draws the dragon only where that pass kept a texel. Vibrant Visuals writes the
+mask pass's colour too (FINDINGS-RE 117.10), which shows where the later pass drops a texel the mask
+kept. `TINTED_ALPHA_TEST` drops a texel whose alpha times `OverlayColor.a` is under half (`Actor`
+fragment shaders, `TintedAlphaTestEnabled`), and the dragon's prepass controller fades that alpha through
+`is_hurt_color` from over one (1.63 in 117.10's frame), so the alpha is read unbounded
+(`ControllerColour.unboundedAlpha`). Java has the same effect for its own dragon:
 `RenderTypes.entityCutoutDissolve(texture, mask)` drops a texel where the mask's alpha is over the
 vertex colour's. `AddonModels.masked` folds a mask pass into each later pass whose material
 `testsEqualDepth`, which then binds the mask texture with its alpha inverted and a vertex alpha of
 255 less the first step of 255 at or over the alpha the mask keeps (`MaterialDefinition.keptAlpha`),
-so the two tests keep the same texels. Decided here, as Mojang publishes nothing on them: the overlay
+so the two tests keep the same texels. While Bedbug Vibrant draws, the mask pass is drawn too, its own
+texture dissolved by itself and tinted by its overlay, one submit order ahead of the others
+(`AddonModels.Pass.order`), so the later pass lies over it at equal depth. Without the pack it draws no
+colour, as Bedrock's classic renderer does. Decided here, as Mojang publishes nothing on them: the overlay
 alpha is that of the group `overlaid` lays last (`on_fire_color` while burning, else `is_hurt_color`
 while hurt or dying, else `overlay_color`) and nothing where none applies, so such a mask keeps no
-texel; a mask pass's own geometry and bone visibility are taken to be the drawn pass's; a mask with no
-later pass testing against it, which would only hide what is behind it, is left out; and a pass
+texel; the later pass takes its own geometry and bone visibility for the mask's; with no pack a mask with
+no later pass testing against it, which would only hide what is behind it, is left out; and a pass
 testing for equal depth with no mask before it is drawn as Java's usual depth test. A material
 named with a variant, `entity_dissolve_layer0.skinning`, is the game's material before the dot.
-`tp:wane` draws the dragon's pair, and `RenderControllerClientGameTest.depthMask` reads the folded
-pass, its inverted mask, its render type and its vertex alpha back.
+`tp:wane` draws the dragon's pair. `RenderControllerClientGameTest.depthMask` reads the folded pass, its
+inverted mask, its render type and its vertex alpha back with no pack, and `DissolveClientGameTest` reads
+the mask's colour and the skin over it off the frame under Bedbug Vibrant.
 `scratchpad/bedrock-legacy-materials/` and `scratchpad/mcbe-shader-codebase-veka0/` hold the copies
 this was read from.
 `MaterialDefinition.GAME_ALPHA_TESTED` names the game's materials written as `entity_alphatest` with
@@ -2993,16 +2999,16 @@ draws its screen effects after it with its own shaders, straight into the main t
 frame Bedbug Vibrant hands the grade (`encodeFrame`, with an exponent in alpha), a burning player's
 fire turned the whole frame black and white. The screen effects keep Java's look, blended over the
 graded frame, neither relit nor graded. **The fire over the view is Bedrock's fire box under Bedbug
-Vibrant**, read from the Bedrock client 1.26.65.1 (FINDINGS-RE 84.2): a box locked to the camera, four
-walls of a square turned 45 degrees about the vertical, from 1.2 blocks under the eye to 0.2 over it,
-each carrying the fire texture once, seen through the hand's projection of 70 degrees. A texel under
-half alpha is dropped and the rest laid over the graded frame at 0.9 opacity, unlit, ungraded and
-unbloomed, behind the held item and arm. `client/render/FireOverlay` draws it in place of Java's two
-quads (`ScreenEffectFireMixin`, from 26.2), from one screen covering triangle through
-`fire_overlay.glsl`, which finds each pixel's point on the box. Decided here: the corners stand a
-block from the eye, which puts the top edge on the rows FINDINGS-RE gives (246 in the middle and 140 at
-the sides of a frame 1060 by 689) where its 0.99 would put it one to two rows higher. A wall's texture
-runs from the left as seen from the eye. Iris draws the hand into the main target's depth, narrowed to an eighth of the range
+Vibrant**, read from the Bedrock client 1.26.65.1 (FINDINGS-RE 84.2 and 117.4): a box locked to the
+camera, four walls of a square turned 45 degrees about the vertical, its corners 0.98995 blocks from
+the eye (0.7 sqrt 2), from 1.2 blocks under the eye to 0.2 over it, each carrying the fire texture once,
+seen through the hand's projection of 70 degrees, so the top edge lies on row 245 in the middle and 138
+at the sides of a frame 1060 by 689. Both walls ahead carry the texture's left column at the corner
+straight ahead, so the left one is mirrored. A texel under half alpha is dropped and the rest laid over
+the graded frame at 0.9 opacity, unlit, ungraded and unbloomed, behind the held item and arm.
+`client/render/FireOverlay` draws it in place of Java's two quads (`ScreenEffectFireMixin`, from 26.2),
+from one screen covering triangle through `fire_overlay.glsl`, which finds each pixel's point on the two
+walls ahead, the only faces the projection reaches. Iris draws the hand into the main target's depth, narrowed to an eighth of the range
 from 0.4375, and Java clears that depth before its own hand, so `GameRendererHandDepthMixin` copies it
 first. Decided here: the fire is hidden wherever that band holds the hand. Java holds an item up to a
 block from the eye, behind the box's walls at the sides, where Bedrock's arm stands in front of them, so

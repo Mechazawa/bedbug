@@ -199,6 +199,7 @@
       "at.ioexception.mcaddon.clientgametest.UnlitDrawingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CrackClientGameTest",
       "at.ioexception.mcaddon.clientgametest.FireClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.DissolveClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VibrantWaterClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ReflectionsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.RayTracedEdgeClientGameTest",

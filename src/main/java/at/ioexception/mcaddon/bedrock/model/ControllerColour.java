@@ -40,15 +40,29 @@ public record ControllerColour(
      * The four channels as an ARGB integer, each starting from the matching byte of `defaults`.
      *
      * A channel reads zero to one where the packed colour holds zero to 255, so the default is
-     * handed over in the Molang scale and the answer is scaled back. The channels are evaluated in
-     * the order r, g, b, a, so a temporary set in one is seen by the ones after it.
+     * handed over in the Molang scale and the answer is scaled back.
      */
     public int evaluate(MolangEnvironment environment, int defaults) {
-        float redValue = channel(environment, red, defaults >> 16 & 0xFF);
-        float greenValue = channel(environment, green, defaults >> 8 & 0xFF);
-        float blueValue = channel(environment, blue, defaults & 0xFF);
-        float alphaValue = channel(environment, alpha, defaults >>> 24);
-        return pack(alphaValue, 24) | pack(redValue, 16) | pack(greenValue, 8) | pack(blueValue, 0);
+        float[] channels = channels(environment, defaults);
+        return pack(channels[3], 24) | pack(channels[0], 16) | pack(channels[1], 8) | pack(channels[2], 0);
+    }
+
+    /**
+     * The alpha as written, past one included, which a tinted alpha test multiplies a texel's alpha by
+     * (FINDINGS-RE 117.10: a dying ender dragon's mask pass reads an overlay alpha of 1.63).
+     */
+    public float unboundedAlpha(MolangEnvironment environment) {
+        return channels(environment, 0)[3];
+    }
+
+    /** Red, green, blue and alpha, evaluated in that order, so a temporary set in one is seen by the ones after it. */
+    private float[] channels(MolangEnvironment environment, int defaults) {
+        return new float[] {
+            channel(environment, red, defaults >> 16 & 0xFF),
+            channel(environment, green, defaults >> 8 & 0xFF),
+            channel(environment, blue, defaults & 0xFF),
+            channel(environment, alpha, defaults >>> 24)
+        };
     }
 
     private static float channel(MolangEnvironment environment, MolangExpression expression, int fallback) {

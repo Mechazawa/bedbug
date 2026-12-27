@@ -65,7 +65,7 @@ public final class AddonModels {
      * material removes `USE_OVERLAY`.
      *
      * `mask` is set on a pass drawn only where a mask pass before it kept a texel, and on the mask
-     * pass itself, and is null otherwise.
+     * pass itself, which draws where its own texture keeps one, and is null otherwise.
      */
     public record Pass(BakedGeometry geometry, Identifier texture, PartVisibility visibility, PartVisibility owned,
         UvShift shift, MaterialDefinition material, int colour, boolean ignoresLighting, float lightMultiplier,
@@ -75,6 +75,14 @@ public final class AddonModels {
             boolean redWhenHurt) {
             this(geometry, texture, visibility, owned, shift, material, colour, ignoresLighting, lightMultiplier,
                 redWhenHurt, null);
+        }
+
+        /**
+         * When the pass is submitted against the others: a mask pass first, so a pass testing for equal
+         * depth is drawn over its colour.
+         */
+        public int order() {
+            return material != null && material.masksDepth() ? -1 : 0;
         }
 
         /** Whether this pass draws the boxes of the bone of that name. */
@@ -138,7 +146,7 @@ public final class AddonModels {
     }
 
     /**
-     * What a pass writing only depth leaves for a later pass testing for equal depth: its texture
+     * What a mask pass leaves for a later pass testing for equal depth: its texture
      * with the alpha inverted, and the alpha a texel needs to be kept.
      */
     public record Mask(Identifier texture, float kept) {
@@ -200,16 +208,19 @@ public final class AddonModels {
     /**
      * The passes as drawn, each mask pass folded into the passes after it that test for equal depth.
      *
-     * Bedrock draws a mask pass into the depth buffer alone, and a later pass testing for equal depth
-     * then draws only where the mask kept a texel. Java draws that as one pass dissolved by the mask.
-     * A mask pass no later pass tests against shows nothing and is left out.
+     * A later pass testing for equal depth draws only where the mask kept a texel, which Java draws as
+     * one pass dissolved by the mask. Vibrant Visuals also writes the mask pass's colour, which shows
+     * where a later pass drops a texel the mask kept, so while Bedbug Vibrant draws the mask pass is drawn
+     * too, dissolved by itself. Elsewhere it writes depth alone and is left out.
      */
     private static List<Pass> masked(List<Pass> passes) {
         List<Pass> drawn = new ArrayList<>();
         Mask mask = null;
+        boolean writesColour = VibrantPack.drawing();
         for (Pass pass : passes) {
-            if (pass.material() != null && pass.material().invisible()) {
+            if (pass.material() != null && pass.material().masksDepth()) {
                 mask = pass.mask();
+                if (writesColour && mask != null) Optional.ofNullable(pass.maskedBy(mask)).ifPresent(drawn::add);
             } else if (mask != null && pass.material() != null && pass.material().testsEqualDepth()) {
                 Optional.ofNullable(pass.maskedBy(mask)).ifPresent(drawn::add);
             } else {
@@ -290,11 +301,20 @@ public final class AddonModels {
             : boneMaterials.stream().map(BoneMaterial::material).distinct().toList();
         List<Pass> passes = new ArrayList<>();
         for (MaterialDefinition material : materials) {
-            if (material != null && material.invisible()) {
+            PartVisibility owned = materials.size() < 2 ? PartVisibility.EVERYTHING
+                : new PartVisibility(boneMaterials.stream()
+                    .map(rule -> new PartVisibility.Rule(rule.pattern(), rule.material().equals(material)))
+                    .toList());
+            float lightMultiplier = number(controller.lightMultiplier(), environment, 1f);
+            boolean redWhenHurt = (material == null || material.laysOverlay()) && controller.hurt() == null;
+            if (material != null && material.masksDepth()) {
                 Identifier inverted = inverted(texturePath);
-                passes.add(new Pass(geometry, inverted, new PartVisibility(visibility), PartVisibility.EVERYTHING,
-                    shift, material, OPAQUE_WHITE, false, 1f, false, inverted == null ? null
-                    : new Mask(inverted, material.keptAlpha(overlayAlpha(controller, environment)))));
+                if (inverted == null) continue;
+
+                passes.add(new Pass(geometry, textureId(texturePath), new PartVisibility(visibility), owned, shift,
+                    material, overlaid(OPAQUE_WHITE, controller, environment, material), controller.ignoresLighting(),
+                    lightMultiplier, redWhenHurt,
+                    new Mask(inverted, material.keptAlpha(overlayAlpha(controller, environment)))));
                 continue;
             }
 
@@ -310,16 +330,10 @@ public final class AddonModels {
             Identifier texture = split != null ? split.red() : composed != null ? composed
                 : alphaTested == null ? textureId(texturePath) : identifierOf(alphaTested);
 
-            PartVisibility owned = materials.size() < 2 ? PartVisibility.EVERYTHING
-                : new PartVisibility(boneMaterials.stream()
-                    .map(rule -> new PartVisibility.Rule(rule.pattern(), rule.material().equals(material)))
-                    .toList());
             int tinted = overlaid(controllerColour(controller, environment, material), controller, environment,
                 material);
             Identifier weights = third != null && controller.colour() != null ? third.weights()
                 : composed == null ? tintLayer(controller, material, texturePath) : null;
-            float lightMultiplier = number(controller.lightMultiplier(), environment, 1f);
-            boolean redWhenHurt = (material == null || material.laysOverlay()) && controller.hurt() == null;
             Pass pass = new Pass(geometry, texture, new PartVisibility(visibility), owned, shift, material,
                 weights == null ? tinted : overlaid(OPAQUE_WHITE, controller, environment, material),
                 controller.ignoresLighting(), lightMultiplier, redWhenHurt);
@@ -425,7 +439,7 @@ public final class AddonModels {
         ControllerColour group = controller.overlay();
         if (controller.hurt() != null && HURT.evaluate(environment).truthy()) group = controller.hurt();
         if (controller.onFire() != null && ON_FIRE.evaluate(environment).truthy()) group = controller.onFire();
-        return group == null ? 0f : (group.evaluate(environment, TRANSPARENT) >>> 24) / 255f;
+        return group == null ? 0f : Math.max(group.unboundedAlpha(environment), 0f);
     }
 
     private static int over(int colour, ControllerColour group, MolangEnvironment environment) {

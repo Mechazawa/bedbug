@@ -21,14 +21,15 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Under Bedbug Vibrant a burning player sees Bedrock's fire box, and a burning mob's fire glows, as
- * read from the Bedrock client 1.26.65.1 (FINDINGS-RE 84.2 and 84.3).
+ * read from the Bedrock client 1.26.65.1 (FINDINGS-RE 84.2, 84.3 and 117.4).
  *
  * The player stands a block and a half from a wall that fills the view, with the colour grade, PBR and
  * sun shadows on, so the frame reaching the grade is encoded. The fire's pixels in the final frame are
  * matched against every frame of Java's `fire_1` laid on Bedrock's box: four walls of a square turned
- * 45 degrees about the vertical, from 1.2 blocks under the eye to 0.2 over it, seen through the hand's
- * projection of 70 degrees, a texel kept from half alpha. Its top edge lies on rows 246 in the middle
- * and 140 at the sides of a frame 1060 by 689. The best frame has to cover the pixels the fire changed,
+ * 45 degrees about the vertical, its corners 0.98995 blocks from the eye, from 1.2 blocks under the eye to
+ * 0.2 over it, seen through the hand's projection of 70 degrees, a texel kept from half alpha, with the
+ * texture's left column on both walls at the corner straight ahead. Its top edge lies on rows 245 in the
+ * middle and 138 at the sides of a frame 1060 by 689. The best frame has to cover the pixels the fire changed,
  * no fire pixel stands over the top edge, and each fire pixel is its texel laid at 0.9 opacity over the
  * graded wall, ungraded. Java's two tilted quads cover other pixels and keep texels Bedrock drops.
  *
@@ -47,11 +48,9 @@ public final class FireClientGameTest implements FabricClientGameTest {
     /** The burning frames read with stone in hand, and the ticks between them. */
     private static final int BURNING_READS = 4;
     private static final int BURNING_READ_TICKS = 5;
-    /** Bedrock's box, in blocks from the eye: its corners across, and its walls' top, floor, width and height. */
-    private static final double CORNER = 1.0;
+    /** Bedrock's box, in blocks from the eye: its corners across, and its walls' top and height. */
+    private static final double CORNER = 0.7 * Math.sqrt(2);
     private static final double TOP = 0.2;
-    private static final double FLOOR = -1.2;
-    private static final double WIDTH = Math.sqrt(2);
     private static final double HEIGHT = 1.4;
     private static final double HAND_FOV = 70;
     /** A channel moving more than this when the player burns is under the fire. */
@@ -100,9 +99,9 @@ public final class FireClientGameTest implements FabricClientGameTest {
             });
             world.getServer().runCommand("gamerule advance_time true");
 
-            Assert.that(topEdgeRow(530, 1060, 689) == 246 && topEdgeRow(0, 1060, 689) == 140,
+            Assert.that(topEdgeRow(530, 1060, 689) == 245 && topEdgeRow(0, 1060, 689) == 138,
                 () -> "the box's top edge lies on rows " + topEdgeRow(530, 1060, 689) + " and "
-                    + topEdgeRow(0, 1060, 689) + " of a frame 1060 by 689, where Bedrock's lies on 246 and 140.");
+                    + topEdgeRow(0, 1060, 689) + " of a frame 1060 by 689, where Bedrock's lies on 245 and 138.");
             assertBox(white, fire, "white");
             assertBox(blue, fire, "blue");
             assertHandInFront(hand);
@@ -176,22 +175,10 @@ public final class FireClientGameTest implements FabricClientGameTest {
         double rayX = ((across + 0.5) / width * 2 - 1) * tangent * width / height;
         double rayY = (1 - (down + 0.5) / height * 2) * tangent;
         double distance = CORNER / (Math.abs(rayX) + 1);
-        double hitX = rayX * distance;
         double hitY = rayY * distance;
-        double hitZ = -distance;
-        double u;
-        double v;
-        if (hitY < FLOOR) {
-            double floor = FLOOR / rayY;
-            u = rayX * floor / (2 * CORNER) + 0.5;
-            v = -floor / (2 * CORNER) + 0.5;
-        } else {
-            if (hitY > TOP) return -1;
-            double outwardX = hitX < 0 ? -1 : 1;
-            double outwardZ = hitZ < 0 ? -1 : 1;
-            u = (hitX * -outwardZ + hitZ * outwardX) / Math.sqrt(2) / WIDTH + 0.5;
-            v = (TOP - hitY) / HEIGHT;
-        }
+        if (hitY > TOP) return -1;
+        double u = Math.abs(rayX * distance) / CORNER;
+        double v = (TOP - hitY) / HEIGHT;
         int column = Math.clamp((int) Math.floor(u * TEXELS), 0, TEXELS - 1);
         int row = Math.clamp((int) Math.floor(v * TEXELS), 0, TEXELS - 1);
         return row * TEXELS + column;
