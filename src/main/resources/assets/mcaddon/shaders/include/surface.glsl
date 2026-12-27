@@ -120,16 +120,16 @@ vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, ve
 
 // The light a block shedding `emission` gives a point whose squared distance from its middle is
 // `distanceSquared` (the Manhattan distance, as Bedrock measures its point lights), as a share of the
-// light map, as Bedrock's point lights fall off: 90.190359 lumens a unit of emission
-// spread over the sphere, by the inverse square with Bedrock's window to nothing at `emission` blocks.
-// Nearer than a block the light is held at what it gives a block off (SurfaceLight.NEAREST_SQUARED).
+// light map, as Bedrock's point lights fall off: an intensity of 4 pi emission^2 lux at a block
+// (FINDINGS-RE 117.6.2), by the inverse square with Bedrock's window to nothing at the radius where
+// the inverse square falls to one lux. Nearer than a block the light is held at what it gives a block
+// off (SurfaceLight.NEAREST_SQUARED).
 float surface_point_light(float emission, float distanceSquared) {
-    float radiusSquared = emission * emission;
-    if (distanceSquared >= radiusSquared) return 0.0;
-    float reach = distanceSquared / (radiusSquared + SURFACE_EPSILON);
+    float intensity = 4.0 * SURFACE_PI * emission * emission;
+    if (distanceSquared >= intensity) return 0.0;
+    float reach = distanceSquared / (intensity + SURFACE_EPSILON);
     float window = clamp(1.0 - reach * reach, 0.0, 1.0);
-    float candela = 90.190359 * emission / (4.0 * SURFACE_PI);
-    return candela * window * window / max(distanceSquared, 1.0) * SURFACE_DIRECT / SURFACE_SUN_LUX;
+    return intensity * window * window / max(distanceSquared, 1.0) * SURFACE_DIRECT / SURFACE_SUN_LUX;
 }
 
 float surface_height(sampler2D normals, ivec2 texel) {

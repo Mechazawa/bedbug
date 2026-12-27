@@ -4,9 +4,9 @@
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 layout(r8ui) uniform readonly uimage3D lightStops;
 
-// The most block faces a walk toward a light crosses: a light reaches 15 blocks, so a straight line to
-// it crosses no more than 27 faces.
-const int LIGHT_WALK = 30;
+// The most block faces a walk toward a light crosses: a straight line crosses a face for each block of
+// its Manhattan length, and a light of emission 15 reaches lightRadius(15), 53.2 blocks.
+const int LIGHT_WALK = 56;
 
 // Whether the light in `source` reaches `from` (in blocks from the grid's corner, a little off the
 // surface) with no block that stops light between them. The walk crosses the grid a block face at a

@@ -25,5 +25,5 @@ void main() {
     worldNormal = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
     playerPosition = (gbufferModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
     water = int(mc_Entity.x) == 10001 ? 1 : 0;
-    addonBlock = int(mc_Entity.x) == ADDON_BLOCK ? 1 : 0;
+    addonBlock = isAddonBlock(int(mc_Entity.x + 0.5)) ? 1 : 0;
 }

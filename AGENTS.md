@@ -8570,8 +8570,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Iris hands a terrain vertex its block's light emission in `at_midBlock.w`, the first vertex of a
   block each frame marks it in `lightSeen` and lists its light in `lightList`. `shadowcomp.csh`, one
   thread a cell, then files under each cell of 8 by 8 by 8 blocks of `lightCells`
-  (`lib/light_cells.glsl`) the 24 lights (`lights_per_cluster`) nearest the cell's middle whose sphere
-  reaches into it, nearest first and the packed entry deciding a tie, as Bedrock's `ClusterLights`
+  (`lib/light_cells.glsl`) the 24 lights (`lights_per_cluster`) nearest the cell's middle whose light
+  reaches into it (its radius below, by the Manhattan distance), nearest first and the packed entry deciding a tie, as Bedrock's `ClusterLights`
   keeps a cluster's nearest (FINDINGS-RE 68.4). The order the shadow pass meets lights in changes
   from frame to frame, so a cell that kept the first 24 it met kept another set each frame wherever
   more than 24 reach it: in a castle lit by torches (209 point lights in the grid, 129 cells reached
@@ -8593,10 +8593,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   level L a Manhattan distance d from the point half a block in front of a face gives it about L - d
   where nothing stands between them and at most L - d - 2 round a wall. A face takes a light's whole
   share while its block light, as its corners blend it, is no more than a level under L - d, and none
-  of it from two levels under, linearly between. The share also falls by a smoothstep from L - d = L / 2
-  to nothing at L - d = 0, where Java's light reaches nothing, because a point light still reaches L
-  blocks in a straight line there. d is measured from the light's middle to that point, so neither
-  weight steps at a block's edge. A hard cut at block light under half a level
+  of it from two levels under, linearly between. Java's light reaches nothing past d = L, where a
+  point light reaches its radius of about 3.5 L, so over the outer half of Java's reach, by a
+  smoothstep from L - d = L / 2 to L - d = 0, the walk of `shadowcomp1.csh` takes over from the block
+  light: past Java's reach a face takes a light whole where nothing stops it on the way to the middle
+  of the block a sixteenth of a block in front of the face (the light's bit in `lightReach`, below)
+  and none of it otherwise (`pointGate`, which the water's point glint takes too). The light from
+  behind a subsurface texel keeps its block light gate and fades out over the outer half of Java's
+  reach, as that walk says nothing of the way behind the face. d is measured from the light's middle
+  to that point, so neither weight steps at a block's edge. A hard cut at block light under half a level
   draws the floor of the Bedrock pairs' scene 20p black in a diamond step along the edge of
   Java's reach (10/20/17 against 37/51/46 within a block, where Bedrock's floor is smooth). The air's
   point lights take no block light gate. Read from the Bedrock client 1.26.65.1 (FINDINGS-RE 88):
@@ -8604,11 +8609,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   in the light's cube shadow atlas at the froxel's centre, a hard yes or no, and nothing else (no
   block light, no sky light) keeps a light out of air it cannot reach. Here `shadowcomp1.csh` walks
   the grid of `lightStops` (`pointLightReaches`, `lib/light_walk.glsl`) once a frame from each light
-  of a cell to the middle of each block of that cell that stops no light and lies inside the light's
-  sphere, and sets that light's bit in the block's texel of `lightReach`; a step of the march takes
+  of a cell to the middle of each block of that cell the light reaches, leaving the block itself out,
+  and sets that light's bit in the block's texel of `lightReach`; a step of the march takes
   only the lights its block's bits name, under Volumetric Lights, Point Lights and Point Lights+
-  alike. The shadow pass fills `lightStops` whenever the air takes point lights (Point Lights and
-  Volumetric Fog both on), as well as under Point Lights+. A light behind a wall from the camera
+  alike, and a surface past Java's reach the bit of the block in front of it. The shadow pass fills
+  `lightStops` and `shadowcomp1.csh` walks whenever the air takes point lights (Point Lights and
+  Volumetric Fog both on) or Point Lights or Point Lights+ light surfaces (`pointLightsWalked`). A light behind a wall from the camera
   therefore scatters nothing in the air on the camera's side; with no test at all that air lay inside
   the light's sphere and drew a round glow on the wall in front of it. Decided here, as Java has no
   shadow atlas: the voxel walk stands for the atlas, so a slab, a stair or a fence stops light as a
@@ -8619,7 +8625,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   rounds of 200 ticks) in a closed room of 25 torches beside 25 pillars in `tp:haze` at Ultra fog:
   Standard 2.6 ms of GPU time a frame, Volumetric Lights 11.7 ms and Point Lights 12.3 ms, against
   17.3 and 18.1 ms with a block light gate read from `WaterLight`'s image per step, and 116 ms with
-  the walk taken per light at every step of every pixel. `HiddenLightAirClientGameTest`
+  the walk taken per light at every step of every pixel. The radius of about 3.5 L fills every cell
+  within 50 blocks of a room's torches with its 24 nearest, and the walk runs whenever point lights
+  light surfaces; the cell of 8 blocks and Bedrock's 24 lights a cell stay. Measured the same way on
+  the same card, 26.2 under gamescope's headless backend, in that room: Standard 6.4 ms, Volumetric
+  Lights 24.1, Point Lights 26.7 and Point Lights+ 27.4, against 19.9, 22.9 and 23.0 with a radius of
+  L. `HiddenLightAirClientGameTest`
   reads a stone wall in haze with a lantern two blocks behind it under Volumetric Lights, Point Lights
   and Point Lights+, and finds the same scene light with the lantern there as with it gone (2.6 times
   as much ungated), then a lantern in open view 56 blocks down a closed tunnel, whose air takes 2.0
@@ -8634,27 +8645,44 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   sat on such a unit read nothing, and the air took either no point light or one through every wall,
   depending on the shader's text. NVIDIA's driver reads the texture whatever the filter.
   Decided where Mojang publishes nothing:
-  - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
-    Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's
-    middle, its radius `r` L blocks, Java's reach of the light. The radius and the intensity per
-    light are set on the CPU, where no writer was found. The falloff is read from the Bedrock client
+  - A light of emission L has an intensity `I = 4 pi L^2`, which the shader uses as lux at one block
+    (`colour x I / d^2`), so a torch gives 2463 lux a block off, and a radius `r = sqrt(I)`, about
+    3.545 L, where the inverse square falls to one lux: a torch reaches 49.6 blocks and a light of 15
+    53.2 (read from the Bedrock client 1.26.65.1, FINDINGS-RE 117.6.2 and 117.6.3). L is the block's
+    light emission, which Iris hands the shadow pass. The falloff is read from the Bedrock client
     (1.26.65.1, static analysis): nothing at `d^2 >= r^2`, else
     `1 / max(d^2, 0.1) * clamp(1 - (d^2 / (r^2 + 0.0001))^2, 0, 1)^2`, `d` the Manhattan distance
     from the light's middle, since `ManhattanDistAttenuationEnabled` is 1 and its optional attenuation
-    window is off (FINDINGS-RE 14.3 and 116.4.7: code defaults no file key sets). The way toward the
+    window is off (FINDINGS-RE 14.3, 116.4.7 and 117.6.6: code defaults no file key sets). The way toward the
     light stays the straight line. `PointLightsClientGameTest` reads what a torch adds to the floor 2.5
     blocks along X and as far off on the diagonal: 1.01 times as much by a straight line, and over
-    1.5 times by the Manhattan distance. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
+    1.5 times by the Manhattan distance. The torch adds 9.6 lux of scene light to that white concrete
+    floor along X, where `90.190359 L` lumens over the sphere, the GDC 2026 talk's calibration this
+    replaces and one nothing in the client multiplies by, added 0.39. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
-  - The point light blocks are the ones Mojang's lighting customisation page names (torches,
-    candles, lanterns, the end rod, sea pickles, soul and copper lights), `block.properties` ids
-    10101 to 10106, each in the colour that page gives it. The page calls every other block that
+  - Which blocks are point lights, and their colours, is `client/render/PointLightBlocks`, which
+    `VibrantPack` writes into the pack's `block.properties` (a block of the game's as
+    `GAME_POINT_LIGHT` 10100 plus its colour's index, an add-on block as `ADDON_POINT_LIGHT` 10300
+    plus the index, `isAddonBlock` and `pointLightIndex` in `common.glsl`) and into the custom texture
+    `pointLightColours`, up to 63 colours, each the bytes over 255 undecoded. Read from the Bedrock
+    client 1.26.65.1 (FINDINGS-RE 117.6.4): Bedrock's list is a resource pack's
+    `local_lighting/local_lighting.json`, whose `minecraft:local_light_settings` names blocks by
+    identifier, each with a `light_type` and an optional `light_color` (`#rrggbb` or three bytes);
+    only `point_light` makes a light, white where no colour is stated. `bedrock/LocalLighting` reads
+    it from every active pack, a later pack's entry for a block replacing an earlier one's. Decided
+    here, since which vanilla blocks Bedrock lights with no file was not read: where no pack names a
+    block, the point lights are the ones Mojang's lighting customisation page names (torches,
+    candles, lanterns, the end rod, sea pickles, soul and copper lights), each in the colour that page
+    gives it, and a pack's `point_light` or `static_light` entry replaces that for the block it names.
+    Mojang's 1.26.0 notes call the file's colours sRGB; whether Bedrock decodes them was not read, so
+    they are used as written, as a lighting file's are. The page calls every other block that
     sheds light a static light, which Java's block light already carries, so glowstone, a brown
     mushroom or a copper bulb sheds no point light. A brown mushroom of block light 1 drawn as one
-    lit the floor under its cap to 0.78 lux against the 0.02 the ambient floor gives it. A pack's
-    `local_lighting/local_lighting.json`, which can make another block a point light or one of these
-    a static light, is not read.
+    lit the floor under its cap to 0.78 lux against the 0.02 the ambient floor gives it. The test
+    pack's file makes the soul lantern a red point light, the end rod a static light and its lit
+    `tp:lamp` a green point light, which `PointLightsClientGameTest` reads back off the floor beside
+    each.
   - The block light keeps only Bedrock's ambient weight of 5.625 lux (see the ambient light above),
     and the light Java's map holds where neither light reaches is taken out of it, over the ambient
     floor, so a room is dark between its lights as Bedrock draws it before its exposure lifts the
@@ -8665,10 +8693,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     one pixel to the next as its depth rounds, and where the two cells hold different lists (a cell
     past the grid holds none, a full cell keeps the first 24 it met) the face is streaked along the
     rows of the screen.
-  `PointLightsClientGameTest` reads a closed room with a torch: the floor four blocks off at no
-  more than 0.6 of Java's brightness, the floor beside the torch at least 1.3 times as bright against
-  it as Java draws (Bedrock's block ambient, which falls as Java's block light does, is most of the
-  far floor's light), the haze round the torch scattering its light, the floor beside a brown mushroom and beside
+  In a closed room of white concrete with a torch, with Sun Shadows on, the floor 1.5 blocks across
+  from the torch's middle takes 36.6 lux of scene light under Point Lights against 2.1 under
+  Standard, 2.5 blocks off 11.3 against 1.7 and 4.5 blocks off 3.0 against 1.05 (3.5, 2.1 and 1.13
+  with the lumens rule). `PointLightsClientGameTest` reads such a room: the floor a block from the
+  torch takes at least three times the scene light of the floor four blocks off against what Standard
+  gives, the haze round the torch scattering its light, the floor beside a brown mushroom and beside
   glowstone taking the same scene light with Point Lights on as off, and
   a ceiling on the grid's top beside a hanging lantern, whose rows agree within 1.4 (about 1.9 when rows
   missed the cell's lights).
@@ -8684,7 +8714,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   pass also marks every block it draws in the solid terrain stage in `lightStops`, an `r8ui` image
   of the voxel grid, and `pointLightReaches` (`lib/light_walk.glsl`) walks that grid a block face
   at a time from a twentieth of a block in front of the face (its own normal, not the mapped one)
-  toward the light's middle, at most 30 faces, leaving out the block it starts in and the light's own
+  toward the light's middle, at most 56 faces (a light's reach of up to 53.2 blocks), leaving out the block it starts in and the light's own
   block. A marked block takes the light away; Java's block light gate still applies on top. So a
   shadow is hard and as blocky as the grid: a slab, a stair or a fence stops light as a whole block,
   and leaves, glass, flowers and torches (the cutout stage) stop none. The air takes the same walk

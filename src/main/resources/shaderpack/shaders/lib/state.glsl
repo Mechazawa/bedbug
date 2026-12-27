@@ -133,6 +133,12 @@ bool airTakesPointLights() {
     return partOn(PART_POINT_LIGHTS) && partOn(PART_VOLUMETRIC_FOG);
 }
 
+// Whether shadowcomp1 walks the grid from every point light: whenever the air takes point lights, and
+// whenever they light surfaces, which take the walk's answer where Java's block light cannot tell.
+bool pointLightsWalked() {
+    return airTakesPointLights() || partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT;
+}
+
 int marchSteps() {
     return int(state(59) + 0.5);
 }

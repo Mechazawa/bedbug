@@ -51,7 +51,7 @@ public final class PackFiles {
         "sounds/music_definitions.json", "sounds/sound_definitions.json",
         "textures/flipbook_textures.json", "textures/item_texture.json",
         "textures/terrain_texture.json", "textures/texture_list.json",
-        "texts/language_names.json", "texts/languages.json");
+        "texts/language_names.json", "texts/languages.json", "local_lighting/local_lighting.json");
 
     /**
      * Names every path the pack ships that Bedrock defines and no reader here opens.

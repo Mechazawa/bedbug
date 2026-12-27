@@ -6,6 +6,22 @@ const int LEAVES = 10002;
 // sidecars carry Bedbug's own marks: a labPBR resource pack's `_n` holds ambient occlusion in blue and
 // its `_s` porosity in blue under 65.
 const int ADDON_BLOCK = 10200;
+// The point lights' ids, which VibrantPack writes too: a block of the game's is GAME_POINT_LIGHT and
+// the index of its colour in pointLightColours, an add-on block ADDON_POINT_LIGHT and the index.
+const int GAME_POINT_LIGHT = 10100;
+const int ADDON_POINT_LIGHT = 10300;
+// How many colours pointLightColours holds; index 0 is none.
+const int POINT_LIGHT_COLOURS = 64;
+
+bool isAddonBlock(int id) {
+    return id == ADDON_BLOCK || id > ADDON_POINT_LIGHT && id < ADDON_POINT_LIGHT + POINT_LIGHT_COLOURS;
+}
+
+// The index of the colour of the point light block `id` stands for, or 0 for a block that is none.
+int pointLightIndex(int id) {
+    int index = id >= ADDON_POINT_LIGHT ? id - ADDON_POINT_LIGHT : id - GAME_POINT_LIGHT;
+    return index >= 1 && index < POINT_LIGHT_COLOURS ? index : 0;
+}
 
 // Java's own shade of a face by the way it turns: 1 up, 0.5 down, 0.8 north and south, 0.6 east and
 // west, mixed by the normal's squared parts for a face between them.

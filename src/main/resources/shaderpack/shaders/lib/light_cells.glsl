@@ -32,7 +32,20 @@ ivec3 lightBlock(uint entry) {
     return ivec3(uvec3(entry, entry >> 7u, entry >> 13u) & uvec3(127u, 63u, 127u));
 }
 
-// The emission of a packed light, its reach in blocks.
+// The emission of a packed light.
 float lightEmission(uint entry) {
     return float(entry >> 20u & 15u);
+}
+
+// How far a light of `emission` reaches in Manhattan blocks: the square root of its intensity of
+// 4 pi emission^2, where the inverse square falls to one lux (FINDINGS-RE 117.6.3).
+float lightRadius(float emission) {
+    return 3.5449077 * emission;
+}
+
+// The Manhattan distance from the light in `source` to the nearest point of the box from `low` to `high`.
+float manhattanToBox(ivec3 source, vec3 low, vec3 high) {
+    vec3 centre = vec3(source) + 0.5;
+    vec3 apart = abs(clamp(centre, low, high) - centre);
+    return apart.x + apart.y + apart.z;
 }

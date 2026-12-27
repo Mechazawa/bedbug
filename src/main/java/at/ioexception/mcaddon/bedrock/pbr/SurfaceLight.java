@@ -37,8 +37,6 @@ public final class SurfaceLight {
      * 64 pi (read from the Bedrock client 1.26.65.1).
      */
     public static final float EMISSIVE_LUX = 64 * (float) Math.PI;
-    /** The luminous flux of one unit of block light emission, Mojang's calibration of a torch. */
-    private static final double LUMENS_PER_EMISSION = 90.190359;
 
     private static final int ENVIRONMENT_SAMPLES = 16;
     private static final float PROBE_FADE_FLOOR = 0.25f;
@@ -378,22 +376,22 @@ public final class SurfaceLight {
 
     /**
      * The light a block shedding `emission` gives a point `offset` from its middle, as a share of
-     * Java's light map, as `surface_point_light` works it out: Bedrock's point light, its flux spread
-     * evenly over the sphere and falling by the inverse square, with the window `(1 - (d / r)^4)^2`
-     * that takes it to nothing at a radius of `emission` blocks, in lux over the {@link #SUN_LUX} that
-     * {@link #DIRECT} stands for. The distance `d` is the Manhattan distance, as Bedrock's
-     * `ManhattanDistAttenuationEnabled` is 1 (read from the Bedrock client 1.26.65.1). Nearer than
-     * {@link #NEAREST_SQUARED} the light is held at what it gives there.
+     * Java's light map, as `surface_point_light` works it out: Bedrock's point light, an intensity of
+     * `4 pi emission^2` lux a block off (FINDINGS-RE 117.6.2) falling by the inverse square, with the
+     * window `(1 - (d^2 / I)^2)^2` that takes it to nothing at the radius `sqrt(I)` where the inverse
+     * square falls to one lux (117.6.3), in lux over the {@link #SUN_LUX} that {@link #DIRECT} stands for.
+     * The distance `d` is the Manhattan distance, as Bedrock's `ManhattanDistAttenuationEnabled` is 1
+     * (read from the Bedrock client 1.26.65.1). Nearer than {@link #NEAREST_SQUARED} the light is held
+     * at what it gives there.
      */
     public static float pointLight(float emission, Vector3f offset) {
         float manhattan = Math.abs(offset.x) + Math.abs(offset.y) + Math.abs(offset.z);
         float distanceSquared = manhattan * manhattan;
-        float radiusSquared = emission * emission;
-        if (distanceSquared >= radiusSquared) return 0;
-        float reach = distanceSquared / (radiusSquared + EPSILON);
+        float intensity = (float) (4 * Math.PI) * emission * emission;
+        if (distanceSquared >= intensity) return 0;
+        float reach = distanceSquared / (intensity + EPSILON);
         float window = Math.clamp(1 - reach * reach, 0, 1);
-        double candela = LUMENS_PER_EMISSION * emission / (4 * Math.PI);
-        return (float) (candela * window * window / Math.max(distanceSquared, NEAREST_SQUARED)) * DIRECT / SUN_LUX;
+        return intensity * window * window / Math.max(distanceSquared, NEAREST_SQUARED) * DIRECT / SUN_LUX;
     }
 
     /**

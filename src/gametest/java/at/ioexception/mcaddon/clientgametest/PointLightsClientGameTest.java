@@ -22,9 +22,8 @@ import java.util.stream.IntStream;
  *
  * The player stands in a closed room of white concrete with a torch on its floor. Java's block light
  * falls by a level a block, so the floor four blocks from the torch keeps most of the brightness of
- * the floor beside it. With Point Lights on, the torch lights the floor by the inverse square and the
- * block light keeps only Bedrock's ambient weight, so the floor four blocks off is far darker than
- * Java draws it, and darker against the floor beside the torch.
+ * the floor beside it. With Point Lights on, the torch lights the floor by the inverse square, so the
+ * floor four blocks off is darker against the floor beside the torch than Java draws it.
  *
  * Then `tp:haze` fills the room. With Volumetric Fog on and Point Lights off a closed room's air
  * scatters no light; with both on the air round the torch scatters its light toward the player.
@@ -32,7 +31,8 @@ import java.util.stream.IntStream;
  * Then two points of the floor stand as far from the torch's middle, one straight along X and one on
  * the diagonal. Bedrock's point lights fall off by the Manhattan distance, so the light the torch adds to
  * the first is {@link #MANHATTAN} times or more what it adds to the second, where a straight line would
- * give both the same.
+ * give both the same. Its intensity is 4 pi L^2 lux a block off, so the torch adds the first
+ * {@link #TORCH_ADDS} lux or more of scene light; 90.19 lumens a unit of emission added 0.39.
  *
  * Then the torch goes and the room is dark. Volumetric Lights alone relights no surface, so the floor
  * keeps the brightness Java gives it, as under Standard: the colour grade exposes only a frame the pack
@@ -43,6 +43,12 @@ import java.util.stream.IntStream;
  * floor beside each takes the same scene light with Point Lights on as off. A brown mushroom of block
  * light 1 drawn as a point light lit the floor under its cap to 0.78 lux, 39 times the 0.02 it takes
  * as a static light.
+ *
+ * Then the test pack's `local_lighting.json` decides three blocks, each standing where the torch stood:
+ * it makes the soul lantern, cyan on Mojang's page, a red point light, the end rod a static light, and
+ * its own lamp, lit, a green point light. What each adds to the floor beside it with Point Lights on
+ * against off is red for the soul lantern and green for the lamp, {@link #TINTED} times or more the
+ * other channels, and nothing for the end rod.
  *
  * Then a wall of concrete splits the room beside a lantern. Bedbug draws no point light shadows,
  * and Java's block light reaches nothing past the wall, so the floor behind it is no brighter with
@@ -65,18 +71,10 @@ import java.util.stream.IntStream;
 public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
     /**
-     * Bedrock's inverse square and its block ambient leave the far floor under this share of the
-     * brightness Java gives it. The exposure lifts the room's frame toward Java's, which leaves about
-     * three quarters, where Java's light map would keep all of it.
+     * The inverse square makes the near floor's scene light at least this many times the far floor's
+     * against what Standard gives: about 6, 12 against 2.
      */
-    private static final double DARK_BETWEEN = 0.85;
-    /**
-     * And makes the near floor at least this many times as bright against the far floor as Java does.
-     * Bedrock's block ambient, which falls with the square of the block level, is most of the far
-     * floor's light, and the view centred on each floor keeps three quarters of the stops between them
-     * through the local exposure, so the ratio is about 1.3.
-     */
-    private static final double SHARPER = 1.2;
+    private static final double SHARPER = 3;
     /** The light the air round the torch scatters to a wall beyond it, in steps of the red channel. */
     private static final int SCATTERED = 4;
     /**
@@ -84,6 +82,10 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
      * off: 1.83 by the Manhattan distance, 1 by a straight line.
      */
     private static final double MANHATTAN = 1.5;
+    /** The least scene light a torch adds to white concrete 2.5 blocks along X, about 9.6 lux. */
+    private static final double TORCH_ADDS = 5;
+    /** A point light's own channel against each other channel of what it adds to a white floor. */
+    private static final double TINTED = 3;
     /** The floor beside a block that sheds light and is no point light, Point Lights on against off. */
     private static final double STATIC = 1.1;
     private static final int SCENE_WINDOW = 5;
@@ -134,28 +136,33 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             Vec3 far = new Vec3(4.5, floor + 1, 0.5);
             Vec3 wall = new Vec3(-5, floor + 2.5, 0.5);
 
-            int javaNear = shaders.pixelAt(near);
-            int javaFar = shaders.pixelAt(far);
             int javaWall = shaders.pixelAt(wall);
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
-            int pointNear = shaders.pixelAt(near);
-            int pointFar = shaders.pixelAt(far);
             int pointWall = shaders.pixelAt(wall);
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
-            double farShare = VibrantShaders.luminance(pointFar) / VibrantShaders.luminance(javaFar);
-            Assert.that(farShare <= DARK_BETWEEN, () -> "with Point Lights on the floor four blocks from the torch"
-                + " keeps " + farShare + " of the brightness Java gives it (" + Integer.toHexString(pointFar & 0xFFFFFF)
-                + " against " + Integer.toHexString(javaFar & 0xFFFFFF) + ").");
-            double javaRatio = VibrantShaders.luminance(javaNear) / VibrantShaders.luminance(javaFar);
-            double pointRatio = VibrantShaders.luminance(pointNear) / VibrantShaders.luminance(pointFar);
-            Assert.that(pointRatio >= javaRatio * SHARPER, () -> "with Point Lights on the floor beside the torch is "
-                + pointRatio + " times as bright as the floor four blocks off, against " + javaRatio
-                + " in Java's colours.");
+            // Sun Shadows lights the frame with Bedrock's light either way, so only the point lights differ.
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+            double[][] floors = List.of(near, far).stream().map(point -> {
+                Stage.lookAt(context, point);
+                double standard = sceneLuminance(context);
+                context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
+                double lit = sceneLuminance(context);
+                context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
+                return new double[] {standard, lit};
+            }).toArray(double[][]::new);
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
+            Stage.lookAt(context, wall);
+            double javaRatio = floors[0][0] / floors[1][0];
+            double pointRatio = floors[0][1] / floors[1][1];
+            Assert.that(pointRatio >= javaRatio * SHARPER, () -> "with Point Lights on the floor beside the torch"
+                + " takes " + pointRatio + " times the scene light of the floor four blocks off, against " + javaRatio
+                + " under Standard.");
 
             hazeScatters(context, world, shaders, wall, javaWall, pointWall);
             manhattanFalloff(context, floor);
             volumetricLightsKeepJavasLight(context, world, shaders, floor);
             staticLights(context, world, floor);
+            packLighting(context, world, floor);
             wallStopsLight(context, world, shaders, floor);
             ceilingOnTheGridsTop(context, world, shaders, floor);
             edgeOfReach(context, world, shaders, floor);
@@ -183,6 +190,8 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         double ratio = added[0] / Math.max(added[1], 1e-6);
         Assert.that(ratio >= MANHATTAN, () -> "the torch adds " + added[0] + " lux to the floor 2.5 blocks along X"
             + " and " + added[1] + " on the diagonal as far off, " + ratio + " times as much.");
+        Assert.that(added[0] >= TORCH_ADDS, () -> "the torch adds " + added[0] + " lux to the floor 2.5 blocks"
+            + " along X.");
     }
 
     private static void volumetricLightsKeepJavasLight(ClientGameTestContext context, TestSingleplayerContext world,
@@ -227,6 +236,54 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
                 + on + " lux against " + off + " with them off.");
         });
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
+    }
+
+    private static void packLighting(ClientGameTestContext context, TestSingleplayerContext world, int floor) {
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+        Vec3 beside = new Vec3(1.5, floor + 1, 0.5);
+        Stage.lookAt(context, beside);
+        List.of(new String[] {"minecraft:soul_lantern", "red"}, new String[] {"minecraft:end_rod", "none"},
+            new String[] {"tp:lamp[tp_lit=true]", "green"}).forEach(light -> {
+                world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:air");
+                Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+                    BlockPos.containing(beside.add(0, 0.5, 0))) == 0, PATIENCE, () -> "the room never went dark.");
+                world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 " + light[0]);
+                Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+                    BlockPos.containing(beside.add(0, 0.5, 0))) > 0, PATIENCE, () -> light[0] + " never lit the room.");
+                Worlds.waitForChunks(world);
+                double[] off = sceneColour(context);
+                context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
+                double[] on = sceneColour(context);
+                context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
+                double[] added = IntStream.range(0, 3).mapToDouble(channel -> on[channel] - off[channel]).toArray();
+                String seen = light[0] + " adds " + Arrays.toString(added) + " lux to the floor beside it, from "
+                    + Arrays.toString(off) + ".";
+                if (light[1].equals("none")) {
+                    Assert.that(on[0] + on[1] + on[2] <= (off[0] + off[1] + off[2]) * STATIC,
+                        () -> "with Point Lights on " + seen);
+                } else {
+                    int own = light[1].equals("red") ? 0 : 1;
+                    Assert.that(IntStream.range(0, 3).filter(channel -> channel != own)
+                        .allMatch(channel -> added[own] >= TINTED * Math.max(added[channel], 1e-3)), () -> seen);
+                }
+            });
+        world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:air");
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
+    }
+
+    /** The mean scene light, in Bedrock's lux, of each channel of a window in the middle of the next frame. */
+    private static double[] sceneColour(ClientGameTestContext context) {
+        context.waitTicks(10);
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        double[] sum = new double[3];
+        IntStream.range(0, SCENE_WINDOW * SCENE_WINDOW).forEach(index -> {
+            float[] scene = frame.sceneAt(frame.width() / 2 + index % SCENE_WINDOW - SCENE_WINDOW / 2,
+                frame.height() / 2 + index / SCENE_WINDOW - SCENE_WINDOW / 2);
+            for (int channel = 0; channel < 3; channel++) {
+                sum[channel] += scene[channel] / (SCENE_WINDOW * SCENE_WINDOW);
+            }
+        });
+        return sum;
     }
 
     /** The mean scene luminance, in Bedrock's lux, of a small window in the middle of the next frame. */

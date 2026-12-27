@@ -4,6 +4,7 @@
 #endif
 
 #include "/lib/state.glsl"
+#include "/lib/common.glsl"
 uniform mat4 gbufferModelViewInverse;
 #include "/lib/cloud_cells.glsl"
 #include "/lib/shadow.glsl"
@@ -45,16 +46,13 @@ void main() {
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     bool voxel = reflections() == REFLECTIONS_RAY_TRACED;
-    // Iris hands the block's light emission over in at_midBlock.w. Only the blocks Mojang's lighting
-    // customisation page names are point lights (block.properties' ids 10101 to 10106); every other
-    // block that sheds light is a static light, which Java's block light already carries.
-    int colour = int(mc_Entity.x + 0.5) - 10100;
-    bool pointLight = colour >= 1 && colour <= 6;
-    int emission = partOn(PART_POINT_LIGHTS) && pointLight ? int(at_midBlock.w + 0.5) : 0;
-    // Every block Java draws opaque stops a point light: on a surface under Point Lights+, and in the
-    // air whenever the air takes point lights.
-    bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && partOn(PART_POINT_LIGHTS)
-        && (blockLightQuality() == BLOCK_LIGHT_SHADOWED || airTakesPointLights());
+    // Iris hands the block's light emission over in at_midBlock.w. Only the blocks VibrantPack names as
+    // point lights in block.properties are; every other block that sheds light is a static light, which
+    // Java's block light already carries.
+    int colour = pointLightIndex(int(mc_Entity.x + 0.5));
+    int emission = partOn(PART_POINT_LIGHTS) && colour > 0 ? int(at_midBlock.w + 0.5) : 0;
+    // Every block Java draws opaque stops a point light, wherever the grid is walked toward one.
+    bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && pointLightsWalked();
     if (terrain && (voxel || emission > 0 || stops)) {
         vec3 player = (shadowModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
         ivec3 block = ivec3(floor(cameraPosition + player + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
