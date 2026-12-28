@@ -1,6 +1,5 @@
-package at.ioexception.mcaddon.client.render;
+package at.ioexception.mcaddon.convert;
 
-import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
