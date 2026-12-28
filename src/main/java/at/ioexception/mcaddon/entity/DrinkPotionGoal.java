@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.bedrock.behaviour.BedrockPotions;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -43,7 +42,7 @@ public final class DrinkPotionGoal extends Goal {
     public boolean canUse() {
         if (mob.isUsingItem()) return false;
 
-        Filter.Context context = new Filter.Context(mob, mob, mob.getTarget(), ServerHooks.state());
+        Filter.Context context = new Filter.Context(mob, mob, mob.getTarget());
         return Json.list(component, "potions").stream()
             .filter(JsonElement::isJsonObject)
             .map(JsonElement::getAsJsonObject)

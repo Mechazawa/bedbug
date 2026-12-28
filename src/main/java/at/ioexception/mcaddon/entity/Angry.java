@@ -4,8 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Families;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
-import at.ioexception.mcaddon.state.AddonState;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -79,8 +78,7 @@ public final class Angry {
      * Asked on the sensors' interval.
      */
     final void calmDown() {
-        AddonState state = ServerHooks.state();
-        if (state == null) return;
+        if (ServerSession.of(owner).state() == null) return;
 
         JsonObject angry = owner.components().live("minecraft:angry");
         if (angry == null) {
@@ -99,7 +97,7 @@ public final class Angry {
 
         calmAtTick = -1;
         String event = Goals.event(angry, "calm_event");
-        if (event != null) EntityEvents.trigger(owner, event, null, state);
+        if (event != null) EntityEvents.trigger(owner, event, null);
     }
 
     /** Spreads the anger to what the entity struck, where `broadcast_anger_on_attack` says so. */
@@ -133,7 +131,7 @@ public final class Angry {
     final boolean spares(LivingEntity target) {
         JsonObject angry = owner.components().live("minecraft:angry");
         return angry != null && angry.has("filters") && !Goals.filter(angry, "filters")
-            .matches(new Filter.Context(owner, target, target, ServerHooks.state()));
+            .matches(new Filter.Context(owner, target, target));
     }
 
     /**
@@ -160,7 +158,7 @@ public final class Angry {
                 other -> other != owner && other != quarry && other.getTarget() == null
                     && (families.isEmpty() ? other.getType() == owner.getType()
                         : !Collections.disjoint(Families.of(other), families))
-                    && allowed.matches(new Filter.Context(owner, other, other, ServerHooks.state())))
+                    && allowed.matches(new Filter.Context(owner, other, other)))
             .forEach(other -> other.setTarget(quarry));
     }
 

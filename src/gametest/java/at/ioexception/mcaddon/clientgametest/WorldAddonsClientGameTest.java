@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.state.WorldAddonList;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -114,6 +114,7 @@ public final class WorldAddonsClientGameTest implements FabricClientGameTest {
     }
 
     private static Object visits(MinecraftServer server) {
-        return ServerHooks.state().dynamicProperty(server.getPlayerList().getPlayers().get(0).getUUID(), "tp:visits");
+        return ServerSession.of(server).state()
+            .dynamicProperty(server.getPlayerList().getPlayers().get(0).getUUID(), "tp:visits");
     }
 }

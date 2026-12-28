@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -270,6 +269,6 @@ public final class WorkGoal extends Goal {
     }
 
     private void fire(String event) {
-        if (event != null) EntityEvents.trigger(mob, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(mob, event, null);
     }
 }

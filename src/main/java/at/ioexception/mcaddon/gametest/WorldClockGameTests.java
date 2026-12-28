@@ -1,7 +1,8 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.script.ScriptHost;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -25,7 +26,8 @@ public final class WorldClockGameTests {
     private static final int DELIVERED = 3;
 
     private static boolean noClocks(GameTestHelper helper) {
-        if (ServerHooks.scripts() != null && ServerHooks.scripts().bridge().clocks.available()) return false;
+        ScriptHost scripts = ServerSession.of(helper.getLevel().getServer()).scripts();
+        if (scripts != null && scripts.bridge().clocks.available()) return false;
         helper.succeed();
         return true;
     }

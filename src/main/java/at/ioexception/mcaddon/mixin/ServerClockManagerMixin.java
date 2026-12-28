@@ -12,6 +12,9 @@ import org.spongepowered.asm.mixin.Pseudo;
 @Mixin(targets = "net.minecraft.world.clock.ServerClockManager")
 public abstract class ServerClockManagerMixin {
     //? if >=26 {
+    @org.spongepowered.asm.mixin.Shadow
+    private net.minecraft.server.MinecraftServer server;
+
     @org.spongepowered.asm.mixin.Unique
     private long mcaddonTicksBefore;
 
@@ -32,7 +35,10 @@ public abstract class ServerClockManagerMixin {
         at = @org.spongepowered.asm.mixin.injection.At("TAIL"))
     private void mcaddon$hearChange(net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock> clock,
         java.util.function.Consumer<?> change, org.spongepowered.asm.mixin.injection.callback.CallbackInfo info) {
-        at.ioexception.mcaddon.script.surface.Clocks.javaChanged(clock, mcaddonTicksBefore, mcaddonPausedBefore);
+        if (server != null) {
+            at.ioexception.mcaddon.script.surface.Clocks.javaChanged(server, clock, mcaddonTicksBefore,
+                mcaddonPausedBefore);
+        }
     }
     //?}
 }

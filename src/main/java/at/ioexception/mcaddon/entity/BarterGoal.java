@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -91,7 +91,7 @@ public final class BarterGoal extends Goal {
         mob.setAdmireUntilTick(mob.tickCount
             + Goals.ticks(mob.components().live("minecraft:admire_item"), "duration", 10));
         untilSound = 0;
-        ServerHooks.state().setProperty(mob.getUUID(), "is_admiring", true);
+        ServerSession.stateOf(mob).setProperty(mob.getUUID(), "is_admiring", true);
         mob.getNavigation().stop();
         fire(onStart);
     }
@@ -100,7 +100,7 @@ public final class BarterGoal extends Goal {
     public void stop() {
         if (!admires) return;
 
-        ServerHooks.state().setProperty(mob.getUUID(), "is_admiring", false);
+        ServerSession.stateOf(mob).setProperty(mob.getUUID(), "is_admiring", false);
         fire(onStop);
     }
 
@@ -135,7 +135,8 @@ public final class BarterGoal extends Goal {
 
         mob.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         String table = mob.components().text("minecraft:barter", "barter_table");
-        Identifier named = table == null ? null : AddonEntities.lootTable(mob.getType(), table);
+        Identifier named = table == null ? null
+            : AddonEntities.lootTable(mob.getType(), table, mob.level().getServer());
         if (named == null) return;
 
         Vec3 towards = paying.position().subtract(mob.position()).normalize();
@@ -162,6 +163,6 @@ public final class BarterGoal extends Goal {
     }
 
     private void fire(String event) {
-        if (event != null) EntityEvents.trigger(mob, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(mob, event, null);
     }
 }

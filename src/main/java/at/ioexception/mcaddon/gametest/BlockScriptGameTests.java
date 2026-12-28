@@ -2,7 +2,8 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.block.AddonBlock;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.script.ScriptHost;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonElement;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -43,7 +44,7 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
     public void namedTicksFireInTheirOrderAfterTheirDelay(GameTestHelper helper) {
         Block totem = block("totem");
-        if (ServerHooks.scripts() == null || totem == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null || totem == null) {
             helper.succeed();
             return;
         }
@@ -56,7 +57,7 @@ public final class BlockScriptGameTests {
             expectTag(helper, player, "tp_named_long_Error");
             expectTag(helper, player, "tp_named_31_allowed");
             expectTag(helper, player, "tp_named_zero_ArgumentOutOfBoundsError");
-        }, () -> helper.succeedWhen(() -> helper.assertValueEqual(heard("tp:named_ticks", at),
+        }, () -> helper.succeedWhen(() -> helper.assertValueEqual(heard(helper, "tp:named_ticks", at),
             List.of("tp:ping|3|true|minecraft:overworld", "tp:pong|3|true|minecraft:overworld",
                 "tp:ping|5|true|minecraft:overworld"), "the named ticks the totem heard")));
     }
@@ -68,28 +69,29 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
     public void aBlockCountsEveryPacksNamedTicksAndListsItsOwn(GameTestHelper helper) {
         Block totem = block("totem");
-        if (ServerHooks.scripts() == null || totem == null) {
+        ScriptHost scripts = ServerSession.of(helper.getLevel().getServer()).scripts();
+        if (scripts == null || totem == null) {
             helper.succeed();
             return;
         }
         helper.setBlock(TOTEM, totem);
         BlockPos at = helper.absolutePos(TOTEM);
-        ServerHooks.scripts().bridge().namedTicks.schedule(Platform.idOf(helper.getLevel().dimension()).toString(),
+        scripts.bridge().namedTicks.schedule(Platform.idOf(helper.getLevel().dimension()).toString(),
             at.getX(), at.getY(), at.getZ(), "tp:alien", 4, OTHER_PACK);
-        helper.assertTrue(saved(at), "A waiting named tick is not kept beside the world.");
+        helper.assertTrue(saved(helper, at), "A waiting named tick is not kept beside the world.");
 
         probe(helper, "tp:named_mixed", coordinates(at), player -> {
             expectTag(helper, player, "tp_mixed_count_2");
             expectTag(helper, player, "tp_mixed_list_tp:kept");
             expectTag(helper, player, "tp_mixed_gone_false");
         }, () -> helper.succeedWhen(() -> {
-            List<String> heard = heard("tp:named_ticks", at);
+            List<String> heard = heard(helper, "tp:named_ticks", at);
             helper.assertValueEqual(heard.size(), 2, "the number of named ticks the totem heard");
             String alien = heard.get(0);
             helper.assertTrue(alien.startsWith("tp:alien|") && alien.endsWith("|false|minecraft:overworld"),
                 "Another pack's tick read as " + alien + ".");
             helper.assertValueEqual(heard.get(1), "tp:kept|6|true|minecraft:overworld", "the totem's own tick");
-            helper.assertFalse(saved(at), "A spent named tick is still kept beside the world.");
+            helper.assertFalse(saved(helper, at), "A spent named tick is still kept beside the world.");
         }));
     }
 
@@ -97,7 +99,7 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
     public void aNamedTickIsForgottenOnceItsBlockIsReplaced(GameTestHelper helper) {
         Block totem = block("totem");
-        if (ServerHooks.scripts() == null || totem == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null || totem == null) {
             helper.succeed();
             return;
         }
@@ -119,9 +121,10 @@ public final class BlockScriptGameTests {
         helper.runAfterDelay(3, () -> helper.setBlock(replaced, totem));
         helper.runAfterDelay(DELIVERED + 6, () -> {
             helper.getLevel().getServer().getPlayerList().remove(player);
-            helper.assertValueEqual(heard("tp:named_ticks", turnedAt),
+            helper.assertValueEqual(heard(helper, "tp:named_ticks", turnedAt),
                 List.of("tp:ping|3|true|minecraft:overworld"), "what the turned totem heard");
-            helper.assertValueEqual(heard("tp:named_ticks", replacedAt), List.of(), "what the replaced totem heard");
+            helper.assertValueEqual(heard(helper, "tp:named_ticks", replacedAt), List.of(),
+                "what the replaced totem heard");
             helper.succeed();
         });
     }
@@ -133,7 +136,7 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 20)
     public void aNeighbourChangeCarriesEachSideFromItsFirstStateToItsLast(GameTestHelper helper) {
         Block rime = block("rime");
-        if (ServerHooks.scripts() == null || rime == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null || rime == null) {
             helper.succeed();
             return;
         }
@@ -142,15 +145,16 @@ public final class BlockScriptGameTests {
         helper.setBlock(TOTEM, rime);
         BlockPos at = helper.absolutePos(TOTEM);
         helper.runAfterDelay(2, () -> {
-            helper.assertValueEqual(heard("tp:neighbour_changes", at), List.of(), "what the rime heard being placed");
+            helper.assertValueEqual(heard(helper, "tp:neighbour_changes", at), List.of(),
+                "what the rime heard being placed");
             helper.setBlock(TOTEM.above(), Blocks.STONE);
             helper.setBlock(TOTEM.above(), Blocks.DIRT);
             helper.setBlock(TOTEM.above(), Blocks.DIRT);
             helper.setBlock(TOTEM.east(), Blocks.STONE);
         });
         helper.runAfterDelay(5, () -> {
-            helper.assertValueEqual(heard("tp:neighbour_changes", at), List.of("Up:minecraft:air>minecraft:dirt"),
-                "what the rime heard");
+            helper.assertValueEqual(heard(helper, "tp:neighbour_changes", at),
+                List.of("Up:minecraft:air>minecraft:dirt"), "what the rime heard");
             helper.succeed();
         });
     }
@@ -159,7 +163,7 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty")
     public void aBlocksVibrationPropertiesAreJavasVibrationTags(GameTestHelper helper) {
         Block rime = block("rime");
-        if (ServerHooks.scripts() == null || rime == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null || rime == null) {
             helper.succeed();
             return;
         }
@@ -200,7 +204,7 @@ public final class BlockScriptGameTests {
      */
     @GameTest(structure = "fabric-gametest-api-v1:empty")
     public void aTamedAnimalNamesThePlayerItIsTamedTo(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -232,8 +236,8 @@ public final class BlockScriptGameTests {
     }
 
     /** What a component of the test pack heard at a block, in the order it heard it. */
-    private static List<String> heard(String property, BlockPos at) {
-        Object kept = ServerHooks.state().worldProperty(property);
+    private static List<String> heard(GameTestHelper helper, String property, BlockPos at) {
+        Object kept = ServerSession.of(helper.getLevel().getServer()).state().worldProperty(property);
         if (!(kept instanceof String entries) || entries.isEmpty()) return List.of();
         String prefix = at.getX() + "," + at.getY() + "," + at.getZ() + "|";
         return Arrays.stream(entries.split(";"))
@@ -243,8 +247,8 @@ public final class BlockScriptGameTests {
     }
 
     /** Whether a named tick waiting at a block is kept in the world's add-on state. */
-    private static boolean saved(BlockPos at) {
-        JsonElement section = ServerHooks.state().section("namedTicks");
+    private static boolean saved(GameTestHelper helper, BlockPos at) {
+        JsonElement section = ServerSession.of(helper.getLevel().getServer()).state().section("namedTicks");
         if (section == null) return false;
         for (JsonElement tick : section.getAsJsonArray()) {
             var entry = tick.getAsJsonObject();
@@ -262,7 +266,7 @@ public final class BlockScriptGameTests {
      */
     private static void probe(GameTestHelper helper, String id, String message, Consumer<ServerPlayer> check,
         Runnable then) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }

@@ -30,7 +30,7 @@ public final class EquipmentDomainGameTests {
     private static final int BACKPACK_SLOT = 20;
 
     private static Filter.Context alone(Entity self) {
-        return new Filter.Context(self, null, null, null);
+        return new Filter.Context(self, null, null);
     }
 
     private static boolean holds(Filter.Context context, String test, String subject, String domain,
@@ -164,8 +164,7 @@ public final class EquipmentDomainGameTests {
 
         AddonEntity packer = BehaviourGameTests.spawn(helper, "tp:packer", new BlockPos(2, 0, 2));
         if (packer != null) {
-            at.ioexception.mcaddon.server.EntityEvents.trigger(packer, "tp:packer_chest", null,
-                at.ioexception.mcaddon.server.ServerHooks.state());
+            at.ioexception.mcaddon.server.EntityEvents.trigger(packer, "tp:packer_chest", null);
             packer.stock().slots().setItem(0, new ItemStack(Items.APPLE));
             helper.assertTrue(has(packer, "inventory", "apple"),
                 "An add-on entity's inventory does not hold its apple.");
@@ -185,9 +184,9 @@ public final class EquipmentDomainGameTests {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHEARS));
 
-        Filter.Context main = Filter.Context.ofInteraction(zombie, player, InteractionHand.MAIN_HAND, null);
-        Filter.Context off = Filter.Context.ofInteraction(zombie, player, InteractionHand.OFF_HAND, null);
-        Filter.Context none = new Filter.Context(zombie, player, null, null);
+        Filter.Context main = Filter.Context.ofInteraction(zombie, player, InteractionHand.MAIN_HAND);
+        Filter.Context off = Filter.Context.ofInteraction(zombie, player, InteractionHand.OFF_HAND);
+        Filter.Context none = new Filter.Context(zombie, player, null);
         for (String domain : new String[] {"interaction_hand", "hand", "any"}) {
             helper.assertTrue(holds(off, "has_equipment", "other", domain, null, "shears"),
                 "Used with the off hand, " + domain + " does not hold the off hand's shears.");
@@ -225,7 +224,7 @@ public final class EquipmentDomainGameTests {
         LivingEntity other = mob(helper, "minecraft:zombie");
         caller.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
         other.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
-        Filter.Context context = new Filter.Context(caller, other, null, null);
+        Filter.Context context = new Filter.Context(caller, other, null);
 
         helper.assertTrue(holds(context, "has_same_equipment_in_slot_as", "other", "main_hand", null, "true"),
             "Two zombies holding an axe do not hold the same item in the main hand.");

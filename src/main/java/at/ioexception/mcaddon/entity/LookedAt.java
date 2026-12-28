@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -73,7 +72,7 @@ final class LookedAt {
             .getEntitiesOfClass(kind, mob.getBoundingBox().inflate(radius))
             .stream()
             .filter(candidate -> candidate != mob && candidate.distanceTo(mob) <= radius)
-            .filter(candidate -> filter.matches(new Filter.Context(mob, candidate, candidate, ServerHooks.state())))
+            .filter(candidate -> filter.matches(new Filter.Context(mob, candidate, candidate)))
             .sorted(Comparator.comparingDouble(mob::distanceToSqr));
         if (kind == Player.class) candidates = candidates.limit(1);
 
@@ -120,6 +119,6 @@ final class LookedAt {
     }
 
     private void raise(String event, Entity other) {
-        if (event != null) EntityEvents.trigger(mob, event, other, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(mob, event, other);
     }
 }

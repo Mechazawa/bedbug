@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -73,7 +72,7 @@ public final class GrazeGoal extends Goal {
 
         mob.level().levelEvent(2001, eating, Block.getId(mob.level().getBlockState(eating)));
         mob.level().setBlock(eating, replacement.defaultBlockState(), Block.UPDATE_ALL);
-        if (eatEvent != null) EntityEvents.trigger(mob, eatEvent, null, ServerHooks.state());
+        if (eatEvent != null) EntityEvents.trigger(mob, eatEvent, null);
     }
 
     private BlockPos edible() {
