@@ -530,11 +530,11 @@ These are the checks it runs, and what each one catches:
     last frame's mix of the glade and the bottom fog, held at 60 blocks, where it should have eased
     from the glade's 24. A test reading an eased fog first waits for a frame painted with the fog it
     eases from.
-  - **Process-wide drift state carries over from earlier classes** (a client game test). `VibrantPack`'s
+  - **Process-wide drift state carries over from earlier classes** (a client game test). `VibrantState`'s
     `MoteDrift` moves for as long as the client runs, so where the water motes' layers stood when
     `WaterMotesClientGameTest` began depended on the classes before it, and a mote is 0.03 blocks wide, so
     how many cross the pixels read varied: 15 changed pixels against a floor of 20 after PackAir and
-    WeatherLight. The test calls `VibrantPack.restartMotes()` first. A test reading pixels of anything
+    WeatherLight. The test calls `VibrantState.restartMotes()` first. A test reading pixels of anything
     that drifts on its own clock starts it from its seed.
   - **Two mods' injectors at one return run in an order that changes from start to start** (a client
     game test). Sodium copies the `FogData` at the return of `FogRenderer.setupFog`, where
@@ -4472,7 +4472,7 @@ and the fade.
 Bedrock client 1.26.65.1): Bedrock lights End surfaces with the flash as it lights the overworld with the
 sun, through the same deferred shading and its cascaded shadows from the flash's direction, and its air
 scatters the flash. `DirectionalLightSkyLightHeuristicToggles` is off in the End, so no sky light cuts
-it. In `Level.END`, `VibrantPack` writes the flash (`EndSky.flash`: its colour, its lux over 100 and the
+it. In `Level.END`, `VibrantState` writes the flash (`EndSky.flash`: its colour, its lux over 100 and the
 direction Java's flash stands in) as the directional light, nothing between flashes, and `StateSlot.END_FLASH_LIGHT`
 (`endFlashLight()`), under which `sunReach`, `sunThrough` and `sunLightAt` take no sky light into
 account, as does the water's `waterSkyGate`, and the air scatters it whatever the camera's sky light.
@@ -7766,7 +7766,7 @@ Java's disc is one colour fogged toward one fog colour, which put the fog colour
 sky and could draw no glow around the sun; Bedrock's deferred pass works the term out per pixel
 (`DoDeferredShading`, the sky's pixels at depth 1 take the fog term in full). A shader pack draws its
 own sky, so the pass draws nothing under one; the Bedbug Vibrant pack draws the same term in
-`gbuffers_skybasic` from the rows `VibrantPack` writes into its state image at `StateSlot.SKY`, through
+`gbuffers_skybasic` from the rows `VibrantState` writes into its state image at `StateSlot.SKY`, through
 the one function both include (`skyShown` in `sky_scattering.glsl`). `EnvironmentAttributeProbeMixin` also hands
 `SkyScattering` `SKY_COLOR`, `FOG_COLOR` and `SUNRISE_SUNSET_COLOR` as the client's attribute probe
 (the camera's, the only one there is) gives them out, so the option off changes nothing. The arithmetic is `AtmosphereDefinition.Sky.scatter`, Bedrock's
@@ -7803,7 +7803,7 @@ works three directions through by hand. Decided where nothing is published:
   band, where scaling it down whole cut it off near the sun. With the colour grading option on the
   grade takes this light back through `generic`'s inverse, so it is mapped once. **A frame the grade
   tone maps takes the sky at the reference exposure** (`AutoExposure.REFERENCE`, the first sky
-  row's fourth channel, `VibrantPack`), as it takes every lit pixel: Bedrock's sky is one more pixel of the scene
+  row's fourth channel, `VibrantState`), as it takes every lit pixel: Bedrock's sky is one more pixel of the scene
   its auto exposure exposes, so a dusk or night sky stays as dark against the clouds and the ground
   as in Bedrock and the grade's exposure lifts them together. At noon the two exposures are the same.
 - **The colours as Bedrock uploads them**, read from the Bedrock client 1.26.65.1: a sky colour
@@ -7919,7 +7919,7 @@ in-scatter, and dimmed by the air's transmittance like the sky behind it. `bedro
 `StarsColor`: `0.5 s^2`, `s = clamp((0.25 - 2 cos a) clamp(1 - 3 L, 0, 1), 0, 1)`, `a` the sun's angle
 and `L` the rain level at the partial tick. Thunder takes no part. At midnight the stars are whole
 while `L` is at most 5/27 and gone from 1/3. Bedrock draws no stars while `StarsColor` is nothing.
-`VibrantPack.frame` writes it into `StateSlot.STARS_COLOUR` each drawn frame in a dimension with the overworld's
+`VibrantState.frame` writes it into `StateSlot.STARS_COLOUR` each drawn frame in a dimension with the overworld's
 sky. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way and
 discards them at nothing. **The stars are Bedrock's field** while Bedbug Vibrant draws (FINDINGS-RE
 117.3, `bedrock.StarField`): Java's old star algorithm fed by MT19937 seeded 10842, each draw a 32 bit
@@ -8330,7 +8330,7 @@ add-ons name other blocks. The player picks it in Iris's shader pack screen. Iri
 `-PwithoutMods=iris,sodium` leaves companion mods out of a dev run, which is how the suite runs
 without Iris.
 
-**The programs are static; the data is an image.** `VibrantPack.STATE`
+**The programs are static; the data is an image.** `client/render/VibrantState` holds `VibrantState.STATE`
 (`mcaddon:dynamic/vibrant_state`) is one row of `StateSlot.COUNT` texels, each holding a float as
 its four bytes in memory order (`setPixelABGR` of `Float.floatToRawIntBits`), written every client
 tick. The pack names it as an Iris custom texture by resource location (`customTexture.vibrantState`
@@ -8370,7 +8370,7 @@ and while colour grading is on the pack's `final` writes the frame through `enco
 half of eight bits, the power in alpha. `GradePass` copies the frame aside through
 `frame_decode.glsl` into sixteen bits a channel, read back with `decodeFrame`, before any of its
 passes reads it, and draws even a grade that leaves the frame alone, so the encoding never reaches
-the screen. `VibrantPack.encodesFrames` is `StateSlot.FRAME_ENCODED` of the state the pack draws with now, set while
+the screen. `VibrantState.encodesFrames` is `StateSlot.FRAME_ENCODED` of the state the pack draws with now, set while
 the grade exposes the frame (colour grading on, or `VibrantPack.drawsBedrockLight`), and the pack in
 use is Bedbug Vibrant. 26.1.2 has no sixteen bit format to read
 it back into, so there `FRAME_ENCODED` stays nothing and the bands stay. `CaveLightClientGameTest` reads a gray concrete floor down a
@@ -8724,7 +8724,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   places. Decided here: Bedbug drifts them by Java's game time, which every client of a server shares,
   so they agree. A Bedrock picture's clouds stand where Java's stand at the game time
   `409600 k + (50 D mod 204800)` for a drift of D blocks (83.2), which a pair names as its cloud clock.
-  `VibrantPack` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
+  `VibrantState` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
   Off and the cloud colour not clear, and the sun above the horizon, since Bedrock's clouds cast no
   shadow while the light is the moon: read from the Bedrock client 1.26.65.1, FINDINGS-RE 59.6 and
   62.10), the drift in cells and the height (`StateSlot.CLOUDS_SHADE` to `SURFACE_CLOUD_EDGE`), each
@@ -9303,7 +9303,7 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   teal zenith (0, 0.2, 0.2) and horizon (0, 0.8, 0.8) in linear light, a rayleigh term of 0.5, no mie
   and a horizon blend `max` of 0.8, under the moment's own sun, moon and other blend stops
   (`AtmosphereDefinition.Sky.underWater`), whatever the atmospherics or the Sky Scattering option say
-  (`SkyScattering.underWater`). `VibrantPack` writes that sky into the sky rows. **In lava and powder
+  (`SkyScattering.underWater`). `VibrantState` writes that sky into the sky rows. **In lava and powder
   snow** Bedrock swaps in the same zenith and horizon, read from the Bedrock client 1.26.65.1
   (FINDINGS-RE 60.2, 60.4, 78.2 and 78.3): its sky colours are black there as in water and its blend
   toward teal runs on the camera being in a fluid, while the rayleigh term of 0.5 and the `max` of
@@ -9355,7 +9355,7 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   Wiki's rule is followed: past a water surface with the eye above water, and with the eye in water
   everywhere but past one. Bedrock reads caustics for the whole world, so they are those of the water
   every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.Waters.caustics`). A pack's
-  `texture` is a strip of square frames, `VibrantPack.CAUSTICS`, shown `frame_length` seconds each.
+  `texture` is a strip of square frames, `VibrantState.CAUSTICS`, shown `frame_length` seconds each.
   The lit colour a caustic line lays on is not held to one: Bedrock's sand under a line was lit to
   57 scene units in the 06n capture (FINDINGS-RE section 21.8), 1.4 times what a pixel of one holds,
   so a hold at one cuts the brightest lines. `WaterVolumeClientGameTest` reads the
@@ -9408,11 +9408,11 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   colour is drawn as the numbers give it. A mote is lit as Bedrock lights weather (below): the sky
   ambient of the moment (the one under water) whole, with no camera sky light, and the directional
   light times the texel twice, with no shadow. Then the water fog and the water between the eye and
-  the mote. The layers move once a game tick (`bedrock/water/MoteDrift`, ticked by `VibrantPack` while
+  the mote. The layers move once a game tick (`bedrock/water/MoteDrift`, ticked by `VibrantState` while
   the game is not paused): each by `s v 0.01 W`, `s` from 0.75 to 1.25 and `v` from 0.5 to 1 per
   layer, `W` a wind all layers share that turns with game time in seconds times 0.1, its height a
   tenth of its width, plus a turbulence of each layer's own a hundredth as strong. Each drawn frame
-  `VibrantPack.frame` (from `GameRendererFrameMixin`) writes every layer's place at the frame's partial
+  `VibrantState.frame` (from `GameRendererFrameMixin`) writes every layer's place at the frame's partial
   tick share of its last tick's move into the state image, wrapped into the period, as Bedrock lerps
   the base offset per frame (63.5; `MoteDriftTest`). A paused game stops them. Decided here, where the spec leaves it open:
   - The client's noise constants were not read. The wind turns across the ground by three octaves of
@@ -9547,7 +9547,7 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   integral per pixel with 16 samples (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's
   `brdf_lut.png` (FINDINGS-RE 67.6): 256 by 256 texels of eight bits from its `GenerateBrdf` rule at
   512 samples, read at `(N.V, 1 - r)` between the four nearest texels. `bedrock.pbr.BrdfTable` makes
-  the same table as the client starts, which `VibrantPack` hands the pack as `brdfTable`, and
+  the same table as the client starts, which `VibrantState` hands the pack as `brdfTable`, and
   `SurfaceLight` reads it too. `ReflectionsClientGameTest` reads a mirror wall reflecting the sky
   30 degrees down against the same wall reflecting it 30 degrees up, at the ratio
   the term and the fade give, and a mirror low in the east at sunset taking the blue the term paints
