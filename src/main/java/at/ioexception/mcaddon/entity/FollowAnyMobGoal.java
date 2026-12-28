@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -73,7 +72,7 @@ public final class FollowAnyMobGoal extends Goal {
     private boolean follows(LivingEntity candidate) {
         if (candidate == mob || !candidate.isAlive() || candidate.isInvisible()) return false;
         if (keptHome && !Platform.withinHome(mob, candidate.blockPosition())) return false;
-        if (filtered) return filters.matches(new Filter.Context(mob, candidate, candidate, ServerHooks.state()));
+        if (filtered) return filters.matches(new Filter.Context(mob, candidate, candidate));
 
         return !(candidate instanceof Player || candidate instanceof Squid || candidate instanceof Tadpole
             || candidate instanceof Dolphin || candidate instanceof AbstractFish

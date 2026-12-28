@@ -211,7 +211,7 @@ public final class GameTestCommand {
 
         /** Starts every test of the batch, building each area again where it stood unless given one. */
         private void go(List<String> built) {
-            ScriptHost scripts = ServerHooks.scripts();
+            ScriptHost scripts = ServerSession.of(source).scripts();
             if (scripts == null) return;
             runs++;
             waiting = batch.size();
@@ -361,14 +361,15 @@ public final class GameTestCommand {
     }
 
     private static ScriptHost scripts(CommandSourceStack source) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(source).scripts();
         if (scripts == null) source.sendFailure(Component.literal("No pack scripts are running."));
         return scripts;
     }
 
     private static CompletableFuture<Suggestions> testNames(CommandContext<CommandSourceStack> command,
         SuggestionsBuilder builder) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = command.getSource().getServer() == null ? null
+            : ServerSession.of(command.getSource()).scripts();
         if (scripts == null) return builder.buildFuture();
         JsonParser.parseString(scripts.gameTests()).getAsJsonArray()
             .forEach(test -> builder.suggest(Json.text(test.getAsJsonObject(), "name", "")));

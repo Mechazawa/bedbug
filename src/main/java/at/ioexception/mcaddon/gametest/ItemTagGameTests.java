@@ -14,7 +14,7 @@ public final class ItemTagGameTests {
     private static boolean holds(ServerPlayer player, String tag) {
         Filter filter = Filter.parse(JsonParser.parseString(
             "{\"test\":\"has_equipment_tag\",\"subject\":\"self\",\"domain\":\"hand\",\"value\":\"" + tag + "\"}"));
-        return filter.matches(new Filter.Context(player, null, null, null));
+        return filter.matches(new Filter.Context(player, null, null));
     }
 
     /** `minecraft:is_axe` is Bedrock's spelling, which no Java tag path carries. */

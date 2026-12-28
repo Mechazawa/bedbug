@@ -42,34 +42,30 @@ public final class Cheats {
         "teammsg", "tm", "trigger");
 
     /** The commands a pack's script declared with `cheatsRequired` false. */
-    private static final Set<String> DECLARED_WITHOUT_CHEATS = new HashSet<>();
+    private final Set<String> declaredWithoutCheats = new HashSet<>();
 
-    private static volatile boolean allowed = true;
+    private volatile boolean allowed = true;
 
-    private Cheats() {
-    }
-
-    public static void start(MinecraftServer server) {
-        DECLARED_WITHOUT_CHEATS.clear();
+    void start(MinecraftServer server) {
         Path properties = Path.of("server.properties");
         allowed = !server.isDedicatedServer() || !Files.isRegularFile(properties)
             || !"false".equalsIgnoreCase(Settings.loadFromFile(properties).getProperty("allow-cheats"));
     }
 
-    public static void declare(String command, boolean cheatsRequired) {
-        if (!cheatsRequired) DECLARED_WITHOUT_CHEATS.add(command.toLowerCase(Locale.ROOT));
+    public void declare(String command, boolean cheatsRequired) {
+        if (!cheatsRequired) declaredWithoutCheats.add(command.toLowerCase(Locale.ROOT));
     }
 
     /**
      * Whether this typed command is refused for want of cheats, telling the source so when it is.
      * A line typed after `/bedrock` is judged by the Bedrock command it names.
      */
-    public static boolean refuses(CommandSourceStack source, String command) {
+    public boolean refuses(CommandSourceStack source, String command) {
         if (allowed || !source.isPlayer()) return false;
 
         String[] words = SPACE.split(command.strip().replaceFirst("^/", "").toLowerCase(Locale.ROOT), 3);
         String name = words[0].equals("bedrock") && words.length > 1 ? words[1] : words[0];
-        if (WITHOUT_CHEATS.contains(name) || DECLARED_WITHOUT_CHEATS.contains(name)) return false;
+        if (WITHOUT_CHEATS.contains(name) || declaredWithoutCheats.contains(name)) return false;
 
         source.sendFailure(Component.literal("Cheats aren't enabled in this world."));
         return true;
@@ -81,7 +77,8 @@ public final class Cheats {
             .then(Commands.literal("allow-cheats")
                 .then(BedrockTree.argument("value", BoolArgumentType.bool())
                     .executes(command -> {
-                        allowed = BoolArgumentType.getBool(command, "value");
+                        boolean allowed = BoolArgumentType.getBool(command, "value");
+                        ServerSession.of(command.getSource()).cheats.allowed = allowed;
                         command.getSource().sendSuccess(
                             () -> Component.literal("Changed setting allow-cheats to " + allowed + "."), true);
                         return 1;

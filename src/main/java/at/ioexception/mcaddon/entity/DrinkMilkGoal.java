@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 
@@ -29,7 +28,7 @@ public final class DrinkMilkGoal extends Goal {
     @Override
     public boolean canUse() {
         return mob.tickCount >= readyAt && !mob.getActiveEffects().isEmpty()
-            && filters.matches(new Filter.Context(mob, mob, mob.getTarget(), ServerHooks.state()));
+            && filters.matches(new Filter.Context(mob, mob, mob.getTarget()));
     }
 
     @Override

@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.client.TrustedServers;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.ServerIdentity;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -36,7 +37,7 @@ public final class ServerTrustClientGameTest implements FabricClientGameTest {
         int port = Worlds.freePort();
         String first;
         try (TestDedicatedServerContext server = Worlds.server(context, port)) {
-            first = server.computeOnServer(minecraft -> ServerIdentity.running().publicText());
+            first = server.computeOnServer(minecraft -> ServerSession.of(minecraft).identity().publicText());
             try (var connection = server.connect()) {
                 Worlds.waitForChunks(connection);
                 context.waitTicks(SETTLE);
@@ -49,8 +50,8 @@ public final class ServerTrustClientGameTest implements FabricClientGameTest {
         }
 
         try (TestDedicatedServerContext server = Worlds.server(context, port)) {
-            Assert.that(first.equals(server.computeOnServer(minecraft -> ServerIdentity.running().publicText())),
-                "The second server did not start with the saved key.");
+            String kept = server.computeOnServer(minecraft -> ServerSession.of(minecraft).identity().publicText());
+            Assert.that(first.equals(kept), "The second server did not start with the saved key.");
             try (var connection = server.connect()) {
                 Worlds.waitForChunks(connection);
                 Worlds.waitForClient(context, client -> first.equals(trusted(address(client))), PATIENCE,
@@ -62,7 +63,7 @@ public final class ServerTrustClientGameTest implements FabricClientGameTest {
         }
 
         try (TestDedicatedServerContext server = Worlds.server(context, port)) {
-            String second = server.computeOnServer(minecraft -> ServerIdentity.running().publicText());
+            String second = server.computeOnServer(minecraft -> ServerSession.of(minecraft).identity().publicText());
             Assert.that(!second.equals(first), "The third server started with the deleted key.");
             try (var connection = server.connect()) {
                 Worlds.waitForChunks(connection);

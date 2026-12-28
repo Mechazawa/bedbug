@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.item;
 
 import at.ioexception.mcaddon.bedrock.behaviour.CustomComponents;
 import at.ioexception.mcaddon.script.ScriptHost;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonObject;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -55,34 +55,34 @@ public final class AddonScriptedItem extends Item {
         where.addProperty("z", context.getClickedPos().getZ());
         fields.add("block", where);
 
-        return run("onUseOn", fields) ? InteractionResult.FAIL : InteractionResult.PASS;
+        return run(context.getLevel(), "onUseOn", fields) ? InteractionResult.FAIL : InteractionResult.PASS;
     }
 
     //? if >=1.21.2 {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
-        return used(player) ? InteractionResult.FAIL : InteractionResult.PASS;
+        return used(level, player) ? InteractionResult.FAIL : InteractionResult.PASS;
     }
     //?} else {
     /*@Override
     public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(
         Level level, Player player, InteractionHand hand) {
         net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
-        return used(player) ? net.minecraft.world.InteractionResultHolder.fail(held)
+        return used(level, player) ? net.minecraft.world.InteractionResultHolder.fail(held)
             : net.minecraft.world.InteractionResultHolder.pass(held);
     }
     *///?}
 
-    private boolean used(Player player) {
+    private boolean used(Level level, Player player) {
         JsonObject fields = new JsonObject();
         fields.addProperty("source", player.getStringUUID());
         fields.addProperty("player", player.getStringUUID());
-        return run("onUse", fields);
+        return run(level, "onUse", fields);
     }
 
     /** Whether any of the pack's components said the use should not go ahead. */
-    private boolean run(String callback, JsonObject fields) {
-        ScriptHost scripts = ServerHooks.scripts();
+    private boolean run(Level level, String callback, JsonObject fields) {
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null) return false;
 
         return scripted.run(fields,

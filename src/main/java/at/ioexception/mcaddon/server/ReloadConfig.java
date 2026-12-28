@@ -20,7 +20,7 @@ public final class ReloadConfig {
         dispatcher.register(Commands.literal("reloadconfig")
             .requires(Platform.requiring(4))
             .executes(command -> {
-                ScriptHost scripts = ServerHooks.scripts();
+                ScriptHost scripts = ServerSession.of(command.getSource()).scripts();
                 if (scripts != null) scripts.config().reload();
                 command.getSource().sendSuccess(() -> Component.literal("Reloaded the script configuration."), true);
                 return 1;

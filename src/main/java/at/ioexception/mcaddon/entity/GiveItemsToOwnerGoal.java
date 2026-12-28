@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -90,6 +89,6 @@ public final class GiveItemsToOwnerGoal extends Goal {
         level.addFreshEntity(dropped);
         mob.makeNoise(throwSound);
 
-        thrownEvents.forEach(event -> EntityEvents.trigger(mob, event, owner, ServerHooks.state()));
+        thrownEvents.forEach(event -> EntityEvents.trigger(mob, event, owner));
     }
 }

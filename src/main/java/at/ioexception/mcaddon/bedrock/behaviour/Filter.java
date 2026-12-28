@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -58,25 +59,29 @@ public sealed interface Filter {
      * block a goal is asking about, which a test names as the subject `block`, and the hand `other`
      * is interacting with.
      */
-    record Context(Entity self, Entity other, Entity target, AddonState state, DamageSource damage,
-        float amount, BlockPos block, InteractionHand hand) {
-        public Context(Entity self, Entity other, Entity target, AddonState state) {
-            this(self, other, target, state, null, 0f);
+    record Context(Entity self, Entity other, Entity target, DamageSource damage, float amount, BlockPos block,
+        InteractionHand hand) {
+        public Context(Entity self, Entity other, Entity target) {
+            this(self, other, target, null, 0f);
         }
 
-        public Context(Entity self, Entity other, Entity target, AddonState state, DamageSource damage,
-            float amount) {
-            this(self, other, target, state, damage, amount, null, null);
+        public Context(Entity self, Entity other, Entity target, DamageSource damage, float amount) {
+            this(self, other, target, damage, amount, null, null);
         }
 
         /** What `self` asks about `other` while `other` uses a hand on it. */
-        public static Context ofInteraction(Entity self, Entity other, InteractionHand hand, AddonState state) {
-            return new Context(self, other, null, state, null, 0f, null, hand);
+        public static Context ofInteraction(Entity self, Entity other, InteractionHand hand) {
+            return new Context(self, other, null, null, 0f, null, hand);
         }
 
         /** What `self` asks about one block, as a goal choosing where to walk does. */
-        public static Context aboutBlock(Entity self, AddonState state, BlockPos block) {
-            return new Context(self, null, null, state, null, 0f, block, null);
+        public static Context aboutBlock(Entity self, BlockPos block) {
+            return new Context(self, null, null, null, 0f, block, null);
+        }
+
+        /** The add-on state of the server `self` is in, or null on a client. */
+        public AddonState state() {
+            return ServerSession.stateOf(self);
         }
 
         public Entity subject(String name) {
@@ -736,10 +741,5 @@ public sealed interface Filter {
             parts.add(parse(json));
         }
         return parts;
-    }
-
-    /** Convenience for the common case of testing one entity against itself on a server. */
-    static boolean matches(Filter filter, Entity entity, ServerLevel level, AddonState state) {
-        return filter.matches(new Context(entity, entity, null, state));
     }
 }

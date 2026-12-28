@@ -131,7 +131,7 @@ public final class Dialogues {
 
     private static int open(CommandContext<CommandSourceStack> command, String named)
         throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        AddonState state = ServerHooks.state();
+        AddonState state = ServerSession.of(command.getSource()).state();
         Entity npc = EntityArgument.getEntity(command, "npc");
         Collection<ServerPlayer> viewers = EntityArgument.getPlayers(command, "player");
 
@@ -150,7 +150,7 @@ public final class Dialogues {
 
     private static int change(CommandContext<CommandSourceStack> command)
         throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        AddonState state = ServerHooks.state();
+        AddonState state = ServerSession.of(command.getSource()).state();
         String tag = StringArgumentType.getString(command, "scene");
         if (!SCENES.containsKey(tag)) {
             command.getSource().sendFailure(Component.literal("No such dialogue scene: " + tag));
@@ -164,8 +164,9 @@ public final class Dialogues {
 
     /** A right click on an NPC that has been given a scene opens it, which is Bedrock's own way in. */
     private static boolean interacted(net.minecraft.world.entity.player.Player player, Entity target) {
-        AddonState state = ServerHooks.state();
-        if (state == null || !(player instanceof ServerPlayer viewer)) return false;
+        if (!(player instanceof ServerPlayer viewer)) return false;
+        AddonState state = ServerSession.of(viewer).state();
+        if (state == null) return false;
 
         String tag = state.dialogueScene(target.getUUID());
         DialogueScene scene = tag == null ? null : SCENES.get(tag);

@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -41,7 +40,7 @@ public final class DwellerRoleGameTests {
         helper.assertFalse(villager.getBrain().hasMemoryValue(MemoryModuleType.GOLEM_DETECTED_RECENTLY),
             TOWNSFOLK + " is no dweller and counted as a golem.");
 
-        EntityEvents.trigger(townsfolk, "tp:townsfolk_defend", null, ServerHooks.state());
+        EntityEvents.trigger(townsfolk, "tp:townsfolk_defend", null);
         GolemSensor.checkForNearbyGolem(villager);
         helper.assertTrue(villager.getBrain().hasMemoryValue(MemoryModuleType.GOLEM_DETECTED_RECENTLY),
             TOWNSFOLK + " is a defender and the villager beside it still wants a golem.");
@@ -71,7 +70,7 @@ public final class DwellerRoleGameTests {
         try {
             helper.assertTrue(spawnCat(helper, spawnAt) == 1, "Java's cat spawner made no cat for five claimed beds.");
             townsfolk.forEach(dweller ->
-                EntityEvents.trigger(dweller, "tp:townsfolk_settle", null, ServerHooks.state()));
+                EntityEvents.trigger(dweller, "tp:townsfolk_settle", null));
             helper.assertTrue(spawnCat(helper, spawnAt) == 0,
                 "Five " + TOWNSFOLK + " are passive dwellers and the village took a cat beside them.");
         } finally {

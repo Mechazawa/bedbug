@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.PackCommand;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -49,8 +49,8 @@ public sealed interface AnimationAction {
         @Override
         public void run(Entity entity, MolangEnvironment environment) {
             if (entity == null || !(entity.level() instanceof ServerLevel)) return;
-            if (ServerHooks.state() == null) return;
-            EntityEvents.trigger(entity, name, null, ServerHooks.state());
+            if (ServerSession.stateOf(entity) == null) return;
+            EntityEvents.trigger(entity, name, null);
         }
     }
 

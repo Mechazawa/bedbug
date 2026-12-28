@@ -4,7 +4,8 @@ import at.ioexception.mcaddon.bedrock.animation.AnimationPlayer;
 import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
+import at.ioexception.mcaddon.state.AddonState;
 import net.minecraft.world.entity.Entity;
 
 import java.util.Map;
@@ -38,8 +39,8 @@ public record EntityReference(Entity entity) implements MolangValue.Reference {
         if (entity.isRemoved()) return null;
         if (entity.level().isClientSide()) return onClient.apply(entity);
         if (entity instanceof AddonEntity addon) return addon.scope();
-        return questions(entity,
-            () -> ServerHooks.state() == null ? Map.of() : ServerHooks.state().properties(entity.getUUID()));
+        AddonState state = ServerSession.stateOf(entity);
+        return questions(entity, () -> state == null ? Map.of() : state.properties(entity.getUUID()));
     }
 
     /** A scope that answers the entity's queries and holds no variables of the entity's own. */
@@ -48,9 +49,8 @@ public record EntityReference(Entity entity) implements MolangValue.Reference {
         MolangEnvironment scope = asked.environment();
         scope.setQueries(new EntityQueries(entity, asked, EntityQueries.Drawn.NONE, properties, false));
         scope.setLifeTime(entity.tickCount / 20f);
-        if (!entity.level().isClientSide() && ServerHooks.state() != null) {
-            scope.shareTemporaries(ServerHooks.state().temporaries());
-        }
+        AddonState state = ServerSession.stateOf(entity);
+        if (state != null) scope.shareTemporaries(state.temporaries());
         return scope;
     }
 }

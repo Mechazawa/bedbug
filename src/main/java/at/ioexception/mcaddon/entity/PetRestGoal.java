@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -88,6 +87,6 @@ public final class PetRestGoal extends Goal {
 
         sleptBeside = false;
         String event = Goals.event(mob.components().live("minecraft:on_wake_with_owner"), "event");
-        if (event != null) EntityEvents.trigger(mob, event, mob.getOwner(), ServerHooks.state());
+        if (event != null) EntityEvents.trigger(mob, event, mob.getOwner());
     }
 }

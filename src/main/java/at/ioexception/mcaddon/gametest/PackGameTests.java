@@ -14,7 +14,6 @@ import at.ioexception.mcaddon.registry.AddonFogs;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.registry.AddonParticles;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 //? if >=26.2 {
@@ -256,8 +255,8 @@ public final class PackGameTests {
             return;
         }
 
-        EntityEvents.trigger(brittle, "tp:make_brittle", null, ServerHooks.state());
-        EntityEvents.trigger(dull, "tp:make_dull", null, ServerHooks.state());
+        EntityEvents.trigger(brittle, "tp:make_brittle", null);
+        EntityEvents.trigger(dull, "tp:make_dull", null);
         net.minecraft.world.entity.player.Player batter = Platform.mockPlayer(helper);
         Platform.hurt(brittle, helper.getLevel(), brittle.damageSources().playerAttack(batter), 0.5f);
         Platform.hurt(dull, helper.getLevel(), dull.damageSources().playerAttack(batter), 0.5f);
@@ -412,8 +411,8 @@ public final class PackGameTests {
         Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
-        EntityEvents.trigger(spawned, "minecraft:entity_spawned", null, ServerHooks.state());
-        EntityEvents.trigger(spawned, "tp:no_such_event", null, ServerHooks.state());
+        EntityEvents.trigger(spawned, "minecraft:entity_spawned", null);
+        EntityEvents.trigger(spawned, "tp:no_such_event", null);
 
         helper.runAfterDelay(3, () -> {
             helper.assertFalse(spawned.isRemoved(),

@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -117,7 +116,7 @@ public final class Rails {
 
         powered = live;
         String event = live ? Goals.event(sensor, "on_activate") : Goals.event(sensor, "on_deactivate");
-        if (event != null) EntityEvents.trigger(mob, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(mob, event, null);
 
         boolean ejects = live ? ServerEntityDefinition.flag(sensor, "eject_on_activate", true)
             : ServerEntityDefinition.flag(sensor, "eject_on_deactivate", false);

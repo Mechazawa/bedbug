@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -95,7 +94,7 @@ public final class JumpAroundGoal extends Goal {
 
         double distance = mob.distanceTo(hunted);
         if (distance < nearest || distance > furthest || !roomOverhead() || !seesOver(hunted)) return false;
-        if (!filters.matches(new Filter.Context(mob, hunted, hunted, ServerHooks.state()))) return false;
+        if (!filters.matches(new Filter.Context(mob, hunted, hunted))) return false;
 
         target = hunted;
         return true;
