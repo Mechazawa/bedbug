@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client;
 
+import at.ioexception.mcaddon.client.render.PlayerCamera;
 import at.ioexception.mcaddon.client.render.PlayerHud;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -15,7 +16,10 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 public final class ClientSession {
     /** What is answered while no connection is open. No instruction reaches it, so it holds the defaults. */
     private static final ClientSession NONE = new ClientSession();
+    /** The session of the connection last seen open, until it is ended. */
+    private static ClientSession followed;
 
+    public final PlayerCamera camera = new PlayerCamera();
     public final PlayerHud hud = new PlayerHud();
     public final PlayerInput input = new PlayerInput();
 
@@ -37,5 +41,19 @@ public final class ClientSession {
     /** Whether a connection carries this session, which is what an instruction may be handed to. */
     public boolean connected() {
         return this != NONE;
+    }
+
+    /**
+     * Ends the session of a connection that is no longer the open one, which gives back what it changed
+     * outside itself, such as the player's own camera.
+     *
+     * A connection the server closes is noticed on the network thread, and a task queued from there
+     * can be dropped as the client takes the connection down. So this runs on the client's own thread
+     * as a connection joins and on every client tick, which the client game tests do not run between
+     * one connection and the next.
+     */
+    public static void follow(ClientSession open) {
+        if (followed != null && followed != open) followed.camera.clear();
+        followed = open.connected() ? open : null;
     }
 }

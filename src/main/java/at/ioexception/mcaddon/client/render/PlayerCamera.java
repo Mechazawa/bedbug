@@ -41,7 +41,6 @@ import java.util.Set;
  * camera was; and the shakes on top.
  */
 public final class PlayerCamera {
-    private static final List<Running> SHAKES = new ArrayList<>();
     private static final double EXTENDED_REACH_LIMIT = 72;
     private static final double EXTENDED_REACHES = 3;
 
@@ -49,28 +48,26 @@ public final class PlayerCamera {
     private static final Set<Holder<MobEffect>> DRAWN_EFFECTS = Set.of(MobEffects.NIGHT_VISION,
         MobEffects.BLINDNESS, MobEffects.DARKNESS, MobEffects.NAUSEA, MobEffects.CONDUIT_POWER);
 
-    private static CameraView view = CameraView.CLEARED;
-    private static long viewStart;
-    private static CameraPlacement easeFrom;
-    private static CameraPlacement last;
-    private static CameraType chosen;
-    private static Camera ears;
+    private final List<Running> shakes = new ArrayList<>();
+    private CameraView view = CameraView.CLEARED;
+    private long viewStart;
+    private CameraPlacement easeFrom;
+    private CameraPlacement last;
+    private CameraType chosen;
+    private Camera ears;
 
     /** The turn a fixed boom keeps, which is worked out once as the view arrives. */
-    private static CameraPlacement boom;
-    private static CameraAttachment attachment = CameraAttachment.DETACHED;
-    private static CameraTarget target = CameraTarget.REMOVED;
+    private CameraPlacement boom;
+    private CameraAttachment attachment = CameraAttachment.DETACHED;
+    private CameraTarget target = CameraTarget.REMOVED;
     /** The turn the target has brought the camera to, null until the first frame that follows it. */
-    private static CameraPlacement tracked;
-    private static CameraSpline spline;
-    private static long splineStart;
-    private static long lastFrame;
+    private CameraPlacement tracked;
+    private CameraSpline spline;
+    private long splineStart;
+    private long lastFrame;
     private static boolean ticking;
 
     private record Running(CameraShake shake, long start) {
-    }
-
-    private PlayerCamera() {
     }
 
     /** What a mixin lets this mod change about a camera the game has already set up. */
@@ -86,7 +83,7 @@ public final class PlayerCamera {
      * A view replaces the camera and everything a target or a spline did to it. An attachment stays
      * through a new view until it is detached or the camera is cleared.
      */
-    public static void accept(CameraInstruction instruction) {
+    public void accept(CameraInstruction instruction) {
         if (instruction instanceof CameraView incoming) {
             take(incoming);
         } else if (instruction instanceof CameraTarget incoming) {
@@ -107,7 +104,7 @@ public final class PlayerCamera {
      * An orbit camera that turns with the player turns the player to the rotation the view states; a
      * fixed boom keeps that rotation, or the player's own as it is now, for as long as it is set.
      */
-    private static void take(CameraView incoming) {
+    private void take(CameraView incoming) {
         if (incoming.cleared()) {
             clear();
             return;
@@ -138,21 +135,21 @@ public final class PlayerCamera {
         chooseCamera();
     }
 
-    public static void shake(CameraShake incoming) {
+    public void shake(CameraShake incoming) {
         if (incoming.stops()) {
-            SHAKES.clear();
+            shakes.clear();
             return;
         }
-        SHAKES.add(new Running(incoming, System.currentTimeMillis()));
+        shakes.add(new Running(incoming, System.currentTimeMillis()));
     }
 
     /** The shakes the server has started on this view and not yet seen run out or stopped. */
-    public static List<CameraShake> shakes() {
-        return SHAKES.stream().map(Running::shake).toList();
+    public List<CameraShake> shakes() {
+        return shakes.stream().map(Running::shake).toList();
     }
 
     /** Gives back the camera the player was playing with, and drops every order and running shake. */
-    public static void clear() {
+    public void clear() {
         view = CameraView.CLEARED;
         easeFrom = null;
         boom = null;
@@ -160,7 +157,7 @@ public final class PlayerCamera {
         target = CameraTarget.REMOVED;
         tracked = null;
         spline = null;
-        SHAKES.clear();
+        shakes.clear();
         chooseCamera();
     }
 
@@ -171,21 +168,21 @@ public final class PlayerCamera {
      * this only records where the camera ended up, which is what an ease that starts on a later frame
      * reads as its first placement.
      */
-    public static void apply(Adjustable camera, float partialTick) {
+    public void apply(Adjustable camera, float partialTick) {
         long now = System.currentTimeMillis();
         float frame = lastFrame == 0 ? 0f : elapsed(lastFrame, now);
         lastFrame = now;
-        SHAKES.removeIf(running -> running.shake().finishedAt(elapsed(running.start(), now)));
+        shakes.removeIf(running -> running.shake().finishedAt(elapsed(running.start(), now)));
 
         CameraPlacement natural = PlayerControl.turnedCamera(camera.mcaddon$placement());
-        boolean unset = view.cleared() && attachment.detached() && SHAKES.isEmpty();
+        boolean unset = view.cleared() && attachment.detached() && shakes.isEmpty();
         if (unset || Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) {
             last = natural;
             return;
         }
 
         CameraPlacement placed = eased(following(framed(natural, partialTick, now), frame, partialTick), now);
-        for (Running running : SHAKES) {
+        for (Running running : shakes) {
             placed = running.shake().displace(placed, elapsed(running.start(), now));
         }
 
@@ -203,7 +200,7 @@ public final class PlayerCamera {
      * frame the view is drawn, from where its camera stands on that frame. A spline then carries a
      * free camera along its curve.
      */
-    private static CameraPlacement framed(CameraPlacement natural, float partialTick, long now) {
+    private CameraPlacement framed(CameraPlacement natural, float partialTick, long now) {
         Entity attached = attached();
         boolean set = !view.cleared();
         if (set && view.preset().orbits()) {
@@ -233,7 +230,7 @@ public final class PlayerCamera {
      * A target the client has not got holds the camera at the turn it last had, and one further than
      * Bedrock follows anything is dropped.
      */
-    private static CameraPlacement following(CameraPlacement placed, float frame, float partialTick) {
+    private CameraPlacement following(CameraPlacement placed, float frame, float partialTick) {
         if (target.removed() || view.cleared() || view.preset() != CameraView.Preset.FREE) return placed;
 
         Entity entity = Minecraft.getInstance().level.getEntity(target.entity());
@@ -251,7 +248,7 @@ public final class PlayerCamera {
         return tracked;
     }
 
-    private static CameraPlacement eased(CameraPlacement target, long now) {
+    private CameraPlacement eased(CameraPlacement target, long now) {
         if (easeFrom == null || view.easing() == null || view.seconds() <= 0f) return target;
 
         float progress = elapsed(viewStart, now) / view.seconds();
@@ -263,7 +260,7 @@ public final class PlayerCamera {
     }
 
     /** The entity the camera hangs off, or null while it is not attached or the client has not got it. */
-    private static Entity attached() {
+    private Entity attached() {
         if (attachment.detached()) return null;
         Entity entity = Minecraft.getInstance().level.getEntity(attachment.entity());
         return entity == null || entity.isRemoved() ? null : entity;
@@ -279,7 +276,7 @@ public final class PlayerCamera {
      * the player's effects, and the client is outside its game tick. The game tick still sees
      * every effect, so blindness stops a sprint and night vision changes nothing it decides.
      */
-    public static boolean hidesEffect(Holder<MobEffect> effect) {
+    public boolean hidesEffect(Holder<MobEffect> effect) {
         return !ticking && !view.cleared() && !view.playerEffects() && DRAWN_EFFECTS.contains(effect);
     }
 
@@ -289,7 +286,7 @@ public final class PlayerCamera {
      * vehicle and rider in that player's stack, and what a member of the stack leads, with that mob's
      * own stack. A free camera is the only one Bedrock extends the drawing for.
      */
-    public static boolean drawsFromAfar(Entity entity) {
+    public boolean drawsFromAfar(Entity entity) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || view.preset() != CameraView.Preset.FREE) return false;
 
@@ -311,7 +308,7 @@ public final class PlayerCamera {
     }
 
     /** Where the camera stood on the last frame drawn under an order, or null before any. */
-    public static CameraPlacement placement() {
+    public CameraPlacement placement() {
         return view.cleared() ? null : last;
     }
 
@@ -319,7 +316,7 @@ public final class PlayerCamera {
      * The camera the sound engine hears from: the one it was handed, or one at the player's eyes
      * while the view asks to hear from the player.
      */
-    public static Camera listener(Camera camera) {
+    public Camera listener(Camera camera) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (!view.listensFromPlayer() || player == null) return camera;
 
@@ -336,7 +333,7 @@ public final class PlayerCamera {
      * Every camera away from the player's eyes is Java's third person one, which draws the player's
      * body and no hand.
      */
-    private static void chooseCamera() {
+    private void chooseCamera() {
         Minecraft client = Minecraft.getInstance();
         CameraType wanted = !view.cleared() ? cameraTypeOf(view.preset())
             : attachment.detached() ? null : CameraType.THIRD_PERSON_BACK;

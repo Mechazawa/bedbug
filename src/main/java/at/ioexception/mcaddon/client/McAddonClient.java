@@ -10,7 +10,6 @@ import at.ioexception.mcaddon.client.render.AddonParticleProvider;
 import at.ioexception.mcaddon.client.render.Animators;
 import at.ioexception.mcaddon.client.render.JavaModelPoses;
 import at.ioexception.mcaddon.client.render.EntityProperties;
-import at.ioexception.mcaddon.client.render.PlayerCamera;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
@@ -70,8 +69,8 @@ public final class McAddonClient implements ClientModInitializer {
             ClientSession session = ClientSession.current();
             if (!session.connected()) return;
             switch (kind) {
-                case PlayerCameras.KIND -> PlayerCamera.accept(CameraInstruction.decode(body));
-                case PlayerCameras.SHAKE -> PlayerCamera.shake(CameraShake.decode(body));
+                case PlayerCameras.KIND -> session.camera.accept(CameraInstruction.decode(body));
+                case PlayerCameras.SHAKE -> session.camera.shake(CameraShake.decode(body));
                 case PlayerFogs.KIND -> PlayerFog.accept(FogDefinition.decode(body));
                 case PlayerHuds.KIND -> session.hud.accept(Integer.parseInt(body));
                 case PlayerInputs.KIND -> session.input.accept(Integer.parseInt(body));
@@ -129,6 +128,7 @@ public final class McAddonClient implements ClientModInitializer {
             .register(PlayerAimAssist::tick);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
             .register(client -> {
+                ClientSession.follow(ClientSession.current());
                 at.ioexception.mcaddon.client.render.AddonEmitters.tick();
                 at.ioexception.mcaddon.client.render.PaperDoll.tick(client);
                 PlayerMusic.tick();
@@ -155,6 +155,7 @@ public final class McAddonClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register(
             (handler, client) -> client.execute(McAddonClient::forgetConnection));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            ClientSession.follow(ClientSession.of(handler));
             forgetConnection();
             WebSocketLink.joined();
         });
@@ -165,7 +166,6 @@ public final class McAddonClient implements ClientModInitializer {
         Animators.clear();
         JavaModelPoses.clear();
         EntityProperties.clear();
-        PlayerCamera.clear();
         PlayerFog.clear();
         PlayerControl.clear();
         PlayerAimAssist.clear();

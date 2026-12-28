@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.client;
 
 import at.ioexception.mcaddon.bedrock.camera.CameraPlacement;
 import at.ioexception.mcaddon.bedrock.input.ControlScheme;
-import at.ioexception.mcaddon.client.render.PlayerCamera;
 import at.ioexception.mcaddon.client.render.PlayerFov;
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.platform.Window;
@@ -112,7 +111,7 @@ public final class PlayerControl {
             player.setYRot(player.getYRot() - move.x * TURN_PER_TICK);
             return new Vec2(0f, move.y);
         }
-        CameraPlacement camera = PlayerCamera.placement();
+        CameraPlacement camera = ClientSession.current().camera.placement();
         float length = (float) Math.hypot(move.x, move.y);
         if (!scheme.walksAlongCamera() || camera == null || length == 0f) return move;
 
@@ -141,7 +140,7 @@ public final class PlayerControl {
      * camera reaches, or where that line crosses the height of the player's eyes.
      */
     private static void lookAtPointer(LocalPlayer player) {
-        CameraPlacement camera = PlayerCamera.placement();
+        CameraPlacement camera = ClientSession.current().camera.placement();
         if (camera == null) return;
 
         Window window = Minecraft.getInstance().getWindow();
