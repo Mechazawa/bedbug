@@ -230,8 +230,8 @@ float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, flo
 
 // The same for a point in the air, which has no surface to leave: Bedrock's volume reads its cascades
 // with an N.L of one, so no normal offset and the cascade's bias alone. It filters each froxel over
-// several taps and frames; a march per pixel takes one bilinear compare a step, and its ordered
-// offsets spread the samples over the pixels around. The clouds are read once, in the slab's middle,
+// several taps and frames; a froxel here takes one bilinear compare at its step's sample, and the
+// ordered offsets of composite.csh spread the samples over the tiles around. The clouds are read once, in the slab's middle,
 // with the air's edge.
 float airVisibility(vec3 playerPosition, float viewDepth, vec3 world, vec3 towardLight) {
     float clouds = cloudShadeAt(playerPosition, world, towardLight, 1, airCloudEdge());

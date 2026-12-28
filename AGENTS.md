@@ -8559,12 +8559,22 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   the shins, which lie outside the box, at 0.95 or more (0.77 uncut). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
-- **The volumetric air** is marched along each pixel's ray through Bedrock's depth slices: as many as
+- **The volumetric air** is marched through Bedrock's depth slices: as many as
   Volumetric Fog Quality names (96 at Ultra) from 0.025 to 250 blocks of view depth spaced by
-  `exp(4t)`, a step running from one slice centre to the next and the last ending at the surface or
-  at the centre of the last slice (`volumetric_fog_configuration.pc.*.json`, `VolumeScattering`). Bedrock keeps the slices per 8
-  by 8 pixel cell and jitters each cell's shadow sample over frames; here each pixel marches its own,
-  the sample of each step placed by a four by four order so neighbouring pixels interleave. Each
+  `exp(4t)`, a step running from one slice centre to the next and the last ending at the centre of the
+  last slice (`volumetric_fog_configuration.pc.*.json`, `VolumeScattering`). As Bedrock keeps its
+  volume per froxel, a tile of 8 by 8 pixels by a depth slice, `composite.csh` marches the middle ray
+  of each tile once a frame and stores in the image `cameraVolume` (`camera_volume.glsl`) the light
+  scattered and the transmittance from the eye to the end of every step; `composite.fsh` reads them
+  for each pixel at its own view depth, mixing the four tiles round the pixel and the two step ends
+  round its depth linearly. A translucent layer and a raindrop over the pixel read the same volume at
+  their own distance. Decided here, where Bedrock filters a froxel over frames: the sample of each
+  step is placed by a four by four order of the tile, so neighbouring tiles interleave and the read
+  mixes them. **A froxel holds the air at its own place whatever geometry lies there**, so a pixel's
+  depth never has to be stood in for by a tile's and nothing halos round an edge: a near wall's pixel
+  and the sky beside it read the same tiles, each to its own depth. What a froxel cannot tell is the
+  air on either side of a surface inside one step: a pixel ending part way through a step takes that
+  share of the step's light, sampled where the step lies, which may be behind the surface. Each
   step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `Volumetric.Volume.shade` closes in one integral. The march runs in linear light, as Bedrock's volume does
@@ -8590,9 +8600,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Bedrock's volume reads its cascades with an N.L of one, so with no normal offset and its cascade's
   bias alone, which the march takes by the step's view depth. Decided here: Bedrock filters each
   froxel over `clamp(round(s width), 1, 9)` taps across, `s` the `shadow_pcf_scale` above (1 at Low,
-  (4, 2, 1, 1) at Medium, (8, 4, 2, 2) at High, (9, 8, 4, 4) at Ultra with Ultra's shadows), and keeps 0.92 of the last frame,
-  which a march per pixel cannot afford, so a step takes one compare and its ordered offsets spread
-  the samples over the pixels around. The water's volume reads the shadow the same way, and a water
+  (4, 2, 1, 1) at Medium, (8, 4, 2, 2) at High, (9, 8, 4, 4) at Ultra with Ultra's shadows), and keeps 0.92 of the last frame;
+  a froxel here takes one bilinear compare at its step's sample, and the ordered offsets spread the
+  samples over the tiles around. The water's volume reads the shadow the same way, and a water
   surface reads it as a surface facing up. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. A sky pixel
   takes the air to the volume's far end, and a cloud the air to the point where its ray meets the
@@ -9093,9 +9103,12 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   dimmed in-scatter, and adding it undimmed gave Java its extra blue; pair 07 went from -3/+2/+18 to
   -2/-1/+7, Java less Bedrock). It is
   `WaterFrame`'s arithmetic, between the surface and what is behind it
-  (`depthtex0` and `depthtex1`), or from the eye to the first surface under water, capped at the
-  render distance, walked through `water_light.glsl` (copied into the pack's `lib/`) as the Java pass
-  walks it, with `WaterLight`'s image as the custom texture `waterLight`. With Sun Shadows on the sun reaches a place where the shadow map sees it
+  (`depthtex0` and `depthtex1`), walked through `water_light.glsl` (copied into the pack's `lib/`) as
+  the Java pass walks it, with `WaterLight`'s image as the custom texture `waterLight`. From the eye
+  under water to the first surface, capped at the render distance, it is the same walk kept per
+  froxel, as the air is (`composite.csh`): decided here, 96 steps spaced by `exp(4t)` out to the render
+  distance, a tile's middle ray placing each step by the tile's four by four order, which every pixel,
+  a mote and a reflection's hit read at their own view depth. With Sun Shadows on the sun reaches a place where the shadow map sees it
   (`airVisibility`), which casts light shafts in the water; with it off, where `waterSunTrace` finds
   it. Java's water fog is
   not drawn under water while this is.

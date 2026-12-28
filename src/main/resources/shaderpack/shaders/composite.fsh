@@ -10,7 +10,7 @@
 //   shows, or under Ray Traced the blocks around the camera, by the split sum.
 // - The water, while the player has Water on and a pack states it: the caustics on what lies under
 //   it, the water between the eye and what is seen through it, dimmed and lit as Bedrock's volume
-//   lights it (water_light.glsl), and the surface, which lets Bedrock's share of the light through and
+//   lights it (water_light.glsl; from the eye, the volume composite.csh built), and the surface, which lets Bedrock's share of the light through and
 //   reflects the sun or the moon and the sky from above, and the water under it from below. Under
 //   water everything is first fogged by the water fog's distances toward the sky Bedrock swaps in
 //   under water.
@@ -18,13 +18,9 @@
 //   direction where the sky is painted. Under water the water above takes the place of Java's water
 //   fog, so only the edge of the render distance is fogged.
 // - The volumetric air the camera is in, over the terrain, the clouds and the sky, the sky taking the
-//   air to the volume's far end, as Bedrock's volume scattering integrates it: a march along
-//   each pixel's ray through the density ramp, lit by the directional light where the shadow map
-//   sees it (with Sun Shadows on, which casts light shafts), by the sky's ambient light at the
-//   camera from all around, and under Volumetric Lights or Point Lights by every block shedding light
-//   near each step that no block shuts off from it. Each step holds only the share of its air the
-//   distance fog leaves there, so no air lies past the fog's end.
-//   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
+//   air to the volume's far end, as Bedrock's volume scattering integrates it. composite.csh builds
+//   the air, and with the eye in water the water around it, once per froxel (camera_volume.glsl), and
+//   each pixel reads it at its own view depth.
 // - With the eye out of water, the translucent blocks and blended particles over all of it, fogged and
 //   seen through the air at their own distance, as Bedrock fogs them in their own fragment and blends
 //   them over a frame fogged at its own depth (FINDINGS-RE section 91.4). What lies behind them is
@@ -81,9 +77,9 @@ uniform sampler2D waterLight;
 #include "/lib/sky_reflection.glsl"
 #include "/lib/water_biomes.glsl"
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-layout(rgba16f) uniform readonly image2D airVolume;
+layout(rgba16f) uniform readonly image2D cameraVolume;
 #endif
-#include "/lib/air.glsl"
+#include "/lib/camera_volume.glsl"
 #include "/lib/water.glsl"
 float viewDepthOf(vec3 playerPosition) {
     return -(gbufferModelView * vec4(playerPosition, 1.0)).z;
@@ -139,12 +135,70 @@ vec3 pointGlint(vec3 at, vec3 normal, vec3 view, float roughness, float blockLev
 }
 #endif
 
-// `water` from `offset` from the eye on, along the unit world `direction` for `distance` blocks of ray:
-// what lies beyond dimmed and the light the water scatters on the way. The volume dims and scatters by
-// the view depth the ray covers (waterInScatter); seen through a surface, both what lies beyond and the
-// light the volume scattered are then dimmed per channel by the blocks of ray (waterTransmitted), as
-// Bedrock lays its volume over the frame before its WaterExtinction multiply. Linear light.
-vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water, bool within) {
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+// The volume composite.csh built from the eye to the end of step `k` of `tile`, nothing before the first
+// step.
+vec4 volumeAtStep(ivec2 tile, int k) {
+    if (k < 0) return vec4(0.0, 0.0, 0.0, 1.0);
+    return imageLoad(cameraVolume, volumeTexel(tile, k));
+}
+
+vec4 volumeInTile(ivec2 tile, int below, float within) {
+    return mix(volumeAtStep(tile, below), volumeAtStep(tile, below + 1), within);
+}
+#endif
+
+// The volume the camera is in, from the eye to `viewDepth` blocks of view depth along the ray of the
+// pixel at `pixel`: the light it scatters toward the eye (rgb, linear) and the share of what lies beyond
+// that comes through (a). Read from the four tiles round the pixel and the two step ends round its
+// depth, each mixed linearly. A froxel holds the volume at its own place whatever geometry lies there,
+// so the pixel reads it at its own depth.
+vec4 cameraVolumeAt(vec2 pixel, float viewDepth) {
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+    int slices = volumeSlices();
+    float stepAt = clamp(volumeStep(min(viewDepth, volumeFar())), -1.0, float(slices - 1));
+    int below = min(int(floor(stepAt)), slices - 2);
+    float within = stepAt - float(below);
+    ivec2 last = volumeTiles() - 1;
+    vec2 across = pixel / float(VOLUME_TILE) - 0.5;
+    ivec2 corner = ivec2(floor(across));
+    vec2 share = across - vec2(corner);
+    ivec2 low = clamp(corner, ivec2(0), last);
+    ivec2 high = clamp(corner + 1, ivec2(0), last);
+    return mix(mix(volumeInTile(low, below, within), volumeInTile(ivec2(high.x, low.y), below, within), share.x),
+        mix(volumeInTile(ivec2(low.x, high.y), below, within), volumeInTile(high, below, within), share.x),
+        share.y);
+#else
+    return vec4(0.0, 0.0, 0.0, 1.0);
+#endif
+}
+
+// The volumetric air the camera is in, from the eye to `viewEnd` blocks of view depth along this pixel's
+// ray: the light it scatters toward the eye, linear, and through `transmittance` the share of what lies
+// beyond that comes through.
+vec3 airScattered(float viewEnd, out float transmittance) {
+    transmittance = 1.0;
+    if (!airDrawn()) return vec3(0.0);
+    vec4 air = cameraVolumeAt(gl_FragCoord.xy, viewEnd);
+    transmittance = air.a;
+    return air.rgb;
+}
+
+// `behind`, `viewDepth` blocks of view depth along the ray of the pixel at `pixel`, seen from within the
+// water the camera is in: dimmed by the volume's grey transmittance, with the light the volume scatters
+// on the way, linear. With the eye in water Bedrock's WaterExtinction pass leaves the scene alone
+// (waterTransmittedWithin).
+vec3 throughCameraWater(vec3 behind, vec2 pixel, float viewDepth) {
+    vec4 water = cameraVolumeAt(pixel, viewDepth);
+    return behind * water.a + water.rgb;
+}
+
+// `water` seen through a surface `offset` from the eye, along the unit world `direction` for `distance`
+// blocks of ray: what lies beyond dimmed and the light the water scatters on the way. The volume dims and
+// scatters by the view depth the ray covers (waterInScatter); both what lies beyond and the light the
+// volume scattered are then dimmed per channel by the blocks of ray (waterTransmitted), as Bedrock lays
+// its volume over the frame before its WaterExtinction multiply. Linear light.
+vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water) {
     float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
     float depth = min(distance / alongRay, waterReach());
     vec3 place = cameraPosition + offset;
@@ -153,7 +207,7 @@ vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, Wate
         + waterInScatter(waterLight, place, offset, direction, depth, alongRay, water.albedo,
             water.volumeExtinction, waterPhaseG(), towardLight, SURFACE_DIRECT * directionalLight(),
             waterJitter(gl_FragCoord.xy), waterAmbient());
-    return within ? volume : volume * waterTransmitted(water.extinction, depth * alongRay);
+    return volume * waterTransmitted(water.extinction, depth * alongRay);
 }
 
 // Bedrock's fog colour under water toward the unit world `direction`, linear: the sky it swaps in under
@@ -288,8 +342,7 @@ vec3 withMote(vec3 seen, vec3 direction, float along, bool waterFog) {
     vec4 cell = waterLightCell(waterLight, ivec3(floor(place)));
     vec3 lit = weatherLight(decodeGamma(MOTE_TEXEL), surface_block_light(cell.g));
     if (waterFog) lit = mix(lit, underwaterFog(direction, cell.r), waterFogShare(along));
-    vec3 mote = throughWater(lit, vec3(0.0), direction, along,
-        WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
+    vec3 mote = throughCameraWater(lit, gl_FragCoord.xy, viewDepthOf(direction * along));
     return mix(seen, mote, MOTE_ALPHA);
 }
 
@@ -305,8 +358,7 @@ vec3 shownUnderWater(vec3 lit, vec2 at) {
     vec3 normal = mat3(gbufferModelViewInverse) * fromOctahedral(texelFetch(colortex2, texel, 0).xy);
     vec3 shown = lit + direct * (causticsMultiplier(cameraPosition + player, normal, frameTimeCounter, caustics()) - 1.0);
     shown = mix(shown, underwaterFog(direction, 1.0), waterFogShare(distance));
-    return throughWater(shown, vec3(0.0), direction, distance,
-        WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
+    return throughCameraWater(shown, at * vec2(viewWidth, viewHeight), viewDepthOf(player));
 }
 
 // Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, or the light a
@@ -370,53 +422,12 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     return environment * (reflectance * scale.x + scale.y);
 }
 
-// The view depth at which the ray along `direction` meets the cloud slab, or airFar() where it never
+// The view depth at which the ray along `direction` meets the cloud slab, or volumeFar() where it never
 // does within it.
 float cloudViewDepth(vec3 direction, float alongRay) {
     float height = direction.y > 0.0 ? CLOUD_BOTTOM : CLOUD_TOP;
     float run = (height - cameraPosition.y) / direction.y;
-    return run > 0.0 ? run / alongRay : airFar();
-}
-
-#ifdef IRIS_FEATURE_CUSTOM_IMAGES
-// The air composite.csh built from the eye to the boundary `boundary` of `tile`, nothing before the first
-// step.
-vec4 airAtBoundary(ivec2 tile, int boundary) {
-    if (boundary < 0) return vec4(0.0, 0.0, 0.0, 1.0);
-    return imageLoad(airVolume, airVolumeTexel(tile, boundary));
-}
-
-vec4 airInTile(ivec2 tile, int below, float within) {
-    return mix(airAtBoundary(tile, below), airAtBoundary(tile, below + 1), within);
-}
-#endif
-
-// The volumetric air the camera is in, from the eye to `viewEnd` blocks of view depth along this pixel's
-// ray: the light it scatters toward the eye, linear, and through `transmittance` the share of what lies
-// beyond that comes through. Read from the four tiles round the pixel and the two step boundaries round
-// its depth, each mixed linearly. A froxel holds the air at its own place whatever geometry lies there,
-// so the pixel reads the volume at its own depth.
-vec3 airScattered(float viewEnd, out float transmittance) {
-    transmittance = 1.0;
-#ifdef IRIS_FEATURE_CUSTOM_IMAGES
-    if (!airDrawn()) return vec3(0.0);
-    int slices = max(airSlices(), 1);
-    float boundary = clamp(airBoundary(min(viewEnd, airFar()), slices), -1.0, float(slices - 1));
-    int below = min(int(floor(boundary)), slices - 2);
-    float within = boundary - float(below);
-    ivec2 last = airTiles() - 1;
-    vec2 across = gl_FragCoord.xy / float(AIR_TILE) - 0.5;
-    ivec2 corner = ivec2(floor(across));
-    vec2 share = across - vec2(corner);
-    ivec2 low = clamp(corner, ivec2(0), last);
-    ivec2 high = clamp(corner + 1, ivec2(0), last);
-    vec4 air = mix(mix(airInTile(low, below, within), airInTile(ivec2(high.x, low.y), below, within), share.x),
-        mix(airInTile(ivec2(low.x, high.y), below, within), airInTile(high, below, within), share.x), share.y);
-    transmittance = air.a;
-    return air.rgb;
-#else
-    return vec3(0.0);
-#endif
+    return run > 0.0 ? run / alongRay : volumeFar();
 }
 
 // The lit scene in Bedrock's lux, as the frame the colour grade reads: GradePass takes a pixel as the
@@ -586,7 +597,7 @@ void shade() {
                 float behind = behindDepth < 1.0 ? length(behindPlayer) : reach;
                 WaterHere here;
                 waterAt(cameraPosition + player, here);
-                seen = throughWater(seen, player, direction, min(behind, reach) - min(distance, reach), here, false);
+                seen = throughWater(seen, player, direction, min(behind, reach) - min(distance, reach), here);
                 // A water surface reads the sun as any surface does, by its face.
                 float sunlit = partOn(PART_SUN_SHADOWS) ? sunVisibility(player, vec3(0.0, 1.0, 0.0), towardLight,
                     viewDepthOf(player), false) * cloudShadeAt(player, cameraPosition + player, towardLight, 8,
@@ -618,8 +629,7 @@ void shade() {
                 : underwaterFog(direction, 1.0);
         }
         if (underwater && cameraWater) {
-            seen = throughWater(seen, vec3(0.0), direction, distance,
-                WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
+            seen = throughCameraWater(seen, gl_FragCoord.xy, viewDepthOf(direction * distance));
             float mote = moteAlong(direction, depth < 1.0 ? distance : MOTE_PERIOD * 2.0);
             if (mote > 0.0) seen = withMote(seen, direction, mote, waterFog);
         }
@@ -639,7 +649,7 @@ void shade() {
         float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
         float transmittance;
         float cloudDepth = depth < 1.0 ? -viewPositionAt(texcoord, depth).z : cloudViewDepth(direction, alongRay);
-        vec3 scattered = airScattered(cloud ? cloudDepth : airFar(), transmittance);
+        vec3 scattered = airScattered(cloud ? cloudDepth : volumeFar(), transmittance);
         if (!cloud) {
             if (transmittance < 1.0) colour.rgb = airOverShown(colour.rgb, transmittance, scattered);
             return;
