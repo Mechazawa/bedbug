@@ -409,6 +409,11 @@ These are the checks it runs, and what each one catches:
     ground, out of the sky and out of reach. A goal picking a random spot by what is around it, such
     as `find_cover` looking for shade three blocks down, picks spots there and walks to the end of a
     partial path. A test of such a goal builds on a floor raised `RAISED` blocks.
+  - **A flight on open ground covers a random distance in a set time** (a client game test).
+    `DefaultRandomPos.getPosAway` draws a height up to 7 blocks up or down and keeps only a spot on
+    ground, so on a flat world many looks find nothing and a kept spot may be one short hop off.
+    `GroupGoalClientGameTest` waits for the ember to be 5 blocks off rather than reading it after 40
+    ticks, which once found it at 4.6.
   - **A sensor pass runs every ten ticks.** Anything called from `AddonEntity.tick`'s
     `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
     states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
