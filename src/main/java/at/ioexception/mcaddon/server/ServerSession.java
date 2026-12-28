@@ -46,6 +46,7 @@ public final class ServerSession {
     public final NeighbourChanges neighbourChanges = new NeighbourChanges();
     public final WebSockets webSockets = new WebSockets();
     public final WearableSlots wearableSlots = new WearableSlots();
+    public final Cheats cheats = new Cheats();
 
     /** The add-on state saved with the world, from the moment the server has started until it stops. */
     public AddonState state() {
@@ -105,7 +106,7 @@ public final class ServerSession {
         mobEvents.load(state, server);
         rules.load(state);
         WorldPackSettings.load(state);
-        Cheats.start(server);
+        cheats.start(server);
         ServerIdentity.start();
         visitors.load(state);
         scripts = ScriptHost.start(server, ActiveAddons.active().packs().packs(), state);
