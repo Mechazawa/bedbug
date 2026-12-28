@@ -8574,7 +8574,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   depth never has to be stood in for by a tile's and nothing halos round an edge: a near wall's pixel
   and the sky beside it read the same tiles, each to its own depth. What a froxel cannot tell is the
   air on either side of a surface inside one step: a pixel ending part way through a step takes that
-  share of the step's light, sampled where the step lies, which may be behind the surface. Each
+  share of the step's light, sampled where the step lies, which may be behind the surface. A sample
+  inside a block that stops point light (`lightStops`) scatters no point light: the walks of
+  `shadowcomp1.csh` leave out the block they start in, so a sample in a wall took the light of a
+  lantern behind it onto the wall's face (`HiddenLightAirClientGameTest`). Each
   step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `Volumetric.Volume.shade` closes in one integral. The march runs in linear light, as Bedrock's volume does
@@ -9328,7 +9331,12 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
 - **The march** is Bedrock's linear one on `depthtex1`: 1 pixel a step, at most the quality's
   `linear_search_step_count` steps, a hit where the scene is in front of the ray and the last step
   no further behind than 2.5 % of the scene's depth (`thickness` 0.025), its
-  `binary_search_step_count` halvings, the origin 0.2 blocks off the face. The confidence is the
+  `binary_search_step_count` halvings, the origin 0.2 blocks off the face. Decided here: with the
+  eye in water the march takes 4 pixels a step, a quarter of the steps and two halvings more
+  (`SSR_UNDER_WATER_STRIDE`), so it covers the same stretch of the screen. The surface seen from
+  below reflects 5 to 7 % of what it finds and everything found there lies behind the water fog,
+  and at single pixel steps the march over the underside cost 85 ms a frame at 1920 by 1080 on an
+  RTX 3060. The confidence is the
   least of the edge fade (exponent 3, times the aspect ratio across; the offset and the exponents are
   read from the Bedrock client 1.26.65.1, FINDINGS-RE section 33.1, where no preset file states them),
   the fade over the last quarter of the steps (`fading_distance` 0.75), the hit's

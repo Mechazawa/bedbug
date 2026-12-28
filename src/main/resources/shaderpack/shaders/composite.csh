@@ -67,9 +67,15 @@ vec3 airSource(vec3 point, float viewDepth, vec3 direction, vec3 directional, ve
     float seen = shafts ? airVisibility(point, viewDepth, cameraPosition + point, towardLight) : 1.0;
     vec3 source = directional * seen + ambient;
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-    if (points) {
-        source += pointScattered(cameraPosition - vec3(voxelOrigin(cameraPosition)) + point, direction,
-            airPhaseG());
+    // A sample inside a block that stops light scatters none of it. The step a surface ends part way
+    // through is sampled where the step lies, inside the block or past it, and the walks that light
+    // the air leave the block they start in out, so a sample in a wall would take the light of a lamp
+    // behind the wall onto the wall's face.
+    vec3 inGrid = cameraPosition - vec3(voxelOrigin(cameraPosition)) + point;
+    ivec3 block = ivec3(floor(inGrid));
+    bool inGridBounds = all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID));
+    if (points && !(inGridBounds && imageLoad(lightStops, block).r != 0u)) {
+        source += pointScattered(inGrid, direction, airPhaseG());
     }
 #endif
     return source;
