@@ -205,7 +205,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
             last -> "Expected tp:wisp drawn unsettled to take the Texture.restless its controller returns from"
                 + " inside a block, and found " + drawn(last) + ".");
         Object own = server.computeOnServer(minecraft ->
-            ServerSession.stateOf(wisp).property(wisp.getUUID(), "tp:settled"));
+            ServerSession.of(minecraft).state().property(wisp.getUUID(), "tp:settled"));
         Assert.that(Boolean.TRUE.equals(own), "Expected an override to leave tp:wisp's own tp:settled true and"
             + " found " + own + ".");
         Assert.that(server.computeOnServer(minecraft -> client(minecraft).entityTags().contains("tp:override_refused")),
