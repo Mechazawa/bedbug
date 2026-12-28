@@ -24,6 +24,7 @@ uniform ivec2 eyeBrightness;
 uniform vec3 cameraPosition;
 uniform vec3 shadowLightPosition;
 
+#define SURFACE_NO_DERIVATIVES
 #include "/lib/state.glsl"
 #include "/lib/volume.glsl"
 #include "/lib/view_ray.glsl"

@@ -192,6 +192,8 @@ bool surface_undescribed(sampler2D normals, vec2 uv) {
     return max(mark.r, mark.g) < 0.02 && mark.b > 254.5 / 255.0;
 }
 
+// A pass with no screen to take derivatives on, such as a compute pass, defines SURFACE_NO_DERIVATIVES.
+#ifndef SURFACE_NO_DERIVATIVES
 // Turns a normal from the texture's frame into the frame `position` is in, from how the position and
 // the texture point change across the screen, since the entity vertex carries no tangent.
 vec3 surface_to_world(vec3 normal, vec3 face, vec3 position, vec2 uv) {
@@ -206,3 +208,4 @@ vec3 surface_to_world(vec3 normal, vec3 face, vec3 position, vec2 uv) {
     float scale = inversesqrt(max(max(dot(alongU, alongU), dot(alongV, alongV)), 1e-20));
     return normalize(mat3(alongU * scale, alongV * scale, face) * normal);
 }
+#endif
