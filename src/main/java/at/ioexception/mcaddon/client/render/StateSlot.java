@@ -114,6 +114,9 @@ public enum StateSlot {
     }
 
     public void put(FloatBuffer state, float... values) {
+        if (values.length != width) {
+            throw new IndexOutOfBoundsException(name() + " holds " + width + " floats, not " + Arrays.toString(values));
+        }
         putAt(state, 0, values);
     }
 
