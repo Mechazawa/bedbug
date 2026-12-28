@@ -52,7 +52,9 @@ public final class DownloadProgressScreen extends Screen {
     private List<MojangDownload> shown = List.of();
     private Stage stage;
     private Component heading;
-    private List<FormattedCharSequence> needsIris = List.of();
+    /** Text over the buttons: why Vibrant Visuals needs Iris, or what Not now does after a failure. */
+    private List<FormattedCharSequence> footnote = List.of();
+    private int footnoteColour = TEXT;
     private int panelLeft;
     private int panelTop;
     private int panelRight;
@@ -92,9 +94,14 @@ public final class DownloadProgressScreen extends Screen {
         int panelWidth = Math.min(MAX_WIDTH, width - 2 * MARGIN);
         int inner = panelWidth - 2 * PADDING;
         panelLeft = (width - panelWidth) / 2;
-        needsIris = stage == Stage.DONE && !VibrantPack.irisLoaded() && !GraphicsMode.vibrant()
-            ? font.split(Component.translatable("mcaddon.download.needsIris"), inner) : List.of();
-        int panelHeight = HEADER + 2 * PADDING + shown.size() * ROW + needsIris.size() * LINE + BUTTON_HEIGHT;
+        String note = switch (stage) {
+            case DONE -> !VibrantPack.irisLoaded() && !GraphicsMode.vibrant() ? "mcaddon.download.needsIris" : null;
+            case FAILED -> "mcaddon.download.notNowHint";
+            default -> null;
+        };
+        footnote = note == null ? List.of() : font.split(Component.translatable(note), inner);
+        footnoteColour = stage == Stage.FAILED ? GREY : TEXT;
+        int panelHeight = HEADER + 2 * PADDING + shown.size() * ROW + footnote.size() * LINE + BUTTON_HEIGHT;
         panelTop = Math.max(MARGIN, (height - panelHeight) / 2);
         panelRight = panelLeft + panelWidth;
         panelBottom = panelTop + panelHeight;
@@ -162,8 +169,8 @@ public final class DownloadProgressScreen extends Screen {
             painter.text(line, left, barTop + BAR + 4, colour);
             top += ROW;
         }
-        for (FormattedCharSequence line : needsIris) {
-            painter.text(line, left, top, TEXT);
+        for (FormattedCharSequence line : footnote) {
+            painter.text(line, left, top, footnoteColour);
             top += LINE;
         }
     }

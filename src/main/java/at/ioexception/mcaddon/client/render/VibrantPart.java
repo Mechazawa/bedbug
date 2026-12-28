@@ -24,7 +24,7 @@ public enum VibrantPart {
     VibrantPart(String optionName, PackNeed need, Runnable changed) {
         this.optionName = optionName;
         this.need = need;
-        this.option = OptionInstance.createBoolean(key(), need.tooltip(key()), true, value -> changed.run());
+        this.option = OptionChoice.toggle(key(), need.tooltip(key()), true, value -> changed.run());
     }
 
     public String key() {

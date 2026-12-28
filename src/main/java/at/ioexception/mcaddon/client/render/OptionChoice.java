@@ -19,4 +19,15 @@ public interface OptionChoice extends StringRepresentable {
             new OptionInstance.Enum<>(List.of(values), StringRepresentable.fromEnum(() -> values)), initial,
             changed::accept);
     }
+
+    /**
+     * A switch whose button reads On or Off in the case the choice options use, where Java's own
+     * switch reads ON or OFF.
+     */
+    static OptionInstance<Boolean> toggle(String key, OptionInstance.TooltipSupplier<Boolean> tooltip,
+        boolean initial, Consumer<Boolean> changed) {
+        return OptionInstance.createBoolean(key, tooltip,
+            (caption, value) -> Component.translatable("options.mcaddon.choice." + (value ? "on" : "off")), initial,
+            changed::accept);
+    }
 }

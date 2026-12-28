@@ -33,7 +33,7 @@ public final class CompatibilityGameTests {
             return;
         }
         Compatibility report = Compatibility.of(test);
-        String expected = report.name() + ": " + report.verdict().brief().english() + " [Details]";
+        String expected = report.name() + ": " + report.verdict().briefEnglish() + " [Details]";
 
         List<Component> summary = McAddonCommand.summary();
         Component line = summary.stream().filter(one -> one.getString().equals(expected)).findFirst().orElse(null);
@@ -57,7 +57,7 @@ public final class CompatibilityGameTests {
 
         List<String> opened = BedrockCommandGameTests.typed(console.withEntity(player), "mcaddon report tp");
         helper.assertTrue(!opened.isEmpty()
-                && opened.get(0).equals(report.name() + ": " + report.verdict().sentence().english()),
+                && opened.get(0).equals(report.name() + ": " + report.verdict().english()),
             "A player whose client has no Bedbug is not given the report as text: " + opened);
         helper.succeed();
     }

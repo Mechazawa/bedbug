@@ -21,8 +21,8 @@ public enum ShadowTexels implements OptionChoice {
         PackNeed.VIBRANT_PACK.tooltip(KEY), values(), SIXTEEN, value -> { });
 
     public static final String OVERRIDE_KEY = "options.mcaddon.overrideShadowTexels";
-    public static final OptionInstance<Boolean> OVERRIDE = OptionInstance.createBoolean(OVERRIDE_KEY,
-        PackNeed.VIBRANT_PACK.tooltip(OVERRIDE_KEY), false);
+    public static final OptionInstance<Boolean> OVERRIDE = OptionChoice.toggle(OVERRIDE_KEY,
+        PackNeed.VIBRANT_PACK.tooltip(OVERRIDE_KEY), false, value -> { });
 
     public final int texels;
 

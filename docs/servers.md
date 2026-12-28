@@ -2,19 +2,17 @@
 
 ## Set up a server
 
-1. Install Bedbug on the server and on every client. A client can join when its Bedbug speaks the
-   same join protocol as the server's. Releases that change only one side, such as how a client
-   draws, keep the protocol, so players do not have to update with every server update. The
-   changelog says when a release changes the protocol. A client that cannot join is told the
-   server's Bedbug version and its own.
+1. Install Bedbug on the server and on every client. Players need Bedbug too. Most releases can join
+   each other's servers. The changelog says when a release cannot. A client that cannot join is told
+   the server's Bedbug version and its own.
 2. Put the packs in the server's `addons/` folder. Clients need no packs.
 
 The server runs the game. The client draws it.
 
 ## Which add-ons the world plays
 
-The server plays the add-ons that its world's list, `data/mcaddon-addons.json` in the world
-`level-name` names, turns on. A server world with no list plays every installed add-on, and the
+The server plays the add-ons that its world's list, `data/mcaddon-addons.json` in the world folder
+named by `level-name` in `server.properties`, turns on. A server world with no list plays every installed add-on, and the
 server writes that list. An add-on installed after the list was made is off until you turn it on in
 the file (`"on": true`) or in Edit World on a client. A single player world asks the player instead.
 See [Add-ons per world](packs.md#add-ons-per-world).

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -34,6 +35,17 @@ public enum PackNeed {
         String missing = !GraphicsMode.vibrant() ? "options.mcaddon.needsVibrantMode"
             : VibrantPack.irisLoaded() ? "options.mcaddon.needsVibrantPack" : "options.mcaddon.needsIris";
         return Component.translatable(missing).append("\n\n").append(own);
+    }
+
+    /**
+     * One grey line over a group of options with this need, saying what the shader pack needs, or
+     * null when nothing is missing or Graphics Mode at Classic is what greys them out.
+     */
+    public Component missingForGroup() {
+        if (this != VIBRANT_PACK || met() || !GraphicsMode.vibrant()) return null;
+        String missing = VibrantPack.irisLoaded() ? "options.mcaddon.needsVibrantPack.group"
+            : "options.mcaddon.needsIris.group";
+        return Component.translatable(missing).withStyle(ChatFormatting.GRAY);
     }
 
     public <T> OptionInstance.TooltipSupplier<T> tooltip(String key) {

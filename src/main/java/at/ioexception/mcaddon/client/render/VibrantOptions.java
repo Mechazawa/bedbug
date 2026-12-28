@@ -91,26 +91,21 @@ public final class VibrantOptions {
     }
 
     /**
-     * Lists the options under a heading of their own after a button switching Iris to the Bedbug
-     * Vibrant shader pack where Iris draws with another or none. The quality settings and the advanced
-     * parts have headings of their own. Options sit two to a line, except one
-     * whose label does not fit half a line and one left over at the end of its group, which take a
-     * line of their own.
+     * Lists the options under a heading of their own. The quality settings and the advanced parts have
+     * headings of their own. Under the mode and preferences is a button switching Iris to the Bedbug
+     * Vibrant shader pack where Iris draws with another or none, and over the quality settings a line
+     * saying what they need while they are greyed out for want of the pack. Retry Downloads ends the
+     * advanced parts after a download failed. Options sit two to a line, except one whose label does
+     * not fit half a line and one left over at the end of its group, which take a line of their own.
      */
     public static void addTo(OptionsList list) {
         list.addHeader(Component.translatable(TITLE));
-        if (VibrantPack.irisLoaded() && !VibrantPack.chosen()) {
-            list.addSmall(List.of(Button.builder(Component.translatable(USE_PACK), button -> {
-                IrisPackSwitch.use();
-                button.active = !VibrantPack.chosen();
-            }).build()));
-        }
-        if (MojangDownload.anyFailed()) {
-            list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS),
-                button -> DownloadProgressScreen.retryFailed(Platform.currentScreen())).build()));
-        }
         for (Group group : GROUPS) {
             if (group != GROUPS.getFirst()) list.addHeader(Component.translatable(group.key()));
+            if (group == GROUPS.get(1)) {
+                Component missing = PackNeed.VIBRANT_PACK.missingForGroup();
+                if (missing != null) list.addHeader(missing);
+            }
             OptionInstance<?> waiting = null;
             for (Row<?> row : group.rows()) {
                 if (WIDE.contains(row.option())) {
@@ -125,6 +120,16 @@ public final class VibrantOptions {
                 }
             }
             if (waiting != null) list.addBig(waiting);
+            if (group == GROUPS.getFirst() && VibrantPack.irisLoaded() && !VibrantPack.chosen()) {
+                list.addSmall(List.of(Button.builder(Component.translatable(USE_PACK), button -> {
+                    IrisPackSwitch.use();
+                    button.active = !VibrantPack.chosen();
+                }).build()));
+            }
+        }
+        if (MojangDownload.anyFailed()) {
+            list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS),
+                button -> DownloadProgressScreen.retryFailed(Platform.currentScreen())).build()));
         }
     }
 

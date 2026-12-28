@@ -35,6 +35,8 @@ abstract class ColumnScreen extends Screen {
     /** The buttons under the column, which alone take a click there: the column's widgets scroll behind them. */
     private List<Button> footerButtons = List.of();
     private int row;
+    /** Where the next build scrolls the column to, or -1 to keep where it was. */
+    private int scrollAfterBuild = -1;
 
     ColumnScreen(Component title, Screen parent) {
         super(title);
@@ -60,7 +62,8 @@ abstract class ColumnScreen extends Screen {
         Platform.addRenderable(this, column.unclip());
 
         column.place(left(), WIDTH, TOP_MARGIN, height - FOOTER, row);
-        column.scrollTo(scrolled);
+        column.scrollTo(scrollAfterBuild >= 0 ? scrollAfterBuild : scrolled);
+        scrollAfterBuild = -1;
         heading.setX(width / 2 - heading.getWidth() / 2);
         heading.setY(TOP_MARGIN - LINE_HEIGHT - HEADING_GAP);
         footerButtons = footer();
@@ -128,6 +131,17 @@ abstract class ColumnScreen extends Screen {
     <T extends AbstractWidget> T widgetBelow(T widget, int below) {
         addRenderableWidget(column.add(widget, row + below));
         return widget;
+    }
+
+    /** How far down the column the next widget or line goes. */
+    int row() {
+        return row;
+    }
+
+    /** Builds the widgets again, with the column scrolled so that `offset` from its top is at the top. */
+    void rebuildScrolledTo(int offset) {
+        scrollAfterBuild = offset;
+        rebuildWidgets();
     }
 
     /** Moves the next widget or line down by `pixels`. */
