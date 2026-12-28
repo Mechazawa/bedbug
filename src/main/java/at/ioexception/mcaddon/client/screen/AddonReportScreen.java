@@ -17,14 +17,15 @@ import java.util.stream.Collectors;
 
 /**
  * How well one add-on works: a card with the verdict, what the add-on adds and what decided the
- * verdict, then what is ignored under a heading per group, and the raw lines behind a Details button.
+ * verdict, then the differences from Bedrock under a heading per group, and the raw lines behind a
+ * Details button. Showing the details scrolls the column so that the button and the lines under it
+ * stand at its top, since they open below the part in view.
  *
  * Opened from the add-on list it reads this process, and opened from a server's `/mcaddon report` it
  * shows the report the server sent, which knows how the add-on's script ran there.
  */
 public final class AddonReportScreen extends ColumnScreen {
     private static final int PROBLEM = 0xFFFF7777;
-    private static final int DETAILS_WIDTH = 120;
 
     private final Compatibility report;
     /** Whether the add-on's script runs on a server this client does not host, which tells it nothing of it. */
@@ -58,6 +59,8 @@ public final class AddonReportScreen extends ColumnScreen {
     protected void fill() {
         List<Card.Line> lines = new ArrayList<>();
         lines.add(new Card.Line(report.verdict().sentence().component(), report.verdict().level().colour()));
+        LangText differences = report.verdict().differencesSentence();
+        if (differences != null) lines.add(new Card.Line(differences.component(), Card.GREY));
         LangText contents = report.contents().sentence();
         if (contents != null) lines.add(new Card.Line(contents.component(), Card.GREY));
         report.problems().forEach(problem -> lines.add(new Card.Line(problem.component(), PROBLEM)));
@@ -75,12 +78,14 @@ public final class AddonReportScreen extends ColumnScreen {
         if (report.details().isEmpty()) return;
 
         gap();
+        int detailsTop = row();
         widget(Button.builder(Component.translatable(details ? "mcaddon.report.details.hide"
                 : "mcaddon.report.details.show"), button -> {
                     details = !details;
-                    rebuildWidgets();
+                    if (details) rebuildScrolledTo(detailsTop);
+                    else rebuildWidgets();
                 })
-            .bounds(left(), 0, DETAILS_WIDTH, BUTTON_HEIGHT)
+            .bounds(left(), 0, WIDTH, BUTTON_HEIGHT)
             .build());
         nextRow();
         if (details) report.details().forEach(line -> text(line, Card.GREY));

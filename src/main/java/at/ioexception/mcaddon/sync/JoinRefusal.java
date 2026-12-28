@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.sync;
 
 import at.ioexception.mcaddon.util.LangText;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 import java.util.Optional;
@@ -22,11 +23,16 @@ public final class JoinRefusal {
         expected = reason;
     }
 
-    /** The translated form of `received`, or empty when it is not the reason this client sent. */
+    /**
+     * The translated form of `received` under a line saying that Bedbug refused the join, or empty when
+     * it is not the reason this client sent. Java puts its own "Connection Lost" over the reason, which
+     * reads as a network fault without that line.
+     */
     public static Optional<Component> translated(Component received) {
         LangText reason = expected;
-        return reason != null && reason.english().equals(received.getString())
-            ? Optional.of(reason.component())
-            : Optional.empty();
+        if (reason == null || !reason.english().equals(received.getString())) return Optional.empty();
+        return Optional.of(LangText.of("mcaddon.join.refused").component().withStyle(ChatFormatting.YELLOW)
+            .append("\n\n")
+            .append(reason.component().withStyle(ChatFormatting.WHITE)));
     }
 }

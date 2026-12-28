@@ -4535,9 +4535,9 @@ Vulkan on 26.3.
 
 ## Client options
 
-`PaperDoll.OPTION` and the Vibrant Visuals options are reachable three ways from 26, and only the paper doll on 1.20.1 and 1.21.1: Java's Video Settings (`VideoSettingsScreenMixin`, the paper doll among the preferences and the Vibrant Visuals options under a heading of their own), the Mod Menu screen (`client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen`) and two pages of Sodium's video settings, which replace Java's screen (`client/integration/SodiumIntegration`: "Bedrock Add-ons" with the paper doll, "Vibrant Visuals" with the rest). Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either.
+`PaperDoll.OPTION` and the Vibrant Visuals options are reachable three ways from 26, and only the paper doll on 1.20.1 and 1.21.1: Java's Video Settings (`VideoSettingsScreenMixin`, the paper doll among the preferences and the Vibrant Visuals options under a heading of their own), the Mod Menu screen (`client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen`) and two pages of Sodium's video settings, which replace Java's screen (`client/integration/SodiumIntegration`: "Display" with the paper doll, "Vibrant Visuals" with the rest; Mod Menu's screen is titled "Bedbug" and heads the paper doll "Display" too). Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either.
 
-**The Vibrant Visuals options are Bedrock's own video settings**, read off the Minecraft Wiki's Settings page (a copy is `scratchpad/vv-settings/wiki-settings.wikitext` of the main checkout) and Bedrock's renderer preset files (`scratchpad/vv-research/engine-lighting/sources/renderer-1.26.23.1/`). `client/render/VibrantOptions.GROUPS` lists them in order, each a `Row` naming its option, its saved name (`mcaddon.<name>` in `options.txt`, through `OptionsMixin`), its default and its `PackNeed`; the three screens and the save all walk that list, each screen heading the Quality and Advanced groups, so a new option is one more row and two lines in `en_us.json`. A choice option is an enum implementing `OptionChoice`, whose values are labelled by `options.mcaddon.choice.<name>`.
+**The Vibrant Visuals options are Bedrock's own video settings**, read off the Minecraft Wiki's Settings page (a copy is `scratchpad/vv-settings/wiki-settings.wikitext` of the main checkout) and Bedrock's renderer preset files (`scratchpad/vv-research/engine-lighting/sources/renderer-1.26.23.1/`). `client/render/VibrantOptions.GROUPS` lists them in order, each a `Row` naming its option, its saved name (`mcaddon.<name>` in `options.txt`, through `OptionsMixin`), its default and its `PackNeed`; the three screens and the save all walk that list, each screen heading the Quality and Advanced groups, so a new option is one more row and two lines in `en_us.json`. A choice option is an enum implementing `OptionChoice`, whose values are labelled by `options.mcaddon.choice.<name>`. A switch of the mod's own is `OptionChoice.toggle`, which reads On or Off where Java's own switch reads ON or OFF, so one list holds one case.
 
 | Setting | Values | What it changes in Bedbug | Source |
 | --- | --- | --- | --- |
@@ -4552,7 +4552,7 @@ Vulkan on 26.3.
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
-**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open". Retry Downloads is an external button there, since it opens the download screen.
+**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. Use Bedbug Vibrant stands under Graphics Mode and Preferences, since it acts on the mode chosen there, and Retry Downloads ends the Advanced group. On Java's screens a grey line over the Quality heading (`PackNeed.missingForGroup`) says what greys the quality settings out while Graphics Mode is Vibrant Visuals and the pack does not draw: Iris, or the pack and the button above. `VibrantOptions.refreshScreen` builds the screen again when that line, Use Bedbug Vibrant or Retry Downloads should come or go. Sodium's page has no place for such a line, so there the tooltips say it. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open". Retry Downloads is an external button there, since it opens the download screen, and it stays at the end of Advanced, greyed out while nothing has failed.
 
 **Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Use Bedbug Vibrant, Keep My Pack). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
 
@@ -6483,12 +6483,15 @@ pack's, the second add-on's and the second script's gaps back, each under its ow
 ## The compatibility report
 
 `report/Compatibility` is what a player is told about one add-on: a `Verdict`, the problems that
-decided it, a `Notice` per kind of note with how many different gap names it stands for, and the raw
+decided it, a `Notice` per kind of difference from Bedrock with how many different gap names it stands for, and the raw
 `/mcaddon` lines behind Show details. `Compatibility.of(addon)` builds it from `ConvertedPack.gaps()`
 and, where the world runs in this process, `ScriptCoverage.notes(pack)`. It is built again each time
 it is asked for, because gaps and script errors grow while the add-on runs. `AddonReportScreen`
-draws it: a card with the verdict, `Contents.sentence()` and the problems, then a bold heading per
-group with its notes as a list (the counts stay in the text form), `AddonRow` shows a verdict worse than "works" in red under the name, `/mcaddon` gives it as
+draws it: a card with the verdict, the count of differences in grey, `Contents.sentence()` and the
+problems, then a bold heading per group with its notes as a list (the counts stay in the text form).
+Show details is a button as wide as the column, and showing the details scrolls the column so that the
+button stands at its top (`ColumnScreen.rebuildScrolledTo`), since the lines open below the part in
+view. `AddonRow` shows a verdict worse than "works" in red under the name, `/mcaddon` gives it as
 one chat line per add-on, and the game's start logs `logLine()` once per add-on at `INFO`; the old
 register goes to `DEBUG`.
 
@@ -6498,14 +6501,18 @@ mod reads English; `english()` is for the log, the console and tests. The report
 these keys, and so do the problems of `PackSet` and the reasons a join is refused. The English comes from
 the mod's `en_us.json` on every side, so no sentence is written in Java. A client that refuses a server
 sends the English, and `ConnectionReasonMixin` swaps it for the translation when the server ends the
-connection with it (`sync.JoinRefusal`), which works against a server of any version. The `details`
+connection with it (`sync.JoinRefusal`), which works against a server of any version. The translated
+reason stands under a yellow line, "Bedbug could not join this server.", because Java titles the
+screen "Connection Lost", which reads as a network fault. The `details`
 lines, `/mcaddon packs|entities|scripts` and the log stay English.
 
 **What a gap name means to a player is `report/NoteKind`.** Gap names are written at about eighty
 places, so `NoteKind.of` reads a name by its first words, the first matching rule deciding, into a
 group (Looks, Sounds, Behaviour, World, Commands, Other), whether a player can notice it, and a plain
 sentence. Sounds are matched before Looks and Behaviour, so a biome's or an item's sound field is a
-sound. A name no rule matches is a counted note in Other; `NoteKindTest` lists the test pack's names
+sound. A kind with no sentence of its own reads the group's sentence, and the group's "other" sentence
+(`Some other sounds are silent or play differently.`) where the group also holds a kind with a sentence
+of its own, so a group never says one thing twice. A name no rule matches is a counted note in Other; `NoteKindTest` lists the test pack's names
 and fails when one falls through, so a new gap name gets a rule. Not noticed, and never counted: a
 manifest field, `interact_button`, `hud touch_controls`, `project` and a `texture_list.json` entry
 with no image, none of which has any effect in Java. The answers (`GapReport.answers()`) and what no
@@ -6523,20 +6530,25 @@ worst fact, and the sentence names that fact alone:
 - **Mostly works: its script did not start** when it does add some, and **Mostly works: its script
   stopped N times with an error** for errors while it ran. A refused `permissions.json` is one reason
   a script did not start, named in the problem line.
-- **Works. N small things are ignored.** for N counted notes, **Works, with N things ignored.** past
-  ten. A count never makes the verdict worse: thirty fields Java draws its own way can all be cosmetic.
+- **Works.** in green, and after it in grey **N small differences from Bedrock.** for N counted notes,
+  **N differences from Bedrock.** past ten (`Verdict.differences`, `differencesSentence`). Every
+  screen, chat line and log line calls the count differences. A count never makes the verdict worse:
+  thirty fields Java draws its own way can all be cosmetic.
   A command that did not parse is a note too, since each line runs on its own and the rest of its
   function still runs.
 - **Works.** with nothing counted. A pack whose `min_engine_version` is newer than
   `PackManifest.KNOWN_ENGINE` (1.26.70, the newest bedrock-samples this mod follows; a hotfix such
-  as 1.26.71 is not newer) adds a problem line and turns a green "Works." yellow, never worse.
+  as 1.26.71 is not newer) adds a problem line and turns a green "Works." yellow (`Level.CAUTION`, sent over the network as
+  `NOTES`, the name every build of protocol 1 reads),
+  never worse.
 
 A script's facts reach `ScriptCoverage` from `ScriptHost.load` (`didNotStart`), from `enter`'s catch
 and from `ScriptBridge.reportError` (`failed`). An error is held against the pack whose folder the
 first path of its own stack names, else the running script's caller.
 
 **`/mcaddon` in chat.** A player is given one line per add-on (`McAddonCommand.summary()`): its name,
-the verdict's few words in its colour and a `[Details]` link running `/mcaddon report <namespace>`
+the verdict's few words in its colour, the count of differences in grey (`Verdict.chat()`, such as
+"works, 4 differences") and a `[Details]` link running `/mcaddon report <namespace>`
 (the pack uuid where two loaded add-ons share a namespace), then a red line per archive that did not
 load. `packs`, `entities` and `scripts` give a player the same summary and print their whole old text
 to the console, a command block or a function, and to anybody with `full`; `verify.py` and the game
@@ -6548,7 +6560,7 @@ does not host is built in the client, which never ran the script, so for an add-
 adds a grey line naming `/mcaddon report` as where the script's state is known.
 
 **What the start logs.** One `Loaded <name> <version>: N entities, N items, N blocks, N sounds, a
-script, N notes; see the Add-Ons screen.` per add-on (`a script` only where it ships one; `verify.py`
+script, N differences; see the Add-Ons screen.` per add-on (`a script` only where it ships one; `verify.py`
 reads both halves), one `Registered from add-ons: N entity types, N items, N
 blocks, N sound events.` from `AddonRegistry.ensureRegistered` naming what each call added to the
 registries, which `verify.py` reads for its counts,
@@ -7426,7 +7438,8 @@ player agrees (`client.download`):
   files to use (the block materials reload the resources then). While Graphics Mode is Classic it also
   offers Turn On Vibrant Visuals, which does what Done does and chooses the mode; without Iris a line
   says Vibrant Visuals needs it for most effects. A failure is named in red, with Retry
-  and Not now. Cancel turns the options off and saves `options.txt`; a file is written whole or not at
+  and Not now, and a grey line over the buttons says that Not now keeps the download on and the next
+  start tries again (`MojangDownload.start` at `CLIENT_STARTED`). Cancel turns the options off and saves `options.txt`; a file is written whole or not at
   all. Escape on a finished download does what Done does. Turning a download off interrupts its
   thread, and turning it on again starts a new one at once: a thread that `running` no longer names
   stops at its next check and changes nothing. Turning one download on always asks, also while the

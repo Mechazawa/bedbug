@@ -90,9 +90,18 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
         context.setScreen(() -> factory.create(new TitleScreen()));
 
         List<String> labels = labels(context);
-        Assert.that(labels.contains("Paper Doll: OFF"), "The Mod Menu screen has no Paper Doll button: " + labels);
-        press(context, "Paper Doll: OFF");
+        Assert.that(labels.contains("Paper Doll: Off"), "The Mod Menu screen has no Paper Doll button: " + labels);
+        Assert.that(labels.stream().noneMatch(label -> label.endsWith(": OFF") || label.endsWith(": ON")),
+            "A switch of the Mod Menu screen reads ON or OFF beside the choices' On and Off: " + labels);
+        int preferences = labels.stream().filter(label -> label.startsWith("Preferences")).findFirst()
+            .map(labels::indexOf).orElse(-1);
+        Assert.that(!labels.contains(I18n.get(VibrantOptions.USE_PACK))
+                || labels.indexOf(I18n.get(VibrantOptions.USE_PACK)) > preferences,
+            "Use Bedbug Vibrant stands above the mode it acts on: " + labels);
+        press(context, "Paper Doll: Off");
         Assert.that(PaperDoll.OPTION.get(), "Pressing the Paper Doll button left the option off.");
+        Assert.that(labels(context).contains("Paper Doll: On"),
+            "A switch turned on does not read On: " + labels(context));
 
         VibrantOptions.rows().forEach(row -> {
             String label = context.computeOnClient(client -> I18n.get(row.key()));

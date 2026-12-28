@@ -26,8 +26,9 @@ public record NoteKind(Group group, boolean noticed, String plain) {
             return LangText.of(KEY + "group." + name().toLowerCase(Locale.ROOT));
         }
 
-        private LangText sentence() {
-            return LangText.of(KEY + "group." + name().toLowerCase(Locale.ROOT) + ".sentence");
+        private LangText sentence(boolean besideOthers) {
+            return LangText.of(KEY + "group." + name().toLowerCase(Locale.ROOT) + ".sentence"
+                + (besideOthers ? ".other" : ""));
         }
     }
 
@@ -76,9 +77,12 @@ public record NoteKind(Group group, boolean noticed, String plain) {
             .orElse(UNKNOWN);
     }
 
-    /** What the player reads for this kind of note. */
-    public LangText text() {
-        return plain == null ? group.sentence() : LangText.of(KEY + "note." + plain);
+    /**
+     * What the player reads for this kind of note. The group's own sentence speaks of the group's other
+     * things where the group also holds a note with a name of its own.
+     */
+    public LangText text(boolean besideNamed) {
+        return plain == null ? group.sentence(besideNamed) : LangText.of(KEY + "note." + plain);
     }
 
     private static Map.Entry<Pattern, NoteKind> rule(String pattern, NoteKind kind) {

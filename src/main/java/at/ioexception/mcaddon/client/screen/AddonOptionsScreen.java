@@ -23,6 +23,7 @@ public final class AddonOptionsScreen extends OptionsSubScreen {
 
     @Override
     protected void addOptions() {
+        list.addHeader(Component.translatable("options.mcaddon.group.display"));
         list.addBig(PaperDoll.OPTION);
         list.addSmall(List.of(Button.builder(Component.translatable("mcaddon.addons.open"),
             button -> Platform.setScreen(AddonsScreen.of(this))).build()));

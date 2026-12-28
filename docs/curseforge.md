@@ -5,7 +5,7 @@ Bedbug brings Bedrock Edition to Minecraft Java Edition. Drag a `.mcaddon` onto 
 ![Bedbugs and lumen moths from the Bedbug Showcase add-on on a quilt under cherry trees at sunset](https://raw.githubusercontent.com/Mechazawa/bedbug/master/docs/images/hero.jpg)
 
 - **Bedrock add-ons**: mobs, items, blocks, scripts, forms, NPC dialogue and world generation.
-- **Bedrock's Vibrant Visuals**: volumetric fog, water, sun and cloud shadows, PBR materials, reflections, colour grading and sky scattering, as a graphics mode with Bedrock's quality settings.
+- **Bedrock's Vibrant Visuals**: volumetric fog, water, sun and cloud shadows, PBR materials, reflections, color grading and sky scattering, as a graphics mode with Bedrock's quality settings.
 - **Bedrock behaviour**: add-on mobs act by Bedrock's AI goals and rules.
 - **Bedrock commands**: `/bedrock camera`, `fog`, `hud`, `structure`, `tickingarea` and more.
 - **Servers share their add-ons.** A player who joins gets the server's add-ons during the join.
@@ -23,10 +23,10 @@ Vibrant Visuals is a graphics mode next to Java's own. Set **Graphics Mode** to 
 - **Reflections** of the sky and of what is on screen. Bedbug adds a **Ray Traced** level of its own,
   beyond Bedrock's: it traces the blocks round you, so water and metal also reflect what is off screen.
 - **Point lights** from torches, candles, lanterns, end rods and sea pickles, with their soul, redstone and copper kinds. **Point Lights+** also lets solid blocks cast their shadows.
-- **Colour grading** with Bedrock's auto exposure and tone mapping.
+- **Color grading** with Bedrock's auto exposure and tone mapping.
 - Bedrock's **sky scattering**, with its sunsets and glow round the sun.
 
-Colour grading and sky scattering work on their own. The other parts need [Iris](https://www.curseforge.com/minecraft/mc-mods/irisshaders): Bedbug installs its own shader pack, **Bedbug Vibrant**, and has Iris use it when you choose Vibrant Visuals. If Iris already uses a different pack, Bedbug asks first, and **Classic** puts that pack back.
+Color grading and sky scattering work on their own. The other parts need [Iris](https://www.curseforge.com/minecraft/mc-mods/irisshaders): Bedbug installs its own shader pack, **Bedbug Vibrant**, and has Iris use it when you choose Vibrant Visuals. If Iris already uses a different pack, Bedbug asks first, and **Classic** puts that pack back.
 
 **Preferences** (Performance, Visuals, Custom) sets the quality settings as Bedrock does on a fast computer. **Shadow Quality**, **Block Light Quality**, **Volumetric Fog Quality** and **Reflections** take Bedrock's levels.
 
@@ -48,7 +48,7 @@ Vibrant Visuals needs Bedrock's own visual files. These are Mojang's files, so B
 
 The first time you start the game with Iris, or choose Vibrant Visuals, Bedbug asks if it can download them from Mojang's public bedrock-samples repository on GitHub. These are data files (JSON and textures), not code:
 
-- the water, sky, lighting, colour grading and fog files, about 0.24 MB
+- the water, sky, lighting, color grading and fog files, about 0.24 MB
 - the block materials that the Bedbug Vibrant shader pack lights the game's blocks with, one archive of about 170 MB, downloaded one time
 
 Bedbug downloads nothing until you agree. A screen shows the progress, and you can play while it downloads. To change your answer later, use **Advanced > Download Default Visuals** and **Download Block Materials**. An add-on's own visual files replace Mojang's.
@@ -72,7 +72,7 @@ Bedbug downloads nothing until you agree. A screen shows the progress, and you c
 
 - An add-on's mobs act by Bedrock's rules. Where Mojang publishes no rule, Bedbug takes it from the Bedrock client.
 - Scripts see the game's own mobs, items and blocks by Bedrock's ids and events. For example, a script sees a Java villager as `minecraft:villager_v2`.
-- Vanilla mobs, blocks and items keep Java's rules. A world's Add-Ons screen has **Bedrock behaviour for vanilla**, off by default, for players who want Bedrock's rules where Bedbug knows a difference. At this time that is one thing: a cured zombie villager keeps its job.
+- Vanilla mobs, blocks and items keep Java's rules. A world's Add-Ons screen has **Bedrock behavior for vanilla**, off by default, for players who want Bedrock's rules where Bedbug knows a difference. At this time that is one thing: a cured zombie villager keeps its job.
 
 ## Bedrock commands
 
@@ -84,29 +84,24 @@ Bedbug downloads nothing until you agree. A screen shows the progress, and you c
 
 1. Install Fabric Loader and Fabric API, and put the Bedbug jar in `mods/`.
 2. We recommend [Iris](https://www.curseforge.com/minecraft/mc-mods/irisshaders). Vibrant Visuals uses it for fog, shadows, block lights, water, PBR and reflections.
-3. On Minecraft 26.3, set **Video Settings > Graphics API** to **Prefer Vulkan** and restart. With Iris 1.12 and Bedbug Vibrant, Vulkan gave 1.5 to 2 times the frame rate of OpenGL on an RTX 3060, with every Vibrant Visuals part still drawn. 26.4 uses Vulkan by default. On 26.2, keep OpenGL if you use Iris: Iris for 26.2 runs only on OpenGL.
-4. Start the game.
-5. Drag your add-on onto the game window on the title screen, and press **Install**.
+3. Start the game.
+4. Drag your add-on onto the game window on the title screen, and press **Install**.
+5. To play the add-on in a new world, open **Create World**, then the **More** tab, then **Add-Ons**. The add-on is on by default. The two add-ons that come with Bedbug are off by default. Turn them on in the same place.
+6. To play it in a saved world, open the world. Bedbug asks which new add-ons the world uses. Choose them, then press **Open World**.
 
 ![The install screen with a card for the dropped Bedbug Showcase add-on](https://raw.githubusercontent.com/Mechazawa/bedbug/master/docs/images/install-card.jpg)
 
 You can also put add-ons in the `addons/` folder of your instance before you start the game. `.mcaddon` files, `.mcpack` files and unpacked pack folders all work.
 
-## Verifying a download
+## Faster Vibrant Visuals (26.3)
 
-Each jar is signed by the GitHub workflow that built it, from 1.8.10 on. With the GitHub CLI (`gh`) installed, check the jar you downloaded:
-
-```bash
-gh attestation verify bedbug-1.8.10+26.2.jar --repo Mechazawa/bedbug --signer-workflow Mechazawa/bedbug/.github/workflows/release.yml
-```
-
-The GitHub release of each version also carries `SHA256SUMS` over its files and a CycloneDX software bill of materials for each jar. Check a file against the sums with `sha256sum -c --ignore-missing SHA256SUMS`, and the sums file itself with `gh attestation verify SHA256SUMS --repo Mechazawa/bedbug`.
+On 26.3, set **Video Settings > Graphics API** to **Prefer Vulkan** and restart the game. If you use Iris, you need Iris 1.12 or newer for this. 26.4 uses Vulkan already. On 26.2, keep OpenGL if you use Iris.
 
 ## The add-ons that come with Bedbug
 
 The first start puts two add-ons in `addons/`:
 
-- **Bedbug Showcase**: two mobs with their own models and animations, blocks, items, particles, a biome with its own fog and colour grade, a camera preset, a script that opens a form, and an NPC dialogue.
+- **Bedbug Showcase**: two mobs with their own models and animations, blocks, items, particles, a biome with its own fog and color grade, a camera preset, a script that opens a form, and an NPC dialogue.
 - **Vibrant Visuals Tour**: a guide book with a menu of 14 scenes: sun shadows, the sky at noon, at sunset and at night, light shafts, dense fog, water from above and under water, reflections, materials, block lights, a cave exit, rain and snow. The tour builds each scene on a stage of its own, far from spawn. It works in Bedrock too, so you can compare the two editions.
 
 Both are off in new worlds. Turn them on in Create World, on the **More** tab, with the **Add-Ons** button. If you delete one from `addons/`, Bedbug does not put it back.
@@ -155,6 +150,16 @@ Some add-ons use a part of Bedrock that Bedbug does not do. The Compatibility sc
 ## How Bedbug learns Bedrock's behaviour
 
 Bedbug follows what Mojang publishes. Where Mojang publishes nothing, the behaviour comes from a clean room: one AI agent studies a legally owned Bedrock client and writes down how a feature behaves, in its own words. A different agent, which never sees the client's code, shaders or files, builds Bedbug from that description. No code, shader or file from Bedrock is in Bedbug.
+
+## Verifying a download
+
+Each jar is signed by the GitHub workflow that built it, from 1.8.10 on. With the GitHub CLI (`gh`) installed, check the jar you downloaded. The example uses Bedbug 1.13.0 for Minecraft 26.2: write the file name of your download in its place.
+
+```bash
+gh attestation verify bedbug-1.13.0+26.2.jar --repo Mechazawa/bedbug --signer-workflow Mechazawa/bedbug/.github/workflows/release.yml
+```
+
+The GitHub release of each version also carries `SHA256SUMS` over its files and a CycloneDX software bill of materials for each jar. Check a file against the sums with `sha256sum -c --ignore-missing SHA256SUMS`, and the sums file itself with `gh attestation verify SHA256SUMS --repo Mechazawa/bedbug`.
 
 ## Credits and links
 

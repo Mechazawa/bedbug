@@ -30,7 +30,7 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
     private static final String NAMESPACE = "tp";
     private static final String SAVED_HINT = "Each switch is saved in the world";
     private static final String HINT = "Turn add-ons on or off for a world in Edit World.";
-    private static final String VANILLA = "Bedrock behaviour for vanilla: ";
+    private static final String VANILLA = "Bedrock behavior for vanilla: ";
     private static final String REMOVAL = "will be removed from this world the next time it opens";
 
     @Override

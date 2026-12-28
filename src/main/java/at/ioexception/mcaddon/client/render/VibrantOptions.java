@@ -78,13 +78,17 @@ public final class VibrantOptions {
     private static final Set<OptionInstance<?>> WIDE = Set.of(GraphicsMode.OPTION, ShadowTexels.OVERRIDE,
         MojangDownload.VISUALS.option, MojangDownload.MATERIALS.option);
 
-    /** The buttons over the options the last list was built with. */
-    private static Buttons buttons = new Buttons(false, false);
+    /** What the last list was built with besides the options. */
+    private static Extras extras = new Extras(false, false, null);
 
-    /** Which buttons the list shows over the options: Use Bedbug Vibrant, and Retry Downloads. */
-    private record Buttons(boolean usePack, boolean retry) {
-        static Buttons now() {
-            return new Buttons(VibrantPack.irisLoaded() && !VibrantPack.chosen(), MojangDownload.anyFailed());
+    /**
+     * What the list shows besides the options: Use Bedbug Vibrant, Retry Downloads, and the line over
+     * the quality settings saying what greys them out, or null for none.
+     */
+    private record Extras(boolean usePack, boolean retry, Component missing) {
+        static Extras now() {
+            return new Extras(VibrantPack.irisLoaded() && !VibrantPack.chosen(), MojangDownload.anyFailed(),
+                PackNeed.VIBRANT_PACK.missingForGroup());
         }
     }
 
@@ -101,27 +105,19 @@ public final class VibrantOptions {
     }
 
     /**
-     * Lists the options under a heading of their own after a button switching Iris to the Bedbug
-     * Vibrant shader pack where Iris draws with another or none. The quality settings and the advanced
-     * parts have headings of their own. Options sit two to a line, except one
-     * whose label does not fit half a line and one left over at the end of its group, which take a
-     * line of their own.
+     * Lists the options under a heading of their own. The quality settings and the advanced parts have
+     * headings of their own. Under the mode and preferences is a button switching Iris to the Bedbug
+     * Vibrant shader pack where Iris draws with another or none, and over the quality settings a line
+     * saying what they need while they are greyed out for want of the pack. Retry Downloads ends the
+     * advanced parts after a download failed. Options sit two to a line, except one whose label does
+     * not fit half a line and one left over at the end of its group, which take a line of their own.
      */
     public static void addTo(OptionsList list) {
         list.addHeader(Component.translatable(TITLE));
-        buttons = Buttons.now();
-        if (buttons.usePack()) {
-            list.addSmall(List.of(Button.builder(Component.translatable(USE_PACK), button -> {
-                IrisPackSwitch.use();
-                button.active = !VibrantPack.chosen();
-            }).build()));
-        }
-        if (buttons.retry()) {
-            list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS),
-                button -> DownloadProgressScreen.retryFailed(Platform.currentScreen())).build()));
-        }
+        extras = Extras.now();
         for (Group group : GROUPS) {
             if (group != GROUPS.getFirst()) list.addHeader(Component.translatable(group.key()));
+            if (group == GROUPS.get(1) && extras.missing() != null) list.addHeader(extras.missing());
             OptionInstance<?> waiting = null;
             for (Row<?> row : group.rows()) {
                 if (WIDE.contains(row.option())) {
@@ -136,13 +132,24 @@ public final class VibrantOptions {
                 }
             }
             if (waiting != null) list.addBig(waiting);
+            if (group == GROUPS.getFirst() && extras.usePack()) {
+                list.addSmall(List.of(Button.builder(Component.translatable(USE_PACK), button -> {
+                    IrisPackSwitch.use();
+                    button.active = !VibrantPack.chosen();
+                }).build()));
+            }
+        }
+        if (extras.retry()) {
+            list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS),
+                button -> DownloadProgressScreen.retryFailed(Platform.currentScreen())).build()));
         }
     }
 
     /**
      * Shows on the options screen open the values now chosen, after a preset set the qualities or a
      * quality made the preset Custom, and which options can show anything now. Where Use Bedbug
-     * Vibrant or Retry Downloads should come or go, the screen is built again.
+     * Vibrant, Retry Downloads or the line over the quality settings should come or go, the screen is
+     * built again.
      */
     public static void refreshScreen() {
         if (!(Platform.currentScreen() instanceof OptionsSubScreen screen)) return;
@@ -155,10 +162,10 @@ public final class VibrantOptions {
             widget.active = row.need().met();
             widget.setTooltip(Tooltip.create(row.tooltip()));
         });
-        if (!Buttons.now().equals(buttons) && rows().anyMatch(row -> list.findOption(row.option()) != null)) {
+        if (!Extras.now().equals(extras) && rows().anyMatch(row -> list.findOption(row.option()) != null)) {
             // Built again after the click or the download that changed them has finished with the old list.
             Platform.schedule(() -> {
-                if (Platform.currentScreen() == screen && !Buttons.now().equals(buttons)) {
+                if (Platform.currentScreen() == screen && !Extras.now().equals(extras)) {
                     ((at.ioexception.mcaddon.mixin.ScreenAccessor) screen).mcaddon$rebuildWidgets();
                 }
             });

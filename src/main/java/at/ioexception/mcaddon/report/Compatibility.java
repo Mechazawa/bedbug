@@ -20,13 +20,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * How well one add-on works here, for a player: a verdict, the problems that decided it, what is
- * ignored grouped by what a player notices, and the raw lines behind those.
+ * How well one add-on works here, for a player: a verdict, the problems that decided it, the
+ * differences from Bedrock grouped by what a player notices, and the raw lines behind those.
  *
  * Gaps no one add-on can be held to are left out, since any add-on may have caused them. A script
  * runs where the world runs, so its facts are known only in that process; a server hands a client
@@ -34,7 +35,7 @@ import java.util.stream.Stream;
  *
  * @param name     the add-on's name and version
  * @param problems what decided a verdict worse than "works", and what may make a "works" untrue
- * @param notices  what is ignored, a line per kind of note, worst group first
+ * @param notices  the differences from Bedrock, a line per kind of note, worst group first
  * @param details  every raw gap and answer, as `/mcaddon` prints them
  */
 public record Compatibility(String name, Verdict verdict, List<LangText> problems, List<Notice> notices,
@@ -100,13 +101,17 @@ public record Compatibility(String name, Verdict verdict, List<LangText> problem
             notes.missingSounds().forEach(sound -> named.put("script sound " + sound, NoteKind.MISSING_SOUND));
             notes.commands().forEach(command -> named.put(command, NoteKind.of(command)));
         });
-        List<Notice> notices = named.values().stream()
+        Map<NoteKind, Long> kinds = named.values().stream()
             .filter(NoteKind::noticed)
-            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))
-            .entrySet().stream()
+            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()));
+        Set<NoteKind.Group> specific = kinds.keySet().stream()
+            .filter(kind -> kind.plain() != null)
+            .map(NoteKind::group)
+            .collect(Collectors.toSet());
+        List<Notice> notices = kinds.entrySet().stream()
             .sorted(Map.Entry.comparingByKey(Comparator.comparing(NoteKind::group)))
-            .map(entry -> new Notice(entry.getKey().group(), entry.getKey().text(),
-                entry.getValue().intValue()))
+            .map(entry -> new Notice(entry.getKey().group(),
+                entry.getKey().text(specific.contains(entry.getKey().group())), entry.getValue().intValue()))
             .toList();
 
         LangText startFailure = scripts.stream().map(ScriptCoverage.Notes::startFailure)
@@ -154,14 +159,14 @@ public record Compatibility(String name, Verdict verdict, List<LangText> problem
         return new Contents(entities, items, blocks, addon.soundEvents().size(), script);
     }
 
-    /** How many different things a player could notice are ignored. */
-    public int notes() {
+    /** How many different things a player could notice work otherwise than in Bedrock. */
+    public int differences() {
         return notices.stream().mapToInt(Notice::count).sum();
     }
 
     /** Everything, as lines of text: the verdict, the problems, the notices, then the details. */
     public List<String> lines() {
-        return Stream.of(List.of(name + ": " + verdict.sentence().english()),
+        return Stream.of(List.of(name + ": " + verdict.english()),
                 problems.stream().map(LangText::english).toList(),
                 notices.stream().map(Notice::line).toList(), details)
             .flatMap(List::stream)
@@ -173,7 +178,7 @@ public record Compatibility(String name, Verdict verdict, List<LangText> problem
         return "Loaded %s: %s, %s, %s, %s%s, %s; see the Add-Ons screen.".formatted(name,
             counted(contents.entities(), "entity", "entities"), counted(contents.items(), "item", "items"),
             counted(contents.blocks(), "block", "blocks"), counted(contents.sounds(), "sound", "sounds"),
-            contents.script() ? ", a script" : "", counted(notes(), "note", "notes"));
+            contents.script() ? ", a script" : "", counted(differences(), "difference", "differences"));
     }
 
     private static String counted(int count, String one, String many) {

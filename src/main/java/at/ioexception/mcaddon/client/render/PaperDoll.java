@@ -29,8 +29,9 @@ public final class PaperDoll {
     /** Looking at a point this far right of its middle turns the doll's body 16 degrees and its head 31. */
     private static final float LOOK_RIGHT = 40;
 
-    public static final OptionInstance<Boolean> OPTION = OptionInstance.createBoolean("options.mcaddon.paperDoll",
-        OptionInstance.cachedConstantTooltip(Component.translatable("options.mcaddon.paperDoll.tooltip")), false);
+    public static final OptionInstance<Boolean> OPTION = OptionChoice.toggle("options.mcaddon.paperDoll",
+        OptionInstance.cachedConstantTooltip(Component.translatable("options.mcaddon.paperDoll.tooltip")), false,
+        value -> { });
 
     private static int remaining;
 

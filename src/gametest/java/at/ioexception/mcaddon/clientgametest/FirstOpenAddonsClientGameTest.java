@@ -46,7 +46,7 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
         int lastRow = widgets.stream().filter(AddonRow.class::isInstance).mapToInt(AbstractWidget::getY).max()
             .orElseThrow();
         int vanilla = widgets.stream().filter(widget -> widget.getMessage().getString()
-            .startsWith("Bedrock behaviour for vanilla")).mapToInt(AbstractWidget::getY).findFirst().orElseThrow();
+            .startsWith("Bedrock behavior for vanilla")).mapToInt(AbstractWidget::getY).findFirst().orElseThrow();
         int allOn = allOnButton().getY();
         return allOn < lastRow && lastRow < vanilla;
     }
@@ -136,7 +136,7 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
             "Turn All On left an add-on off.");
         Assert.that(!context.computeOnClient(client -> allOnButton().active),
             "Turn All On can still be pressed with every add-on on.");
-        Assert.that(AddonRows.shows(context, "Bedrock behaviour for vanilla: Off"),
+        Assert.that(AddonRows.shows(context, "Bedrock behavior for vanilla: Off"),
             "Turn All On turned Bedrock behaviour for vanilla on.");
         AddonRows.click(context, "Open World");
         context.waitFor(client -> client.level != null && client.getSingleplayerServer() != null, PATIENCE);

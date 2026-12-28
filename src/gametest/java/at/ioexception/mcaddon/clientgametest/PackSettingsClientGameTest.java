@@ -144,7 +144,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
             "Expected the behaviour pack's description and then the resource pack's, which says something else,"
                 + " and found " + listed);
         Assert.that(listed.contains("By Bedbug")
-                && listed.contains("Behaviour pack: " + ADDON + " (active)")
+                && listed.contains("Behavior pack: " + ADDON + " (active)")
                 && listed.contains("Resource pack: " + ADDON + " (active)")
                 && listed.contains("  Module: script 1.0.0")
                 && text.contains("Textures, models and the controllers drawing them."),

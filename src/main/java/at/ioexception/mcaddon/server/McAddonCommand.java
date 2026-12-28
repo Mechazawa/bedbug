@@ -81,14 +81,14 @@ public final class McAddonCommand {
 
     /**
      * A line per add-on with its verdict and a link to its report, a line per archive that did not
-     * load, and a pointer to the notes no one add-on can be held to.
+     * load, and a pointer to the differences no one add-on can be held to.
      */
     public static List<Component> summary(MinecraftServer server) {
         List<Component> lines = new ArrayList<>();
         ActiveAddons.loaded().forEach(addon -> {
             Compatibility report = Compatibility.of(addon, ActiveAddons.active(), server);
             lines.add(Component.literal(report.name() + ": ")
-                .append(report.verdict().brief().component().withStyle(report.verdict().level().chat()))
+                .append(report.verdict().chat())
                 .append(" ")
                 .append(link("mcaddon.report.chat.details", "/mcaddon report " + keyOf(addon),
                     "mcaddon.report.chat.details.hover")));

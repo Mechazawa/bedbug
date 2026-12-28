@@ -209,7 +209,7 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 - A collection that names no operator takes the operator of the whole-world collection, as Bedrock
   tone maps every frame under Vibrant Visuals.
 - It is drawn while **Graphics Mode** is **Vibrant Visuals**, as Bedrock grades only in that mode.
-  **Advanced > Colour Grading** turns it off.
+  **Advanced > Color Grading** turns it off.
 
 ## Water
 
