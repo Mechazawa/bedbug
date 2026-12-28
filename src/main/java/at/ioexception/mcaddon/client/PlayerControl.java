@@ -36,12 +36,18 @@ public final class PlayerControl {
     private static final int POINTER_ARM = 4;
     private static final int POINTER_COLOUR = 0xFFFFFFFF;
 
+    private final PlayerFov fov;
     private ControlScheme scheme = ControlScheme.DEFAULT;
     private float cameraXRot;
     private float cameraYRot;
     /** Where the pointer is, in the window's own pixels. */
     private double pointerX;
     private double pointerY;
+
+    /** The field of view the pointer is laid over the camera's view by. */
+    public PlayerControl(PlayerFov fov) {
+        this.fov = fov;
+    }
 
     public void accept(String name) {
         ControlScheme named = ControlScheme.tryFrom(name);
@@ -133,7 +139,7 @@ public final class PlayerControl {
      */
     private void lookAtPointer(LocalPlayer player, CameraPlacement camera) {
         Window window = Minecraft.getInstance().getWindow();
-        double halfHeight = Math.tan(Math.toRadians(PlayerFov.base(Minecraft.getInstance().options.fov().get()) / 2.0));
+        double halfHeight = Math.tan(Math.toRadians(fov.base(Minecraft.getInstance().options.fov().get()) / 2.0));
         double halfWidth = halfHeight * window.getScreenWidth() / window.getScreenHeight();
         double across = (2 * pointerX / window.getScreenWidth() - 1) * halfWidth;
         double up = (1 - 2 * pointerY / window.getScreenHeight()) * halfHeight;

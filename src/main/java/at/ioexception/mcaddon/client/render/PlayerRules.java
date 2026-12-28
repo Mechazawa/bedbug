@@ -22,20 +22,17 @@ public final class PlayerRules {
     private static final int WHITE = 0xFFFFFFFF;
     private static final long DAY = 24000L;
 
-    private static JsonObject rules = new JsonObject();
+    private JsonObject rules = new JsonObject();
 
-    private PlayerRules() {
-    }
-
-    public static void accept(String body) {
+    public void accept(String body) {
         rules = Json.parse(body).getAsJsonObject();
     }
 
-    public static boolean on(String rule, boolean otherwise) {
+    public boolean on(String rule, boolean otherwise) {
         return rules.has(rule) ? rules.get(rule).getAsBoolean() : otherwise;
     }
 
-    public static void draw(Platform.Painter painter) {
+    public void draw(Platform.Painter painter) {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
         if (player == null || client.level == null) return;
@@ -49,9 +46,5 @@ public final class PlayerRules {
         if (on(BedrockRules.SHOW_DAYS_PLAYED, false) && !PackHudText.hides(HudPiece.DAYS_PLAYED)) {
             painter.text("Days played: " + Platform.dayTime(client.level) / DAY, LEFT, top, WHITE);
         }
-    }
-
-    public static void clear() {
-        rules = new JsonObject();
     }
 }

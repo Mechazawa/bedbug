@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.BedrockRules;
 import net.minecraft.client.Minecraft;
@@ -23,7 +24,7 @@ public final class BorderDust {
     }
 
     public static void emit(BlockPos pos, RandomSource random) {
-        if (!PlayerRules.on(BedrockRules.SHOW_BORDER_EFFECT, true)) return;
+        if (!ClientSession.current().rules.on(BedrockRules.SHOW_BORDER_EFFECT, true)) return;
 
         launch(pos.getX() + random.nextDouble(), pos.getY() + 1.0, pos.getZ() + random.nextDouble(), 1, random);
         launch(pos.getX() + random.nextDouble(), pos.getY(), pos.getZ() + random.nextDouble(), -1, random);

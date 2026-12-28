@@ -74,13 +74,12 @@ public final class McAddonClient implements ClientModInitializer {
                 case PlayerHuds.KIND -> session.hud.accept(Integer.parseInt(body));
                 case PlayerInputs.KIND -> session.input.accept(Integer.parseInt(body));
                 case at.ioexception.mcaddon.server.Music.KIND -> PlayerMusic.accept(body);
-                case CameraView.FADE -> at.ioexception.mcaddon.client.render.PlayerFade.accept(body);
-                case CameraView.FOV -> at.ioexception.mcaddon.client.render.PlayerFov.accept(body,
+                case CameraView.FADE -> session.fade.accept(body);
+                case CameraView.FOV -> session.fov.accept(body,
                     net.minecraft.client.Minecraft.getInstance().options.fov().get());
                 case at.ioexception.mcaddon.server.PlayerControlSchemes.KIND -> session.control.accept(body);
                 case at.ioexception.mcaddon.bedrock.aim.AimAssistTargeting.KIND -> PlayerAimAssist.accept(body);
-                case at.ioexception.mcaddon.server.BedrockRules.KIND ->
-                    at.ioexception.mcaddon.client.render.PlayerRules.accept(body);
+                case at.ioexception.mcaddon.server.BedrockRules.KIND -> session.rules.accept(body);
                 case at.ioexception.mcaddon.server.WebSockets.CONNECT, at.ioexception.mcaddon.server.WebSockets.ANSWER,
                     at.ioexception.mcaddon.server.WebSockets.EVENT -> WebSocketLink.accept(kind, body);
                 case at.ioexception.mcaddon.server.ServerIdentity.KIND -> TrustedServers.presented(body);
@@ -105,10 +104,10 @@ public final class McAddonClient implements ClientModInitializer {
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("paper_doll"),
             at.ioexception.mcaddon.client.render.PaperDoll::draw);
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_rules"),
-            at.ioexception.mcaddon.client.render.PlayerRules::draw);
+            painter -> ClientSession.current().rules.draw(painter));
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("aim_assist"), PlayerAimAssist::draw);
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_screen"),
-            at.ioexception.mcaddon.client.render.PlayerFade::draw);
+            painter -> ClientSession.current().fade.draw(painter));
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("control_pointer"),
             painter -> ClientSession.current().control.drawPointer(painter));
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("pack_hud"),
@@ -171,9 +170,6 @@ public final class McAddonClient implements ClientModInitializer {
         PlayerSounds.clear();
         TrustedServers.clear();
         PlayerPackSettings.clear();
-        at.ioexception.mcaddon.client.render.PlayerFade.clear();
-        at.ioexception.mcaddon.client.render.PlayerFov.clear();
-        at.ioexception.mcaddon.client.render.PlayerRules.clear();
         at.ioexception.mcaddon.client.render.PackHudText.clear();
         at.ioexception.mcaddon.client.render.PlayerShapes.clear();
         at.ioexception.mcaddon.client.render.AddonEmitters.clear();
