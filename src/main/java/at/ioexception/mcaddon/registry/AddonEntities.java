@@ -195,7 +195,7 @@ public final class AddonEntities {
          */
         @SuppressWarnings("unchecked")
         EntityType<AddonEntity> register() {
-            Identifier id = identifier(definition.identifier());
+            Identifier id = Names.split(definition.identifier(), "minecraft").registryId();
             if (id == null) {
                 McAddon.LOGGER.warn("{} declares {}, which is not a usable identifier.",
                     pack.displayName(), definition.identifier());
@@ -233,7 +233,7 @@ public final class AddonEntities {
         boolean scoopable = definition.components().containsKey("minecraft:bucketable")
             || definition.componentGroups().values().stream()
                 .anyMatch(group -> group.has("minecraft:bucketable"));
-        Identifier entity = identifier(definition.identifier());
+        Identifier entity = Names.split(definition.identifier(), "minecraft").registryId();
         Identifier bucket = Platform.id(entity.getNamespace(), entity.getPath() + "_bucket");
         if (!scoopable || BuiltInRegistries.ITEM.containsKey(bucket)) return null;
 
@@ -561,12 +561,5 @@ public final class AddonEntities {
                 .forEach(table -> tables.computeIfAbsent(table, named -> TradeTable.read(pack, named)));
         }
         return tables;
-    }
-
-    /** Bedrock identifiers carry characters a resource location rejects, so both halves are cleaned. */
-    private static Identifier identifier(String bedrock) {
-        Names.Identifier split = Names.split(bedrock, "minecraft");
-        return split.namespace().isEmpty() || split.path().isEmpty() ? null
-            : Platform.id(split.namespace(), split.path());
     }
 }

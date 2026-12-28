@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.particle.ParticleDefinition;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.convert.Names;
-import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -38,7 +37,7 @@ public final class AddonParticles {
         java.util.Set<String> described = new java.util.HashSet<>();
         for (ConvertedPack pack : packs) {
             ParticleDefinition.readAll(pack.pack()).forEach((identifier, definition) -> {
-                Identifier id = idOf(identifier);
+                Identifier id = Names.split(identifier, "mcaddon").registryId();
                 if (id == null || !described.add(identifier)) return;
 
                 SimpleParticleType type = BuiltInRegistries.PARTICLE_TYPE.getOptional(id)
@@ -73,12 +72,5 @@ public final class AddonParticles {
 
     public static Map<String, ParticleDefinition> all() {
         return DEFINITIONS;
-    }
-
-    /** The Java id a Bedrock particle identifier becomes, or null when it cannot become one. */
-    public static Identifier idOf(String identifier) {
-        Names.Identifier split = Names.split(identifier, "mcaddon");
-        return split.namespace().isEmpty() || split.path().isEmpty() ? null
-            : Platform.id(split.namespace(), split.path());
     }
 }
