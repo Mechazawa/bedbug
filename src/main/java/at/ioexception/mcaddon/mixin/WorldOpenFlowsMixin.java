@@ -20,7 +20,7 @@ public abstract class WorldOpenFlowsMixin {
     @Inject(method = "openWorld", at = @At("HEAD"), cancellable = true)
     private void mcaddon$holdForAddons(String levelId, Runnable onCancel, CallbackInfo info) {
         WorldOpenFlows flows = (WorldOpenFlows) (Object) this;
-        if (AddonSession.holdOpen(levelSource.getLevelPath(levelId), () -> flows.openWorld(levelId, onCancel))) {
+        if (AddonSession.holdOpen(levelSource.getLevelPath(levelId), true, () -> flows.openWorld(levelId, onCancel))) {
             info.cancel();
         }
     }

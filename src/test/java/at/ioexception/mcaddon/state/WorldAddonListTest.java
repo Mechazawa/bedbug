@@ -10,6 +10,8 @@ import at.ioexception.mcaddon.resource.AddonSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -53,6 +55,24 @@ class WorldAddonListTest {
         assertTrue(WorldAddonList.read(world).isEmpty());
         WorldAddonList.open(world, Optional::empty, installed(ONE));
         assertTrue(WorldAddonList.read(world).orElseThrow().plays(ONE));
+    }
+
+    @Test
+    void bedrockBehaviourForVanillaChosenWithNoAddonsIsKept() {
+        WorldAddonList chosen = new WorldAddonList(List.of(), true);
+        WorldAddonList.open(world, () -> Optional.of(chosen), installed());
+        assertTrue(WorldAddonList.read(world).orElseThrow().bedrockForVanilla());
+    }
+
+    @Test
+    void anEntryThatCannotBeReadLeavesTheOthers() throws IOException {
+        Files.createDirectories(world.resolve("data"));
+        Files.writeString(world.resolve("data").resolve("mcaddon-addons.json"),
+            "{\"addons\":[{\"uuid\":\"\",\"on\":true},7,{\"uuid\":\"" + ONE
+                + "\",\"name\":\"One\",\"on\":true}],\"bedrock_for_vanilla\":true}");
+        WorldAddonList read = WorldAddonList.read(world).orElseThrow();
+        assertEquals(List.of(new WorldAddonList.Entry(ONE, "One", true)), read.addons());
+        assertTrue(read.bedrockForVanilla());
     }
 
     @Test
