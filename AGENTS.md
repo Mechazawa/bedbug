@@ -6374,7 +6374,7 @@ thread is in, else `SHARED`. A scope is opened with `report.during(...)`, and th
 - `PackConverter.convert`, against the add-on's resource pack, and each registration loop
   (`AddonEntities`, `AddonItems`, `AddonBlocks`, `AddonBrewing`, `AddonWorldgen`, `AddonFogs`) per pack.
 - `AddonEntity.tick`, `hurtServer` and `mobInteract`, building a merchant's offers, and
-  `EntityEvents.trigger`, against the pack that declared the entity (`AddonEntities.gapsOf(type)`).
+  `EntityEvents.trigger`, against the pack that declared the entity (`AddonEntityType.gapsOf(type)`).
 - `BlockEvents.run`, against the report the block events were built under. `DurabilitySensor` keeps
   its item's report the same way.
 
@@ -6591,6 +6591,12 @@ the reads that once saw the top level alone.
 
 **Nothing global holds one pack's data.** Every geometry, animation and controller map belongs to the
 pack it came from, because two add-ons can name a geometry the same thing.
+
+**What a pack states about an item or an entity type is one record.** `registry.AddonItem` and
+`registry.AddonEntityType` hold everything kept beside the registered item or type, rebuilt whole as
+a set binds it, and `AddonItem.tryFrom(item)` and `AddonEntityType.tryFrom(type)` answer null for the
+game's own. `AddonEntity.kind()` is an entity's record. A new item component or entity fact is a field
+on the record, never a map of its own in `AddonItems` or `AddonEntities`.
 
 **A pack's failures are reported, not swallowed.** An unimplemented script member, a sound file that
 is missing, a command that does not parse: each is counted and shown, never thrown and never

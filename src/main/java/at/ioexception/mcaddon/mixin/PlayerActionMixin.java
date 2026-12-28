@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,6 +34,9 @@ public abstract class PlayerActionMixin {
         MinecraftServer server = player.level().getServer();
         if (server == null || !server.isSameThread()) return;
 
-        if (AddonItems.refusedOffHand(player.getItemInHand(InteractionHand.MAIN_HAND))) info.cancel();
+        if (AddonItem.tryFrom(player.getItemInHand(InteractionHand.MAIN_HAND)) instanceof AddonItem held
+            && held.offHandRefused()) {
+            info.cancel();
+        }
     }
 }

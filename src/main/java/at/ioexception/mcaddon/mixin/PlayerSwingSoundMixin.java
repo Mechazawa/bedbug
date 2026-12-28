@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.bedrock.behaviour.SwingSounds;
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.sounds.SoundEvent;
@@ -29,7 +29,8 @@ public abstract class PlayerSwingSoundMixin {
             target = "Lnet/minecraft/world/entity/player/Player;"
                 + "playServerSideSound(Lnet/minecraft/sounds/SoundEvent;)V"))
     private void mcaddon$swingSound(Player player, SoundEvent sound, Operation<Void> original) {
-        SwingSounds swings = AddonItems.swingSoundsOf(player.getMainHandItem().getItem());
+        SwingSounds swings = AddonItem.tryFrom(player.getMainHandItem()) instanceof AddonItem held
+            ? held.swings() : null;
         if (swings == null || !swings.playInstead(player, sound)) original.call(player, sound);
     }
     //?} else {
@@ -40,7 +41,8 @@ public abstract class PlayerSwingSoundMixin {
     private void mcaddon$swingSound(Level level, Player except, double x, double y, double z, SoundEvent sound,
         SoundSource source, float volume, float pitch, Operation<Void> original) {
         Player player = (Player) (Object) this;
-        SwingSounds swings = AddonItems.swingSoundsOf(player.getMainHandItem().getItem());
+        SwingSounds swings = AddonItem.tryFrom(player.getMainHandItem()) instanceof AddonItem held
+            ? held.swings() : null;
         if (swings == null || !swings.playInstead(player, sound)) {
             original.call(level, except, x, y, z, sound, source, volume, pitch);
         }

@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonObject;
@@ -136,7 +135,7 @@ public final class BarterGoal extends Goal {
         mob.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         String table = mob.components().text("minecraft:barter", "barter_table");
         Identifier named = table == null ? null
-            : AddonEntities.lootTable(mob.getType(), table, mob.level().getServer());
+            : mob.kind().lootTable(table, mob.level().getServer());
         if (named == null) return;
 
         Vec3 towards = paying.position().subtract(mob.position()).normalize();

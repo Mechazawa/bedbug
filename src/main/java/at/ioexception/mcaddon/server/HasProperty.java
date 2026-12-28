@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityReference;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.state.AddonState;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -82,7 +82,8 @@ public record HasProperty(List<Question> questions) implements Predicate<Entity>
         Object held = state == null ? null : state.property(entity.getUUID(), property);
         if (held != null) return held;
 
-        ServerEntityDefinition definition = AddonEntities.definitionOf(entity.getType());
+        ServerEntityDefinition definition = AddonEntityType.tryFrom(entity.getType()) instanceof AddonEntityType kind
+            ? kind.definition() : null;
         ServerEntityDefinition.Property declared = definition == null ? null : definition.properties().get(property);
         return declared == null ? null : declared.initial(new EntityReference(entity).scope());
     }
