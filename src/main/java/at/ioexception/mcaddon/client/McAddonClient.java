@@ -74,7 +74,7 @@ public final class McAddonClient implements ClientModInitializer {
                 case PlayerCameras.SHAKE -> PlayerCamera.shake(CameraShake.decode(body));
                 case PlayerFogs.KIND -> PlayerFog.accept(FogDefinition.decode(body));
                 case PlayerHuds.KIND -> session.hud.accept(Integer.parseInt(body));
-                case PlayerInputs.KIND -> PlayerInput.accept(Integer.parseInt(body));
+                case PlayerInputs.KIND -> session.input.accept(Integer.parseInt(body));
                 case at.ioexception.mcaddon.server.Music.KIND -> PlayerMusic.accept(body);
                 case CameraView.FADE -> at.ioexception.mcaddon.client.render.PlayerFade.accept(body);
                 case CameraView.FOV -> at.ioexception.mcaddon.client.render.PlayerFov.accept(body,
@@ -167,7 +167,6 @@ public final class McAddonClient implements ClientModInitializer {
         EntityProperties.clear();
         PlayerCamera.clear();
         PlayerFog.clear();
-        PlayerInput.clear();
         PlayerControl.clear();
         PlayerAimAssist.clear();
         PlayerMusic.clear();

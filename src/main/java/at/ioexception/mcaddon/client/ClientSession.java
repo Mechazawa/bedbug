@@ -15,7 +15,9 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 public final class ClientSession {
     /** What is answered while no connection is open. No instruction reaches it, so it holds the defaults. */
     private static final ClientSession NONE = new ClientSession();
+
     public final PlayerHud hud = new PlayerHud();
+    public final PlayerInput input = new PlayerInput();
 
     /** The play connection class answers this through a mixin. */
     public interface Holder {
