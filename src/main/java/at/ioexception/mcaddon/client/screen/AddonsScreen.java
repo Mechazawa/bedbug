@@ -40,7 +40,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -48,20 +47,20 @@ import java.util.stream.Stream;
  * and whether it is on, the way to its settings and to what this mod could not do for it, and a
  * click on the row opening it to the rest.
  *
- * Open it with `new AddonsScreen(parent)`; Done goes back to `parent`. In a single player world this
- * client hosts each row has a switch writing the world's add-on list at once, which the world plays
- * the next time it opens, and Reopen World saves, leaves and opens it again at once. On a server
- * the client does not host each row reads On or Off as the server plays it, a line says they are the
- * server's, and nothing switches. Outside a world a line over the rows names Create World and Edit
- * World as the places to switch them, and an open row has a Remove button, which queues the add-on's
- * entry in `addons/` for removal at the next start, and a Keep button taking that back once it is
- * queued. Create World and Edit World
- * open it with a switch on each row over the world's add-on list: Create World plays the choice once
- * Done is pressed, and Edit World writes each switch into the world's list at once and activates
- * nothing. A row Edit World turned off says what leaves the world with it. A saved world whose list
- * leaves an installed add-on unnamed opens it the same way before the world loads, with a button
- * turning every add-on on. Open World writes the list and opens the world, and Cancel or Escape go
- * back to the world list with nothing written.
+ * Open it with `AddonsScreen.of(parent)`; Done goes back to `parent`. In a single player world
+ * this client hosts each row has a switch writing the world's add-on list at once, which the world
+ * plays the next time it opens, and Reopen World saves, leaves and opens it again at once. On a
+ * server the client does not host each row reads On or Off as the server plays it, a line says
+ * they are the server's, and nothing switches. Outside a world each row says whether a new world
+ * plays the add-on, a line over the rows names Create World and Edit World as the places to switch
+ * them, and an open row has a Remove button, which queues the add-on's entry in `addons/` for
+ * removal at the next start, and a Keep button taking that back once it is queued. Create World
+ * and Edit World open it with a switch on each row over the world's add-on list: Create World
+ * plays the choice once Done is pressed, and Edit World writes each switch into the world's list
+ * at once and activates nothing. A row turned off that the world played says what leaves the world
+ * with it. A saved world whose list leaves an installed add-on unnamed opens it the same way
+ * before the world loads, with a button turning every add-on on. Open World writes the list and
+ * opens the world, and Cancel or Escape go back to the world list with nothing written.
  *
  * Under the rows are the drop hint with the button opening the addons folder, and a red card of the
  * files in that folder that could not be loaded, so the add-ons come first in a small window.
@@ -87,8 +86,6 @@ public final class AddonsScreen extends ColumnScreen {
     private final Runnable open;
     private WorldAddonList initial;
     private WorldAddonList chosen;
-    /** The add-ons a world opening for the first time with them has never had, which it cannot miss. */
-    private Set<UUID> newcomers = Set.of();
     private final Set<Path> opened = new HashSet<>();
     private final PackIcons icons = new PackIcons();
 
@@ -135,13 +132,7 @@ public final class AddonsScreen extends ColumnScreen {
 
     /** A saved world's list, naming add-ons it has not used before, which Done writes before running `open`. */
     public static AddonsScreen forFirstOpen(Screen parent, Path world, WorldAddonList list, Runnable open) {
-        AddonsScreen screen = new AddonsScreen(parent, Mode.FIRST_OPEN, world, list, open);
-        WorldAddonList saved = WorldAddonList.read(world).orElseGet(() -> new WorldAddonList(List.of()));
-        screen.newcomers = list.addons().stream()
-            .map(WorldAddonList.Entry::uuid)
-            .filter(uuid -> saved.addons().stream().noneMatch(entry -> entry.uuid().equals(uuid)))
-            .collect(Collectors.toUnmodifiableSet());
-        return screen;
+        return new AddonsScreen(parent, Mode.FIRST_OPEN, world, list, open);
     }
 
     /**
@@ -206,7 +197,7 @@ public final class AddonsScreen extends ColumnScreen {
         int problems = ActiveAddons.installed().packs().problems().size();
         if (problemsReported || problems == 0) return;
         problemsReported = true;
-        SystemToast.add(Platform.toasts(client), PROBLEMS, Component.translatable("mcaddon.addons.button"),
+        SystemToast.add(Platform.toasts(client), PROBLEMS, Component.translatable("mcaddon.addons.title"),
             problems == 1 ? Component.translatable("mcaddon.addons.problem_toast")
                 : Component.translatable("mcaddon.addons.problems_toast", problems));
     }
@@ -312,10 +303,12 @@ public final class AddonsScreen extends ColumnScreen {
         boolean switchable = chosen != null;
         boolean saved = world != null;
         List<Card.Line> warnings = new ArrayList<>();
-        if (saved && mode != Mode.FIRST_OPEN && initial.plays(addon.uuid()) && !addon.active()) {
+        // Only a world that played the add-on holds anything of it, so only that world can miss it.
+        boolean leaving = saved && initial.plays(addon.uuid()) && !addon.active();
+        if (leaving && mode != Mode.FIRST_OPEN) {
             warnings.add(new Card.Line(Component.translatable("mcaddon.addons.removal_warning"), Card.RED));
         }
-        if (saved && !addon.active() && addon.converted().addsDimension() && !newcomers.contains(addon.uuid())) {
+        if (leaving && addon.converted().addsDimension()) {
             warnings.add(new Card.Line(Component.translatable("mcaddon.addons.dimension_warning"), Card.YELLOW));
         }
         String entry = addon.converted().pack().origin();
@@ -326,7 +319,7 @@ public final class AddonsScreen extends ColumnScreen {
         boolean removable = mode == Mode.IN_WORLD && world == null && !onServer()
             && Files.exists(McAddonPaths.addons().resolve(entry));
         AddonRow row = widget(new AddonRow(left(), WIDTH, font, addon, icons.of(root.resolve("pack.png")),
-            opened.contains(root), switchable, removable, warnings, () -> {
+            opened.contains(root), switchable ? null : fixedState(addon), removable, warnings, () -> {
                 if (!opened.remove(root)) opened.add(root);
                 rebuildWidgets();
             }));
@@ -416,6 +409,19 @@ public final class AddonsScreen extends ColumnScreen {
         SystemToast.add(Platform.toasts(Minecraft.getInstance()), PROBLEMS,
             Component.translatable(key, addon.converted().displayName()),
             Component.translatable("mcaddon.addons.see_log"));
+    }
+
+    /**
+     * What a row with no switch says: on a server whether the server plays the add-on, and outside a
+     * world whether a new world plays it, which is all the list can say there.
+     */
+    private static Card.Line fixedState(AddonEntry addon) {
+        if (onServer()) {
+            return new Card.Line(Component.translatable(addon.active() ? "mcaddon.addons.state.on"
+                : "mcaddon.addons.state.off"), addon.active() ? Card.GREEN : Card.GREY);
+        }
+        return new Card.Line(Component.translatable(addon.converted().onInNewWorlds() ? "mcaddon.addons.state.new_on"
+            : "mcaddon.addons.state.new_off"), Card.GREY);
     }
 
     /** `On` in green or `Off`, so a switch shows its state at a glance. */

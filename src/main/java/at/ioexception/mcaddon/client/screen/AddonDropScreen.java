@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.screen;
 
 import at.ioexception.mcaddon.client.AddonInstall;
+import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.resource.DroppedAddon;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -20,8 +21,9 @@ import java.util.stream.Collectors;
 /**
  * What a drop of add-on files does, before and after: a card per file with the add-on's icon, name,
  * version and packs and what installing it does, in green, yellow for a wait and red for a refusal,
- * with Install and Cancel; then what became of each, with a switch in the card of a new add-on that
- * turns it on in the single player world that is open. Both lists put the refused files last.
+ * with Install, which names how many it installs and is off when none can, and Cancel; then what
+ * became of each, with a button in the card of a new add-on that turns it on in the single player
+ * world that is open. Both lists put the refused files last.
  */
 public final class AddonDropScreen extends ColumnScreen {
     private final List<DroppedAddon> dropped;
@@ -49,7 +51,8 @@ public final class AddonDropScreen extends ColumnScreen {
     @Override
     protected void fill() {
         if (outcome == null) {
-            text(Component.translatable("mcaddon.drop.confirm").getString());
+            text(Component.translatable(installable() == 0 ? "mcaddon.drop.nothing" : "mcaddon.drop.confirm")
+                .getString());
             gap();
             dropped.stream()
                 .sorted(Comparator.comparing(addon -> addon.verdict() == DroppedAddon.Verdict.REFUSED))
@@ -70,7 +73,8 @@ public final class AddonDropScreen extends ColumnScreen {
                     ? Component.translatable("mcaddon.drop.done.new_in_world.on") : result.outcome(),
                     result.became().colour()));
                 card(icons.of(result.addon().icon()), lines, result.became() == DroppedAddon.Verdict.REFUSED,
-                    turnsOn ? List.of(turnOnButton(result.addon().uuid())) : List.of());
+                    turnsOn && !turnedOn.contains(result.addon().uuid())
+                        ? List.of(turnOnButton(result.addon().uuid())) : List.of());
             });
         if (outcome.results().stream().anyMatch(result -> result.playable()
             || result.became() == DroppedAddon.Verdict.AFTER_RESTART)) {
@@ -82,37 +86,43 @@ public final class AddonDropScreen extends ColumnScreen {
     private static List<Card.Line> described(DroppedAddon addon) {
         List<Card.Line> lines = new ArrayList<>();
         lines.add(new Card.Line(Component.literal(addon.title()), Card.WHITE));
-        if (!addon.packs().isEmpty()) {
-            String kinds = addon.packs().stream()
-                .map(pack -> Component.translatable(pack.role() == PackRole.RESOURCE
-                    ? "mcaddon.drop.pack.resource" : "mcaddon.drop.pack.behaviour").getString())
-                .collect(Collectors.joining(", "));
-            lines.add(new Card.Line(Component.translatable("mcaddon.drop.packs", kinds), Card.GREY));
-        }
+        if (!addon.packs().isEmpty()) lines.add(new Card.Line(contents(addon.packs()), Card.GREY));
         return lines;
+    }
+
+    /** `Contains: behavior pack, resource pack`, naming the kind of each pack, the behavior packs first. */
+    static Component contents(List<BedrockPack> packs) {
+        String kinds = packs.stream()
+            .sorted(Comparator.comparing(pack -> pack.role() != PackRole.BEHAVIOUR))
+            .map(pack -> Component.translatable(pack.role() == PackRole.RESOURCE
+                ? "mcaddon.drop.pack.resource" : "mcaddon.drop.pack.behaviour").getString())
+            .collect(Collectors.joining(", "));
+        return Component.translatable("mcaddon.drop.packs", kinds);
     }
 
     /** Writes the add-on on in the open world's list, which it plays from the next time the world opens. */
     private Button turnOnButton(UUID uuid) {
-        boolean on = turnedOn.contains(uuid);
-        Button button = Button.builder(Component.translatable(on ? "mcaddon.drop.turned_on"
-                : "mcaddon.drop.turn_on"), pressed -> {
-                    WorldAddonList.read(outcome.world()).orElseGet(() -> new WorldAddonList(List.of()))
-                        .with(uuid, true).write(outcome.world());
-                    turnedOn.add(uuid);
-                    rebuildWidgets();
-                })
-            .build();
-        button.active = !on;
-        return button;
+        return Button.builder(Component.translatable("mcaddon.drop.turn_on"), pressed -> {
+            WorldAddonList.read(outcome.world()).orElseGet(() -> new WorldAddonList(List.of()))
+                .with(uuid, true).write(outcome.world());
+            turnedOn.add(uuid);
+            rebuildWidgets();
+        }).build();
+    }
+
+    /** How many of the dropped add-ons Install installs or stages. */
+    private long installable() {
+        return dropped.stream().filter(addon -> addon.verdict() != DroppedAddon.Verdict.REFUSED).count();
     }
 
     @Override
     List<Button> footer() {
         if (outcome != null) return super.footer();
-        Button install = Button.builder(Component.translatable("mcaddon.drop.install"),
+        long count = installable();
+        Button install = Button.builder(count == 1 ? Component.translatable("mcaddon.drop.install")
+                : Component.translatable("mcaddon.drop.install.many", count),
             button -> AddonInstall.install(parent, dropped)).build();
-        install.active = dropped.stream().anyMatch(addon -> addon.verdict() != DroppedAddon.Verdict.REFUSED);
+        install.active = count > 0;
         return List.of(install, Button.builder(CommonComponents.GUI_CANCEL, button -> onClose()).build());
     }
 

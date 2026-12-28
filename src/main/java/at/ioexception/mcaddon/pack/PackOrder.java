@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Puts discovered packs in load order.
@@ -83,7 +84,7 @@ public final class PackOrder {
                 .sorted(Comparator.comparing(BedrockPack::displayName))
                 .toList();
             problems.add(LangText.of("mcaddon.pack.problem.cycle",
-                remaining.stream().map(BedrockPack::displayName).toList()));
+                remaining.stream().map(BedrockPack::displayName).collect(Collectors.joining(", "))));
             sorted.addAll(remaining);
         }
         return sorted;

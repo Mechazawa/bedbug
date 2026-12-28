@@ -25,7 +25,7 @@ public final class AddonOptionsScreen extends OptionsSubScreen {
     protected void addOptions() {
         list.addHeader(Component.translatable("options.mcaddon.group.display"));
         list.addBig(PaperDoll.OPTION);
-        list.addSmall(List.of(Button.builder(Component.translatable("mcaddon.addons.open"),
+        list.addSmall(List.of(Button.builder(Component.translatable("mcaddon.addons.button"),
             button -> Platform.setScreen(AddonsScreen.of(this))).build()));
         VibrantOptions.addTo(list);
     }

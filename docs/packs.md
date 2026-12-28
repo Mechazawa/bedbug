@@ -26,13 +26,14 @@ Drag `.mcaddon` or `.mcpack` files, or pack folders, onto the game window while 
 screen, the world list or an **Add-Ons** screen. Bedbug reads them and shows a card for each file:
 the add-on's icon, name, version and packs, and what installing it does. Green means it installs,
 yellow means it waits for a restart or has a warning, and red means it is not installed, with the
-reason. Press **Install** to install, or **Cancel**.
+reason. The **Install** button names how many add-ons it installs, and is greyed out when none of the
+files can be installed. Press it to install, or press **Cancel**.
 
 - A new add-on is copied into `addons/`, converted and loaded at once, with no restart. A progress
   screen shows while it converts.
 - In a world, a new add-on loads when you leave the world. It is off in that world until you press
   **Turn on in this world** in its card after the install, and then plays from the next time the
-  world opens.
+  world opens. **Reopen World** on the pause menu's **Add-Ons...** screen opens it again at once.
 - A world being created plays the new add-on. A saved world asks about it the next time it opens,
   as for any new add-on.
 - A newer version of an installed add-on, or a copy with other content and the same version,
@@ -48,10 +49,10 @@ reason. Press **Install** to install, or **Cancel**.
 
 ## Removing an add-on
 
-Outside a world, open the **Add-Ons** screen (the button beside the search box of the world list),
+Outside a world, open the **Add-Ons...** screen (the button beside the search box of the world list),
 click an add-on to open its row, and press **Remove**. The add-on stays loaded until you close the
 game. At the next start Bedbug moves it out of `addons/` and keeps it in `.mcaddon/replaced/`. Older
-copies of it go too, and so does its other half when the resource pack and the behaviour pack are
+copies of it go too, and so does its other half when the resource pack and the behavior pack are
 separate files. A file holding more than one add-on goes as a whole. The question names each other
 add-on that goes. Until the next start, **Keep** on the same row takes the removal back. A removed
 Showcase or Tour is not installed again. You can also delete the
@@ -74,7 +75,7 @@ same way, and its world has them off until you turn them on in its world's list.
   manifests. Use it to see what an add-on looks like in game.
 - **`bedbug-test-addon.mcaddon`** is the add-on the mod's tests run against. It carries one of
   nearly everything Bedbug has a reader for, such as recipes, loot, trades, entities with many
-  behaviours, particles, fogs and scripts. Use it to check that an install works.
+  behaviors, particles, fogs and scripts. Use it to check that an install works.
 - **`bedbug-vibrant-visuals-tour.mcaddon`** is the Vibrant Visuals Tour. It gives each player a tour
   guide book, which opens a menu of 14 scenes: sun shadows, the sky at noon, at sunset and at night,
   light shafts, dense fog, water from above and under water, reflections, materials, block lights,
@@ -118,28 +119,29 @@ screen says why.
 
 To choose the add-ons of a world:
 
-- When you create a world, open the **More** tab and press **Add-Ons**. Every installed add-on is on,
+- When you create a world, open the **More** tab and press **Add-Ons...**. Every installed add-on is on,
   except the Showcase and the Tour that come with Bedbug.
   Press **On** or **Off** on a row to change it, then **Done**. The game loads the world's data
   again without the add-ons that are off.
-- For a saved world, press **Edit** in the world list, then **Add-Ons**. Each change is saved in the
+- For a saved world, press **Edit** in the world list, then **Add-Ons...**. Each change is saved in the
   world at once and applies the next time the world opens. **Cancel** on Edit World does not undo it.
 - **Re-Create** starts from the add-ons of the world it copies. An add-on that world has not used
   starts off, and you turn it on in the new world's **Add-Ons**. The world it copies is not changed,
   unless it has never saved a choice of add-ons: then the game asks first, as when you open that
   world, and saves your answer in it.
 
-### Bedrock behaviour for vanilla
+### Bedrock behavior for vanilla
 
-The Add-Ons screen of Create World and Edit World also has **Bedrock behaviour for vanilla**. It is
+The Add-Ons screen of Create World and Edit World also has **Bedrock behavior for vanilla**. It is
 off by default. When it is on, the game's own mobs act as in Bedrock where Bedbug knows a difference,
 also when no add-on asks for it. Today this changes one thing: a cured zombie villager keeps its job,
 and a cured nitwit becomes jobless. When it is off, a cure works as in Java. The setting is saved in
 the world's `data/mcaddon-addons.json`, so a dedicated server reads it from its world.
 
-An add-on that adds a dimension shows a warning when it is off in a saved world: the world may not
-open without that dimension. In Edit World and in the pause menu, an add-on the world played that you turn off says that
-its blocks, mobs and items will be removed from the world the next time it opens.
+An add-on that adds a dimension shows a warning when you turn it off in a saved world that played
+it: if a player is in that dimension when the world opens, the world may not open. In Edit World
+and in the pause menu, an add-on the world played that you turn off also says that its blocks, mobs
+and items are deleted from the world the next time it opens.
 
 Turning an add-on off in a world deletes its content from that world, as Bedrock does. When the
 world opens, the add-on's blocks become air, its mobs are removed, and its items are removed from
@@ -149,9 +151,14 @@ campfire or lectern, or in a horse's inventory are kept.
 
 ## The Add-Ons screen
 
-Bedrock lists behaviour packs and resource packs apart, each with its own manifest description. The
-Add-Ons screen shows one entry per add-on, so it shows the behaviour pack's description first and
-then the resource pack's, if it says something else.
+Bedrock lists behavior packs and resource packs apart, each with its own manifest description. The
+Add-Ons screen shows one entry per add-on, so it shows the behavior pack's description first and
+then the resource pack's, if it says something else. Click a row to see all of its description,
+its authors and the kinds of pack it holds. The **Compatibility** screen lists each pack and its
+modules with their versions under **Show details**.
+
+Outside a world, a row says **On in new worlds** or **Off in new worlds**. You switch add-ons for a
+world in Create World or Edit World.
 
 ## Pack settings
 
@@ -165,7 +172,7 @@ Add-on packs are not listed in Java's Resource Packs and Data Packs screens. The
 - A setting nobody changed holds its `default`, brought inside the slider's range and step or the
   dropdown's options.
 
-Behaviour pack settings belong to the world, under **For this world**:
+Behavior pack settings belong to the world, under **For this world**:
 
 - They are saved in the world's `data/mcaddon-state.json`.
 - Only an operator, or the owner of a single player world, can change them. Others see them greyed

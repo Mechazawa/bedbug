@@ -81,9 +81,10 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 Worlds.waitForChunks(world);
                 drop(context, () -> AddonsScreen.of(null), List.of(second, notes, empty, bedrockWorld, copy));
                 String asked = text(context);
-                Assert.that(asked.contains("Second Test Add-On 1.0.0") && asked.contains("Installs now."),
+                Assert.that(asked.contains("Second Test Add-On 1.0.0")
+                        && asked.contains("Ready to install. No restart is needed."),
                     "The second add-on is not offered for install: " + asked);
-                Assert.that(asked.contains("an add-on is a .mcaddon or .mcpack file"),
+                Assert.that(asked.contains("Not installed: this is not an add-on."),
                     "A text file is not refused as no add-on: " + asked);
                 Assert.that(asked.contains("empty.mcaddon is not a valid add-on file. Download it again."),
                     "An archive holding no pack is not refused: " + asked);
@@ -91,18 +92,18 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                     "A Bedrock world is not refused as one: " + asked);
                 Assert.that(asked.contains("this add-on is installed already"),
                     "A copy of the installed test add-on is not refused: " + asked);
-                colour(context, "Second Test Add-On 1.0.0", "Installs now.", Card.GREEN);
+                colour(context, "Second Test Add-On 1.0.0", "Ready to install.", Card.GREEN);
                 colour(context, "notes.txt", "Not installed", Card.RED);
                 screenshot(context, "confirm-in-world");
 
                 install(context);
                 String outcome = text(context);
-                Assert.that(outcome.contains("It loads when you leave this world"),
-                    "The outcome does not say the add-on waits for the world to close: " + outcome);
+                Assert.that(outcome.contains("In this world, it stays off until you turn it on."),
+                    "The outcome does not say the add-on is off in this world: " + outcome);
                 Assert.that(Files.isRegularFile(game.resolve("addons").resolve("second-addon.mcaddon")),
                     "The second add-on was not copied into the addons folder.");
                 Assert.that(!ActiveAddons.isActive(SECOND), "The second add-on was played in the open world.");
-                colour(context, "Second Test Add-On 1.0.0", "It loads when you leave this world", Card.GREEN);
+                colour(context, "Second Test Add-On 1.0.0", "You can use it in other worlds now.", Card.GREEN);
                 Assert.that(context.computeOnClient(client -> {
                     Card card = card("Second Test Add-On 1.0.0");
                     AbstractWidget button = labelled("Turn on in this world");
@@ -113,9 +114,10 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 Assert.that(WorldAddonList.read(save.getSaveDirectory()).orElseThrow().plays(SECOND_UUID),
                     "Turning the add-on on did not write it on in the world's list.");
                 String turnedOn = text(context);
-                Assert.that(turnedOn.contains("this world plays it the next time it opens")
-                        && !turnedOn.contains("off in this world"),
+                Assert.that(turnedOn.contains("Reopen the world to use it.") && !turnedOn.contains("stays off"),
                     "The card still says the add-on is off in this world after it was turned on: " + turnedOn);
+                Assert.that(!AddonRows.shows(context, "Turn on in this world"),
+                    "The button turning the add-on on stays after it was pressed.");
                 screenshot(context, "outcome-in-world");
                 AddonRows.click(context, "Done");
                 context.waitForScreen(AddonsScreen.class);
@@ -127,8 +129,11 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 context.runOnClient(client -> Platform.currentScreen().onFilesDrop(List.of(second)));
                 context.waitForScreen(AddonDropScreen.class);
                 String again = text(context);
-                Assert.that(again.contains("this add-on is installed already"),
+                Assert.that(again.contains("this add-on is installed already")
+                        && again.contains("None of these files can be installed."),
                     "The add-on installed in this world is offered again: " + again);
+                Assert.that(context.computeOnClient(client -> !labelled("Install 0 Add-Ons").active),
+                    "Install is not greyed out with nothing to install.");
                 AddonRows.click(context, "Cancel");
             }
 
@@ -147,9 +152,9 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
 
             drop(context, () -> AddonsScreen.of(new TitleScreen()), List.of(between, update, second));
             screenshot(context, "confirm-title");
-            colour(context, "Test Add-On 9.0.0", "Updates the installed version", Card.YELLOW);
+            colour(context, "Test Add-On 9.0.0", "Updates version", Card.YELLOW);
             String asked = text(context);
-            Assert.that(asked.contains("Updates the installed version"),
+            Assert.that(asked.contains("Updates version 1.0.0 to 9.0.0. Restart the game to finish."),
                 "A newer version of the test add-on is not offered as an update: " + asked);
             Assert.that(asked.contains("this add-on is installed already"),
                 "A second copy of the add-on just installed is not refused: " + asked);
@@ -172,10 +177,10 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 "The Add-Ons screen does not name a web page saved as an add-on: " + listed);
             Assert.that(listed.contains("World.mcworld is a Bedrock world, not an add-on."),
                 "The Add-Ons screen does not name a Bedrock world in the addons folder: " + listed);
-            colour(context, "Broken Download.mcaddon", "Could not load everything in", Card.RED);
+            colour(context, "Broken Download.mcaddon", "Bedbug could not load these files from", Card.RED);
             Path home = Path.of(System.getProperty("user.home")).toAbsolutePath();
             if (game.toAbsolutePath().startsWith(home)) {
-                Assert.that(listed.contains("Could not load everything in ~/"),
+                Assert.that(listed.contains("Bedbug could not load these files from ~/"),
                     "The Add-Ons screen does not write the home folder as ~: " + listed);
             }
             screenshot(context, "addons-title");
@@ -210,7 +215,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
 
     /** Presses Install and waits for the screen saying what became of each add-on. */
     private static void install(ClientGameTestContext context) {
-        AddonRows.click(context, "Install");
+        AddonRows.click(context, "Install 1 Add-On");
         Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonDropScreen screen
                 && screen.children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
                     && button.getMessage().getString().equals("Done"))
