@@ -173,7 +173,8 @@ public final class Families {
         if (!(entity instanceof VillagerDataHolder holder)) return families;
 
         String profession = Platform.villagerProfession(holder.getVillagerData());
-        return VILLAGERS.computeIfAbsent(identifier, type -> new ConcurrentHashMap<>()).computeIfAbsent(profession, job -> {
+        Map<String, Set<String>> byJob = VILLAGERS.computeIfAbsent(identifier, type -> new ConcurrentHashMap<>());
+        return byJob.computeIfAbsent(profession, job -> {
             Set<String> all = new HashSet<>(families);
             all.addAll(BedrockVillager.of(holder.getVillagerData(), entity.getUUID())
                 .families(identifier.startsWith("minecraft:zombie")));
