@@ -5,12 +5,14 @@ import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -56,12 +58,10 @@ public record WorldAddonList(List<Entry> addons, boolean bedrockForVanilla) {
 
         try {
             JsonObject root = Json.parseObject(file);
-            List<Entry> entries = new ArrayList<>();
-            Json.list(root, "addons").forEach(element -> {
-                JsonObject entry = element.getAsJsonObject();
-                entries.add(new Entry(UUID.fromString(Json.text(entry, "uuid", "")),
-                    Json.text(entry, "name", ""), Json.bool(entry, "on", false)));
-            });
+            List<Entry> entries = Json.list(root, "addons").stream()
+                .map(element -> entryOf(file, element))
+                .flatMap(Optional::stream)
+                .toList();
             return Optional.of(new WorldAddonList(entries,
                 Json.bool(root, "bedrock_for_vanilla", false)));
         } catch (IOException | RuntimeException error) {
@@ -70,14 +70,27 @@ public record WorldAddonList(List<Entry> addons, boolean bedrockForVanilla) {
         }
     }
 
+    /** One entry of the list, or empty for one that cannot be read, which is left out with the rest kept. */
+    private static Optional<Entry> entryOf(Path file, JsonElement element) {
+        try {
+            JsonObject entry = element.getAsJsonObject();
+            return Optional.of(new Entry(UUID.fromString(Json.text(entry, "uuid", "")),
+                Json.text(entry, "name", ""), Json.bool(entry, "on", false)));
+        } catch (RuntimeException unreadable) {
+            McAddon.LOGGER.warn("Leaving out an entry of {} that cannot be read: {}", file, element);
+            return Optional.empty();
+        }
+    }
+
     /**
      * The list a world opens with: its own, else `chosen`, the one picked for it while it was being
      * created, else the defaults of `fallback`. It is written back into the world once it names an
-     * add-on, so a game with none installed leaves its worlds as it found them.
+     * add-on or turns Bedrock behaviour for vanilla on, so a game with no add-on installed leaves its
+     * worlds as it found them unless the player chose something for them.
      */
     public static WorldAddonList open(Path world, Supplier<Optional<WorldAddonList>> chosen, AddonSet fallback) {
         WorldAddonList list = read(world).or(chosen).orElseGet(() -> defaults(fallback));
-        if (!list.addons.isEmpty()) list.write(world);
+        if (!list.addons.isEmpty() || list.bedrockForVanilla) list.write(world);
         return list;
     }
 
@@ -102,10 +115,13 @@ public record WorldAddonList(List<Entry> addons, boolean bedrockForVanilla) {
         root.add("addons", entries);
         root.addProperty("bedrock_for_vanilla", bedrockForVanilla);
 
+        // Written beside the file and moved over it, so a game ending mid-write leaves the old list whole.
         Path file = fileOf(world);
+        Path written = file.resolveSibling(file.getFileName() + ".tmp");
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, GSON.toJson(root), StandardCharsets.UTF_8);
+            Files.writeString(written, GSON.toJson(root), StandardCharsets.UTF_8);
+            Files.move(written, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException error) {
             McAddon.LOGGER.error("Could not write {}.", file, error);
         }

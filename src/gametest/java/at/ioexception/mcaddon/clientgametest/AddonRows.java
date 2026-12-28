@@ -69,6 +69,21 @@ final class AddonRows {
         });
     }
 
+    /** Clicks the widget labelled `label` laid over the add-on's row, such as its Settings or Remove button. */
+    static void clickOnRow(ClientGameTestContext context, String namespace, String label) {
+        pressInColumn(context, screen -> {
+            AddonRow row = row(namespace);
+            return screen.children().stream()
+                .filter(AbstractWidget.class::isInstance)
+                .map(AbstractWidget.class::cast)
+                .filter(one -> !(one instanceof AddonRow) && one.getY() >= row.getY()
+                    && one.getY() < row.getY() + row.getHeight())
+                .filter(one -> one.getMessage().getString().equals(label))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("The row of " + namespace + " has no " + label + "."));
+        });
+    }
+
     /** Clicks the body of the add-on's row with the pointer, which opens or closes it. */
     static void clickRowBody(ClientGameTestContext context, String namespace) {
         pressInColumn(context, screen -> row(namespace));
@@ -78,6 +93,13 @@ final class AddonRows {
         return context.computeOnClient(client -> Platform.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)
             .anyMatch(widget -> ((AbstractWidget) widget).getMessage().getString().equals(text)));
+    }
+
+    /** Whether a line of the open screen starts with `start`, as a wrapped paragraph's first line does. */
+    static boolean showsLineStarting(ClientGameTestContext context, String start) {
+        return context.computeOnClient(client -> Platform.currentScreen().children().stream()
+            .filter(AbstractWidget.class::isInstance)
+            .anyMatch(widget -> ((AbstractWidget) widget).getMessage().getString().startsWith(start)));
     }
 
     /** Clicks the first widget of the open screen labelled `label` with the pointer. */

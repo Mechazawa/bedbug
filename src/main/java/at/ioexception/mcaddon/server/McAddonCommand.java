@@ -86,7 +86,7 @@ public final class McAddonCommand {
     public static List<Component> summary(MinecraftServer server) {
         List<Component> lines = new ArrayList<>();
         ActiveAddons.loaded().forEach(addon -> {
-            Compatibility report = Compatibility.of(addon, server);
+            Compatibility report = Compatibility.of(addon, ActiveAddons.active(), server);
             lines.add(Component.literal(report.name() + ": ")
                 .append(report.verdict().brief().component().withStyle(report.verdict().level().chat()))
                 .append(" ")
@@ -125,7 +125,7 @@ public final class McAddonCommand {
             return 0;
         }
 
-        Compatibility report = Compatibility.of(addon, source.getServer());
+        Compatibility report = Compatibility.of(addon, ActiveAddons.active(), source.getServer());
         ServerPlayer player = source.getPlayer();
         if (player != null && Channels.canInstruct(player)) {
             Channels.sendInstruction(player, Compatibility.KIND, report.encode());

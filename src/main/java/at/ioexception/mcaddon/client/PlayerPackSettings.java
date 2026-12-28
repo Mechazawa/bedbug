@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.network.Channels;
+import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackSettings;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.WorldPackSettings;
@@ -43,9 +44,12 @@ public final class PlayerPackSettings {
         }
     }
 
-    /** Sets one of a resource pack's settings for this player and keeps it for the next start. */
-    public static void choose(String name, JsonElement value) {
-        PackSettings.CHOSEN.set(name, value);
+    /**
+     * Sets one of a resource pack's settings for this player and keeps it for the next start, also
+     * for an add-on that is not active, which plays with it once it is.
+     */
+    public static void choose(PackManifest.Setting setting, JsonElement value) {
+        PackSettings.CHOSEN.set(setting, value);
         try {
             Files.createDirectories(FILE.getParent());
             Files.writeString(FILE, PackSettings.CHOSEN.toJson().toString(), StandardCharsets.UTF_8);
