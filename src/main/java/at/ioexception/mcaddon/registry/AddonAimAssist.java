@@ -97,10 +97,6 @@ public final class AddonAimAssist {
         return PRESETS.get(identifier);
     }
 
-    public static AimAssistCategory category(String identifier) {
-        return CATEGORIES.get(identifier);
-    }
-
     public static Collection<AimAssistPreset> presets() {
         return PRESETS.values();
     }

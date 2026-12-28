@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.client.render.PlayerCamera;
+import at.ioexception.mcaddon.client.ClientSession;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,6 +18,6 @@ public abstract class EntityRenderDistanceMixin {
     @Inject(method = "shouldRender(DDD)Z", at = @At("HEAD"), cancellable = true)
     private void mcaddon$drawFromAfar(double cameraX, double cameraY, double cameraZ,
         CallbackInfoReturnable<Boolean> info) {
-        if (PlayerCamera.drawsFromAfar((Entity) (Object) this)) info.setReturnValue(true);
+        if (ClientSession.current().camera.drawsFromAfar((Entity) (Object) this)) info.setReturnValue(true);
     }
 }

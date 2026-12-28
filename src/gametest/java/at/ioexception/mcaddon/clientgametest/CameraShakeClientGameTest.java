@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.camera.CameraShake;
-import at.ioexception.mcaddon.client.render.PlayerCamera;
+import at.ioexception.mcaddon.client.ClientSession;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -21,14 +21,14 @@ public final class CameraShakeClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             Worlds.waitForChunks(world);
             world.getServer().runCommand("bedrock execute as @a run scriptevent tp:shake");
-            context.waitFor(client -> !PlayerCamera.shakes().isEmpty());
-            List<CameraShake> running = context.computeOnClient(client -> PlayerCamera.shakes());
+            context.waitFor(client -> !ClientSession.current().camera.shakes().isEmpty());
+            List<CameraShake> running = context.computeOnClient(client -> ClientSession.current().camera.shakes());
             Assert.that(running.size() == 1 && running.get(0).rotational(),
                 "The script asked for one rotational shake and the client runs " + running + ".");
             Assert.near(running.get(0).intensity(), 2, 0.001, "the shake's intensity");
 
             world.getServer().runCommand("bedrock execute as @a run scriptevent tp:still");
-            context.waitFor(client -> PlayerCamera.shakes().isEmpty());
+            context.waitFor(client -> ClientSession.current().camera.shakes().isEmpty());
         }
     }
 }

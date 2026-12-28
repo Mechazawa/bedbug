@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.bedrock.animation;
 import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.PackCommand;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -66,7 +66,8 @@ public sealed interface AnimationAction {
         public void run(Entity entity, MolangEnvironment environment) {
             if (entity == null || !(entity.level() instanceof ServerLevel level)) return;
 
-            PackCommand command = PackCommand.tryFrom(AddonEntities.namespaceOf(entity.getType()), line);
+            AddonEntityType kind = AddonEntityType.tryFrom(entity.getType());
+            PackCommand command = PackCommand.tryFrom(kind == null ? null : kind.namespace(), line);
             if (command == null) return;
 
             CommandSourceStack source = level.getServer().createCommandSourceStack()
@@ -74,7 +75,7 @@ public sealed interface AnimationAction {
                 .withEntity(entity)
                 .withPosition(entity.position())
                 .withRotation(entity.getRotationVector());
-            command.run(source, AddonEntities.gapsOf(entity.getType()));
+            command.run(source, AddonEntityType.gapsOf(entity.getType()));
         }
     }
 }

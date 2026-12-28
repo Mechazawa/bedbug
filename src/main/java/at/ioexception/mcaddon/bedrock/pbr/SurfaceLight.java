@@ -418,8 +418,4 @@ public final class SurfaceLight {
     public static Vector3f linear(Vector3f encoded) {
         return encoded.set(linear(encoded.x), linear(encoded.y), linear(encoded.z));
     }
-
-    public static float encoded(float linear) {
-        return (float) Math.pow(Math.clamp(linear, 0, 1), 1 / 2.2);
-    }
 }

@@ -9,20 +9,13 @@ import java.util.Set;
  * and `MouseHandlerMixin` drop before the player moves or turns.
  */
 public final class PlayerInput {
-    private static Set<InputPermission> disabled = Set.of();
+    private Set<InputPermission> disabled = Set.of();
 
-    private PlayerInput() {
-    }
-
-    public static void accept(int bits) {
+    public void accept(int bits) {
         disabled = InputPermission.fromBits(bits);
     }
 
-    public static void clear() {
-        disabled = Set.of();
-    }
-
-    public static boolean allows(InputPermission permission) {
+    public boolean allows(InputPermission permission) {
         return permission.allowedWith(disabled);
     }
 }

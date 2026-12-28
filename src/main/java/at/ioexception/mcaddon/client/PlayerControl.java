@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.client;
 
 import at.ioexception.mcaddon.bedrock.camera.CameraPlacement;
 import at.ioexception.mcaddon.bedrock.input.ControlScheme;
-import at.ioexception.mcaddon.client.render.PlayerCamera;
 import at.ioexception.mcaddon.client.render.PlayerFov;
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.platform.Window;
@@ -37,32 +36,31 @@ public final class PlayerControl {
     private static final int POINTER_ARM = 4;
     private static final int POINTER_COLOUR = 0xFFFFFFFF;
 
-    private static ControlScheme scheme = ControlScheme.DEFAULT;
-    private static float cameraXRot;
-    private static float cameraYRot;
+    private final PlayerFov fov;
+    private ControlScheme scheme = ControlScheme.DEFAULT;
+    private float cameraXRot;
+    private float cameraYRot;
     /** Where the pointer is, in the window's own pixels. */
-    private static double pointerX;
-    private static double pointerY;
+    private double pointerX;
+    private double pointerY;
 
-    private PlayerControl() {
+    /** The field of view the pointer is laid over the camera's view by. */
+    public PlayerControl(PlayerFov fov) {
+        this.fov = fov;
     }
 
-    public static void accept(String name) {
+    public void accept(String name) {
         ControlScheme named = ControlScheme.tryFrom(name);
         scheme = named == null ? ControlScheme.DEFAULT : named;
         seed();
     }
 
-    public static void clear() {
-        scheme = ControlScheme.DEFAULT;
-    }
-
-    public static ControlScheme scheme() {
+    public ControlScheme scheme() {
         return scheme;
     }
 
     /** Gives the camera the player's own turn and puts the pointer in the middle of the window. */
-    public static void seed() {
+    public void seed() {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             cameraXRot = player.getXRot();
@@ -77,7 +75,7 @@ public final class PlayerControl {
      * Moves the camera or the pointer by a turn the mouse asks for, and answers whether the scheme
      * took it; a turn it did not take turns the player as Java does.
      */
-    public static boolean takesMouse(double yaw, double pitch) {
+    public boolean takesMouse(double yaw, double pitch) {
         if (scheme.mouseTurnsCamera()) {
             cameraYRot += (float) (yaw * DEGREES_PER_UNIT);
             cameraXRot = Math.clamp(cameraXRot + (float) (pitch * DEGREES_PER_UNIT), -90f, 90f);
@@ -93,7 +91,7 @@ public final class PlayerControl {
     }
 
     /** The camera's placement with the camera's own turn in place of the player's, where the scheme keeps one. */
-    public static CameraPlacement turnedCamera(CameraPlacement natural) {
+    public CameraPlacement turnedCamera(CameraPlacement natural) {
         return scheme == ControlScheme.DEFAULT ? natural
             : new CameraPlacement(natural.position(), cameraXRot, cameraYRot, natural.detached());
     }
@@ -102,17 +100,16 @@ public final class PlayerControl {
      * One tick's movement, as a sideways and a forward amount along the player's facing, turned into
      * what the scheme makes of it; the player is turned on the way.
      */
-    public static Vec2 steer(Vec2 move) {
+    public Vec2 steer(Vec2 move, CameraPlacement camera) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (scheme == ControlScheme.DEFAULT || player == null) return move;
 
         player.setXRot(0f);
-        if (scheme.looksAtPointer()) lookAtPointer(player);
+        if (scheme.looksAtPointer() && camera != null) lookAtPointer(player, camera);
         if (scheme == ControlScheme.PLAYER_RELATIVE) {
             player.setYRot(player.getYRot() - move.x * TURN_PER_TICK);
             return new Vec2(0f, move.y);
         }
-        CameraPlacement camera = PlayerCamera.placement();
         float length = (float) Math.hypot(move.x, move.y);
         if (!scheme.walksAlongCamera() || camera == null || length == 0f) return move;
 
@@ -126,7 +123,7 @@ public final class PlayerControl {
     }
 
     /** Draws the pointer the mouse moves, while the scheme has one. */
-    public static void drawPointer(Platform.Painter painter) {
+    public void drawPointer(Platform.Painter painter) {
         if (!scheme.looksAtPointer() || Minecraft.getInstance().player == null) return;
 
         Window window = Minecraft.getInstance().getWindow();
@@ -140,12 +137,9 @@ public final class PlayerControl {
      * Turns the player to face the place under the pointer: the block the pointer's line from the
      * camera reaches, or where that line crosses the height of the player's eyes.
      */
-    private static void lookAtPointer(LocalPlayer player) {
-        CameraPlacement camera = PlayerCamera.placement();
-        if (camera == null) return;
-
+    private void lookAtPointer(LocalPlayer player, CameraPlacement camera) {
         Window window = Minecraft.getInstance().getWindow();
-        double halfHeight = Math.tan(Math.toRadians(PlayerFov.base(Minecraft.getInstance().options.fov().get()) / 2.0));
+        double halfHeight = Math.tan(Math.toRadians(fov.base(Minecraft.getInstance().options.fov().get()) / 2.0));
         double halfWidth = halfHeight * window.getScreenWidth() / window.getScreenHeight();
         double across = (2 * pointerX / window.getScreenWidth() - 1) * halfWidth;
         double up = (1 - 2 * pointerY / window.getScreenHeight()) * halfHeight;

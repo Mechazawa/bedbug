@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackDiscovery;
 import at.ioexception.mcaddon.pack.PackOrder;
 import at.ioexception.mcaddon.pack.PackSet;
+import at.ioexception.mcaddon.pack.PendingUpdates;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonPacks;
@@ -21,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -28,6 +30,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -116,11 +119,29 @@ public final class AddonInstall {
         List<DroppedAddon> fresh = new ArrayList<>();
         List<Path> copies = new ArrayList<>();
         List<BedrockPack> packs = new ArrayList<>();
+        // The updates of one drop are queued together, as each may take the place of one waiting update.
+        List<DroppedAddon> updates = dropped.stream()
+            .filter(addon -> addon.verdict() == DroppedAddon.Verdict.UPDATE).toList();
+        if (!updates.isEmpty()) {
+            stage.accept(Component.translatable("mcaddon.drop.copying", updates.stream().map(DroppedAddon::title)
+                .collect(java.util.stream.Collectors.joining(", "))));
+            try {
+                PendingUpdates.stage(McAddonPaths.cache(), updates.stream()
+                    .map(addon -> new PendingUpdates.Update(addon.source(), addon.replaces())).toList());
+                updates.forEach(addon -> others.add(new Result(addon,
+                    Component.translatable("mcaddon.drop.done.update"), addon.verdict())));
+            } catch (IOException | RuntimeException failure) {
+                McAddon.LOGGER.error("Could not queue the dropped updates.", failure);
+                updates.forEach(addon -> others.add(new Result(addon, Component.translatable(
+                    "mcaddon.drop.done.failed", String.valueOf(failure.getMessage())), DroppedAddon.Verdict.REFUSED)));
+            }
+        }
         for (DroppedAddon addon : dropped) {
             if (addon.verdict() == DroppedAddon.Verdict.REFUSED) {
                 others.add(new Result(addon, addon.message(), DroppedAddon.Verdict.REFUSED));
                 continue;
             }
+            if (addon.verdict() == DroppedAddon.Verdict.UPDATE) continue;
             stage.accept(Component.translatable("mcaddon.drop.copying", addon.title()));
             try {
                 Path copy = addon.install();
@@ -129,10 +150,8 @@ public final class AddonInstall {
                     packs.addAll(PackDiscovery.read(copy, addon.name(), new ArrayList<>()));
                     fresh.add(addon);
                 } else {
-                    others.add(new Result(addon, addon.verdict() == DroppedAddon.Verdict.UPDATE
-                        ? Component.translatable("mcaddon.drop.done.update")
-                        : Component.translatable("mcaddon.drop.done.after_restart",
-                            McAddonPaths.shown(McAddonPaths.addons())), addon.verdict()));
+                    others.add(new Result(addon, Component.translatable("mcaddon.drop.done.after_restart",
+                        McAddonPaths.shown(McAddonPaths.addons())), addon.verdict()));
                 }
             } catch (IOException | RuntimeException failure) {
                 McAddon.LOGGER.error("Could not install {}.", addon.source(), failure);
@@ -195,9 +214,15 @@ public final class AddonInstall {
         }
     }
 
+    /** The screen for a failure, named by its cause: the wrappers a future and a stream put round it say nothing. */
     private static Screen failed(Screen back, Throwable failure) {
         McAddon.LOGGER.error("Could not install the dropped add-ons.", failure);
+        Throwable cause = failure;
+        while ((cause instanceof CompletionException || cause instanceof UncheckedIOException)
+            && cause.getCause() != null) {
+            cause = cause.getCause();
+        }
         return new AlertScreen(() -> Platform.setScreen(back), Component.translatable("mcaddon.drop.title"),
-            Component.translatable("mcaddon.drop.done.failed", String.valueOf(failure.getMessage())));
+            Component.translatable("mcaddon.drop.done.failed", String.valueOf(cause.getMessage())));
     }
 }

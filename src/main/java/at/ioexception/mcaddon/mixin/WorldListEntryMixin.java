@@ -26,7 +26,8 @@ public abstract class WorldListEntryMixin {
 
     @Inject(method = "recreateWorld", at = @At("HEAD"), cancellable = true)
     private void mcaddon$holdForAddons(CallbackInfo info) {
-        if (AddonSession.holdOpen(minecraft.getLevelSource().getLevelPath(summary.getLevelId()), this::recreateWorld)) {
+        if (AddonSession.holdOpen(minecraft.getLevelSource().getLevelPath(summary.getLevelId()), false,
+            this::recreateWorld)) {
             info.cancel();
         }
     }

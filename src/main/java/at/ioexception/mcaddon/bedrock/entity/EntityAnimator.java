@@ -53,6 +53,8 @@ public final class EntityAnimator {
 
     /** The furthest moment the clips were moved to, in seconds of the entity's life, which the pose stands at. */
     private float posedAt;
+    /** How many times the clips were moved, which changes whenever the pose may have. */
+    private int poses;
     private MolangEnvironment published;
     private AnimationPlayer.EffectSink listener = AnimationPlayer.EffectSink.NONE;
 
@@ -145,8 +147,13 @@ public final class EntityAnimator {
         return posedAt;
     }
 
+    public int poses() {
+        return poses;
+    }
+
     public void tick(float deltaSeconds, float lifeTimeSeconds) {
         posedAt = Math.max(posedAt, lifeTimeSeconds);
+        poses++;
         MolangEnvironment environment = player.environment();
         environment.setLifeTime(lifeTimeSeconds);
         environment.setDeltaTime(deltaSeconds);
@@ -329,10 +336,6 @@ public final class EntityAnimator {
     /** Where a named locator sits in the model, whichever bone carries it. */
     public Vector3f locator(String name) {
         return locators.get(name);
-    }
-
-    public static float secondsPerTick() {
-        return AnimationPlayer.secondsPerTick();
     }
 
     /**

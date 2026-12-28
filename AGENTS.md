@@ -409,6 +409,11 @@ These are the checks it runs, and what each one catches:
     ground, out of the sky and out of reach. A goal picking a random spot by what is around it, such
     as `find_cover` looking for shade three blocks down, picks spots there and walks to the end of a
     partial path. A test of such a goal builds on a floor raised `RAISED` blocks.
+  - **A flight on open ground covers a random distance in a set time** (a client game test).
+    `DefaultRandomPos.getPosAway` draws a height up to 7 blocks up or down and keeps only a spot on
+    ground, so on a flat world many looks find nothing and a kept spot may be one short hop off.
+    `GroupGoalClientGameTest` waits for the ember to be 5 blocks off rather than reading it after 40
+    ticks, which once found it at 4.6.
   - **A sensor pass runs every ten ticks.** Anything called from `AddonEntity.tick`'s
     `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
     states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
@@ -1765,7 +1770,7 @@ These are the checks it runs, and what each one catches:
   clear air, less under water, a few blocks in lava or powder snow and 5 under blindness.
   `FogRendererMixin` hands the end of each frame's fog, painted or Java's own, to
   `PlayerFog.drawnTo`; before 26 nothing reports it and R is the render distance held to 72.
-  `PlayerCamera.drawsFromAfar` answers for `EntityRenderDistanceMixin` and
+  `ClientSession.current().camera.drawsFromAfar` answers for `EntityRenderDistanceMixin` and
   `SodiumEntityCullingMixin`; the frustum still decides. Bedrock keeps such a player only past
   `R - 10` blocks, because its own gather already takes every actor within R of the camera. Decided
   here, as Java's own distance rule stands in for that gather and leaves a pig undrawn past about 58
@@ -2692,6 +2697,12 @@ some 150 components that read none of them.
   `values()`, whose constants are written `NAME("field", ...)`, counts as read, which is how
   `PlayerDefinition.Action` names the `minecraft:exhaustion_values` prices.
 
+  **A table of factories keyed by component name counts as a switch.** Each `entry("minecraft:...",
+  ...)` of a `Map<String, ...Factory> NAME = Map.ofEntries(...)` is read as an arm, a method
+  reference in it (`SleepGoal::new`, `StrollGoal::walking`) as the call it stands for, and what the
+  method looking a name up (`NAME.get(`) reads before the lookup counts for every entry, as the text
+  before a switch's first arm does. `GoalFactories.GOALS` and `TARGETS` are read this way.
+
   With no `scratchpad/bedrock/bedrock-samples` checkout it reports that there is nothing to measure
   and passes, the way the rest of the harness does with no add-on present.
 - **`tools/molang/MolangCheck.java`** parses every expression a real pack contains and checks the
@@ -2750,9 +2761,10 @@ some 150 components that read none of them.
   namespace and the query surface leaves them out.
 
   The mod's side is read out of the source: the `IMPLEMENTED` declarations in `AddonEntities`,
-  `AddonItems` and `AddonBlocks`, and the `case "..."` labels in `AddonEntity.addGoals`,
-  `EntityEvents.applyComponent`, `Filter.evaluate`, `EntityQueries.query` and `MolangMath.call`. A
-  name added to one of those switches counts the moment it is added. `EntityQueries.query` hands
+  `AddonItems` and `AddonBlocks`, the `entry("...")` keys of the goal tables in `GoalFactories`, and
+  the `case "..."` labels in `EntityEvents.applyComponent`, `Filter.evaluate`, `EntityQueries.query`
+  and `MolangMath.call`. A name added to one of those tables or switches counts the moment it is
+  added. `EntityQueries.query` hands
   the names it does not know on to `queryMotionAndState` and `queryEquipmentAndTimers`, which the
   census reads too: the JVM never compiles a method past 8000 bytes of bytecode, so one switch over
   every query ran in the interpreter. Keep each of the three under that size (`javap -c`).
@@ -4300,7 +4312,7 @@ not visible or of an alpha of nothing (bindings included, so a title can hide it
 Decided here: a piece Bedrock reaches by several entries (the two horse heart and air bubble
 renderers, the full and empty experience bar) is hidden only when all of them are, because Java
 draws it as one thing; the touch and pocket layouts are not followed. `PackHudText.hides` caches the
-answer per title state; `PlayerHud.hides` asks it beside `/hud`, and `HudMixin` asks it for the boss
+answer per title state; the session's `PlayerHud.hides` asks it beside `/hud`, and `HudMixin` asks it for the boss
 bars, the sidebar, the vignette and the chat, which stays drawn while the chat screen is open because
 Bedrock's chat screen is a screen of its own. `PlayerRules` leaves out the coordinates and the day
 count a pack hides. Any other change to a piece's own definition (a texture, a shadow, an offset) is
@@ -4619,8 +4631,8 @@ created all call before their data packs load. It takes `WorldAddonList.open`: t
 else `client.WorldAddons.takePending()` (the list Create World chose), else
 `WorldAddonList.defaults` of a fallback (every add-on on as `ConvertedPack.onInNewWorlds` says),
 the fallback being the installed set for a world that has `level.dat` and the active set for one
-being created. The list is written back once it names an add-on, so a game with none installed
-writes no file into its worlds, and `ActiveAddons.open` activates `list.resolve(installed)`
+being created. The list is written back once it names an add-on or turns Bedrock behaviour for
+vanilla on, so a game with none installed writes no file into a world nobody chose anything for, and `ActiveAddons.open` activates `list.resolve(installed)`
 when it differs from the active set, and keeps the list as `ActiveAddons.world()`. Only a dedicated
 server (or a client path that skips `openWorld`) reaches the defaults fallback for a saved world,
 because nobody there can answer a question: a client asks first, as the next paragraph says.
@@ -4631,7 +4643,9 @@ is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installe
 it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
 has not used them, and returns true so the open waits. Open World writes the list and runs
 the open again, which then finds every add-on named and goes on as below. Cancel and Escape write
-nothing and go back to the world list. Create World keeps its
+nothing and go back to the world list. **Turn All On** turns on the add-ons that are on in new
+worlds and leaves the ones Bedbug carries off, and a row the world's saved list does not name carries
+no dimension warning, since the world never had that dimension. Create World keeps its
 own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
 deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and
 reads the world and the file back, then opens it again through the test API, which would wait
@@ -4641,7 +4655,9 @@ A client has to reload its resources before a saved world loads, so `WorldOpenFl
 `WorldOpenFlows.openWorld` while the world's set is not the active one, or while `AddonSession`'s
 `settled` chain is still busy, and `AddonSession.holdOpen` activates the set on that chain, reloads
 and calls `openWorld` again. A join's activation and a world's never overlap that way, and the
-hook then finds the set active and changes nothing. `holdOpen` sets `visiting`, so the play
+hook then finds the set active and changes nothing. A world opened right after one is left (Reopen
+World) activates its own set and reloads once: the leave the disconnect noted is dropped in favour of
+the world's set, as `holdOpen` plays a set either way. `holdOpen` sets `visiting`, so the play
 connection's disconnect, which Fabric raises for a single player world too, puts the installed set
 back through the same `leave`. `ServedArchives` hands an installed add-on the active set leaves out
 as not active, which is the dormant path, so a LAN host serves its world's set and a dedicated
@@ -4688,9 +4704,13 @@ the same leave when its connection ends. Re-Create goes through `WorldListEntryM
 `recreateWorld` behind `AddonSession.holdOpen` the way a saved world's open is held, so the source
 world's set is active and the resources reloaded before `recreateWorldData` loads its data packs;
 `createFromExisting` then takes `ActiveAddons.world()`, the list that load just opened, as the
-pending choice. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
+pending choice. Re-Create asks nothing about add-ons the source list does not name and writes nothing
+into the source world: those stay off, and Create World's Add-Ons screen turns them on. Only a
+source world with no list at all is asked about first, as opening it would be, and the list chosen there
+is written into it. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
 `AddonsScreen.forWorld`: the world's list with every installed add-on it does not name added as off
-(`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated. A
+(`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated, which
+a yellow line over the rows says, since Edit World's own Cancel does not undo a switch. A
 row whose add-on is off there and whose converted pack holds a dimension
 (`ConvertedPack.addsDimension`) carries a warning that the world may not open without it.
 
@@ -4781,11 +4801,12 @@ Traps met building it:
   a flag the client's own tick takes instead, and an enter takes any leave still owed first. The
   tick takes it only once the client holds no connection: a leave taken between the network
   thread's event and `Minecraft.disconnect` starts a resource reload whose stages are dropped with
-  the other tasks, and that reload never finishes. The client's per-connection state
-  (`McAddonClient.forgetConnection`: the camera, the fog, the heads-up display, the input, the aim
-  assist, the music and the rest) is cleared from the same event and its task can be dropped the
-  same way, so every new connection clears it again as it joins. `ConnectionStateClientGameTest`
-  holds both.
+  the other tasks, and that reload never finishes. What a server set for the client's player lives
+  in the `ClientSession` the play connection carries (see "Per-connection state on the client"), so a
+  closed connection takes it along, and `ClientSession.follow` gives back the player's own camera on
+  the next tick or join, whichever comes first. The owners not yet moved there are cleared by
+  `McAddonClient.forgetConnection` from the same event and again as each connection joins.
+  `ConnectionStateClientGameTest` holds all of it.
 - **Every client game test joining a dedicated server is handed the served add-on.** The server and
   the client share one process, so the add-on is registered from the first such test on, and a test
   cannot ask whether it was registered before the join; it asks whether the server installed it.
@@ -4866,7 +4887,14 @@ this mod's own.
 `.mcaddon/removing/`) with every entry of `PendingUpdates.removal`: one holding a pack of an entry
 already taken, or a file of one kind of pack that the other kind links to through its manifest
 dependencies and that nothing staying depends on. It drops an update waiting for one of them, and the
-confirm screen names the other add-ons that go. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
+confirm screen names the other add-ons that go. The row then says it is removed at the next start and
+offers **Keep** in Remove's place, which takes the markers of the same entries away again
+(`PendingUpdates.keep`); a dropped update stays dropped. Each marker holds a JSON array of the
+entries it was queued with, since `removal` is not symmetric (a file holding both kinds of pack takes
+a separate half with it, and that half does not take the file), so Keep takes back the entries its
+marker names and every entry whose marker names it. A marker holding nothing takes back what
+`removal` gives now. A marker that cannot be written or taken
+away is a toast. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
 entries to `.mcaddon/replaced/`. The entry is not moved while the game runs, because a pack folder is
 read where it is and `ServedArchives` copies an installed archive from `addons/` for a joining client.
 
@@ -4881,9 +4909,14 @@ World**, active while the written list differs from the one the world opened wit
 reopens through the existing session machinery and nothing else. `Platform.leaveWorld` saves and
 leaves the world as the pause menu's own button does (`Minecraft.disconnectFromWorld`, which waits
 for the integrated server to stop), and `Platform.openWorld` opens the folder through the world
-list's path, where `WorldOpenFlowsMixin` and `AddonSession.holdOpen` take the leave the disconnect
-noted, activate the list's set on the `settled` chain, reload the resources and open the world. A
-LAN guest is disconnected with the host, as with any leave. `InWorldAddonsClientGameTest` turns the
+list's path, where `WorldOpenFlowsMixin` and `AddonSession.holdOpen` drop the leave the disconnect
+noted, activate the list's set on the `settled` chain, reload the resources once and open the world.
+Java's screens refusing a world (failed data packs, a backup question, an older version) only run the
+`onCancel` `Platform.openWorld` is given, so Reopen World's puts the installed set back and opens the
+world list. A LAN guest is disconnected with the host, as with any leave.
+`ReopenRefusedClientGameTest` reopens a world carrying a data pack whose biome does not decode,
+counts one activation on the way to Java's failure screen, and presses Back onto the world list
+with the installed set active. `InWorldAddonsClientGameTest` turns the
 Vibrant Visuals Tour on from the pause menu of a world that names it off, reads the list written and
 the tour still inactive, turns the test add-on off and on again reading the warning, presses Reopen
 World and finds the tour active and its guide book in the inventory. It saves the screen to
@@ -4932,6 +4965,12 @@ single player host, raises `packSettingChange` and sends every player the values
 may change them. `client/PlayerPackSettings` keeps `CHOSEN` in
 `config/mcaddon-pack-settings.json` and redraws an open `PackSettingsScreen` when the server
 answers; the screen asks again as it opens, so an operator made or unmade since the join is seen.
+The screen reads and sets each value through the add-on's own declaration (`PackSettings.of(Setting)`
+and `set(Setting, value)`), so a player's resource pack settings of an add-on that is not active
+change and are kept for when it plays. Its world settings are greyed out with a line saying so while
+the world does not play it, since the server refuses a setting no active pack declares. A world's
+slider dragged with the pointer asks the server once, as it is let go.
+`AddonListChoicesClientGameTest` changes a resource pack toggle of the Showcase on the title screen.
 
 `PackSettingsClientGameTest` reaches the screen from the pause menu, moves every control with the
 pointer (the wheel first brings it into the column's window), reads the world's values back through
@@ -4953,24 +4992,58 @@ pause menu throws away what the player asked for and buys nothing.
 
 - **Read first, then ask.** `resource/DroppedAddon.read` runs on a thread of its own behind Java's
   `ProgressScreen`: each entry is read with `PackDiscovery.read`, under the name it will have in
-  `addons/` (`McAddonPaths.free` adds ` (2)` where another entry holds the name), and given a verdict.
+  `addons/`, and given a verdict. `McAddonPaths.free` adds ` (2)` where an entry, or another file of
+  the same drop, holds the name: before an archive's extension, and after a folder's whole name.
   `AddonDropScreen.confirm` lists each add-on, its packs, the verdict and its warnings, with Install
   and Cancel. Java's own screen asks before it reads; this one reads first so the question can say
   what each file does.
 - **Verdicts.** `NEW` installs. `AFTER_RESTART` is a new add-on `AddonRegistry.conflict` finds
-  redefining a registered object, copied into `addons/` only. A dropped add-on sharing a header uuid
-  with an installed one is refused when its archive digest is the installed one's (installed already)
-  or its version is lower (older), and is an `UPDATE` otherwise, a same version with other bytes
-  included, since authors change packs without raising the version. `.mcworld`, `.mctemplate`, a file
-  of any other kind, an archive with no pack and a second copy within one drop are refused. A script
-  module this mod lacks and a pack dependency neither installed nor dropped are warnings, because
-  startup loads such a pack from `addons/` with the same problems reported.
+  redefining a registered object, copied into `addons/` only. `.mcworld`, `.mctemplate`, a file of
+  any other kind and an archive with no pack are refused. A script module this mod lacks and a pack
+  dependency neither installed, waiting nor among the drop's add-ons that install are warnings,
+  because startup loads such a pack from `addons/` with the same problems reported. A refused add-on
+  installs nothing, so its packs answer no dependency (`DroppedAddon.warned`).
+- **What a drop is compared with is the files.** `pack/HeldAddons` reads every entry of `addons/`
+  and every update waiting in `.mcaddon/pending/`, by their manifests, so an add-on copied in during
+  this run counts at once (one installed in an open world, or one waiting for a restart). An entry
+  queued for removal does not count. A dropped add-on sharing a header uuid with an entry is refused
+  when it holds the same files (`Archives.contentSha256`: an archive's bytes, or a folder's paths and
+  bytes) or a lower version of a shared pack, and checked the same way against a waiting update
+  (`mcaddon.drop.refused.waiting`). Otherwise it is an `UPDATE`, a same version with other bytes
+  included, since authors change packs without raising the version.
+- **An update takes the place of every entry holding one of its packs**, and so it must hold every
+  pack of those entries, and of a waiting update it supersedes, alone or with the other add-ons of
+  the same drop. Decided here: one that
+  does not is refused (`mcaddon.drop.refused.partial`). An entry is a file, so a resource pack
+  `.mcpack` updating an installed `.mcaddon` would otherwise take its behaviour pack away, and placed
+  beside it, startup's `newestCopies` ignores the whole older entry. An add-on installed as two
+  `.mcpack` files and updated by one `.mcaddon` loses both files.
+- **Of two copies of one add-on in a drop the newer is read**, the first of two of one version, and
+  the other is refused as dropped twice, whatever order the files came in. Each add-on is weighed
+  whole against the copies kept before it that share a pack with it (`DroppedAddon.twice`): it takes
+  their place when it holds a higher version of a shared pack and a lower one of none, and is refused
+  otherwise, so a copy higher in one pack and lower in another leaves the first kept. A copy refused for a
+  reason of its own (older, partial) leaves the question, so the verdicts are worked out again until
+  none changes: a whole update dropped beside a newer partial one installs.
 - **An update never swaps live.** A block is never rebound, spawn and feature rules are Fabric biome
   modifications that would be added twice, and scripts keep the old copy. `pack/PendingUpdates`
-  stages the new entry in `.mcaddon/pending/` with the name of the entry it replaces, and
-  `PackDiscovery.scan` puts it in place before reading `addons/`, keeping the old one in
-  `.mcaddon/replaced/`.
-- **Install.** `AddonInstall.install` copies each add-on (`DroppedAddon.install`), reads the new ones
+  stages the updates of one drop together: each in a numbered folder beside a `.replaces` note, a JSON
+  array naming the entries it replaces, so two updates of one file name never meet, all in one
+  numbered folder of `.mcaddon/pending/`, and
+  `PackDiscovery.scan` puts them in place, oldest first, before reading `addons/`, keeping the old
+  entries in `.mcaddon/replaced/`. An entry an earlier update of the same start put in place is never
+  retired by a later one. An update lying in `pending/` itself with a `<name>.replaces` note beside it,
+  holding one name, is read too, and so is a numbered folder holding one update and its note. Staging
+  supersedes every waiting update holding a pack of the same add-on, so the later of two drops goes
+  in alone and each of its updates sharing a pack with a superseded one replaces that one's entries
+  too. The staging is built in `.mcaddon/staging/` with a `.supersedes` note naming the updates it
+  supersedes, and moved into `pending/` in one atomic move. Until that move every earlier update
+  waits whole and none of the new ones does; from it on the superseded ones no longer count, and they
+  and the note are deleted after it, or by the next `PendingUpdates.apply` where the game stopped in
+  between. So a drop splitting one waiting update into two files is all queued or not at all. `apply`
+  clears `staging/` and, once every update is in place, whatever else `pending/` holds.
+- **Install.** `AddonInstall.install` stages the drop's updates in one `PendingUpdates.stage`, copies
+  each other add-on (`DroppedAddon.install`), reads the new ones
   again from their copies and converts them with `AddonPacks.convertBeside`, whose function names
   cover the installed add-ons as well, sorted by `PackOrder` among the installed packs. A conversion
   that throws removes the copies. The packs are then handed to `AddonSession.install`.
@@ -4983,7 +5056,9 @@ pause menu throws away what the player asked for and buys nothing.
   was played.
 - **Per world.** Outside a world the outcome screen waits for the registration and reload. In a world
   it says the add-on loads once the world is left and offers **Turn on in this world**, which writes
-  the world's list (read only as a world opens). `AddonsScreen.installed` names a new add-on in the
+  the world's list (read only as a world opens). Until it registers, the world's Add-Ons screen lists
+  it (`AddonSession.waiting`) with a switch writing the same list. Its settings are greyed out until
+  it registers, because `PackSettings` declares only the active set's settings. `AddonsScreen.installed` names a new add-on in the
   list being chosen: on in Create World, which plays every installed add-on, off in Edit World and
   the first-open list.
 - **Servers.** A client connected to a server it does not host is refused at the drop
@@ -5032,10 +5107,19 @@ archive, the entry of `addons/` it went to, its digest and its version. The reco
 
 - No record: the archive is copied into `addons/`, unless an entry there already carries one of its
   header uuids (the player installed a release download), which is taken as the installed copy.
-- A record whose entry is gone from `addons/`: the player deleted it. Nothing is done, ever.
 - A record whose entry is there, where the jar's digest differs and its version is the same or
-  higher: the jar's copy is staged with `PendingUpdates.stage` under the entry's own name, and the
-  `apply` right after swaps it, as a dropped update is swapped at the next start.
+  higher: the jar's copy is staged with `PendingUpdates.stage` to replace the entry, and the `apply`
+  right after swaps it, as a dropped update is swapped at the next start.
+- The record holds what the mod put there. An entry whose bytes differ from the record, or another
+  entry holding the add-on where the recorded one is gone, is the player's own copy (a release
+  download, dropped as an update): only a jar of a higher version than that copy replaces it, and
+  the record keeps the mod's digest so the copy is told apart again next start. A waiting update of
+  the add-on the player dropped, of the jar's version or higher, is not replaced either, and neither
+  is an entry or a waiting update holding a pack the jar's copy does not, which replacing would take
+  away. A folder the player installed is replaced by the archive under the folder's name with
+  `.mcaddon` added, which the record then names.
+- A record whose entry is gone with no other entry holding the add-on: the player deleted it.
+  Nothing is done, ever.
 
 A development run installs nothing unless `-Pbundled` (`-Dmcaddon.bundled=true`) asks for it, so
 `verify.py` and the test runs count only the add-ons they put in place. The uuids are read in every
@@ -6347,7 +6431,7 @@ thread is in, else `SHARED`. A scope is opened with `report.during(...)`, and th
 - `PackConverter.convert`, against the add-on's resource pack, and each registration loop
   (`AddonEntities`, `AddonItems`, `AddonBlocks`, `AddonBrewing`, `AddonWorldgen`, `AddonFogs`) per pack.
 - `AddonEntity.tick`, `hurtServer` and `mobInteract`, building a merchant's offers, and
-  `EntityEvents.trigger`, against the pack that declared the entity (`AddonEntities.gapsOf(type)`).
+  `EntityEvents.trigger`, against the pack that declared the entity (`AddonEntityType.gapsOf(type)`).
 - `BlockEvents.run`, against the report the block events were built under. `DurabilitySensor` keeps
   its item's report the same way.
 
@@ -6408,7 +6492,9 @@ against an add-on; the second is not on its screen at all, since any add-on may 
 **The verdict** (`Verdict.Facts.verdict()`, decided with a Fable agent; `VerdictTest` holds it) is the
 worst fact, and the sentence names that fact alone:
 
-- **Off in this world** while the add-on is not active.
+- **Off in this world** while the add-on is not active in the world this process has open.
+  `Compatibility.of` takes the set that world plays, or null with no world open (the add-on lists on
+  the title screen, Create World and Edit World, and the start's log line), where no add-on is off.
 - **Does not work: its script did not start** when its script did not start and it adds no
   entity, item or block of its own.
 - **Mostly works: its script did not start** when it does add some, and **Mostly works: its script
@@ -6434,7 +6520,9 @@ to the console, a command block or a function, and to anybody with `full`; `veri
 tests read that text. `/mcaddon report` sends a client with this mod the report as the
 `compatibility` instruction, built on the server, where the add-on's script runs, and trimmed under a
 network string's length; any other source is given the report as text. `CompatibilityGameTests` and
-`CompatibilityClientGameTest` hold both halves.
+`CompatibilityClientGameTest` hold both halves. The Add-Ons screen's report on a server the client
+does not host is built in the client, which never ran the script, so for an add-on with a script it
+adds a grey line naming `/mcaddon report` as where the script's state is known.
 
 **What the start logs.** One `Loaded <name> <version>: N entities, N items, N blocks, N sounds, a
 script, N notes; see the Add-Ons screen.` per add-on (`a script` only where it ships one; `verify.py`
@@ -6495,9 +6583,63 @@ Decided against, with the reason:
   the list of what a server holds, readable in one place, and the `server` package already names
   every owner.
 
-The client's counterpart is not built. Its per-connection state (`PlayerCamera`, `PlayerFog`,
-`PackHudText` and the rest `McAddonClient.forgetConnection` clears) belongs in one object the play
-connection carries the same way, so that a connection that ended holds none of it.
+## Per-connection state on the client
+
+**What one server told the client about its player is a field of `client.ClientSession`.** The play
+connection (`ClientPacketListener`) carries its session (`ClientPacketListenerSessionMixin`), so a
+new connection starts with none of what the last one set, and no `clear()` can leave a field
+behind. It follows `ServerSession`'s shape: the owners are instances, the fields of the session
+list them, and a caller names the session (`ClientSession.current().camera.apply(...)`).
+
+- **`ClientSession.current()` is never null.** With no connection open it answers a session no
+  connection carries, which holds the defaults: the title screen hides no piece of the display and
+  hears from the camera it was handed. An instruction is handed only to a session a connection
+  carries (`connected()`), so one arriving after its connection closed changes nothing.
+- **Owners in one session reach each other through their constructors**: the camera holds its
+  session's `PlayerControl` and the control its `PlayerFov`. The steering is handed the camera's
+  placement by `KeyboardInputMixin`.
+- **What a connection changed outside its session is given back by `ClientSession.follow`**, which
+  ends the last session once the open connection is another or none. Today that is the player's own
+  camera type, which a camera order replaces in `options`. It runs on the client's own thread as a
+  connection joins and on every client tick, because the task a close queues on the network thread
+  can be dropped and the client game tests do not tick between connections.
+- **What outlives a connection on purpose is not in the session**: the trusted server keys
+  (`TrustedServers`'s file), the player's own pack settings (`PlayerPackSettings`'s file and
+  `PackSettings.CHOSEN`), and `WebSocketLink`, since Bedrock's WebSocket is the game's and outlives
+  the world (it sends its subscriptions again to each server joined).
+- **Render state that follows the frame or the level stays static**: the followed fog, the eased air
+  and the water's clock of `PlayerFog` start afresh with a new `ClientLevel`, which a new connection
+  always brings.
+
+In the session: the camera (`PlayerCamera`), the control scheme (`PlayerControl`), the field of view
+(`PlayerFov`), the fade (`PlayerFade`), the hidden display pieces (`PlayerHud`), the input taken away
+(`PlayerInput`), the Bedrock rules the client draws by (`PlayerRules`) and the pushed fog. Still
+static, cleared by `McAddonClient.forgetConnection` and to move next: `Animators`, `JavaModelPoses`,
+`EntityProperties`, `PlayerAimAssist`, `PlayerMusic`, `PlayerSounds`, `PackHudText`, `PlayerShapes`,
+`AddonEmitters`, the connection half of `TrustedServers` (the key a server presented) and of
+`PlayerPackSettings` (`PackSettings.TOLD` and whether the player may change the world's values).
+`PlayerMusic` stops its track as it is cleared, which a session's end then has to do. The level-keyed
+caches `CameraSkyLight`, `WeatherWeights`, `UnderwaterLight`, `WaterBiomes`, `WaterLight`, `ProbeSky`
+and `SkyScattering`'s cache are to be checked for keying on the `ClientLevel` instance.
+
+## What is kept between calls on hot paths
+
+These answers are asked for every frame or every tick by every add-on entity, so each is worked out
+once and kept, keyed by everything it follows:
+
+- **A bound emitter's anchor** (`AddonEffects.BoundAnchor`) is worked out again only once the entity
+  ticked, moved or turned or its animator posed again (`EntityAnimator.poses()`), so the particles of
+  one emitter share one resolve of the entity's render passes and one pose of the locator a tick.
+- **A texture's id** (`AddonModels.identifierOf`) is kept per converted path, one map per pack.
+- **A script's entity query** is parsed once per query text (`ScriptBridge.query`). The bridge lives
+  as long as the server's scripts, and the map is emptied once it holds 256 texts, since a query
+  with a moving point is new text each tick.
+- **The Bedrock identifier of a type of the game's own** is kept per `EntityType`
+  (`AddonEntities.identifierOf`); a type an add-on declares answers from its definition each time.
+- **A villager's and a zombie villager's families** are kept by type and profession
+  (`Families.VILLAGERS`), which is all they follow, so a villager taking a job reads its new job's
+  families at once with nothing to clear. An add-on entity's families stay on its live set
+  (`EntityComponents.families`), which a group change builds again.
 
 ## Conventions
 
@@ -6525,6 +6667,12 @@ the reads that once saw the top level alone.
 
 **Nothing global holds one pack's data.** Every geometry, animation and controller map belongs to the
 pack it came from, because two add-ons can name a geometry the same thing.
+
+**What a pack states about an item or an entity type is one record.** `registry.AddonItem` and
+`registry.AddonEntityType` hold everything kept beside the registered item or type, rebuilt whole as
+a set binds it, and `AddonItem.tryFrom(item)` and `AddonEntityType.tryFrom(type)` answer null for the
+game's own. `AddonEntity.kind()` is an entity's record. A new item component or entity fact is a field
+on the record, never a map of its own in `AddonItems` or `AddonEntities`.
 
 **A pack's failures are reported, not swallowed.** An unimplemented script member, a sound file that
 is missing, a command that does not parse: each is counted and shown, never thrown and never
@@ -6624,7 +6772,7 @@ the camera allows it, else the preset's own, else the locked one, which is Java'
 works it out again, and the client is sent it as an instruction whenever it changes.
 `client.PlayerControl` acts on it from `KeyboardInputMixin`, which hands it each tick's movement, and
 `MouseHandlerMixin`, which hands it each mouse turn; under the schemes that turn the camera the
-camera keeps a turn of its own, which `PlayerCamera.apply` puts in place of the player's. Mojang's
+camera keeps a turn of its own, which the session's `PlayerCamera.apply` puts in place of the player's. Mojang's
 table of the schemes each camera allows leaves out `minecraft:control_scheme_camera`, which allows
 all five here, and publishes no rate for the side keys' turn under `player_relative`, which is half
 a circle a second here. A script, an entity event, a timeline, a dialogue scene and a block hand their lines to

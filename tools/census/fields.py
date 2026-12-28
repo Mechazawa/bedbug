@@ -12,7 +12,7 @@ entities declare each field, which is what says whether a gap matters. The mod's
 names that reach a `has`, a `get` or one of the JSON helpers inside the reader that names the
 component.
 
-The mod's side is an upper bound: a read is credited to every component its switch arm or its method
+The mod's side is an upper bound: a read is credited to every component its switch arm, its table entry
 names, and to every component whose body is handed to a type of its own, so a field this census calls
 unread is one no reader mentions anywhere.
 
@@ -134,6 +134,11 @@ REASONS = {
     "minecraft:rideable": {"interact_text": TOUCH_TEXT},
     "minecraft:is_dyeable": {"interact_text": TOUCH_TEXT},
     "minecraft:tamemount": {"feed_text": TOUCH_TEXT, "ride_text": TOUCH_TEXT},
+    "minecraft:behavior.sonic_boom": {
+        "speed_multiplier": "The boom is fired from where the entity stands, as `BeamAttackGoal` fires it. Java's "
+                            "warden `SonicBoom` asks for no walk target and sets no speed, so there is no walk "
+                            "for the multiplier to scale.",
+    },
     "minecraft:behavior.dragondeath": {
         "priority": "The long death runs in LivingEntity.tickDeath, and LivingEntity.aiStep skips "
                     "serverAiStep, where the goals run, while isImmobile answers isDeadOrDying, so no "
@@ -188,6 +193,16 @@ ENUM_KEY = re.compile(r"^\s*[A-Z][A-Z0-9_]*\(\s*\"([a-z][a-z0-9_]*)\"", re.M)
 VALUES = re.compile(r"\b([A-Z]\w*)\.values\(\)")
 ENUM_FIELDS: dict[str, set[str]] = collections.defaultdict(set)
 CALL = re.compile(r"(\w+)\s*\(")
+# A constructor or method handed on by reference, `SleepGoal::new` or `StrollGoal::walking`, read as
+# the call it stands for.
+CONSTRUCTOR_REFERENCE = re.compile(r"\b(\w+)\s*::\s*new\b")
+REFERENCE = re.compile(r"\b(\w+)\s*::\s*(\w+)")
+
+# A table of factories keyed by component name, `Map<String, GoalFactory> GOALS = Map.ofEntries(
+# entry("minecraft:...", ...), ...)`, which is the other way this mod writes readers: each entry is
+# the arm of a switch.
+TABLE = re.compile(r"Map<String,\s*[\w.]*Factory>\s+(\w+)\s*=\s*Map\.ofEntries\(")
+ENTRY = re.compile(r"\bentry\(\s*\"(minecraft:[a-z0-9_.]+)\"\s*,")
 
 # How far a reader is followed into the helpers it calls. Two steps reach the value types that turn
 # a component into numbers; more than that reaches the whole mod through one chain of calls.
@@ -435,6 +450,48 @@ def reads(source: str, methods: dict[str, list[str]],
     return taken
 
 
+def tables(source: str) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Each component table in a file, by the field holding it, as its entries' names and texts."""
+    found = []
+    for match in TABLE.finditer(source):
+        depth = 0
+        for index in range(match.end() - 1, len(source)):
+            if source[index] == "(":
+                depth += 1
+            elif source[index] == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+        body = source[match.end(): index]
+        starts = list(ENTRY.finditer(body))
+        found.append((match.group(1), [
+            (entry.group(1), body[entry.end(): starts[number + 1].start() if number + 1 < len(starts) else len(body)])
+            for number, entry in enumerate(starts)
+        ]))
+    return found
+
+
+def table_reads(source: str, methods: dict[str, list[str]],
+                types: dict[str, set[str]]) -> dict[str, set[str]]:
+    """The field names each entry of a component table takes out of its JSON object.
+
+    What the method looking a name up in the table reads before the lookup counts for every entry,
+    the way the text before a switch's first arm does.
+    """
+    taken: dict[str, set[str]] = collections.defaultdict(set)
+    for name, entries in tables(source):
+        lookup = re.compile(r"\b" + name + r"\.get\(")
+        shared = {field
+                  for overloads in methods.values() for body in overloads if lookup.search(body)
+                  for field in harvest(body[: lookup.search(body).start()], methods, {}, 0, types)}
+        for key, text in entries:
+            called = REFERENCE.sub(r"\1.\2(", CONSTRUCTOR_REFERENCE.sub(r"new \1(", text))
+            fields = harvest(called, methods, {}, 0, types) | shared
+            for component in {key} | set(COMPONENT.findall(text)):
+                taken[component].update(fields)
+    return taken
+
+
 def implemented(path: pathlib.Path) -> set[str]:
     """The components the mod claims to act on, read from the list it reports against."""
     source = uncommented(path.read_text(encoding="utf-8"))
@@ -490,6 +547,8 @@ def main() -> int:
     taken: dict[str, set[str]] = collections.defaultdict(set)
     for source in java.values():
         for component, fields in reads(source, methods, types).items():
+            taken[component].update(fields)
+        for component, fields in table_reads(source, methods, types).items():
             taken[component].update(fields)
     handled = implemented(next(sources.rglob("AddonEntities.java")))
 

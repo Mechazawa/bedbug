@@ -67,20 +67,31 @@ public final class PackSettings {
 
     public PackManifest.Setting of(String name) {
         PackManifest.Setting setting = declared.get(name);
-        return setting == null ? NONE : setting.with(values.get(name));
+        return setting == null ? NONE : of(setting);
+    }
+
+    /** A setting at the value held for its name, read from its own declaration, so its pack need not be active. */
+    public PackManifest.Setting of(PackManifest.Setting setting) {
+        return setting.with(values.get(setting.name()));
     }
 
     /**
      * Sets one value, brought inside its control, and answers the setting it left, or null for a
      * name no active pack declares.
      */
-    public synchronized PackManifest.Setting set(String name, JsonElement value) {
+    public PackManifest.Setting set(String name, JsonElement value) {
         PackManifest.Setting setting = declared.get(name);
-        if (setting == null) return null;
+        return setting == null ? null : set(setting, value);
+    }
 
+    /**
+     * Sets the value of a setting by its own declaration, brought inside its control, which a pack
+     * that is not active finds again once it is.
+     */
+    public synchronized PackManifest.Setting set(PackManifest.Setting setting, JsonElement value) {
         PackManifest.Setting moved = setting.with(value);
         Map<String, JsonElement> next = new LinkedHashMap<>(values);
-        next.put(name, moved.value());
+        next.put(setting.name(), moved.value());
         values = Map.copyOf(next);
         return moved;
     }

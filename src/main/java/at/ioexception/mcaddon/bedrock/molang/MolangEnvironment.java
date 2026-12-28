@@ -140,10 +140,6 @@ public class MolangEnvironment {
         return values.get(Math.max(index, 0) % values.size());
     }
 
-    public void clearTemporaries() {
-        temporaries.clear();
-    }
-
     /** Where the clip being evaluated currently is, in seconds. */
     public float animTime() {
         return animTime;

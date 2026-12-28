@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.particles.ParticleTypes;
@@ -105,7 +104,7 @@ public final class SneezeGoal extends Goal {
     private void drop(ServerLevel level) {
         if (lootTable == null || mob.getRandom().nextDouble() > dropChance) return;
 
-        Identifier table = AddonEntities.lootTable(mob.getType(), lootTable, mob.level().getServer());
+        Identifier table = mob.kind().lootTable(lootTable, mob.level().getServer());
         if (table == null) return;
 
         for (ItemStack stack : Platform.rollLoot(level, table, mob)) {

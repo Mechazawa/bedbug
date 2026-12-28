@@ -54,7 +54,8 @@ abstract class ColumnScreen extends Screen {
         column.clear();
         row = 0;
 
-        StringWidget heading = addRenderableWidget(new StringWidget(title, font));
+        // A title longer than the column, such as an add-on's long name, is cut with an ellipsis.
+        StringWidget heading = addRenderableWidget(new StringWidget(title, font).setMaxWidth(Math.min(width, WIDTH)));
         Platform.addRenderable(this, column.clip());
         fill();
         Platform.addRenderable(this, column.unclip());

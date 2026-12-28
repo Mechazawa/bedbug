@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.client.render.PlayerCamera;
+import at.ioexception.mcaddon.client.ClientSession;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
@@ -21,11 +21,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class PlayerEffectsMixin {
     @Inject(method = "hasEffect", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHas(Holder<MobEffect> effect, CallbackInfoReturnable<Boolean> info) {
-        if ((Object) this instanceof LocalPlayer && PlayerCamera.hidesEffect(effect)) info.setReturnValue(false);
+        if ((Object) this instanceof LocalPlayer && ClientSession.current().camera.hidesEffect(effect)) {
+            info.setReturnValue(false);
+        }
     }
 
     @Inject(method = "getEffect", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideGet(Holder<MobEffect> effect, CallbackInfoReturnable<MobEffectInstance> info) {
-        if ((Object) this instanceof LocalPlayer && PlayerCamera.hidesEffect(effect)) info.setReturnValue(null);
+        if ((Object) this instanceof LocalPlayer && ClientSession.current().camera.hidesEffect(effect)) {
+            info.setReturnValue(null);
+        }
     }
 }

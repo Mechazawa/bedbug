@@ -53,7 +53,8 @@ click an add-on to open its row, and press **Remove**. The add-on stays loaded u
 game. At the next start Bedbug moves it out of `addons/` and keeps it in `.mcaddon/replaced/`. Older
 copies of it go too, and so does its other half when the resource pack and the behaviour pack are
 separate files. A file holding more than one add-on goes as a whole. The question names each other
-add-on that goes. A removed Showcase or Tour is not installed again. You can also delete the
+add-on that goes. Until the next start, **Keep** on the same row takes the removal back. A removed
+Showcase or Tour is not installed again. You can also delete the
 file from `addons/` while the game is closed.
 
 ## Example add-ons
@@ -99,8 +100,9 @@ when an add-on is installed, so a game with no add-ons leaves its worlds as they
   world that has not used an installed add-on before, or a world with no list, the world's add-on
   list opens first, with a note that the world has not used these add-ons before. The new add-ons
   are off. Turn on the ones you want, or press **Turn All On**, then press **Open World**, and the
-  world opens. **Cancel** or Escape go back to the world list and change nothing. The Showcase and the Tour that come with Bedbug are not asked about: they stay off until you
-  turn them on in Edit World or in the world's pause menu.
+  world opens. **Cancel** or Escape go back to the world list and change nothing. The Showcase and
+  the Tour that come with Bedbug are not asked about, and **Turn All On** leaves them off: they stay
+  off until you turn them on with their own switch.
 - A dedicated server uses the list of the world `level-name` names. It sends an add-on that is off
   to joining players as inactive. Nobody can answer a question there, so a server world with no
   list plays every installed add-on except the two that come with Bedbug, and an add-on installed
@@ -121,8 +123,11 @@ To choose the add-ons of a world:
   Press **On** or **Off** on a row to change it, then **Done**. The game loads the world's data
   again without the add-ons that are off.
 - For a saved world, press **Edit** in the world list, then **Add-Ons**. Each change is saved in the
-  world at once and applies the next time the world opens.
-- **Re-Create** starts from the add-ons of the world it copies.
+  world at once and applies the next time the world opens. **Cancel** on Edit World does not undo it.
+- **Re-Create** starts from the add-ons of the world it copies. An add-on that world has not used
+  starts off, and you turn it on in the new world's **Add-Ons**. The world it copies is not changed,
+  unless it has never saved a choice of add-ons: then the game asks first, as when you open that
+  world, and saves your answer in it.
 
 ### Bedrock behaviour for vanilla
 
@@ -164,13 +169,14 @@ Behaviour pack settings belong to the world, under **For this world**:
 
 - They are saved in the world's `data/mcaddon-state.json`.
 - Only an operator, or the owner of a single player world, can change them. Others see them greyed
-  out.
+  out, and so does everybody while the world does not play the add-on.
 - A change applies at once. `World.getPackSettings` and the server's `query.*_pack_setting*` read
   the new value, and the script receives `packSettingChange`.
 
 Resource pack settings belong to each player, under **For you**:
 
 - They are saved in `config/mcaddon-pack-settings.json`.
+- They can be changed for an add-on that is off, and apply once it plays.
 - The client's `query.get_pack_setting`, `query.is_pack_setting_enabled` and
   `query.is_pack_setting_selected` read them.
 

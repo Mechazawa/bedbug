@@ -51,7 +51,10 @@ public final class LanRequests {
             String command = line.strip();
             if (command.isEmpty()) continue;
             if (idle) {
-                if (command.startsWith("open ")) Platform.openWorld(command.substring("open ".length()));
+                if (command.startsWith("open ")) {
+                    Platform.openWorld(command.substring("open ".length()),
+                        () -> Platform.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
+                }
                 continue;
             }
             if (command.equals("publish")) {

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.block.BorderColumns;
-import at.ioexception.mcaddon.client.render.PlayerRules;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.server.BedrockRules;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -55,7 +55,8 @@ public final class BorderClientGameTest implements FabricClientGameTest {
                     && shown.stream().anyMatch(born -> born.velocity().y < 0),
                 "Expected the border block to send dust both up and down its column, sent " + shown.size() + ".");
             world.getServer().runCommand("bedrock gamerule showbordereffect false");
-            Worlds.waitForClient(context, client -> !PlayerRules.on(BedrockRules.SHOW_BORDER_EFFECT, true), PATIENCE,
+            Worlds.waitForClient(context,
+                client -> !ClientSession.current().rules.on(BedrockRules.SHOW_BORDER_EFFECT, true), PATIENCE,
                 () -> "Expected showbordereffect turned off to reach the client.");
             Assert.that(dust(context).isEmpty(), "Expected no dust from the border block with showbordereffect off.");
             world.getServer().runCommand("bedrock gamerule showbordereffect true");
