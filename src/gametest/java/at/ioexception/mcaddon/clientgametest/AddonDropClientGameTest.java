@@ -121,7 +121,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 Assert.that(WorldAddonList.read(save.getSaveDirectory()).orElseThrow().plays(SECOND_UUID),
                     "Turning the add-on on did not write it on in the world's list.");
                 String turnedOn = text(context);
-                Assert.that(turnedOn.contains("To use it now, press Reopen World") && !turnedOn.contains("stays off"),
+                Assert.that(turnedOn.contains("To use it now, open the pause menu") && !turnedOn.contains("stays off"),
                     "The card still says the add-on is off in this world after it was turned on: " + turnedOn);
                 Assert.that(!AddonRows.shows(context, "Turn on in this world"),
                     "The button turning the add-on on stays after it was pressed.");
@@ -167,7 +167,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 "A newer version of the test add-on is not offered as an update: " + asked);
             Assert.that(asked.contains("this add-on is installed already"),
                 "A second copy of the add-on just installed is not refused: " + asked);
-            colour(context, "Test Add-On 8.0.0", "version 9.0.0 of this add-on is also in this drop", Card.RED);
+            colour(context, "Test Add-On 8.0.0", "version 9.0.0 of this add-on is also among these files", Card.RED);
             Assert.that(context.computeOnClient(client -> labelled("Update 1 Add-On").active),
                 "Install does not read Update when the one add-on it installs is an update.");
             install(context, "Update 1 Add-On");
