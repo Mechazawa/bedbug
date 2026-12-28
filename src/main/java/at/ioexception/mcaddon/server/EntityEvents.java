@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -44,8 +45,8 @@ public final class EntityEvents {
 
     public static boolean trigger(Entity entity, String name, Entity other) {
         AddonState state = ServerSession.of(entity).state();
-        ServerEntityDefinition definition = AddonEntities.definitionOf(entity.getType());
-        if (definition == null) return false;
+        if (!(AddonEntityType.tryFrom(entity.getType()) instanceof AddonEntityType kind)) return false;
+        ServerEntityDefinition definition = kind.definition();
 
         EntityEvent event = definition.events().get(name);
         if (event == null) {
@@ -53,7 +54,7 @@ public final class EntityEvents {
             // too. An event a pack asked for by name is the pack's loose end; the ones this mod raises
             // on every entity are not, or every entity would name the ones it had no reason to declare.
             if (!RAISED_ON_EVERY_ENTITY.contains(name)) {
-                AddonEntities.gapsOf(entity.getType())
+                AddonEntityType.gapsOf(entity.getType())
                     .undeclared("event " + name + ", which " + definition.identifier() + " does not declare");
             }
             return false;
@@ -62,7 +63,7 @@ public final class EntityEvents {
         java.util.List<Map<String, Object>> changes = new java.util.ArrayList<>();
         MODIFIERS.set(changes);
         try {
-            AddonEntities.gapsOf(entity.getType()).during(() -> {
+            AddonEntityType.gapsOf(entity.getType()).during(() -> {
                 run(entity, definition, event, other, state, 0);
             });
         } finally {
@@ -211,8 +212,7 @@ public final class EntityEvents {
             case "minecraft:loot" -> {
                 String table = at.ioexception.mcaddon.util.Json.text(values, "table", null);
                 if (entity instanceof AddonEntity addon && table != null) {
-                    addon.setLootTable(at.ioexception.mcaddon.registry.AddonEntities.lootTable(entity.getType(), table,
-                        entity.level().getServer()));
+                    addon.setLootTable(addon.kind().lootTable(table, entity.level().getServer()));
                 }
             }
             // A component this does nothing about at the moment a group brings it in may still be
@@ -367,7 +367,8 @@ public final class EntityEvents {
      * reads the property it replaces through `query.property`.
      */
     private static void setProperties(Entity entity, EntityEvent.SetProperties properties, AddonState state) {
-        ServerEntityDefinition definition = AddonEntities.definitionOf(entity.getType());
+        ServerEntityDefinition definition = AddonEntityType.tryFrom(entity.getType()) instanceof AddonEntityType kind
+            ? kind.definition() : null;
         for (Map.Entry<String, JsonElement> value : properties.values().entrySet()) {
             ServerEntityDefinition.Property declared =
                 definition == null ? null : definition.properties().get(value.getKey());
@@ -386,10 +387,12 @@ public final class EntityEvents {
     private static void runCommands(Entity entity, EntityEvent.RunCommands commands) {
         if (!(entity.level() instanceof ServerLevel level)) return;
 
-        String namespace = AddonEntities.namespaceOf(entity.getType());
+        AddonEntityType kind = AddonEntityType.tryFrom(entity.getType());
         for (String command : commands.commands()) {
-            PackCommand line = PackCommand.tryFrom(namespace, command);
-            if (line != null) line.run(Platform.commandSourceOf(entity, level), AddonEntities.gapsOf(entity.getType()));
+            PackCommand line = PackCommand.tryFrom(kind == null ? null : kind.namespace(), command);
+            if (line != null) {
+                line.run(Platform.commandSourceOf(entity, level), AddonEntityType.gapsOf(entity.getType()));
+            }
         }
     }
 

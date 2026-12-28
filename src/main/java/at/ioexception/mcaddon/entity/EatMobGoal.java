@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
@@ -96,7 +95,7 @@ public final class EatMobGoal extends Goal {
 
     private void dropMeal(ServerLevel level) {
         Identifier table = lootTable == null ? null
-            : AddonEntities.lootTable(mob.getType(), lootTable, mob.level().getServer());
+            : mob.kind().lootTable(lootTable, mob.level().getServer());
         if (table == null) return;
 
         for (ItemStack stack : Platform.rollLoot(level, table, mob)) {

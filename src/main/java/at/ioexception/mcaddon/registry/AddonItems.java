@@ -304,7 +304,7 @@ public final class AddonItems {
     private static List<Item> registerSpawnEggs(AddonSet set, java.util.Collection<EntityType<?>> types) {
         List<Item> eggs = new ArrayList<>();
         for (EntityType<?> spawned : types) {
-            ServerEntityDefinition definition = AddonEntities.definitionOf(spawned);
+            ServerEntityDefinition definition = AddonEntityType.tryFrom(spawned).definition();
             if (!definition.spawnable()) continue;
 
             Identifier type = identifier(definition.identifier());

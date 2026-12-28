@@ -39,75 +39,12 @@ import java.util.Map;
  * rather than dropped without a word.
  */
 public final class AddonEntities {
-    private static final Map<EntityType<?>, ServerEntityDefinition> DEFINITIONS = new LinkedHashMap<>();
     private static final Map<String, EntityType<?>> BY_IDENTIFIER = new LinkedHashMap<>();
-    /** Per type, every trade table any of its declarations names, kept under the path it was read from. */
-    private static final Map<EntityType<?>, Map<String, TradeTable>> TRADES = new LinkedHashMap<>();
-    private static final Map<EntityType<?>, String> NAMESPACES = new LinkedHashMap<>();
-    private static final Map<EntityType<?>, GapReport> REPORTS = new LinkedHashMap<>();
-    private static final Map<EntityType<?>, EntitySounds> SOUNDS = new LinkedHashMap<>();
-    private static final Map<EntityType<?>, net.minecraft.world.item.Item> BUCKETS = new LinkedHashMap<>();
 
-    /** The clips and controllers each type's own behaviour pack ships, kept apart per pack. */
-    private static final Map<EntityType<?>, at.ioexception.mcaddon.bedrock.BedrockAssets> CLIPS =
-        new LinkedHashMap<>();
+    /** Every type an add-on declares, bound to what the add-on says about it. */
+    static final Map<EntityType<?>, AddonEntityType> BOUND = new LinkedHashMap<>();
 
     private AddonEntities() {
-    }
-
-    /**
-     * The loot table id a pack-relative table path names, for an entity of this type.
-     *
-     * `minecraft:loot` names the table by the path the file sits at inside the behaviour pack, and
-     * the conversion files every table under the namespace the add-on's own content uses, so the id
-     * is those two put together. Null when the type came from no converted pack.
-     */
-    public static Identifier lootTable(EntityType<?> type, String table, net.minecraft.server.MinecraftServer server) {
-        String namespace = NAMESPACES.get(type);
-        if (namespace == null) return null;
-
-        Identifier own = Platform.id(namespace, at.ioexception.mcaddon.bedrock.behaviour.LootTableDefinition
-            .javaPath(table));
-        return at.ioexception.mcaddon.bedrock.behaviour.VanillaLoot.orJavasOwn(
-            server, own, table);
-    }
-
-    /** The namespace of the add-on that declared the type, or null for a type no add-on did. */
-    public static String namespaceOf(EntityType<?> type) {
-        return NAMESPACES.get(type);
-    }
-
-    public static ServerEntityDefinition definitionOf(EntityType<?> type) {
-        return DEFINITIONS.get(type);
-    }
-
-    /** What this type's own pack declares in `animations` and `animation_controllers`. */
-    public static at.ioexception.mcaddon.bedrock.BedrockAssets clipsOf(EntityType<?> type) {
-        return CLIPS.get(type);
-    }
-
-    /** What `sounds.json` says this entity makes, or null where no resource pack named it. */
-    public static EntitySounds soundsOf(EntityType<?> type) {
-        return SOUNDS.get(type);
-    }
-
-    /** The bucket an entity of this type is scooped into, or null for a type no bucket holds. */
-    public static net.minecraft.world.item.Item bucketOf(EntityType<?> type) {
-        return BUCKETS.get(type);
-    }
-
-    /**
-     * The id of the bucket an entity is scooped into, which is the entity's own with `_bucket` after
-     * it, the way Java names its fish buckets.
-     */
-    public static Identifier bucketId(Identifier entity) {
-        return Platform.id(entity.getNamespace(), entity.getPath() + "_bucket");
-    }
-
-    /** Null where no declaration of this type named that table, and where the entity names none. */
-    public static TradeTable tradeTable(EntityType<?> type, String table) {
-        Map<String, TradeTable> tables = TRADES.get(type);
-        return tables == null || table == null ? null : tables.get(table);
     }
 
     /**
@@ -131,8 +68,8 @@ public final class AddonEntities {
      * for a type a pack declared, and Bedrock's spelling for one the game has.
      */
     public static String identifierOf(EntityType<?> type) {
-        ServerEntityDefinition own = DEFINITIONS.get(type);
-        return own != null ? own.identifier()
+        AddonEntityType own = BOUND.get(type);
+        return own != null ? own.definition().identifier()
             : at.ioexception.mcaddon.convert.BedrockEntityNames.bedrock(
                 BuiltInRegistries.ENTITY_TYPE.getKey(type).toString());
     }
@@ -146,13 +83,8 @@ public final class AddonEntities {
         return named == null ? identifier : identifierOf(named);
     }
 
-    public static Map<EntityType<?>, ServerEntityDefinition> all() {
-        return DEFINITIONS;
-    }
-
-    /** The report of the pack that declared a type, or the shared one for a type of the game's own. */
-    public static GapReport gapsOf(EntityType<?> type) {
-        return REPORTS.getOrDefault(type, GapReport.SHARED);
+    public static Map<EntityType<?>, AddonEntityType> all() {
+        return BOUND;
     }
 
     /**
@@ -189,11 +121,14 @@ public final class AddonEntities {
             if (type == null) continue;
 
             ServerEntityDefinition definition = declared.definition();
-            bind(type, definition, declared.pack().gaps(), set.namespaceOf(declared.pack()),
-                EntitySounds.of(sounds, definition.identifier()),
+            // Replacing what an earlier set said, which another release of the add-on may differ in.
+            BOUND.put(type, new AddonEntityType(type, definition, declared.pack().gaps(),
+                set.namespaceOf(declared.pack()), EntitySounds.of(sounds, definition.identifier()),
                 definition.script().isEmpty() ? null : clips.computeIfAbsent(declared.pack(),
                     at.ioexception.mcaddon.bedrock.BedrockAssets::readBehaviour),
-                readTrades(declared.pack(), definition));
+                readTrades(declared.pack(), definition), bucketFor(definition, type)));
+            BY_IDENTIFIER.put(definition.identifier(), type);
+            FabricDefaultAttributeRegistry.register(type, StatedAttributes.forType(definition));
             types.add(type);
             DECLARED.addAll(definition.components().keySet());
             definition.componentGroups().values().forEach(group -> DECLARED.addAll(group.keySet()));
@@ -280,44 +215,27 @@ public final class AddonEntities {
     }
 
     /**
-     * Binds a registered type to what a pack says about it, replacing what an earlier set said. A
-     * null part is one this pack does not state, so the type is left without it.
-     */
-    private static void bind(EntityType<AddonEntity> type, ServerEntityDefinition definition, GapReport gaps,
-        String namespace,
-        EntitySounds noises, at.ioexception.mcaddon.bedrock.BedrockAssets clips, Map<String, TradeTable> trades) {
-        DEFINITIONS.put(type, definition);
-        BY_IDENTIFIER.put(definition.identifier(), type);
-        CLIPS.remove(type);
-        NAMESPACES.remove(type);
-        REPORTS.put(type, gaps);
-        SOUNDS.remove(type);
-        TRADES.remove(type);
-        if (clips != null) CLIPS.put(type, clips);
-        if (namespace != null) NAMESPACES.put(type, namespace);
-        if (noises != null) SOUNDS.put(type, noises);
-        if (!trades.isEmpty()) TRADES.put(type, trades);
-        FabricDefaultAttributeRegistry.register(type, StatedAttributes.forType(definition));
-        registerBucket(definition, type, identifier(definition.identifier()));
-    }
-
-    /**
      * The bucket an entity is scooped into, for a type `minecraft:bucketable` names anywhere.
      *
      * Java holds a fish in an item of its own per kind of fish, so a type whose groups may make it
-     * scoopable is given one before any entity of it exists. An id a pack already gave an item of
+     * scoopable is given one before any entity of it exists. Its id is the entity's own with
+     * `_bucket` after it, the way Java names its fish buckets. An id a pack already gave an item of
      * its own is left alone, and its entity is then scooped into nothing.
      */
-    private static void registerBucket(ServerEntityDefinition definition, EntityType<AddonEntity> type,
-        Identifier id) {
+    private static net.minecraft.world.item.Item bucketFor(ServerEntityDefinition definition,
+        EntityType<AddonEntity> type) {
+        AddonEntityType earlier = BOUND.get(type);
+        if (earlier != null && earlier.bucket() != null) return earlier.bucket();
+
         boolean scoopable = definition.components().containsKey("minecraft:bucketable")
             || definition.componentGroups().values().stream()
                 .anyMatch(group -> group.has("minecraft:bucketable"));
-        Identifier bucket = bucketId(id);
-        if (!scoopable || BuiltInRegistries.ITEM.containsKey(bucket)) return;
+        Identifier entity = identifier(definition.identifier());
+        Identifier bucket = Platform.id(entity.getNamespace(), entity.getPath() + "_bucket");
+        if (!scoopable || BuiltInRegistries.ITEM.containsKey(bucket)) return null;
 
-        BUCKETS.put(type, Registry.register(BuiltInRegistries.ITEM, bucket,
-            at.ioexception.mcaddon.item.AddonBucketItem.build(type, bucket)));
+        return Registry.register(BuiltInRegistries.ITEM, bucket,
+            at.ioexception.mcaddon.item.AddonBucketItem.build(type, bucket));
     }
 
     /**
@@ -349,14 +267,6 @@ public final class AddonEntities {
     /** Whether this mod does anything about a component, wherever the component was met. */
     public static boolean implemented(String component) {
         return IMPLEMENTED.contains(component);
-    }
-
-    /** Whether any loaded entity declares the component, on itself or in a group it can switch on. */
-    public static boolean anyDeclares(String component) {
-        return DEFINITIONS.values().stream().anyMatch(definition ->
-            definition.components().containsKey(component)
-                || definition.componentGroups().values().stream()
-                    .anyMatch(group -> group.has(component)));
     }
 
     /**

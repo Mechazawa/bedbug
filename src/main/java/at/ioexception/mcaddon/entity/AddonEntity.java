@@ -10,6 +10,7 @@ import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.registry.AddonSpawns;
 import at.ioexception.mcaddon.server.EntityEvents;
@@ -93,7 +94,8 @@ public sealed class AddonEntity extends PathfinderMob
 
     public AddonEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
-        this.definition = AddonEntities.definitionOf(type);
+        AddonEntityType kind = AddonEntityType.tryFrom(type);
+        this.definition = kind == null ? null : kind.definition();
         if (definition != null) {
             age = Age.tryFrom(this);
             rails = Rails.tryFrom(this);
@@ -154,6 +156,15 @@ public sealed class AddonEntity extends PathfinderMob
     }
 
     /**
+     * What the add-on that declares the entity's type says about it now, which a later release of
+     * the add-on may have replaced since the entity was made. Every type built with this class is
+     * bound as it registers, so there is always an answer.
+     */
+    public AddonEntityType kind() {
+        return AddonEntityType.tryFrom(getType());
+    }
+
+    /**
      * What the entity carries now: its definition's top level and its live component groups.
      *
      * Made on first use, because Java's mob constructor builds the navigator and the move control
@@ -161,7 +172,7 @@ public sealed class AddonEntity extends PathfinderMob
      * type's top level answers.
      */
     public EntityComponents components() {
-        if (components == null) components = new EntityComponents(AddonEntities.definitionOf(getType()));
+        if (components == null) components = new EntityComponents(kind().definition());
         return components;
     }
 
@@ -274,7 +285,7 @@ public sealed class AddonEntity extends PathfinderMob
         setAirSupply(getMaxAirSupply());
 
         String table = components().text("minecraft:loot", "table");
-        if (table != null) lootTable = AddonEntities.lootTable(getType(), table, level().getServer());
+        if (table != null) lootTable = kind().lootTable(table, level().getServer());
 
         wearWhatThePackRolled();
         lookTheDefaultWay(components().live("minecraft:default_look_angle"));
@@ -2810,7 +2821,7 @@ public sealed class AddonEntity extends PathfinderMob
             // A behaviour this switch does not name may still be one the entity carries out on
             // its own clock rather than through a goal, so the register decides, not the switch.
             default -> {
-                if (!AddonEntities.implemented(behaviour)) AddonEntities.gapsOf(getType()).unsupported(behaviour);
+                if (!AddonEntities.implemented(behaviour)) AddonEntityType.gapsOf(getType()).unsupported(behaviour);
             }
         }
         return priority;
@@ -2892,7 +2903,7 @@ public sealed class AddonEntity extends PathfinderMob
         String table = components().text("minecraft:equipment", "table");
         if (table == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        Identifier named = AddonEntities.lootTable(getType(), table, level().getServer());
+        Identifier named = kind().lootTable(table, level().getServer());
         if (named == null) return;
 
         for (net.minecraft.world.item.ItemStack rolled : Platform.rollLoot(level, named, this)) {
@@ -2966,7 +2977,7 @@ public sealed class AddonEntity extends PathfinderMob
      */
     @Override
     public void tick() {
-        AddonEntities.gapsOf(getType()).during(this::ticking);
+        AddonEntityType.gapsOf(getType()).during(this::ticking);
     }
 
     private void ticking() {
@@ -3089,8 +3100,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (definition.script().isEmpty()) return;
 
         if (animator == null) {
-            at.ioexception.mcaddon.bedrock.BedrockAssets clips =
-                at.ioexception.mcaddon.registry.AddonEntities.clipsOf(getType());
+            at.ioexception.mcaddon.bedrock.BedrockAssets clips = kind().clips();
             if (clips == null) return;
             animator = new at.ioexception.mcaddon.server.ServerAnimator(this, clips, definition.script());
         }
@@ -4476,7 +4486,7 @@ public sealed class AddonEntity extends PathfinderMob
         net.minecraft.world.entity.EntityType<?> type = "self".equals(named)
             ? getType() : AddonEntities.typeOf(named);
         if (type == null) {
-            AddonEntities.gapsOf(getType()).undeclared("minecraft:spawn_on_death entity " + named);
+            AddonEntityType.gapsOf(getType()).undeclared("minecraft:spawn_on_death entity " + named);
             return;
         }
 
@@ -4736,7 +4746,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (components().has("minecraft:sound_volume")) {
             return (float) components().number("minecraft:sound_volume", "value", 1);
         }
-        at.ioexception.mcaddon.bedrock.EntitySounds noises = AddonEntities.soundsOf(getType());
+        at.ioexception.mcaddon.bedrock.EntitySounds noises = kind().sounds();
         String moment = momentBeingVoiced();
         float scale = noises == null || moment == null ? 1f : (float) noises.momentVolume(moment);
         return scale * (noises == null || noises.volume() < 0
@@ -4745,7 +4755,7 @@ public sealed class AddonEntity extends PathfinderMob
 
     /** The moment `sounds.json` names for this entity, or null where it names none. */
     private net.minecraft.sounds.SoundEvent noise(String moment) {
-        at.ioexception.mcaddon.bedrock.EntitySounds noises = AddonEntities.soundsOf(getType());
+        at.ioexception.mcaddon.bedrock.EntitySounds noises = kind().sounds();
         if (noises == null) return null;
 
         voicedMoment = moment;
@@ -4864,7 +4874,7 @@ public sealed class AddonEntity extends PathfinderMob
 
     /** Whether `sounds.json` writes this moment to make no sound, which is not the same as naming none. */
     private boolean silenced(String moment) {
-        at.ioexception.mcaddon.bedrock.EntitySounds noises = AddonEntities.soundsOf(getType());
+        at.ioexception.mcaddon.bedrock.EntitySounds noises = kind().sounds();
         return noises != null && noises.silences(moment);
     }
 
@@ -4893,7 +4903,7 @@ public sealed class AddonEntity extends PathfinderMob
      */
     @Override
     public float getVoicePitch() {
-        at.ioexception.mcaddon.bedrock.EntitySounds noises = AddonEntities.soundsOf(getType());
+        at.ioexception.mcaddon.bedrock.EntitySounds noises = kind().sounds();
         String moment = momentBeingVoiced();
         voicedMoment = null;
         Float stated = noises == null || moment == null ? null : noises.momentPitch(moment, random.nextDouble());
@@ -5039,7 +5049,7 @@ public sealed class AddonEntity extends PathfinderMob
     @Override
     public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
         net.minecraft.world.damagesource.DamageSource source, float amount) {
-        return AddonEntities.gapsOf(getType()).during(() -> !teleporting.dodges(source)
+        return AddonEntityType.gapsOf(getType()).during(() -> !teleporting.dodges(source)
             && (flight == null || !flight.struck(source))
             && super.hurtServer(level, source, coldScaled(source, amount)));
     }
@@ -5306,7 +5316,7 @@ public sealed class AddonEntity extends PathfinderMob
                 }
             }
             String table = tableOf(interaction.get("spawn_items"));
-            Identifier named = table == null ? null : AddonEntities.lootTable(getType(), table, level().getServer());
+            Identifier named = table == null ? null : kind().lootTable(table, level().getServer());
             if (named != null) {
                 Platform.rollLoot(level, named, this).forEach(stack -> level.addFreshEntity(
                     new net.minecraft.world.entity.item.ItemEntity(level, getX(), getY(0.5), getZ(), stack)));
@@ -5360,7 +5370,7 @@ public sealed class AddonEntity extends PathfinderMob
      */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
-        return AddonEntities.gapsOf(getType()).during(() -> interacting(player, hand));
+        return AddonEntityType.gapsOf(getType()).during(() -> interacting(player, hand));
     }
 
     private InteractionResult interacting(Player player, InteractionHand hand) {
@@ -5452,7 +5462,7 @@ public sealed class AddonEntity extends PathfinderMob
 
     @Override
     public ItemStack getBucketItemStack() {
-        net.minecraft.world.item.Item bucket = AddonEntities.bucketOf(getType());
+        net.minecraft.world.item.Item bucket = kind().bucket();
         return bucket == null ? ItemStack.EMPTY : new ItemStack(bucket);
     }
 
