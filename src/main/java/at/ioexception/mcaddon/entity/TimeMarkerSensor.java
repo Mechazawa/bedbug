@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -57,7 +56,7 @@ final class TimeMarkerSensor {
             Long before = counted.put(trigger, count);
             String event = Goals.event(trigger, "on_time_marker");
             if (before != null && count > before && event != null) {
-                EntityEvents.trigger(owner, event, null, ServerHooks.state());
+                EntityEvents.trigger(owner, event, null);
             }
         }
     }

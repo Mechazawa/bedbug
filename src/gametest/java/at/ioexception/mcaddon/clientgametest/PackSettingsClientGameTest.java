@@ -9,7 +9,7 @@ import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.WorldPackSettings;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -144,7 +144,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
             "Expected the behaviour pack's description and then the resource pack's, which says something else,"
                 + " and found " + listed);
         Assert.that(listed.contains("By Bedbug")
-                && listed.contains("Behaviour pack: " + ADDON + " (active)")
+                && listed.contains("Behavior pack: " + ADDON + " (active)")
                 && listed.contains("Resource pack: " + ADDON + " (active)")
                 && listed.contains("  Module: script 1.0.0")
                 && text.contains("Textures, models and the controllers drawing them."),
@@ -180,7 +180,8 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         Worlds.waitForServer(context, server, minecraft -> tags(minecraft).containsAll(wanted), PATIENCE,
             minecraft -> "Expected the pack's script to read and hear " + wanted + ", and found " + tags(minecraft));
 
-        String saved = server.computeOnServer(minecraft -> String.valueOf(ServerHooks.state().section("packSettings")));
+        String saved = server.computeOnServer(minecraft ->
+            String.valueOf(ServerSession.of(minecraft).state().section("packSettings")));
         Assert.that(saved.contains("\"tp:ember_heat\":3"),
             "Expected the world to keep its settings beside it, and found " + saved);
     }

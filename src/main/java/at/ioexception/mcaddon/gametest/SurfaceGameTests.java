@@ -11,7 +11,7 @@ import at.ioexception.mcaddon.script.surface.Containers;
 import at.ioexception.mcaddon.script.surface.Items;
 import at.ioexception.mcaddon.script.surface.Registries;
 import at.ioexception.mcaddon.script.surface.Worlds;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -224,7 +224,7 @@ public final class SurfaceGameTests {
     /** Null when no pack ships a script, which is when there is no bridge to ask. */
     private static ScriptBridge bridgeOf(GameTestHelper helper) {
         ScriptHost scripts =
-            ServerHooks.scripts();
+            ServerSession.of(helper.getLevel().getServer()).scripts();
         return scripts == null ? null : scripts.bridge();
     }
 

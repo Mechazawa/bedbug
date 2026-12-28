@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -356,7 +355,7 @@ public final class RoverGameTests {
             helper.succeed();
             return;
         }
-        EntityEvents.trigger(sleeper, "tp:rover_make_sleeper", null, ServerHooks.state());
+        EntityEvents.trigger(sleeper, "tp:rover_make_sleeper", null);
         NapperGameTests.bed(helper, STAND.south(2));
         BlockPos bed = helper.absolutePos(STAND.south(2));
         sleeper.startSleeping(bed);
@@ -432,7 +431,7 @@ public final class RoverGameTests {
         AddonEntity rover = BehaviourGameTests.spawn(helper, ROVER, where);
         if (rover == null) return null;
 
-        if (event != null) EntityEvents.trigger(rover, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(rover, event, null);
         rover.setNoAi(false);
         return rover;
     }

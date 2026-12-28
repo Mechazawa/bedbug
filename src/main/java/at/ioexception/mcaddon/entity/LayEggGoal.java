@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -114,7 +113,7 @@ public final class LayEggGoal extends Goal {
 
         level.setBlockAndUpdate(nest.above(), egg.defaultBlockState());
         mob.makeNoise(laySound == null ? "lay_egg" : laySound);
-        if (layEvent != null) EntityEvents.trigger(mob, layEvent, null, ServerHooks.state());
+        if (layEvent != null) EntityEvents.trigger(mob, layEvent, null);
         nest = null;
     }
 

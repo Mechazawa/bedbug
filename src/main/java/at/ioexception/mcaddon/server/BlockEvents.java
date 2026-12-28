@@ -10,6 +10,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
+import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -183,7 +184,7 @@ public final class BlockEvents {
 
     private void run(Trigger trigger, ServerLevel level, BlockPos position, Entity actor) {
         BlockState state = level.getBlockState(position);
-        if (!trigger.condition().evaluate(environment(state)).truthy()) return;
+        if (!trigger.condition().evaluate(environment(level, state)).truthy()) return;
 
         gaps.during(() -> respond(trigger, level, position, actor));
     }
@@ -350,7 +351,7 @@ public final class BlockEvents {
     /** `set_block_state` writes Molang into the pack's own states, which are Java properties here. */
     private void setStates(SetStates response, ServerLevel level, BlockPos position) {
         BlockState before = level.getBlockState(position);
-        MolangEnvironment environment = environment(before);
+        MolangEnvironment environment = environment(level, before);
         BlockState state = before;
 
         for (Map.Entry<String, MolangExpression> entry : response.values().entrySet()) {
@@ -381,7 +382,7 @@ public final class BlockEvents {
      * asks the state whether it carries the property before reading it. Its temporaries are the ones
      * every other expression on the server reads and writes.
      */
-    private MolangEnvironment environment(BlockState state) {
+    private MolangEnvironment environment(ServerLevel level, BlockState state) {
         MolangEnvironment environment = new BlockStateQueries(name -> {
             Property<?> property = name == null ? null : properties.get(name);
             if (property == null || !state.hasProperty(property)) return null;
@@ -392,7 +393,8 @@ public final class BlockEvents {
             int at = state.getValue(index);
             return at < declared.size() ? BlockStateQueries.value(declared.get(at)) : MolangValue.of(at);
         }).environment();
-        if (ServerHooks.state() != null) environment.shareTemporaries(ServerHooks.state().temporaries());
+        AddonState kept = ServerSession.of(level.getServer()).state();
+        if (kept != null) environment.shareTemporaries(kept.temporaries());
         return environment;
     }
 

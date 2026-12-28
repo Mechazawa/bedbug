@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.registry.AddonItems;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -70,7 +69,7 @@ public final class TradeGoal extends Goal {
             customer = mob.getTradingPlayer();
             return customer != null && mob.distanceTo(customer) <= maxDistance
                 && conditions.matches(
-                    new Filter.Context(mob, customer, customer, ServerHooks.state()));
+                    new Filter.Context(mob, customer, customer));
         }
 
         if (mob.tickCount < readyAt || mob.getTradingPlayer() != null) return false;

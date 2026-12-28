@@ -82,7 +82,7 @@ public final class ScriptCommand {
 
     private static int startProfiler(CommandContext<CommandSourceStack> command) {
         if (ScriptProfiler.isRunning()) return fail(command, "Profiler is already running");
-        return ScriptProfiler.start(ServerHooks.scripts())
+        return ScriptProfiler.start(ServerSession.of(command.getSource()).scripts())
             ? succeed(command, "Profiler started") : fail(command, "No behaviour pack runs a script");
     }
 

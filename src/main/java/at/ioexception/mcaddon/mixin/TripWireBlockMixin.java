@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.WorldEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -36,7 +37,7 @@ public abstract class TripWireBlockMixin {
     private void mcaddon$tripped(Level level, BlockPos position, List<? extends Entity> found,
         CallbackInfo info) {
 
-        if (level.isClientSide() || !WorldEvents.listening()) return;
+        if (level.isClientSide() || ServerSession.scriptsOf(level) == null) return;
 
         WorldEvents.tripWireTripped(level, position, mcaddon$powered(level, position),
             mcaddon$tripping(found));
@@ -47,7 +48,7 @@ public abstract class TripWireBlockMixin {
             + "updateSource(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;"
             + "Lnet/minecraft/world/level/block/state/BlockState;)V"))
     private void mcaddon$tripped(Level level, BlockPos position, CallbackInfo info) {
-        if (level.isClientSide() || !WorldEvents.listening()) return;
+        if (level.isClientSide() || ServerSession.scriptsOf(level) == null) return;
 
         List<Entity> found = level.getEntities((Entity) null,
             level.getBlockState(position).getShape(level, position).bounds().move(position));

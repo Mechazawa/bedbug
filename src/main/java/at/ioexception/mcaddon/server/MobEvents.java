@@ -39,8 +39,11 @@ public final class MobEvents {
     MobEvents() {
     }
 
+    private AddonState state;
+
     /** What the world's events were set to, or what its rules say for a world that never set any. */
     void load(AddonState state, MinecraftServer server) {
+        this.state = state;
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved != null && saved.isJsonObject()) {
             saved.getAsJsonObject().entrySet()
@@ -81,7 +84,6 @@ public final class MobEvents {
 
     private int set(CommandSourceStack source, String event, boolean on) {
         set.put(event, on);
-        AddonState state = ServerHooks.state();
         if (state != null) {
             JsonObject saved = new JsonObject();
             set.forEach(saved::addProperty);

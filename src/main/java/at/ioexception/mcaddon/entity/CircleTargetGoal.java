@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -50,7 +49,7 @@ public final class CircleTargetGoal extends Goal {
     public boolean canUse() {
         LivingEntity target = mob.getTarget();
         if (target == null || !target.isAlive()
-            || !filters.matches(new Filter.Context(mob, target, target, ServerHooks.state()))) return false;
+            || !filters.matches(new Filter.Context(mob, target, target))) return false;
 
         destination = destination(target);
         return destination != null;

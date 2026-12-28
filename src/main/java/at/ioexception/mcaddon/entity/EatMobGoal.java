@@ -96,7 +96,7 @@ public final class EatMobGoal extends Goal {
 
     private void dropMeal(ServerLevel level) {
         Identifier table = lootTable == null ? null
-            : AddonEntities.lootTable(mob.getType(), lootTable);
+            : AddonEntities.lootTable(mob.getType(), lootTable, mob.level().getServer());
         if (table == null) return;
 
         for (ItemStack stack : Platform.rollLoot(level, table, mob)) {

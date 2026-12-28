@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.server.Cheats;
+import at.ioexception.mcaddon.server.ServerSession;
 //? if >=26.4 {
 /*import at.ioexception.mcaddon.server.BedrockTree;
 import net.minecraft.commands.ParseBox;
@@ -25,7 +25,7 @@ public abstract class CommandsMixin {
     /*@Inject(method = "performCommand", at = @At("HEAD"), cancellable = true)
     private static void mcaddon$refuseWithoutCheats(CommandSourceStack source, ParseBox.Result parsed,
         String command, CallbackInfo info) {
-        if (Cheats.refuses(source, command)) info.cancel();
+        if (ServerSession.of(source).cheats.refuses(source, command)) info.cancel();
     }
 
     @Inject(method = "<init>", at = @At("TAIL"))
@@ -36,13 +36,15 @@ public abstract class CommandsMixin {
     @Inject(method = "performCommand", at = @At("HEAD"), cancellable = true)
     private void mcaddon$refuseWithoutCheats(ParseResults<CommandSourceStack> parsed, String command,
         CallbackInfo info) {
-        if (Cheats.refuses(parsed.getContext().getSource(), command)) info.cancel();
+        if (ServerSession.of(parsed.getContext().getSource()).cheats
+            .refuses(parsed.getContext().getSource(), command)) info.cancel();
     }
     //?} else {
     /*@Inject(method = "performCommand", at = @At("HEAD"), cancellable = true)
     private void mcaddon$refuseWithoutCheats(ParseResults<CommandSourceStack> parsed, String command,
         CallbackInfoReturnable<Integer> info) {
-        if (Cheats.refuses(parsed.getContext().getSource(), command)) info.setReturnValue(0);
+        if (ServerSession.of(parsed.getContext().getSource()).cheats
+            .refuses(parsed.getContext().getSource(), command)) info.setReturnValue(0);
     }
     *///?}
 }

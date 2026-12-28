@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -730,7 +729,7 @@ public final class DriftGoalGameTests {
         AddonEntity drifter = BehaviourGameTests.spawn(helper, DRIFTER, where);
         if (drifter == null) return null;
 
-        EntityEvents.trigger(drifter, "tp:drifter_make_" + group, null, ServerHooks.state());
+        EntityEvents.trigger(drifter, "tp:drifter_make_" + group, null);
         drifter.setNoAi(false);
         return drifter;
     }

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -22,7 +22,7 @@ public final class SoundInstanceGameTests {
     /** Each control refuses a value outside the bounds its binding declares, naming the argument. */
     @GameTest()
     public void eachSoundControlRefusesAValueOutsideItsBounds(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -46,7 +46,7 @@ public final class SoundInstanceGameTests {
     /** A paused chime's second stands still and cannot run out until the chime resumes. */
     @GameTest(maxTicks = 100)
     public void aPausedSoundHoldsItsPlaceAndCompletesOnlyAfterItResumes(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -71,7 +71,7 @@ public final class SoundInstanceGameTests {
     /** A chime sought to half way stands there at once and runs out half a second later. */
     @GameTest(maxTicks = 40)
     public void aSoughtSoundCountsOnFromTheSecondItWasMovedTo(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }

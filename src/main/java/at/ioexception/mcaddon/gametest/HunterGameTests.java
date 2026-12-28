@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -208,7 +207,7 @@ public final class HunterGameTests {
         AddonEntity hunter = BehaviourGameTests.spawn(helper, HUNTER, STAND);
         if (hunter == null) return null;
 
-        EntityEvents.trigger(hunter, event, null, ServerHooks.state());
+        EntityEvents.trigger(hunter, event, null);
         hunter.setNoAi(false);
         return hunter;
     }

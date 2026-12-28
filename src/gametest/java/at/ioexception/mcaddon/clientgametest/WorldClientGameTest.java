@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -43,6 +43,7 @@ public final class WorldClientGameTest implements FabricClientGameTest {
     }
 
     private static Object visits(MinecraftServer server) {
-        return ServerHooks.state().dynamicProperty(server.getPlayerList().getPlayers().get(0).getUUID(), "tp:visits");
+        return ServerSession.of(server).state()
+            .dynamicProperty(server.getPlayerList().getPlayers().get(0).getUUID(), "tp:visits");
     }
 }

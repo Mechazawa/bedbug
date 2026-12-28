@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Entity;
@@ -164,14 +163,14 @@ public final class FollowKinGoal extends Goal {
     }
 
     private boolean worthFollowing(LivingEntity other) {
-        if (leaders != null) return leaders.matches(new Filter.Context(mob, other, other, ServerHooks.state()));
+        if (leaders != null) return leaders.matches(new Filter.Context(mob, other, other));
         if (captain) {
             return other instanceof AddonEntity raider
                 && Boolean.TRUE.equals(raider.value("is_illager_captain"));
         }
         if (caravan == null) return other.getType() == mob.getType();
 
-        return caravan.matches(new Filter.Context(mob, other, other, ServerHooks.state()))
+        return caravan.matches(new Filter.Context(mob, other, other))
             && inLine(other) && followersAhead(other) < caravanSize
             && mob.level().getEntitiesOfClass(AddonEntity.class, mob.getBoundingBox().inflate(range),
                 behind -> behind != mob && behind.caravanHead() == other).isEmpty();
