@@ -88,12 +88,10 @@ public final class AddonSyncTask implements ConfigurationTask {
         ServerConfigurationConnectionEvents.BEFORE_CONFIGURE.addPhaseOrdering(EARLY, Event.DEFAULT_PHASE);
         ServerConfigurationConnectionEvents.BEFORE_CONFIGURE.register(EARLY, (handler, server) -> {
             if (((ServerCommonPacketListenerAccessor) handler).mcaddon$connection().isMemoryConnection()) return;
-            AddonManifest manifest = ServedArchives.manifest();
-            boolean modded = ServerConfigurationNetworking.canSend(handler, SyncChannels.Manifest.TYPE);
-            // A client without this mod joins a server holding no add-ons as it would without it; one
-            // with it is still told, so its own add-ons go dormant for the visit.
-            if (!modded && manifest.entries().isEmpty()) return;
-            if (!modded) {
+            // This mod registers a block of its own, so Fabric's registry sync turns away every client
+            // without it whatever add-ons the server holds. This says which mod is missing. A client
+            // with it is told even of an empty list, so its own add-ons go dormant for the visit.
+            if (!ServerConfigurationNetworking.canSend(handler, SyncChannels.Manifest.TYPE)) {
                 handler.disconnect(LangText.of("mcaddon.join.needs_mod", McAddon.VERSION).component());
                 return;
             }
@@ -102,7 +100,7 @@ public final class AddonSyncTask implements ConfigurationTask {
                 handler.disconnect(LangText.of("mcaddon.join.host_changed", changed.get()).component());
                 return;
             }
-            AddonSyncTask task = new AddonSyncTask(handler, server, manifest);
+            AddonSyncTask task = new AddonSyncTask(handler, server, ServedArchives.manifest());
             RUNNING.put(handler, task);
             handler.addTask(task);
         });

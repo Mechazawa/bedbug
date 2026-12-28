@@ -3,12 +3,13 @@ package at.ioexception.mcaddon.client.render;
 import net.minecraft.nbt.CompoundTag;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Reads the Vibrant Visuals options as `options.txt` held them before the graphics mode and Bedrock's
  * quality settings, one switch per part, into today's. Sun Shadows, Volumetric Fog and Screen space
  * reflections were what Ultra draws now. A file that turned on no part never used Vibrant Visuals, so
- * its four advanced parts take today's default of on.
+ * it keeps none of its Vibrant Visuals settings but Classic, and every other one takes today's default.
  */
 public final class LegacyVibrantOptions {
     private static final List<String> PARTS = List.of("colourGrading", "skyScattering", "water", "pbr");
@@ -24,7 +25,12 @@ public final class LegacyVibrantOptions {
         }
         boolean used = PARTS.stream().anyMatch(name -> on(options, name))
             || RETIRED.stream().anyMatch(name -> on(options, name));
-        if (!used) PARTS.forEach(name -> options.remove("mcaddon." + name));
+        if (!used) {
+            Stream.of(PARTS, RETIRED, List.of("reflections")).flatMap(List::stream)
+                .forEach(name -> options.remove("mcaddon." + name));
+            put(options, "graphicsMode", "classic");
+            return options;
+        }
         String shadows = on(options, "sunShadows") ? "ultra" : "off";
         String fog = on(options, "volumetricFog") ? "ultra" : "off";
         String reflections = switch (text(options, "reflections")) {
@@ -33,7 +39,7 @@ public final class LegacyVibrantOptions {
             default -> "off";
         };
         boolean visuals = List.of(shadows, fog, reflections).stream().allMatch("ultra"::equals);
-        put(options, "graphicsMode", used ? "vibrant_visuals" : "classic");
+        put(options, "graphicsMode", "vibrant_visuals");
         put(options, "preferences", visuals ? "visuals" : "custom");
         put(options, "shadowQuality", shadows);
         put(options, "volumetricFogQuality", fog);

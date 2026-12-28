@@ -26,17 +26,20 @@ public record AddonManifest(String modVersion, int protocol, List<Entry> entries
     /** The most characters a manifest may take on the wire. */
     public static final int MAX_LENGTH = 262_144;
 
+    /** A megabyte as every screen of Bedbug counts one, a million bytes. */
+    private static final long MEGABYTE = 1_000_000;
+
     /** The most archives one server may ask a client to hold at once. */
     static final int MAX_ARCHIVES = 64;
 
     /** The largest archive a client takes from a server. */
-    static final long MAX_ARCHIVE = 256L << 20;
+    static final long MAX_ARCHIVE = 256 * MEGABYTE;
 
     /** The most a client downloads to join one server. */
-    static final long MAX_TOTAL = 1L << 30;
+    static final long MAX_TOTAL = 1000 * MEGABYTE;
 
     /** What a client keeps free on its disk, whatever a server asks it to hold. */
-    static final long FREE_MARGIN = 512L << 20;
+    static final long FREE_MARGIN = 512 * MEGABYTE;
 
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
     private static final int MAX_NAME = 256;
@@ -145,6 +148,6 @@ public record AddonManifest(String modVersion, int protocol, List<Entry> entries
 
     /** A byte count in megabytes, a part of one counting as one. */
     public static long wholeMegabytes(long bytes) {
-        return bytes + (1 << 20) - 1 >> 20;
+        return (bytes + MEGABYTE - 1) / MEGABYTE;
     }
 }

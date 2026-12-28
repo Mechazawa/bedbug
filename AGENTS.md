@@ -4536,7 +4536,7 @@ Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of i
 
 **Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Use Bedbug Vibrant, Keep My Pack). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
 
-**Old `options.txt` files** held one switch per part (`mcaddon.sunShadows`, `mcaddon.volumetricFog`, `mcaddon.pointLights`, and `mcaddon.reflections` as `screen_space`). `LegacyVibrantOptions.migrate`, at the return of `Options.dataFix`, turns them into today's settings: a part that was on chooses Vibrant Visuals, Sun Shadows, Volumetric Fog and Screen space become Ultra (what they drew at), and a file that turned no part on stays Classic with its four advanced parts back at their default of on.
+**Old `options.txt` files** held one switch per part (`mcaddon.sunShadows`, `mcaddon.volumetricFog`, `mcaddon.pointLights`, and `mcaddon.reflections` as `screen_space`). `LegacyVibrantOptions.migrate`, at the return of `Options.dataFix`, turns them into today's settings: a part that was on chooses Vibrant Visuals, Sun Shadows, Volumetric Fog and Screen space become Ultra (what they drew at), and a file that turned no part on stays Classic and keeps none of its old Vibrant Visuals settings, so every quality takes today's default.
 
 **The client game tests start in Vibrant Visuals with every part off**, from the `options.txt` `prepareClientRun` writes, because choosing the mode in game switches Iris to the pack. A test turns one part on through `VibrantParts.set`, which sets the quality options to Ultra. `SettingsClientGameTest` presses the Mod Menu screen's buttons, reads which are greyed out, and asks Sodium's `ConfigManager.CONFIG` for every option and its enabled state; it fails when either `fabric.mod.json` key is missing.
 
@@ -4812,8 +4812,23 @@ Traps met building it:
   Villager News installed this showed in one full client run of three. The test source set's
   `ConnectionCloseMixin` holds the network thread a second in that window while
   `SlowClose.during` runs, which `AddonSyncRefusalClientGameTest` does around its refused join.
-- **A configuration that changes nothing must not reload.** A join whose set equals the active one
-  answers at once.
+- **A configuration that changes nothing must not reload.** A join whose active entries are the
+  active set and whose other entries this client registered already, by archive digest, answers at
+  once, with no conversion. A join that only registers dormant add-ons and leaves the active set as
+  it is registers them and reloads nothing, and its leave reloads nothing either.
+- **A server hands out every add-on it registered, the ones its world turns off included.**
+  Fabric's registry sync names every entry the server registered, so a client lacking one is turned
+  away, and the inactive entries are how a client gets those entries to keep dormant. A release
+  server registers the Showcase and the Tour it carries, so its manifest always lists them, and
+  `CarriedAddonsJoinClientGameTest` holds that such a join activates nothing. Decided here against
+  leaving them unregistered on a dedicated server: the registries are built before the world's list
+  is read, and a client carrying them already registers nothing for them.
+- **A client without this mod is always refused**, with `mcaddon.join.needs_mod`, also by a server
+  with no add-ons. `mcaddon:border_block` is registered in every process, so Fabric's registry sync
+  of the 26 releases turns such a client away whatever the server holds, and would otherwise say
+  only that Fabric API is missing.
+- **A megabyte is a million bytes** on every screen: the join's sizes and limits (`AddonManifest`,
+  256 MB an archive, 1000 MB a join, 512 MB kept free) and the downloads' (`DownloadProgress`).
 - **The server's minute without a message counts only while archives are on their way.** A client
   holding every archive it asked for converts, activates and reloads, which sends nothing for as
   long as a large set takes. `Outgoing` waits on it then, the ten minute limit still holds, and a
@@ -5065,7 +5080,8 @@ Such an add-on is registered and dormant for as long as nothing plays it, so fro
 dormant block's states, which every resource reload would log otherwise.
 
 On a join, a server's world list has them off, so it serves them as inactive and the client keeps
-its own copies dormant.
+its own copies dormant, with no activation and no reload (see "A configuration that changes nothing
+must not reload").
 
 `BundledAddonsTest` runs the install logic across simulated starts: the first start, a deleted copy,
 a newer or a rebuilt copy, an older copy and a copy the player installed. `WorldAddonListTest`
@@ -7239,13 +7255,20 @@ player agrees (`client.download`):
   files to use (the block materials reload the resources then). While Graphics Mode is Classic it also
   offers Turn On Vibrant Visuals, which does what Done does and chooses the mode; without Iris a line
   says Vibrant Visuals needs it for most effects. A failure is named in red, with Retry
-  and Not now. Cancel turns the options off; a file is written whole or not at all. Asking again while
+  and Not now. Cancel turns the options off and saves `options.txt`; a file is written whole or not at
+  all. Escape on a finished download does what Done does. Turning a download off interrupts its
+  thread, and turning it on again starts a new one at once: a thread that `running` no longer names
+  stops at its next check and changes nothing. Turning one download on always asks, also while the
+  other runs. The toast at the end says whether what was fetched is in use yet: the visual files only
+  in Vibrant Visuals, the block materials once the resources reload. Asking again while
   a download runs, from the settings or the title screen, opens that screen. Toasts show the same
   line only while the screen is not open, and the option's tooltip shows it too. **Retry Downloads**
   in the Vibrant Visuals options appears after a failure; on Sodium's page it is a button that is
   greyed out while nothing has failed. A failure reaches the player as a sentence
   (`resource.DownloadFailure.describe`: connection, HTTP status, checksum, disk, archive, else "see
-  the log") and the log as a `WARN` with the exception. Success is one `INFO` line. The
+  the log"), naming GitHub for its hosts and any other source by its host, and the log as a `WARN`
+  with the exception. An open options screen is built again when Use Bedbug Vibrant or Retry
+  Downloads should come or go (`VibrantOptions.refreshScreen`). Success is one `INFO` line. The
   User-Agent is `Bedbug/<version>` and nothing else of the player is sent.
 - **The default visuals.** `src/main/resources/mcaddon/default_visuals.tsv` names the commit and, per
   file, its path, SHA-256 and size. `python3 tools/mojang/default_visuals.py` writes it from
@@ -7259,8 +7282,11 @@ player agrees (`client.download`):
   170 MB, read as a stream: only the entries `block_materials.tsv` lists are hashed and written, the
   rest is never stored. They are converted into labPBR `_n` and `_s` maps under Java's block texture
   names (`resource.BlockMaterials`), and offered as the lowest resource pack, under every add-on
-  (`AddonPacks.lowestResources`). A newly converted pack enters with a resource reload made only on
-  the title screen with nothing loading; in a world it enters with the next reload the game makes.
+  (`AddonPacks.lowestResources`), which records the pack it last offered. While the resources hold
+  another pack than the option asks for (a new one, or one turned off), a resource reload is made on
+  the title screen with nothing loading; in a world the change enters with the next reload the game
+  makes or with Done on the progress screen. Turning the option off reloads at once wherever the
+  player is, so "Off" means not used.
 - **When.** At `CLIENT_STARTED`, for each option that is on. A dedicated server never downloads:
   nothing on a server reads these files.
 - **Tests.** A development run reads `-Dmcaddon.downloadSource=<url>` in place of GitHub, serving files

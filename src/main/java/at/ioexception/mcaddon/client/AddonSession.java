@@ -259,7 +259,8 @@ public final class AddonSession {
         try {
             manifest = AddonManifest.decode(json);
         } catch (IllegalArgumentException unreadable) {
-            visit.refuse(LangText.of("mcaddon.join.unreadable", unreadable.getMessage()));
+            McAddon.LOGGER.warn("Could not read the server's add-on list: {}", unreadable.getMessage());
+            visit.refuse(LangText.of("mcaddon.join.unreadable"));
             return null;
         }
         Incoming incoming = new Incoming(manifest, ReceivedArchives.inCache(), link,
@@ -391,7 +392,7 @@ public final class AddonSession {
                 CompletableFuture.delayedExecutor(SLOW_JOIN_SECONDS, TimeUnit.SECONDS, Minecraft.getInstance())));
         }
         settled = settled.thenCompose(ignored -> activate(manifest, visit)).exceptionally(failure -> {
-            visit.refuse(LangText.of("mcaddon.join.not_loaded", failure.getMessage()));
+            visit.refuse(LangText.of("mcaddon.join.not_loaded"));
             return failed(failure);
         });
     }
@@ -408,7 +409,10 @@ public final class AddonSession {
         Set<String> wanted = manifest.entries().stream().filter(AddonManifest.Entry::active)
             .map(AddonManifest.Entry::sha256).collect(Collectors.toSet());
         List<BedrockPack> current = ActiveAddons.active().packs().packs();
-        if (manifest.entries().stream().allMatch(AddonManifest.Entry::active)
+        Set<String> registered = AddonRegistry.archives().keySet();
+        // An entry served as not active that this client registered already, such as an add-on Bedbug
+        // carries, asks for nothing to be registered or played.
+        if (manifest.entries().stream().allMatch(entry -> entry.active() || registered.contains(entry.sha256()))
             && current.stream().allMatch(pack -> pack.archive() != null)
             && wanted.equals(current.stream().map(BedrockPack::archive).collect(Collectors.toSet()))) {
             // The client registered these archives with its own reading of them, already parsed.
@@ -468,16 +472,19 @@ public final class AddonSession {
         PackSet served = new PackSet(every, List.of());
         String clash = AddonRegistry.conflict(served).orElse(null);
         if (clash != null) {
-            String remedy = AddonRegistry.inTheWay(served, ActiveAddons.installed().packs())
-                .map(file -> "Remove or replace " + file + " in addons/ and start the game again.")
-                .orElse("The game still holds the copy from an earlier join. Restart the game, then join again.");
-            visit.ready(false, "The server's copy of " + clash + " cannot replace yours without a restart. " + remedy);
+            visit.refuse(AddonRegistry.inTheWay(served, ActiveAddons.installed().packs())
+                .map(file -> LangText.of("mcaddon.join.reshaped.installed", clash, file))
+                .orElseGet(() -> LangText.of("mcaddon.join.reshaped.joined", clash)));
             return nothing;
         }
 
-        visiting = true;
         if (!dormant.packs().isEmpty()) AddonRegistry.ensureRegistered(AddonPacks.convert(dormant));
         AddonSet set = AddonPacks.convert(active);
+        if (ActiveAddons.isActive(set)) {
+            visit.ready(true, "");
+            return nothing;
+        }
+        visiting = true;
         status(Component.translatable("mcaddon.join.loading"));
         ActiveAddons.activate(set);
         McAddon.LOGGER.info("Activated the server's add-on set of {} add-ons.", count);

@@ -3,6 +3,8 @@ package at.ioexception.mcaddon.client.render;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -39,6 +41,10 @@ class LegacyVibrantOptionsTest {
         assertEquals("\"classic\"", options.getStringOr("mcaddon.graphicsMode", ""));
         assertFalse(options.contains("mcaddon.colourGrading"));
         assertFalse(options.contains("mcaddon.water"));
+        for (String today : List.of("preferences", "shadowQuality", "volumetricFogQuality", "reflections",
+            "blockLightQuality", "sunShadows")) {
+            assertFalse(options.contains("mcaddon." + today), "The unused file keeps mcaddon." + today + ".");
+        }
     }
 
     @Test

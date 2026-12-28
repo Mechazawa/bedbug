@@ -87,7 +87,8 @@ public final class Incoming {
                 sinks.put(entry.sha256(), received.receive(entry.sha256(), entry.size()));
             }
         } catch (IOException failure) {
-            fail(LangText.of("mcaddon.join.no_room", failure.getMessage()));
+            McAddon.LOGGER.warn("Could not make room for the server's add-ons.", failure);
+            fail(LangText.of("mcaddon.join.no_room"));
             return;
         }
         fetching = sinks.size();
@@ -119,7 +120,8 @@ public final class Incoming {
             if (done) sinks.remove(piece.sha256());
             link.progress(progress());
         } catch (IOException failure) {
-            fail(LangText.of("mcaddon.join.damaged", failure.getMessage()));
+            McAddon.LOGGER.warn("An add-on from the server arrived damaged.", failure);
+            fail(LangText.of("mcaddon.join.damaged"));
             return;
         }
         if (sinks.isEmpty()) {

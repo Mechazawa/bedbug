@@ -14,8 +14,9 @@ The server runs the game. The client draws it.
 ## Which add-ons the world plays
 
 The server plays the add-ons that its world's list, `data/mcaddon-addons.json` in the world
-`level-name` names, turns on. A server world with no list plays every installed add-on, and the
-server writes that list. An add-on installed after the list was made is off until you turn it on in
+`level-name` names, turns on. A server world with no list plays every installed add-on except the
+Bedbug Showcase and the Vibrant Visuals Tour, which Bedbug puts in `addons/` itself, and the server
+writes that list. To play one of those two, turn it on in the list. An add-on installed after the list was made is off until you turn it on in
 the file (`"on": true`) or in Edit World on a client. A single player world asks the player instead.
 See [Add-ons per world](packs.md#add-ons-per-world).
 
@@ -43,8 +44,8 @@ never downloads or changes anything.
 The client shows a message that gives the reason:
 
 - The server runs a different release of Bedbug.
-- One add-on is larger than 256 MB, the total is more than 1 GB, there are more than 64 add-ons, or
-  the disk has no room.
+- One add-on is larger than 256 MB, the total is more than 1000 MB, there are more than 64 add-ons,
+  or the disk has no room. A megabyte here is a million bytes.
 - An archive does not match the bytes the server announced, or it unpacks into more than 50000 files
   or more than 1 GB.
 - The client already loaded a release of the add-on whose items, blocks or entities have a different
@@ -52,8 +53,8 @@ The client shows a message that gives the reason:
   file in `addons/` holds that release, the message names the file: remove or replace it and start
   the game again. If an earlier join gave the client that release, restart the game and join again.
 
-A client without Bedbug cannot join a server that has add-ons. It is told which mod to install. A
-Bedbug client on a server without Bedbug plays with its own add-ons.
+A client without Bedbug cannot join a Bedbug server, also one without add-ons. It is told which mod
+to install. A Bedbug client on a server without Bedbug plays with its own add-ons.
 
 ## Server administration
 
