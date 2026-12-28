@@ -46,7 +46,10 @@ public final class Visitors {
     Visitors() {
     }
 
+    private AddonState state;
+
     void load(AddonState state) {
+        this.state = state;
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved == null || !saved.isJsonObject()) return;
 
@@ -64,7 +67,6 @@ public final class Visitors {
         boolean changed = visitor
             ? !player.getScoreboardName().equals(names.put(player.getUUID(), player.getScoreboardName()))
             : names.remove(player.getUUID()) != null;
-        AddonState state = ServerHooks.state();
         if (!changed || state == null) return;
 
         JsonObject saved = new JsonObject();

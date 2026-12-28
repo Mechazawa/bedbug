@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -112,6 +111,6 @@ public final class DefendVillageGoal extends Goal {
         if (mustSee && !mob.getSensing().hasLineOfSight(other)) return false;
         if (mustReach && mob.getNavigation().createPath(other, 0) == null) return false;
 
-        return allowed.matches(new Filter.Context(mob, other, other, ServerHooks.state()));
+        return allowed.matches(new Filter.Context(mob, other, other));
     }
 }

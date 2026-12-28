@@ -16,12 +16,13 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntSupplier;
-import java.util.function.Supplier;
+import java.util.function.Function;
+import java.util.function.ToIntFunction;
 
 /**
  * `/mcaddon`, which says how well each add-on works.
@@ -38,9 +39,10 @@ public final class McAddonCommand {
         dispatcher.register(Commands.literal("mcaddon")
             .requires(Platform.requiring(1))
             .executes(command -> summary(command.getSource()))
-            .then(full("packs", () -> McAddon.packs().report(), () -> 1))
-            .then(full("entities", ServerHooks::entitiesReport, () -> 1))
-            .then(full("scripts", ServerHooks::scriptsReport, () -> ServerHooks.scripts() == null ? 0 : 1))
+            .then(full("packs", source -> McAddon.packs().report(), source -> 1))
+            .then(full("entities", source -> ServerHooks.entitiesReport(), source -> 1))
+            .then(full("scripts", source -> ServerHooks.scriptsReport(source.getServer()),
+                source -> ServerSession.of(source).scripts() == null ? 0 : 1))
             .then(Commands.literal("report")
                 //? if >=26.4 {
                 /*.then(Commands.argument("addon", net.minecraft.commands.arguments.StringArgument.word())
@@ -57,21 +59,22 @@ public final class McAddonCommand {
     }
 
     /** The whole text to the console or with `full`, and the summary to a player. */
-    private static LiteralArgumentBuilder<CommandSourceStack> full(String name, Supplier<List<String>> lines,
-        IntSupplier result) {
+    private static LiteralArgumentBuilder<CommandSourceStack> full(String name,
+        Function<CommandSourceStack, List<String>> lines, ToIntFunction<CommandSourceStack> result) {
         return Commands.literal(name)
             .executes(command -> command.getSource().isPlayer() ? summary(command.getSource())
-                : print(command.getSource(), lines.get(), result))
-            .then(Commands.literal("full").executes(command -> print(command.getSource(), lines.get(), result)));
+                : print(command.getSource(), lines, result))
+            .then(Commands.literal("full").executes(command -> print(command.getSource(), lines, result)));
     }
 
-    private static int print(CommandSourceStack source, List<String> lines, IntSupplier result) {
-        lines.forEach(line -> source.sendSuccess(() -> Component.literal(line), false));
-        return result.getAsInt();
+    private static int print(CommandSourceStack source, Function<CommandSourceStack, List<String>> lines,
+        ToIntFunction<CommandSourceStack> result) {
+        lines.apply(source).forEach(line -> source.sendSuccess(() -> Component.literal(line), false));
+        return result.applyAsInt(source);
     }
 
     private static int summary(CommandSourceStack source) {
-        List<Component> lines = summary();
+        List<Component> lines = summary(source.getServer());
         lines.forEach(line -> source.sendSuccess(() -> line, false));
         return lines.size();
     }
@@ -80,10 +83,10 @@ public final class McAddonCommand {
      * A line per add-on with its verdict and a link to its report, a line per archive that did not
      * load, and a pointer to the notes no one add-on can be held to.
      */
-    public static List<Component> summary() {
+    public static List<Component> summary(MinecraftServer server) {
         List<Component> lines = new ArrayList<>();
         ActiveAddons.loaded().forEach(addon -> {
-            Compatibility report = Compatibility.of(addon);
+            Compatibility report = Compatibility.of(addon, server);
             lines.add(Component.literal(report.name() + ": ")
                 .append(report.verdict().brief().component().withStyle(report.verdict().level().chat()))
                 .append(" ")
@@ -122,7 +125,7 @@ public final class McAddonCommand {
             return 0;
         }
 
-        Compatibility report = Compatibility.of(addon);
+        Compatibility report = Compatibility.of(addon, source.getServer());
         ServerPlayer player = source.getPlayer();
         if (player != null && Channels.canInstruct(player)) {
             Channels.sendInstruction(player, Compatibility.KIND, report.encode());

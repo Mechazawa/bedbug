@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -32,7 +32,7 @@ public final class CureDecayGameTests {
         int[] days = {0};
         helper.onEachTick(() -> {
             if (days[0]++ >= DAYS) return;
-            AddonState state = ServerHooks.state();
+            AddonState state = ServerSession.stateOf(cured);
             JsonObject saved = state.trading(cured.getUUID());
             saved.addProperty("cure_decayed", helper.getLevel().getGameTime() - DAY);
             state.setTrading(cured.getUUID(), saved);

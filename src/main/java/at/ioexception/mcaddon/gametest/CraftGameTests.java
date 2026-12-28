@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.gametest;
 //? if >=26 {
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.RecipeMenu;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -106,7 +106,7 @@ public final class CraftGameTests {
      */
     @GameTest()
     public void aStonecutterContextPicksTheRecipeAPackNames(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -133,7 +133,7 @@ public final class CraftGameTests {
     /** A crafter's inputs are filled and locked through the processing component, which names its output. */
     @GameTest()
     public void aCrafterTakesItsInputsAndNamesWhatTheyMake(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -151,7 +151,7 @@ public final class CraftGameTests {
     private static void withMenu(GameTestHelper helper, Block block,
         BiConsumer<ServerPlayer, AbstractContainerMenu> clicks, List<String> expected,
         List<String> absent) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }

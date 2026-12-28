@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.script.surface.Containers;
 import at.ioexception.mcaddon.server.BlockEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonElement;
 import net.minecraft.core.BlockPos;
@@ -312,8 +312,8 @@ public sealed class AddonBlock extends Block permits AddonWaterloggedBlock {
     public void setPlacedBy(Level level, BlockPos position, BlockState state, LivingEntity placer,
         ItemStack held) {
         super.setPlacedBy(level, position, state, placer, held);
-        AddonState kept = ServerHooks.state();
-        if (holdsState() && kept != null && !level.isClientSide()) {
+        AddonState kept = level.isClientSide() ? null : ServerSession.of(level.getServer()).state();
+        if (holdsState() && kept != null) {
             kept.setBlockProperties(AddonState.blockKey(Platform.idOf(level.dimension()).toString(),
                 position.getX(), position.getY(), position.getZ()), Containers.blockProperties(held));
         }
@@ -455,7 +455,7 @@ public sealed class AddonBlock extends Block permits AddonWaterloggedBlock {
         if (components == null || components.scripted().isEmpty()) return;
         if (!(level instanceof ServerLevel server)) return;
 
-        at.ioexception.mcaddon.script.ScriptHost scripts = ServerHooks.scripts();
+        at.ioexception.mcaddon.script.ScriptHost scripts = ServerSession.scriptsOf(server);
         if (scripts == null) return;
 
         String dimension = at.ioexception.mcaddon.platform.Platform.idOf(server.dimension()).toString();

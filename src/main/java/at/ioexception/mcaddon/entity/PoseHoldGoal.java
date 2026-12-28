@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -125,7 +124,7 @@ public final class PoseHoldGoal extends Goal {
         if (needsTarget && (mob.getTarget() == null || mob.getTarget() == answered)) return false;
         if (mob.getPose() != Pose.STANDING || !sunlit && disturbed()) return false;
 
-        return conditions.matches(new Filter.Context(mob, mob, mob.getTarget(), ServerHooks.state()));
+        return conditions.matches(new Filter.Context(mob, mob, mob.getTarget()));
     }
 
     /** Whether something the pack counts as a disturbance happened inside the idle time. */
@@ -181,7 +180,7 @@ public final class PoseHoldGoal extends Goal {
 
     private void fire(String event) {
         if (event != null) {
-            at.ioexception.mcaddon.server.EntityEvents.trigger(mob, event, null, ServerHooks.state());
+            at.ioexception.mcaddon.server.EntityEvents.trigger(mob, event, null);
         }
     }
 }

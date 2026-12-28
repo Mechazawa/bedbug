@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.WorldEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -31,7 +32,7 @@ public abstract class BasePressurePlateBlockMixin {
     private void mcaddon$pressed(Entity entity, Level level, BlockPos position, BlockState state,
         int signal, CallbackInfo info) {
 
-        if (level.isClientSide() || !WorldEvents.listening()) return;
+        if (level.isClientSide() || ServerSession.scriptsOf(level) == null) return;
 
         WorldEvents.plateSignalChanged(level, position, entity, signal, getSignalStrength(level, position));
     }

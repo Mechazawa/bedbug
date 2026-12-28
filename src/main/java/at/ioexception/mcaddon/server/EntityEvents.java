@@ -42,7 +42,8 @@ public final class EntityEvents {
     private EntityEvents() {
     }
 
-    public static boolean trigger(Entity entity, String name, Entity other, AddonState state) {
+    public static boolean trigger(Entity entity, String name, Entity other) {
+        AddonState state = ServerSession.of(entity).state();
         ServerEntityDefinition definition = AddonEntities.definitionOf(entity.getType());
         if (definition == null) return false;
 
@@ -83,20 +84,21 @@ public final class EntityEvents {
     }
 
     public static void raiseDataDriven(Entity entity, String name, java.util.List<Map<String, Object>> modifiers) {
-        if (ServerHooks.scripts() == null) return;
+        at.ioexception.mcaddon.script.ScriptHost scripts = ServerSession.scriptsOf(entity.level());
+        if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("entity", new at.ioexception.mcaddon.script.ScriptHost.EntityHandle(entity.getStringUUID()));
         fields.put("eventId", name);
         fields.put("modifiers", new com.google.gson.Gson().toJson(modifiers));
-        ServerHooks.scripts().queueWorldEvent("dataDrivenEntityTrigger", fields);
+        scripts.queueWorldEvent("dataDrivenEntityTrigger", fields);
     }
 
     private static void run(Entity entity, ServerEntityDefinition definition, EntityEvent event,
         Entity other, AddonState state, int depth) {
         if (depth > MAX_DEPTH) return;
 
-        Filter.Context context = new Filter.Context(entity, other == null ? entity : other, null, state);
+        Filter.Context context = new Filter.Context(entity, other == null ? entity : other, null);
         for (EntityEvent.Action action : event.actions()) {
             if (!action.condition().matches(context)) continue;
             apply(entity, definition, action, other, state, depth);
@@ -109,7 +111,7 @@ public final class EntityEvents {
             case EntityEvent.ChangeGroups groups -> changeGroups(entity, groups, other, state);
             case EntityEvent.SetProperties properties -> setProperties(entity, properties, state);
             case EntityEvent.RunCommands commands -> runCommands(entity, commands);
-            case EntityEvent.TriggerEvent trigger -> trigger(entity, trigger.event(), other, state);
+            case EntityEvent.TriggerEvent trigger -> trigger(entity, trigger.event(), other);
             case EntityEvent.Randomise randomise -> {
                 EntityEvent chosen = pick(randomise);
                 if (chosen != null) run(entity, definition, chosen, other, state, depth + 1);
@@ -123,7 +125,7 @@ public final class EntityEvents {
             // filters of its own always holds, which is how a pack writes the last resort.
             case EntityEvent.FirstValid first -> {
                 Filter.Context context =
-                    new Filter.Context(entity, other == null ? entity : other, null, state);
+                    new Filter.Context(entity, other == null ? entity : other, null);
                 for (EntityEvent option : first.options()) {
                     if (!holds(option, context)) continue;
 
@@ -209,8 +211,8 @@ public final class EntityEvents {
             case "minecraft:loot" -> {
                 String table = at.ioexception.mcaddon.util.Json.text(values, "table", null);
                 if (entity instanceof AddonEntity addon && table != null) {
-                    addon.setLootTable(
-                        at.ioexception.mcaddon.registry.AddonEntities.lootTable(entity.getType(), table));
+                    addon.setLootTable(at.ioexception.mcaddon.registry.AddonEntities.lootTable(entity.getType(), table,
+                        entity.level().getServer()));
                 }
             }
             // A component this does nothing about at the moment a group brings it in may still be

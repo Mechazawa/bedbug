@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -70,7 +69,7 @@ public final class NapGoal extends Goal {
     }
 
     private boolean mayNap() {
-        return conditions.matches(new Filter.Context(mob, mob, mob.getTarget(), ServerHooks.state()));
+        return conditions.matches(new Filter.Context(mob, mob, mob.getTarget()));
     }
 
     private boolean disturbed() {
@@ -79,6 +78,6 @@ public final class NapGoal extends Goal {
             .stream()
             .filter(nearby -> nearby != mob && nearby.isAlive())
             .anyMatch(nearby -> exceptions == null
-                || !exceptions.matches(new Filter.Context(mob, nearby, nearby, ServerHooks.state())));
+                || !exceptions.matches(new Filter.Context(mob, nearby, nearby)));
     }
 }

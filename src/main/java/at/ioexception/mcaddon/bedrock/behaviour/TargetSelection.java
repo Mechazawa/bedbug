@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -98,7 +97,7 @@ public record TargetSelection(Class<? extends LivingEntity> kind, double maxDist
 
         double distance = self.distanceTo(candidate);
         double share = sight == null ? 1 : sight.share(candidate);
-        Filter.Context context = new Filter.Context(self, candidate, candidate, ServerHooks.state());
+        Filter.Context context = new Filter.Context(self, candidate, candidate);
         return entries.stream().anyMatch(entry ->
             (entry.maxDistance() <= 0 || distance <= entry.maxDistance() * share)
                 && entry.filters().matches(context));

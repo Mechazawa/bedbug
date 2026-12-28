@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -129,7 +128,7 @@ public final class SpellGoal extends Goal {
         level.addFreshEntity(summoned);
         if (step.lifespan >= 0) mob.expire(summoned, step.lifespan);
         if (step.event != null) {
-            EntityEvents.trigger(summoned, step.event, mob, ServerHooks.state());
+            EntityEvents.trigger(summoned, step.event, mob);
         }
     }
 
@@ -151,7 +150,7 @@ public final class SpellGoal extends Goal {
             .filter(spell -> mob.distanceTo(target) >= spell.minRange)
             .filter(spell -> mob.distanceTo(target) <= spell.maxRange)
             .filter(spell -> spell.conditions.matches(
-                new Filter.Context(mob, target, target, ServerHooks.state())))
+                new Filter.Context(mob, target, target)))
             .toList();
         double total = allowed.stream().mapToDouble(spell -> spell.weight).sum();
         if (total <= 0) return allowed.isEmpty() ? null : allowed.get(0);
@@ -231,7 +230,7 @@ public final class SpellGoal extends Goal {
             if (tick == delay) goal.mob.makeNoise(sound);
             if (!goal.summons) {
                 if (tick == delay && event != null && victim != null) {
-                    EntityEvents.trigger(victim, event, goal.mob, ServerHooks.state());
+                    EntityEvents.trigger(victim, event, goal.mob);
                 }
                 return;
             }

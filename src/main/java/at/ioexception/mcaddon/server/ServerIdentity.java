@@ -58,8 +58,6 @@ public final class ServerIdentity {
         "-----BEGIN (EC PRIVATE KEY|PRIVATE KEY)-----(.*?)-----END \\1-----", Pattern.DOTALL);
     private static final ECParameterSpec CURVE = curve();
 
-    private static ServerIdentity running;
-
     private final PrivateKey privateKey;
     private final PublicKey publicKey;
     /** Whether this key is the one at {@link #savedKey()}, which is what lets it identify the server. */
@@ -74,14 +72,14 @@ public final class ServerIdentity {
         return FabricLoader.getInstance().getGameDir().resolve("keys").resolve("server_identity_key.pem");
     }
 
-    /** Takes the saved key as this session's identity, or a generated one when there is none or it is unusable. */
-    public static void start() {
+    /** The saved key as a server's identity, or a generated one when there is none or it is unusable. */
+    static ServerIdentity load() {
         Path saved = savedKey();
         if (Files.exists(saved)) {
             try {
-                running = read(saved);
-                running.saved = true;
-                return;
+                ServerIdentity identity = read(saved);
+                identity.saved = true;
+                return identity;
             } catch (IOException | GeneralSecurityException | IllegalArgumentException unusable) {
                 McAddon.LOGGER.error("The server identity key at {} is not an unencrypted P-384 private key ({}),"
                     + " so this session uses a generated key.", saved, unusable.getMessage());
@@ -90,14 +88,10 @@ public final class ServerIdentity {
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
             generator.initialize(new ECGenParameterSpec(CURVE_NAME));
-            running = new ServerIdentity(generator.generateKeyPair());
+            return new ServerIdentity(generator.generateKeyPair());
         } catch (GeneralSecurityException missing) {
             throw new IllegalStateException("This Java runtime cannot make a P-384 key.", missing);
         }
-    }
-
-    public static ServerIdentity running() {
-        return running;
     }
 
     /** Reads an unencrypted P-384 private key, SEC1 (`EC PRIVATE KEY`) or PKCS#8 (`PRIVATE KEY`). */
@@ -129,8 +123,8 @@ public final class ServerIdentity {
         return Base64.getEncoder().encodeToString(publicKey.getEncoded());
     }
 
-    public static void joined(ServerPlayer player) {
-        if (running != null && running.saved) Channels.sendInstruction(player, KIND, running.publicText());
+    void joined(ServerPlayer player) {
+        if (saved) Channels.sendInstruction(player, KIND, publicText());
     }
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -142,17 +136,18 @@ public final class ServerIdentity {
     }
 
     private static int save(CommandContext<CommandSourceStack> command) {
+        ServerIdentity identity = ServerSession.of(command.getSource()).identity();
         Path saved = savedKey();
         try {
             Files.createDirectories(saved.getParent());
             String body = Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
-                .encodeToString(running.privateKey.getEncoded());
+                .encodeToString(identity.privateKey.getEncoded());
             Files.writeString(saved, "-----BEGIN PRIVATE KEY-----\n" + body + "\n-----END PRIVATE KEY-----\n",
                 StandardCharsets.US_ASCII);
             if (saved.getFileSystem().supportedFileAttributeViews().contains("posix")) {
                 Files.setPosixFilePermissions(saved, PosixFilePermissions.fromString("rw-------"));
             }
-            running.saved = true;
+            identity.saved = true;
         } catch (IOException unwritable) {
             command.getSource().sendFailure(Component.literal("Could not save the server identity key to "
                 + saved + ": " + unwritable.getMessage()));
@@ -170,7 +165,7 @@ public final class ServerIdentity {
                 command.getSource().sendFailure(Component.literal("There is no saved server identity key."));
                 return 0;
             }
-            running.saved = false;
+            ServerSession.of(command.getSource()).identity().saved = false;
         } catch (IOException undeletable) {
             command.getSource().sendFailure(Component.literal("Could not delete the saved server identity key: "
                 + undeletable.getMessage()));
