@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -96,6 +95,6 @@ public final class WitherGoal extends Goal {
     }
 
     private boolean matches(LivingEntity other) {
-        return allowed.matches(new Filter.Context(mob, other, other, ServerHooks.state()));
+        return allowed.matches(new Filter.Context(mob, other, other));
     }
 }

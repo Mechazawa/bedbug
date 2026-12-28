@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -71,7 +70,7 @@ public final class SentinelSoundClientGameTest implements FabricClientGameTest {
             context.waitTicks(5);
             world.getServer().runOnServer(server -> {
                 List<AddonEntity> found = sentinels(server);
-                EntityEvents.trigger(found.get(0), "tp:sentinel_make_sending", null, ServerHooks.state());
+                EntityEvents.trigger(found.get(0), "tp:sentinel_make_sending", null);
                 found.get(0).setTarget(found.get(1));
             });
             hear(context, "tp:sentinel.cast", "A spell names a start sound and it was never heard.");

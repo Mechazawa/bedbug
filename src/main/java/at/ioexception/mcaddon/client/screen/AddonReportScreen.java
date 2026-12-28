@@ -29,7 +29,8 @@ public final class AddonReportScreen extends ColumnScreen {
     private boolean details;
 
     AddonReportScreen(Screen parent, AddonEntry addon) {
-        this(parent, Compatibility.of(addon.converted()));
+        this(parent, Compatibility.of(addon.converted(),
+            net.minecraft.client.Minecraft.getInstance().getSingleplayerServer()));
     }
 
     public AddonReportScreen(Screen parent, Compatibility report) {

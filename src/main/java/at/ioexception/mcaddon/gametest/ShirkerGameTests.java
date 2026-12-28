@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -203,7 +202,7 @@ public final class ShirkerGameTests {
         AddonEntity shirker = BehaviourGameTests.spawn(helper, SHIRKER, where);
         if (shirker == null) return null;
 
-        EntityEvents.trigger(shirker, event, null, ServerHooks.state());
+        EntityEvents.trigger(shirker, event, null);
         shirker.setNoAi(false);
         return shirker;
     }

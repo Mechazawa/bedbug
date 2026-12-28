@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -107,7 +106,7 @@ public final class CarryBlockGoal extends Goal {
         if (obeysGriefing && !Platform.mobGriefing(level)) return false;
         if (taking ? carrying() : randomBlocks.isEmpty() && !carrying()) return false;
 
-        return conditions.matches(new Filter.Context(mob, mob, mob.getTarget(), ServerHooks.state()));
+        return conditions.matches(new Filter.Context(mob, mob, mob.getTarget()));
     }
 
     @Override
@@ -203,7 +202,7 @@ public final class CarryBlockGoal extends Goal {
         mob.setValue("block_x", (double) at.getX());
         mob.setValue("block_y", (double) at.getY());
         mob.setValue("block_z", (double) at.getZ());
-        EntityEvents.trigger(mob, doneEvent, mob.getTarget(), ServerHooks.state());
+        EntityEvents.trigger(mob, doneEvent, mob.getTarget());
     }
 
     /** One entry of `randomly_placeable_blocks`: a block in its states, offered while its filter holds. */
@@ -227,7 +226,7 @@ public final class CarryBlockGoal extends Goal {
 
         /** A weighted draw among the entries whose filter the entity passes, or null where none does. */
         static BlockState pick(List<RandomBlock> entries, AddonEntity mob) {
-            Filter.Context context = new Filter.Context(mob, mob, mob.getTarget(), ServerHooks.state());
+            Filter.Context context = new Filter.Context(mob, mob, mob.getTarget());
             List<RandomBlock> open = entries.stream().filter(entry -> entry.filter.matches(context)).toList();
             int total = open.stream().mapToInt(RandomBlock::weight).sum();
             if (total <= 0) return null;

@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -164,7 +163,7 @@ public final class ChargeAttackGoal extends Goal {
 
         mob.getNavigation().stop();
         mob.makeNoise(preSound);
-        startEvents.forEach(event -> EntityEvents.trigger(mob, event, target, ServerHooks.state()));
+        startEvents.forEach(event -> EntityEvents.trigger(mob, event, target));
     }
 
     @Override

@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -100,7 +99,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_grow_gills", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_grow_gills", null);
         helper.assertTrue(ember.getMaxAirSupply() == GILLED_SUPPLY,
             EMBER + " gained two seconds of air from a group and holds " + ember.getMaxAirSupply() + ".");
 
@@ -140,7 +139,7 @@ public final class ComponentGameTests {
         helper.assertTrue(Platform.lavaMalus(ember) < 0, EMBER + " never asked to cross lava and may.");
         helper.assertTrue(Platform.waterMalus(ember) == 0, EMBER + " never asked to avoid water and does.");
 
-        EntityEvents.trigger(ember, "tp:ember_wade", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_wade", null);
         helper.assertTrue(Platform.damagingMalus(ember) != 0,
             EMBER + " asked to avoid damaging blocks and its pathfinder still walks through them.");
         helper.assertTrue(Platform.lavaMalus(ember) == 0, EMBER + " asked to cross lava and may not.");
@@ -163,12 +162,12 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_fin", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_fin", null);
         helper.assertTrue(ember.getNavigation() instanceof WaterBoundPathNavigation,
             EMBER + " gained a navigation that swims and never walks and plans with "
                 + ember.getNavigation().getClass().getSimpleName() + ".");
 
-        EntityEvents.trigger(ember, "tp:ember_unfin", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unfin", null);
         helper.assertTrue(ember.getNavigation() instanceof GroundPathNavigation,
             EMBER + " lost the group that made it swim and still plans with "
                 + ember.getNavigation().getClass().getSimpleName() + ".");
@@ -191,7 +190,7 @@ public final class ComponentGameTests {
 
         helper.assertTrue(ember.getPistonPushReaction() != Platform.IGNORED,
             EMBER + " never refused a piston and a piston leaves it where it is.");
-        EntityEvents.trigger(ember, "tp:ember_fade", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_fade", null);
         helper.assertTrue(ember.getPistonPushReaction() == Platform.IGNORED,
             EMBER + " gained a minecraft:pushable refusing pistons and a piston still moves it.");
         helper.succeed();
@@ -211,7 +210,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_make_fertile", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_make_fertile", null);
         Player owner = holding(helper, ember, Items.WHEAT);
         ember.mobInteract(owner, InteractionHand.MAIN_HAND);
         helper.assertFalse(ember.breeding().inTheMood(), EMBER + " belongs to nobody and was put in the mood.");
@@ -235,7 +234,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_make_fertile", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_make_fertile", null);
         Player owner = holding(helper, ember, Items.WHEAT);
         ember.setOwner(owner);
         helper.assertTrue(ember.breeding().pairsWith(mate), EMBER + " names its own kind as a mate and refuses it.");
@@ -283,7 +282,7 @@ public final class ComponentGameTests {
         BlockPos far = helper.absolutePos(STAND).east(FAR_AHEAD);
         Platform.placeAt(owner, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0f, 0f);
         ember.setOwner(owner);
-        EntityEvents.trigger(ember, "tp:ember_befriend", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_befriend", null);
         ember.setNoAi(false);
 
         helper.runAfterDelay(CATCH_UP_TICKS, () -> {
@@ -319,7 +318,7 @@ public final class ComponentGameTests {
         Platform.placeAt(player, near.getX() + 0.5, near.getY(), near.getZ() + 0.5, 0f, 0f);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
 
-        EntityEvents.trigger(ember, "tp:ember_hunt", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_hunt", null);
         ember.setNoAi(false);
         helper.succeedWhen(() -> helper.assertTrue(ember.getTarget() == wisp,
             EMBER + " hunts the wisp's family and set its sights on " + ember.getTarget() + "."));
@@ -341,7 +340,7 @@ public final class ComponentGameTests {
 
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-        EntityEvents.trigger(ember, "tp:ember_avenge", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_avenge", null);
         ember.setNoAi(false);
 
         Platform.hurt(ember, helper.getLevel(), ember.damageSources().playerAttack(player), 0.5f);
@@ -386,7 +385,7 @@ public final class ComponentGameTests {
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos near = helper.absolutePos(STAND).east(2);
         Platform.placeAt(player, near.getX() + 0.5, near.getY(), near.getZ() + 0.5, 0f, 0f);
-        EntityEvents.trigger(ember, "tp:ember_watch", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_watch", null);
         ember.setNoAi(false);
 
         int[] first = {-1};
@@ -428,7 +427,7 @@ public final class ComponentGameTests {
         }
 
         // On the floor beside the ember rather than where it was put down, which it falls from.
-        EntityEvents.trigger(ember, "tp:ember_gather", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_gather", null);
         ember.setNoAi(false);
         double[] start = {Double.NaN};
         double[] furthest = {0};
@@ -480,7 +479,7 @@ public final class ComponentGameTests {
         }
 
         ember.setTarget(wisp);
-        EntityEvents.trigger(ember, "tp:ember_rage", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_rage", null);
         live(ember, SENSOR_INTERVAL);
         helper.assertTrue(kin.getTarget() == wisp,
             EMBER + " is angry at the wisp and never told the ember beside it.");
@@ -512,7 +511,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_potter", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_potter", null);
         ember.setNoAi(false);
         double[] furthest = {0};
         helper.onEachTick(() -> {
@@ -556,7 +555,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_turn", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_turn", null);
         helper.assertTrue(ember.isAlive(), EMBER + " waits a second to transform and transformed at once.");
 
         live(ember, TRANSFORM_TICKS);
@@ -584,8 +583,8 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(hoarder, "tp:ember_hoard", null, ServerHooks.state());
-        EntityEvents.trigger(hauler, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(hoarder, "tp:ember_hoard", null);
+        EntityEvents.trigger(hauler, "tp:ember_load", null);
         hoarder.stock().slots().setItem(0, new ItemStack(Items.DIAMOND));
         hauler.stock().slots().setItem(0, new ItemStack(Items.EMERALD));
         Platform.kill(hoarder, helper.getLevel());
@@ -620,7 +619,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         //? if >=26 {
         Platform.leashTo(ember, post);
         helper.assertTrue(ember.leashSnapDistance() == POST_SNAP && ember.leashElasticDistance() == POST_PULL,
@@ -658,7 +657,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_anchor", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_anchor", null);
         Platform.placeAt(wisp, ember.getX() + BUMP, ember.getY(), ember.getZ(), 0f, 0f);
         Platform.placeAt(kin, ember.getX() - BUMP, ember.getY(), ember.getZ(), 0f, 0f);
         ember.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
@@ -699,7 +698,7 @@ public final class ComponentGameTests {
 
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT));
-        EntityEvents.trigger(ember, "tp:ember_hunger", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_hunger", null);
         ember.setNoAi(false);
         // Its random stroll runs at a lower priority and would carry it into reach during the first stretch.
         ember.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
@@ -733,7 +732,7 @@ public final class ComponentGameTests {
 
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT));
-        EntityEvents.trigger(ember, "tp:ember_greed", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_greed", null);
         ember.setNoAi(false);
         ember.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
         Platform.placeAt(player, ember.getX() + DEFAULT_TEMPT_TEST, ember.getY(), ember.getZ(), 0f, 0f);
@@ -772,7 +771,7 @@ public final class ComponentGameTests {
         }
 
         float whole = bystander.getHealth();
-        EntityEvents.trigger(ember, "tp:ember_light", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_light", null);
         helper.assertTrue(ember.isAlive(), EMBER + " burns a half second fuse and went off at once.");
 
         live(ember, FUSE_TICKS);
@@ -800,8 +799,8 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(remembering, "tp:ember_remember", null, ServerHooks.state());
-        EntityEvents.trigger(nesting, "tp:ember_nest", null, ServerHooks.state());
+        EntityEvents.trigger(remembering, "tp:ember_remember", null);
+        EntityEvents.trigger(nesting, "tp:ember_nest", null);
         helper.assertFalse(Platform.hasHome(remembering),
             EMBER + " has a home that restricts nothing and is held to it.");
         helper.assertTrue(Platform.hasHome(nesting),
@@ -825,7 +824,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_float_on_lava", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_float_on_lava", null);
         double start = ember.getY();
         live(ember, FLOAT_TICKS);
         helper.assertTrue(ember.getY() <= start,
@@ -881,7 +880,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_spring", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_spring", null);
         ember.setNoAi(false);
         live(ember, SETTLE_TICKS);
         ember.getJumpControl().jump();
@@ -908,7 +907,7 @@ public final class ComponentGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_hop", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_hop", null);
         ember.setNoAi(false);
         live(ember, SETTLE_TICKS);
 
@@ -956,7 +955,7 @@ public final class ComponentGameTests {
         Platform.interactOn(player, ember, InteractionHand.MAIN_HAND);
         helper.assertTrue(ember.getCustomName() == null, EMBER + " is not nameable and took a name tag's name.");
 
-        EntityEvents.trigger(ember, "tp:ember_make_nameable", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_make_nameable", null);
         player.setItemInHand(InteractionHand.MAIN_HAND, tag.copy());
         Platform.interactOn(player, ember, InteractionHand.MAIN_HAND);
         helper.assertTrue(ember.getCustomName() != null && "Cinder".equals(ember.getCustomName().getString()),

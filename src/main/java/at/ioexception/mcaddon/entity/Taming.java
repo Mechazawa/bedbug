@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.WorldEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -45,7 +45,7 @@ public final class Taming {
         if (foodOf(trusting, "trust_items", id)) {
             if (!player.getAbilities().instabuild) held.shrink(1);
             if (owner.getRandom().nextDouble() < Json.number(trusting, "probability", 1)) {
-                ServerHooks.state().setProperty(owner.getUUID(), "is_tamed", true);
+                ServerSession.stateOf(owner).setProperty(owner.getUUID(), "is_tamed", true);
                 owner.setOwner(player);
                 fire(Goals.event(trusting, "trust_event"));
             }
@@ -105,7 +105,7 @@ public final class Taming {
      * `max_temper` and is kept in the add-on state beside the owner it leads to.
      */
     private int temper() {
-        Object kept = ServerHooks.state().property(owner.getUUID(), "temper");
+        Object kept = ServerSession.stateOf(owner).property(owner.getUUID(), "temper");
         if (kept instanceof Number number) return number.intValue();
 
         JsonObject mount = owner.components().live("minecraft:tamemount");
@@ -117,14 +117,14 @@ public final class Taming {
     }
 
     private void setTemper(int temper) {
-        ServerHooks.state().setProperty(owner.getUUID(), "temper", (double) temper);
+        ServerSession.stateOf(owner).setProperty(owner.getUUID(), "temper", (double) temper);
     }
 
     /** Belongs to the player from now on, unless a script refuses it, and says so to the pack. */
     private void tame(Player player, String event) {
         if (WorldEvents.tamingRefused(owner, player)) return;
 
-        ServerHooks.state().setProperty(owner.getUUID(), "is_tamed", true);
+        ServerSession.stateOf(owner).setProperty(owner.getUUID(), "is_tamed", true);
         owner.setOwner(player);
         fire(event);
         WorldEvents.tamed(owner, player);
@@ -132,7 +132,7 @@ public final class Taming {
 
     /** Runs one of a component's named events, and does nothing when the pack named none. */
     private void fire(String event) {
-        if (event != null) EntityEvents.trigger(owner, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(owner, event, null);
     }
 
     /** Whether the item offered is one a component lists under the key, by name or as an entry. */

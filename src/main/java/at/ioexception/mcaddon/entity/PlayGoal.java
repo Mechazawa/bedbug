@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -100,7 +99,7 @@ public final class PlayGoal extends Goal {
     }
 
     private boolean befriends(LivingEntity candidate) {
-        Filter.Context context = new Filter.Context(mob, candidate, candidate, ServerHooks.state());
+        Filter.Context context = new Filter.Context(mob, candidate, candidate);
         return candidate != mob && friendTypes.stream().anyMatch(filter -> filter.matches(context));
     }
 }

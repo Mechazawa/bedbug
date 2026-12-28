@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
@@ -99,7 +98,7 @@ public final class ShareItemsGoal extends Goal {
 
     private boolean accepts(LivingEntity other) {
         if (wanted != null) {
-            return wanted.matches(new Filter.Context(mob, other, other, ServerHooks.state()));
+            return wanted.matches(new Filter.Context(mob, other, other));
         }
         return other.getType() == mob.getType();
     }

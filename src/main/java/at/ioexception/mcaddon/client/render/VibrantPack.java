@@ -74,49 +74,6 @@ public final class VibrantPack {
      */
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
-    /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER + 14;
-
-    /** Where the sky's rows start, and how many floats they take. */
-    private static final int SKY_SLOT = 64;
-    /** Where the cloud colour stands, and after it the distance clouds fog by. */
-    private static final int CLOUD_SLOT = 114;
-    private static final int WATER_AMBIENT_SLOT = 118;
-    /** Where the water fog the camera is in starts and ends, in blocks. */
-    private static final int WATER_FOG_SLOT = 121;
-    /** The lowest block `WaterLight`'s image holds. */
-    private static final int WATER_LIGHT_SLOT = 123;
-    /** Where the shadow cascades start, four floats each: view depth reached, bias, slope bias, taps. */
-    private static final int CASCADE_SLOT = 126;
-    /**
-     * Whether clouds shade the sun, then their drift and the height of their bottom while Java draws
-     * them, and the edge of their shadow.
-     */
-    private static final int CLOUD_SHADOW_SLOT = 142;
-    /** Where the fog `PlayerFog` painted starts and ends, in blocks, nothing where it painted none. */
-    private static final int PAINTED_FOG_SLOT = 146;
-    /** The shadow cascades' boxes, two floats each: the middle of the slice and the half width. */
-    private static final int CASCADE_BOX_SLOT = 148;
-    /** The cloud shadow's edge in the air. */
-    private static final int AIR_CLOUD_EDGE_SLOT = 156;
-    /** The under-water motes' layers, {@link MoteDrift#slots}. */
-    private static final int MOTE_SLOT = 157;
-    /** The corner of the lattice WaterBiomes' map is centred on, x and z in blocks. */
-    private static final int WATER_BIOMES_SLOT = MOTE_SLOT + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER;
-    /**
-     * 1 while the sky rows hold Bedrock's End sky ({@link EndSky}), then Bedrock's StarsColor, then 1
-     * while the directional light is the End flash.
-     */
-    private static final int END_SKY_SLOT = WATER_BIOMES_SLOT + 2;
-    /** What the sky probe holds of Java's stars and moon, {@link ProbeSky#slots}. */
-    private static final int PROBE_SKY_SLOT = END_SKY_SLOT + 3;
-    /** 1 while Java draws clouds, then how far across they reach in blocks. */
-    private static final int CLOUDS_DRAWN_SLOT = PROBE_SKY_SLOT + 5;
-    /** The term {@link VibrantDebug} draws in place of every lit pixel, its ordinal. */
-    private static final int DEBUG_SLOT = CLOUDS_DRAWN_SLOT + 2;
-    /** The sky intensity of the lighting around the camera. */
-    private static final int SKY_INTENSITY_SLOT = DEBUG_SLOT + 1;
-    private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
     /** Iris before 1.12 has no Vulkan backend and ends the game as it starts on Vulkan. */
@@ -128,7 +85,7 @@ public final class VibrantPack {
 
     /** The under-water motes, which drift once a game tick and stand still while the game is paused. */
     private static final MoteDrift MOTES = new MoteDrift(0x6D6F746573L);
-    /** Slot 46 of the state the pack draws with now. */
+    /** {@link StateSlot#FRAME_ENCODED} of the state the pack draws with now. */
     private static boolean framesEncoded;
     private static Path causticsShown;
     private static int causticsFrames;
@@ -159,11 +116,11 @@ public final class VibrantPack {
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float[] motes = MOTES.slots(partialTick);
         for (int i = 0; i < motes.length; i++) {
-            image.setPixelABGR(MOTE_SLOT + i, 0, Float.floatToRawIntBits(motes[i]));
+            image.setPixelABGR(StateSlot.MOTES.index() + i, 0, Float.floatToRawIntBits(motes[i]));
         }
         if (client.level != null && client.level.dimensionType().skybox() == DimensionType.Skybox.OVERWORLD) {
             float stars = StarsColour.of(CameraSkyLight.sunAngle(), client.level.getRainLevel(partialTick));
-            image.setPixelABGR(END_SKY_SLOT + 1, 0, Float.floatToRawIntBits(stars));
+            image.setPixelABGR(StateSlot.STARS_COLOUR.index(), 0, Float.floatToRawIntBits(stars));
         }
         MadeImages.upload(STATE);
     }
@@ -295,60 +252,46 @@ public final class VibrantPack {
     }
 
     /**
-     * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
-     * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
-     * at π times Java's sky light and the air's ambient light, as the air is lit, the
-     * water around the camera (`WaterMedia.around`), with its waves, the caustics, the water's
-     * asymmetry, the strength of the sky's light it scatters and the width of `WaterBiomes`' map, by
-     * which the pack takes the water of the place a surface lies,
-     * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
-     * ambient terms: the sky ambient's strength, the camera's eased sky light and the
-     * ambient floor's colour and lux, the directional light's hue and its luminance, the
-     * numbers of the quality settings: the number of shadow cascades, the air's depth slices, the
-     * block light quality, and the reflections' march steps, halvings and sky probe samples, the
-     * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`, and
-     * whether the colour grade reads the frame as a scene, with the `generic` curve and the reference
-     * exposure it reads it through, the sky ambient's colour, and the cloud colour
-     * ({@link CloudLight#colour}) and the distance a cloud fogs by ({@link CloudLight#fogReach}), each
-     * shadow cascade of {@link ShadowQuality} with its bias in blocks and its box, Java's clouds as
-     * they shade the sun, the fog distances {@link PlayerFog#painted}, the motes' layers, whether the
-     * sky rows hold the End's sky, {@link StarsColour} and whether the directional light is the End
-     * flash, what the sky probe holds of the stars and the moon ({@link ProbeSky#slots}), and whether
-     * Java draws clouds and how far they reach, and the term {@link VibrantDebug} draws.
-     * `WaterLight` holds the light the water is lit by.
+     * Every {@link StateSlot} as the pack reads it this tick, nothing where a slot does not apply.
      */
     private static FloatBuffer state(Minecraft client) {
-        FloatBuffer slots = FloatBuffer.allocate(SLOTS);
+        FloatBuffer slots = FloatBuffer.allocate(StateSlot.COUNT);
         int flags = 0;
         for (VibrantVisuals part : VibrantVisuals.values()) {
             if (part.on()) flags |= 1 << part.ordinal();
         }
-        slots.put(0, flags);
+        StateSlot.PARTS.put(slots, flags);
         Reflections reflections = Reflections.OPTION.get();
-        slots.put(37, reflections.mode.ordinal());
+        StateSlot.REFLECTIONS.put(slots, reflections.mode.ordinal());
         ShadowQuality shadowQuality = ShadowQuality.OPTION.get();
-        slots.put(56, new float[] {shadowQuality.cascades.size(), VolumetricFogQuality.OPTION.get().slices,
-            BlockLightQuality.OPTION.get().ordinal(), reflections.marchSteps, reflections.marchHalvings,
-            reflections.probeSamples});
+        StateSlot.CASCADE_COUNT.put(slots, shadowQuality.cascades.size());
+        StateSlot.AIR_SLICES.put(slots, VolumetricFogQuality.OPTION.get().slices);
+        StateSlot.BLOCK_LIGHT_QUALITY.put(slots, BlockLightQuality.OPTION.get().ordinal());
+        StateSlot.MARCH_STEPS.put(slots, reflections.marchSteps);
+        StateSlot.MARCH_HALVINGS.put(slots, reflections.marchHalvings);
+        StateSlot.PROBE_SAMPLES.put(slots, reflections.probeSamples);
         for (int index = 0; index < shadowQuality.cascades.size(); index++) {
             ShadowQuality.Cascade cascade = shadowQuality.cascades.get(index);
             float depth = cascade.depthBlocks();
-            slots.put(CASCADE_SLOT + 4 * index, new float[] {cascade.far(), cascade.bias() * depth,
-                cascade.slope() * depth, cascade.taps()});
-            slots.put(CASCADE_BOX_SLOT + 2 * index, new float[] {cascade.middle(), cascade.halfWidth()});
+            StateSlot.CASCADES.putAt(slots, 4 * index, cascade.far(), cascade.bias() * depth,
+                cascade.slope() * depth, cascade.taps());
+            StateSlot.CASCADE_BOXES.putAt(slots, 2 * index, cascade.middle(), cascade.halfWidth());
         }
         VibrantSettings settings = VibrantSettings.active();
         ShadowStyle shadows = settings.shadows();
-        slots.put(44, new float[] {shadows.texels(ShadowTexels.OPTION.get().texels, ShadowTexels.OVERRIDE.get()),
-            shadows.blocky() ? 1 : 0});
+        StateSlot.SHADOW_TEXELS.put(slots,
+            shadows.texels(ShadowTexels.OPTION.get().texels, ShadowTexels.OVERRIDE.get()));
+        StateSlot.BLOCKY_SHADOWS.put(slots, shadows.blocky() ? 1 : 0);
         //? if >=26.2 {
-        slots.put(46, VibrantVisuals.COLOUR_GRADING.on() || drawsBedrockLight() ? 1 : 0);
+        StateSlot.FRAME_ENCODED.put(slots, VibrantVisuals.COLOUR_GRADING.on() || drawsBedrockLight() ? 1 : 0);
         //?}
         SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
-        slots.put(DEBUG_SLOT, VibrantDebug.drawn().ordinal());
-        slots.put(SKY_INTENSITY_SLOT, ambient.skyIntensity());
-        slots.put(47, new float[] {ambient.skyStrength(), ambient.cameraSky(), ambient.floorColour().x,
-            ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
+        StateSlot.DEBUG_TERM.put(slots, VibrantDebug.drawn().ordinal());
+        StateSlot.SKY_INTENSITY.put(slots, ambient.skyIntensity());
+        StateSlot.SKY_STRENGTH.put(slots, ambient.skyStrength());
+        StateSlot.CAMERA_SKY.put(slots, ambient.cameraSky());
+        StateSlot.AMBIENT_FLOOR.put(slots, ambient.floorColour().x, ambient.floorColour().y,
+            ambient.floorColour().z, ambient.floorLux());
         if (client.level == null) return slots;
 
         //? if >=26.2 {
@@ -360,33 +303,38 @@ public final class VibrantPack {
         if (air != null && air.dims()) {
             Volumetric.Density density = air.density();
             Vector3f albedo = air.coefficients().albedo();
-            slots.put(1, new float[] {density.maxDensity(), density.zeroDensityHeight(), density.maxDensityHeight(),
-                density.uniform() ? 1 : 0, albedo.x, albedo.y, albedo.z, air.henyeyGreensteinG(),
-                air.coefficients().extinction()});
+            StateSlot.AIR_DENSITY.put(slots, density.maxDensity(), density.zeroDensityHeight(),
+                density.maxDensityHeight(), density.uniform() ? 1 : 0);
+            StateSlot.AIR_ALBEDO.put(slots, albedo.x, albedo.y, albedo.z);
+            StateSlot.AIR_PHASE_G.put(slots, air.henyeyGreensteinG());
+            StateSlot.AIR_EXTINCTION.put(slots, air.coefficients().extinction());
         }
         if (client.level.dimensionType().hasSkyLight()) {
             Vector3f directional = CameraSkyLight.directional(camera, 1);
-            slots.put(10, new float[] {directional.x, directional.y, directional.z});
+            StateSlot.DIRECTIONAL_LIGHT.put(slots, directional.x, directional.y, directional.z);
             int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
             LightingDefinition.Moment lighting = CameraSkyLight.lighting(camera, 1);
-            slots.put(53, new float[] {lighting.hue().x, lighting.hue().y, lighting.hue().z});
-            slots.put(62, lighting.brightness());
+            StateSlot.DIRECTIONAL_HUE.put(slots, lighting.hue().x, lighting.hue().y, lighting.hue().z);
+            StateSlot.DIRECTIONAL_BRIGHTNESS.put(slots, lighting.brightness());
             float rain = client.level.getRainLevel(1);
             float thunder = client.level.getThunderLevel(1);
-            slots.put(CLOUD_SLOT, CloudLight.colour(tick, rain, thunder));
-            slots.put(CLOUD_SLOT + 3, CloudLight.fogReach(WeatherWeights.weight(), PlayerFog.renderDistanceBlocks()));
+            StateSlot.CLOUD_COLOUR.put(slots, CloudLight.colour(tick, rain, thunder));
+            StateSlot.CLOUD_FOG_REACH.put(slots,
+                CloudLight.fogReach(WeatherWeights.weight(), PlayerFog.renderDistanceBlocks()));
             Float clouds = Platform.cloudHeight(client, camera, 1);
             // Bedrock's clouds cast no shadow while the sun is below the horizon, the moon's light included.
             boolean sunUp = Math.cos(Math.toRadians(CameraSkyLight.sunAngle())) > 0;
             if (clouds != null) {
                 float drift = CloudGrid.driftCells(client.level.getGameTime());
-                slots.put(CLOUD_SHADOW_SLOT + 1, new float[] {drift, clouds});
-                slots.put(CLOUDS_DRAWN_SLOT, new float[] {1, client.options.cloudRange().get() * 16f});
+                StateSlot.CLOUD_DRIFT.put(slots, drift);
+                StateSlot.CLOUD_BOTTOM.put(slots, clouds);
+                StateSlot.CLOUDS_DRAWN.put(slots, 1);
+                StateSlot.CLOUD_REACH.put(slots, client.options.cloudRange().get() * 16f);
             }
             if (clouds != null && VibrantVisuals.SUN_SHADOWS.on() && sunUp) {
-                slots.put(CLOUD_SHADOW_SLOT, 1);
-                slots.put(CLOUD_SHADOW_SLOT + 3, shadowQuality.cloudEdge());
-                slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
+                StateSlot.CLOUDS_SHADE.put(slots, 1);
+                StateSlot.SURFACE_CLOUD_EDGE.put(slots, shadowQuality.cloudEdge());
+                StateSlot.AIR_CLOUD_EDGE.put(slots, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
             }
         }
         if (client.level.dimension() == Level.END) {
@@ -396,11 +344,11 @@ public final class VibrantPack {
             LightingDefinition.Orbital flash = EndSky.flash(client.level, client.level.getBiome(camera.blockPosition()),
                 1);
             float brightness = flash.intensity() / SurfaceLight.SUN_LUX;
-            slots.put(10, new float[] {flash.colour()[0] * brightness * (float) Math.PI,
-                flash.colour()[1] * brightness * (float) Math.PI, flash.colour()[2] * brightness * (float) Math.PI});
-            slots.put(53, flash.colour());
-            slots.put(62, brightness);
-            slots.put(END_SKY_SLOT + 2, 1);
+            StateSlot.DIRECTIONAL_LIGHT.put(slots, flash.colour()[0] * brightness * (float) Math.PI,
+                flash.colour()[1] * brightness * (float) Math.PI, flash.colour()[2] * brightness * (float) Math.PI);
+            StateSlot.DIRECTIONAL_HUE.put(slots, flash.colour());
+            StateSlot.DIRECTIONAL_BRIGHTNESS.put(slots, brightness);
+            StateSlot.END_FLASH_LIGHT.put(slots, 1);
         }
         // Bedrock swaps its sky for the one under water while the camera is in water, whatever the
         // atmospherics, and the fog under water and the sky probe follow it. In lava and powder snow it
@@ -410,7 +358,7 @@ public final class VibrantPack {
         SkyScattering.Around sky = underWater == null ? SkyScattering.around(client.level, camera, 1) : null;
         AtmosphereDefinition.Sky end = underWater == null ? EndSky.around(client.level, camera, 1) : null;
         if (underWater != null || sky != null || end != null) {
-            ByteBuffer rows = ByteBuffer.allocate(SKY_ROWS * Float.BYTES).order(ByteOrder.nativeOrder());
+            ByteBuffer rows = ByteBuffer.allocate(StateSlot.SKY.width * Float.BYTES).order(ByteOrder.nativeOrder());
             // A frame the grade exposes takes the sky in the scene's light like everything else.
             boolean toneMaps = ColourGrading.current().toneMaps();
             if (underWater != null) {
@@ -422,56 +370,64 @@ public final class VibrantPack {
                     AtmosphereDefinition.Fluid.LAVA_OR_POWDER_SNOW).flip();
             } else if (end != null) {
                 end.write(rows, toneMaps ? AutoExposure.REFERENCE : end.exposure(), 1).flip();
-                slots.put(END_SKY_SLOT, 1);
+                StateSlot.END_SKY.put(slots, 1);
             } else {
                 sky.sky().write(rows, toneMaps ? AutoExposure.REFERENCE : sky.exposure(), sky.painted()).flip();
             }
-            for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
+            for (int index = 0; index < StateSlot.SKY.width; index++) {
+                StateSlot.SKY.putAt(slots, index, rows.getFloat());
+            }
         }
         if (drawsBedrockLight() && client.level.getRainLevel(1) > 0) {
             WeatherColumns.around(client.level, camera.blockPosition());
         }
-        slots.put(PROBE_SKY_SLOT, ProbeSky.slots(client, camera));
+        StateSlot.PROBE_SKY.put(slots, ProbeSky.slots(client, camera));
         Vector3f airAmbient = CameraSkyLight.airAmbient(client.level, camera);
-        slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
-        slots.put(43, CameraSkyLight.lighting(camera, 1).emissiveDesaturation());
-        slots.put(104, new float[] {ColourGrading.current().toneMaps() ? 1 : 0, EngineValues.GENERIC_CONTRAST,
-            EngineValues.GENERIC_SCALE, EngineValues.GENERIC_OFFSET, EngineValues.GENERIC_CROSSTALK,
-            EngineValues.GENERIC_CROSS_SATURATION, AutoExposure.REFERENCE});
-        slots.put(111, new float[] {ambient.skyColour().x, ambient.skyColour().y, ambient.skyColour().z});
+        StateSlot.AIR_AMBIENT.put(slots, airAmbient.x, airAmbient.y, airAmbient.z);
+        StateSlot.EMISSIVE_DESATURATION.put(slots, CameraSkyLight.lighting(camera, 1).emissiveDesaturation());
+        StateSlot.GRADE_READS_SCENE.put(slots, ColourGrading.current().toneMaps() ? 1 : 0);
+        StateSlot.GENERIC_CURVE.put(slots, EngineValues.GENERIC_CONTRAST, EngineValues.GENERIC_SCALE,
+            EngineValues.GENERIC_OFFSET, EngineValues.GENERIC_CROSSTALK);
+        StateSlot.GENERIC_CROSS_SATURATION.put(slots, EngineValues.GENERIC_CROSS_SATURATION);
+        StateSlot.REFERENCE_EXPOSURE.put(slots, AutoExposure.REFERENCE);
+        StateSlot.SKY_COLOUR.put(slots, ambient.skyColour().x, ambient.skyColour().y, ambient.skyColour().z);
 
         FogDefinition.Medium painted = PlayerFog.painted();
-        if (painted != null) slots.put(PAINTED_FOG_SLOT, new float[] {painted.start(), painted.end()});
+        if (painted != null) StateSlot.PAINTED_FOG.put(slots, painted.start(), painted.end());
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);
         if (water != null) {
             WaterFrame frame = water.frame();
             WaterSettings.Waves waves = water.waves();
-            slots.put(13, new float[] {1, frame.extinction()[0], frame.extinction()[1], frame.extinction()[2],
-                frame.albedo()[0], frame.albedo()[1], frame.albedo()[2], frame.volumeExtinction(), reach,
-                waves.enabled() ? 1 : 0, waves.depth(), waves.frequency(), waves.frequencyScaling(), waves.mix(),
-                waves.octaves(), waves.pull(), waves.shape(), waves.speed(), waves.speedScaling()});
+            StateSlot.WATER_STATED.put(slots, 1);
+            StateSlot.WATER_EXTINCTION.put(slots, frame.extinction());
+            StateSlot.WATER_ALBEDO.put(slots, frame.albedo());
+            StateSlot.WATER_VOLUME_EXTINCTION.put(slots, frame.volumeExtinction());
+            StateSlot.WATER_REACH.put(slots, reach);
+            StateSlot.WAVES.put(slots, waves.enabled() ? 1 : 0, waves.depth(), waves.frequency(),
+                waves.frequencyScaling(), waves.mix(), waves.octaves(), waves.pull(), waves.shape(), waves.speed(),
+                waves.speedScaling());
         }
         if (VibrantVisuals.WATER.on() && shaderPackInUse()) {
             BlockPos block = camera.blockPosition();
             WaterBiomes.around(client.level, camera.position().x, camera.position().z);
             int[] origin = WaterBiomes.origin();
-            slots.put(WATER_BIOMES_SLOT, new float[] {origin[0] * WaterOptics.CELL, origin[1] * WaterOptics.CELL});
+            StateSlot.WATER_BIOMES_ORIGIN.put(slots, origin[0] * WaterOptics.CELL, origin[1] * WaterOptics.CELL);
             WaterLight.around(client.level, block);
             BlockPos corner = WaterLight.corner();
-            slots.put(WATER_LIGHT_SLOT, new float[] {corner.getX(), corner.getY(), corner.getZ()});
+            StateSlot.WATER_LIGHT_CORNER.put(slots, corner.getX(), corner.getY(), corner.getZ());
             WaterFrame.Light light = WaterMedia.light(client.level, camera, 1);
-            slots.put(41, light.g());
-            slots.put(WATER_AMBIENT_SLOT, light.ambient());
+            StateSlot.WATER_PHASE_G.put(slots, light.g());
+            StateSlot.WATER_AMBIENT.put(slots, light.ambient());
             FogDefinition.Medium fog = PlayerFog.shownWater(client.level, block);
-            if (fog != null) slots.put(WATER_FOG_SLOT, new float[] {fog.start(), fog.end()});
+            if (fog != null) StateSlot.WATER_FOG.put(slots, fog.start(), fog.end());
         }
         WaterMedia.Caustics caustics = settings.water().caustics();
         showCaustics(caustics.image() != null ? caustics.image() : OWN_CAUSTICS);
-        slots.put(MOTE_SLOT, MOTES.slots(client.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
-        slots.put(32, new float[] {caustics.settings().enabled() ? 1 : 0, caustics.settings().frameLength(),
-            caustics.settings().power(), caustics.settings().scale(), causticsFrames});
+        StateSlot.MOTES.put(slots, MOTES.slots(client.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
+        StateSlot.CAUSTICS.put(slots, caustics.settings().enabled() ? 1 : 0, caustics.settings().frameLength(),
+            caustics.settings().power(), caustics.settings().scale(), causticsFrames);
         return slots;
     }
 
@@ -494,12 +450,12 @@ public final class VibrantPack {
     private static void write(FloatBuffer slots) {
         NativeImage image = MadeImages.pixels(STATE);
         if (image == null) {
-            image = new NativeImage(NativeImage.Format.RGBA, SLOTS, 1, false);
+            image = new NativeImage(NativeImage.Format.RGBA, StateSlot.COUNT, 1, false);
             MadeImages.register(STATE, image);
         }
-        for (int i = 0; i < SLOTS; i++) image.setPixelABGR(i, 0, Float.floatToRawIntBits(slots.get(i)));
+        for (int i = 0; i < StateSlot.COUNT; i++) image.setPixelABGR(i, 0, Float.floatToRawIntBits(slots.get(i)));
         MadeImages.upload(STATE);
-        framesEncoded = slots.get(46) > 0.5;
+        framesEncoded = slots.get(StateSlot.FRAME_ENCODED.index()) > 0.5;
         // Iris looks the caustics texture up when it builds the pipeline, so some image has to hold the id.
         if (MadeImages.pixels(CAUSTICS) == null) {
             MadeImages.register(CAUSTICS, new NativeImage(NativeImage.Format.RGBA, 1, 1, true));

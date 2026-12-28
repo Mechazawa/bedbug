@@ -7,7 +7,8 @@ import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
+import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -130,9 +131,10 @@ public final class Seats {
     private MolangEnvironment questions(Entity rider) {
         AnimationPlayer asked = questions.computeIfAbsent(rider.getUUID(), id -> {
             AnimationPlayer fresh = new AnimationPlayer(null, rider);
+            AddonState state = ServerSession.stateOf(rider);
             fresh.environment().setQueries(new EntityQueries(rider, fresh, EntityQueries.Drawn.NONE,
-                () -> ServerHooks.state() == null ? Map.of() : ServerHooks.state().properties(id), false));
-            if (ServerHooks.state() != null) fresh.environment().shareTemporaries(ServerHooks.state().temporaries());
+                () -> state == null ? Map.of() : state.properties(id), false));
+            if (state != null) fresh.environment().shareTemporaries(state.temporaries());
             return fresh;
         });
         asked.environment().setLifeTime(rider.tickCount / (float) BedrockUnits.TICKS_PER_SECOND);

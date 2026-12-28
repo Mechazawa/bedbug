@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -90,7 +89,7 @@ public final class OwnerTargetGoal extends Goal {
         if (withinRadius > 0 && owner.distanceTo(found) > withinRadius) return false;
         if (mustSee && !mob.getSensing().hasLineOfSight(found)) return false;
 
-        return allowed.matches(new Filter.Context(mob, found, found, ServerHooks.state()));
+        return allowed.matches(new Filter.Context(mob, found, found));
     }
 
     @Override
@@ -100,7 +99,7 @@ public final class OwnerTargetGoal extends Goal {
         mob.setTarget(found);
         mob.makeNoise(aggroSound);
         if (startEvent != null) {
-            EntityEvents.trigger(mob, startEvent, found, ServerHooks.state());
+            EntityEvents.trigger(mob, startEvent, found);
         }
     }
 

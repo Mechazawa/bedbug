@@ -113,7 +113,7 @@ public final class Summons {
 
         Entity made = SummonCommand.createEntity(source, type.builtInRegistryHolder(), at, new CompoundTag(), true);
         if (name != null) made.setCustomName(Component.literal(name));
-        if (event != null) EntityEvents.trigger(made, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(made, event, null);
         return made;
     }
 

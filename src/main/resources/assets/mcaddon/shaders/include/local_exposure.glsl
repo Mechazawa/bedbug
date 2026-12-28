@@ -6,15 +6,15 @@
 // carry, in sixteen bits each.
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-const int SLICES = 32;
+const int SLICES = 32; // LocalExposure.SLICES
 // The log2 luminance the grid and the blur span, LuminanceRangeParams.
-const float RANGE_LOW = -10.0;
-const float RANGE_HIGH = 20.0;
+const float RANGE_LOW = -10.0; // EngineValues.LOCAL_LOG_LOW
+const float RANGE_HIGH = 20.0; // EngineValues.LOCAL_LOG_HIGH
 // EngineValues.LOCAL_*: how much of the base's distance from the average is kept, of the detail over the base,
 // and the share of the Gaussian in the base: LocalExposureParams.
-const float BASE_CONTRAST = 0.75;
-const float DETAIL = 1.0;
-const float GAUSSIAN_SHARE = 0.4;
+const float BASE_CONTRAST = 0.75; // EngineValues.LOCAL_BASE_CONTRAST
+const float DETAIL = 1.0; // EngineValues.LOCAL_DETAIL
+const float GAUSSIAN_SHARE = 0.4; // EngineValues.LOCAL_GAUSSIAN_SHARE
 
 // The log luminance of `scene` over the grid's span, from 0 to 1.
 float spanOf(vec3 scene) {

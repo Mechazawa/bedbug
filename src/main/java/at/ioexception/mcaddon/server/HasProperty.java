@@ -74,7 +74,7 @@ public record HasProperty(List<Question> questions) implements Predicate<Entity>
 
     @Override
     public boolean test(Entity entity) {
-        AddonState state = ServerHooks.state();
+        AddonState state = ServerSession.stateOf(entity);
         return answeredBy(property -> valueOf(entity, state, property));
     }
 

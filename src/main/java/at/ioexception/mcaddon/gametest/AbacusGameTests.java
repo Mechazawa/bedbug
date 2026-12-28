@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -20,7 +20,7 @@ public final class AbacusGameTests {
     private static final float KILLING_BLOW = 40f;
 
     private static void raise(AddonEntity abacus, String event) {
-        EntityEvents.trigger(abacus, event, null, ServerHooks.state());
+        EntityEvents.trigger(abacus, event, null);
     }
 
     /**
@@ -165,7 +165,7 @@ public final class AbacusGameTests {
         raise(watching, "tp:abacus_make_watching");
         helper.runAfterDelay(EVERY_TICK_WINDOW, () -> {
             for (AddonEntity abacus : java.util.List.of(sensing, watching)) {
-                Object counted = ServerHooks.state().property(abacus.getUUID(), "tp:count");
+                Object counted = ServerSession.stateOf(abacus).property(abacus.getUUID(), "tp:count");
                 helper.assertTrue(counted instanceof Number number && number.intValue() >= EVERY_TICK_WINDOW - 2,
                     "A sensor counted " + counted + " times in " + EVERY_TICK_WINDOW + " ticks.");
             }
@@ -179,7 +179,7 @@ public final class AbacusGameTests {
     private static final int EVERY_TICK_WINDOW = 7;
 
     private static void assertProperty(GameTestHelper helper, AddonEntity abacus, String name, Object expected) {
-        Object held = ServerHooks.state().property(abacus.getUUID(), name);
+        Object held = ServerSession.stateOf(abacus).property(abacus.getUUID(), name);
         helper.assertTrue(expected.equals(held), name + " holds " + held + " where " + expected + " was due.");
     }
 

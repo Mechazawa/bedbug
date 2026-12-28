@@ -32,17 +32,16 @@ public final class SurfaceLight {
      * carries none, and Bedrock's ambient term carries no `1/pi` either.
      */
     public static final float PER_LUX = DIRECT * (float) Math.PI / SUN_LUX;
-    /**
-     * The lux a whole emissive channel gives a white texel: `DoDeferredShading`'s `EmissiveMultiplier`,
-     * 64 pi (read from the Bedrock client 1.26.65.1).
-     */
-    public static final float EMISSIVE_LUX = 64 * (float) Math.PI;
+    /** `DoDeferredShading`'s `EmissiveMultiplier` over pi (read from the Bedrock client 1.26.65.1). */
+    public static final float EMISSIVE_MULTIPLIER = 64;
+    /** The lux a whole emissive channel gives a white texel. */
+    public static final float EMISSIVE_LUX = EMISSIVE_MULTIPLIER * (float) Math.PI;
 
     private static final int ENVIRONMENT_SAMPLES = 16;
     private static final float PROBE_FADE_FLOOR = 0.25f;
-    private static final float DIELECTRIC = 0.04f;
-    private static final float MIN_ROUGHNESS = 0.05f;
-    private static final float EPSILON = 1e-4f;
+    public static final float DIELECTRIC = 0.04f;
+    public static final float MIN_ROUGHNESS = 0.05f;
+    public static final float EPSILON = 1e-4f;
 
     private SurfaceLight() {
     }
@@ -156,9 +155,9 @@ public final class SurfaceLight {
             return (int) Math.floor(DARKEST * (1 - day));
         }
 
-        private static final float BLOCK = 5.625f;
+        public static final float BLOCK = 5.625f;
         /** Bedrock's `BlockLightIndirectSpecularIntensity`. */
-        private static final float BLOCK_SPECULAR = 0.1f;
+        public static final float BLOCK_SPECULAR = 0.1f;
 
         /**
          * The classic sky colour of a biome temperature, which Bedrock's sky ambient takes from the

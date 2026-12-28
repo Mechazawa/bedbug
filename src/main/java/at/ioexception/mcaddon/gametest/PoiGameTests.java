@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -33,7 +33,7 @@ public final class PoiGameTests {
      */
     @GameTest(maxTicks = 60)
     public void aScriptReadsTakesAndFreesThePlacesJavaKeeps(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -79,7 +79,7 @@ public final class PoiGameTests {
      */
     @GameTest(maxTicks = 40)
     public void aTemporaryPlaceLastsUntilItsChunkUnloads(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -95,9 +95,10 @@ public final class PoiGameTests {
             helper.assertTrue(places.getType(beside).filter(type -> type.is(PoiTypes.LODESTONE)).isPresent(),
                 "Java holds no lodestone beside the bell");
 
-            ServerHooks.scripts().bridge().pois.forgetChunk(helper.getLevel(), ChunkPos.containing(beside));
+            var pois = ServerSession.of(helper.getLevel().getServer()).scripts().bridge().pois;
+            pois.forgetChunk(helper.getLevel(), ChunkPos.containing(beside));
             if (!ChunkPos.containing(beside).equals(ChunkPos.containing(lectern))) {
-                ServerHooks.scripts().bridge().pois.forgetChunk(helper.getLevel(), ChunkPos.containing(lectern));
+                pois.forgetChunk(helper.getLevel(), ChunkPos.containing(lectern));
             }
             helper.assertTrue(places.getType(beside).isEmpty(), "The lodestone outlived its chunk");
             helper.assertTrue(places.getType(lectern).filter(type -> type.is(PoiTypes.LIBRARIAN)).isPresent(),
