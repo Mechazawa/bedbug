@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.entity.AvoidBlockGoal;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -78,8 +77,8 @@ public final class NapperGameTests {
             STAND.south(4)}) {
             bed(helper, spot.west());
         }
-        EntityEvents.trigger(first, "tp:napper_make_sleeping_first", null, ServerHooks.state());
-        EntityEvents.trigger(last, "tp:napper_make_sleeping_last", null, ServerHooks.state());
+        EntityEvents.trigger(first, "tp:napper_make_sleeping_first", null);
+        EntityEvents.trigger(last, "tp:napper_make_sleeping_last", null);
         refusing.startRiding(boat(helper, STAND.south(2)), true, false);
         allowed.startRiding(boat(helper, STAND.south(2).east(3)), true, false);
         helper.onEachTick(() -> {
@@ -194,8 +193,8 @@ public final class NapperGameTests {
             return;
         }
 
-        EntityEvents.trigger(first, "tp:napper_make_milk_first", null, ServerHooks.state());
-        EntityEvents.trigger(last, "tp:napper_make_milk_last", null, ServerHooks.state());
+        EntityEvents.trigger(first, "tp:napper_make_milk_first", null);
+        EntityEvents.trigger(last, "tp:napper_make_milk_last", null);
         helper.runAtTickTime(20, () -> {
             helper.assertTrue(first.getPose() == Pose.SITTING && last.getPose() == Pose.SITTING,
                 NAPPER + " does not sit before it is made to drink.");
@@ -329,7 +328,7 @@ public final class NapperGameTests {
         if (napper == null) return null;
 
         napper.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
-        EntityEvents.trigger(napper, event, null, ServerHooks.state());
+        EntityEvents.trigger(napper, event, null);
         napper.setNoAi(false);
         return napper;
     }

@@ -8,6 +8,8 @@ import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.EntityPropertySync;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.state.AddonState;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.state.WorldAddonList;
 import com.mojang.authlib.GameProfile;
 import com.mojang.datafixers.util.Either;
@@ -364,8 +366,8 @@ public final class ScriptGameTests {
             return;
         }
 
-        EntityEvents.trigger(saddler, "tp:saddler_saddlebag", null, ServerHooks.state());
-        EntityEvents.trigger(ember, "tp:ember_grow_gills", null, ServerHooks.state());
+        EntityEvents.trigger(saddler, "tp:saddler_saddlebag", null);
+        EntityEvents.trigger(ember, "tp:ember_grow_gills", null);
         probe(helper, "tp:group_components", "", player -> {
             expectTag(helper, player, "tp_group_container_horse");
             expectTag(helper, player, "tp_group_breath_2");
@@ -803,10 +805,11 @@ public final class ScriptGameTests {
             EntityPropertySync.follow(active);
         }
         Villager read = villager(helper, "villager", STAND.east(3));
-        helper.assertTrue(ServerHooks.state().properties(unread.getUUID()).isEmpty(),
-            "A villager was given " + ServerHooks.state().properties(unread.getUUID()) + " while no pack reads it.");
+        AddonState state = ServerSession.stateOf(unread);
+        helper.assertTrue(state.properties(unread.getUUID()).isEmpty(),
+            "A villager was given " + state.properties(unread.getUUID()) + " while no pack reads it.");
         if (active.names("skin_id")) {
-            helper.assertTrue(ServerHooks.state().property(read.getUUID(), "skin_id") != null,
+            helper.assertTrue(ServerSession.stateOf(read).property(read.getUUID(), "skin_id") != null,
                 "A villager was given no face while a pack reads it.");
         }
         helper.succeed();
@@ -1096,7 +1099,7 @@ public final class ScriptGameTests {
         Platform.placeAt(ember, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
         helper.getLevel().addFreshEntity(ember);
         helper.runAfterDelay(1, () -> at.ioexception.mcaddon.server.EntityEvents.trigger(
-            ember, "tp:ember_saddle", null, ServerHooks.state()));
+            ember, "tp:ember_saddle", null));
         helper.runAfterDelay(1 + DELIVERED, () -> {
             expectTag(helper, ember, "tp:modifier_added_tp:ember_saddled");
             helper.succeed();

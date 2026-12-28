@@ -52,10 +52,6 @@ public final class ServerHooks {
         return running;
     }
 
-    public static AddonState state() {
-        return running == null ? null : ServerSession.of(running).state();
-    }
-
     public static ScriptHost scripts() {
         return running == null ? null : ServerSession.of(running).scripts();
     }
@@ -349,7 +345,7 @@ public final class ServerHooks {
     public static boolean announce(Entity entity, AddonState state) {
         if (!state.firstAnnouncement(entity.getUUID())) return false;
 
-        EntityEvents.trigger(entity, born(entity) ? "minecraft:entity_born" : "minecraft:entity_spawned", null, state);
+        EntityEvents.trigger(entity, born(entity) ? "minecraft:entity_born" : "minecraft:entity_spawned", null);
         return true;
     }
 

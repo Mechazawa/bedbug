@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -120,7 +119,7 @@ public final class PounceGoal extends Goal {
     }
 
     private void land() {
-        if (sticky != null && sticky.matches(new Filter.Context(mob, target, target, ServerHooks.state()))) {
+        if (sticky != null && sticky.matches(new Filter.Context(mob, target, target))) {
             stuck = stuckFor;
             return;
         }

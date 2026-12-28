@@ -463,7 +463,7 @@ public final class Worlds extends Surface {
         if (!level.addFreshEntity(spawned)) return null;
 
         ScriptBridge.remember(spawned);
-        if (event != null) EntityEvents.trigger(spawned, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(spawned, event, null);
         return spawned.getStringUUID();
     }
 

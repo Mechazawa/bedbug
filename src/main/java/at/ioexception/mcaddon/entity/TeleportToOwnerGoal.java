@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -43,7 +42,7 @@ public final class TeleportToOwnerGoal extends Goal {
         if (owner == null || owner.level() != mob.level()) return false;
         if (mob.distanceTo(owner) < FAR_ENOUGH) return false;
 
-        return conditions.matches(new Filter.Context(mob, owner, owner, ServerHooks.state()));
+        return conditions.matches(new Filter.Context(mob, owner, owner));
     }
 
     @Override

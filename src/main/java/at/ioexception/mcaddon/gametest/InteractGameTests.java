@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -95,7 +94,7 @@ public final class InteractGameTests {
         }
 
         helper.assertTrue(wooly.experienceWhenBred() == 0, "It paid " + wooly.experienceWhenBred() + " early.");
-        EntityEvents.trigger(wooly, "tp:wooly_reward", null, ServerHooks.state());
+        EntityEvents.trigger(wooly, "tp:wooly_reward", null);
         helper.assertTrue(wooly.experienceWhenBred() == 7, "It paid " + wooly.experienceWhenBred() + " late.");
         helper.succeed();
     }

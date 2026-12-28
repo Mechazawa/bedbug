@@ -60,7 +60,7 @@ public final class WorldPackSettings {
 
     private static void change(MinecraftServer server, String name, JsonObject asked) {
         PackManifest.Setting moved = PackSettings.WORLD.set(name, asked.get("value"));
-        AddonState state = ServerHooks.state();
+        AddonState state = ServerSession.of(server).state();
         if (state != null) state.setSection(SECTION, PackSettings.WORLD.toJson());
         server.getPlayerList().getPlayers().forEach(WorldPackSettings::tell);
 

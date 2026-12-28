@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
@@ -128,7 +128,7 @@ public final class BedrockCondition implements LootItemCondition {
     @Override
     public boolean test(LootContext context) {
         Entity subject = Platform.lootSubject(context);
-        AddonState state = ServerHooks.state();
+        AddonState state = ServerSession.of(context.getLevel().getServer()).state();
 
         return switch (Json.text(bedrock, "condition", "").replaceFirst("^minecraft:", "")) {
             case "entity_properties" -> entityProperties(subject);

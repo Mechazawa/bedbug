@@ -11,7 +11,7 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.PlayerCameras;
 import at.ioexception.mcaddon.server.PlayerFogs;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
@@ -204,7 +204,8 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Frames.waitFor(context, wisp, frame -> drawnWith(frame, restless),
             last -> "Expected tp:wisp drawn unsettled to take the Texture.restless its controller returns from"
                 + " inside a block, and found " + drawn(last) + ".");
-        Object own = server.computeOnServer(minecraft -> ServerHooks.state().property(wisp.getUUID(), "tp:settled"));
+        Object own = server.computeOnServer(minecraft ->
+            ServerSession.stateOf(wisp).property(wisp.getUUID(), "tp:settled"));
         Assert.that(Boolean.TRUE.equals(own), "Expected an override to leave tp:wisp's own tp:settled true and"
             + " found " + own + ".");
         Assert.that(server.computeOnServer(minecraft -> client(minecraft).entityTags().contains("tp:override_refused")),

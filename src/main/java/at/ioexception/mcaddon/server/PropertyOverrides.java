@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.state.AddonState;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -59,8 +60,9 @@ public final class PropertyOverrides {
 
     /** A player not tracking the entity is sent its values once they start to. */
     private void resend(ServerPlayer player, Entity entity) {
-        if (ServerHooks.state() == null || !PlayerLookup.tracking(entity).contains(player)) return;
+        AddonState state = ServerSession.of(player).state();
+        if (state == null || !PlayerLookup.tracking(entity).contains(player)) return;
 
-        EntityPropertySync.sendTo(player, entity, ServerHooks.state());
+        EntityPropertySync.sendTo(player, entity, state);
     }
 }

@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -115,7 +115,7 @@ public final class EntityFactGameTests {
         Mob piglet = mob(helper, "pig", STAND);
         ((net.minecraft.world.entity.AgeableMob) piglet).setBaby(true);
         Mob grown = mob(helper, "pig", STAND.east(3));
-        ServerHooks.state().setProperty(grown.getUUID(), "is_avoiding_mobs", true);
+        ServerSession.stateOf(grown).setProperty(grown.getUUID(), "is_avoiding_mobs", true);
 
         agree(helper, piglet, "is_baby", true);
         agree(helper, grown, "is_baby", false);
@@ -185,7 +185,7 @@ public final class EntityFactGameTests {
 
     private static boolean filter(Entity entity, Map<String, Object> test) {
         return Filter.parse(Json.parse(new com.google.gson.Gson().toJson(test)))
-            .matches(new Filter.Context(entity, entity, null, ServerHooks.state()));
+            .matches(new Filter.Context(entity, entity, null));
     }
 
     private static boolean query(Entity entity, String expression) {
@@ -193,7 +193,7 @@ public final class EntityFactGameTests {
     }
 
     private static at.ioexception.mcaddon.bedrock.molang.MolangEnvironment scope(Entity entity) {
-        return EntityReference.questions(entity, () -> ServerHooks.state().properties(entity.getUUID()));
+        return EntityReference.questions(entity, () -> ServerSession.stateOf(entity).properties(entity.getUUID()));
     }
 
     private static Mob mob(GameTestHelper helper, String name, BlockPos where) {

@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -55,7 +54,7 @@ public final class TakeFlowerGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (!filters.matches(new Filter.Context(mob, null, null, ServerHooks.state()))) return false;
+        if (!filters.matches(new Filter.Context(mob, null, null))) return false;
 
         AABB area = mob.getBoundingBox().inflate(searchArea[0], searchArea[1], searchArea[2]);
         golem = mob.level().getEntities(mob, area, Platform::offersFlower).stream().findFirst().orElse(null);
@@ -94,7 +93,7 @@ public final class TakeFlowerGoal extends Goal {
         }
         Platform.offerFlower(golem, false);
         mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.POPPY));
-        if (takeEvent != null) EntityEvents.trigger(mob, takeEvent, null, ServerHooks.state());
+        if (takeEvent != null) EntityEvents.trigger(mob, takeEvent, null);
         golem = null;
     }
 

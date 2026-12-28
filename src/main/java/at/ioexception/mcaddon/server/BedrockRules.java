@@ -142,7 +142,10 @@ public final class BedrockRules {
     BedrockRules() {
     }
 
+    private AddonState state;
+
     void load(AddonState state) {
+        this.state = state;
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved != null && saved.isJsonObject()) {
             saved.getAsJsonObject().entrySet().stream()
@@ -198,7 +201,6 @@ public final class BedrockRules {
 
     private void set(MinecraftServer server, String rule, boolean on) {
         set.put(rule, on);
-        AddonState state = ServerHooks.state();
         if (state != null) {
             JsonObject saved = new JsonObject();
             set.forEach(saved::addProperty);

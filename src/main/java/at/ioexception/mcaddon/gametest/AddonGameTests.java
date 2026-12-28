@@ -254,7 +254,7 @@ public final class AddonGameTests {
     public void entityEventDeliveryEndsInOneTick(GameTestHelper helper) {
         Entity plain = place(helper, vanilla("armor_stand"));
         helper.assertTrue(plain != null, "minecraft:armor_stand could not be created.");
-        helper.assertFalse(EntityEvents.trigger(plain, "minecraft:entity_spawned", null, ServerHooks.state()),
+        helper.assertFalse(EntityEvents.trigger(plain, "minecraft:entity_spawned", null),
             "An entity with no add-on definition ran an event.");
 
         if (ServerHooks.scripts() != null) {

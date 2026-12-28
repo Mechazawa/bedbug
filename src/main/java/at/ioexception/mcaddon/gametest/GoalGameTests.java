@@ -1996,7 +1996,7 @@ public final class GoalGameTests {
         BlockPos at = helper.absolutePos(where);
         Platform.placeAt(dart, at.getX() + 0.5, at.getY() + PIG_MIDDLE, at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(dart);
-        if (event != null) EntityEvents.trigger(dart, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(dart, event, null);
         dart.launchAsProjectile(null, new Vec3(1, 0, 0));
         return dart;
     }
@@ -2066,10 +2066,10 @@ public final class GoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(heedless, "tp:brute_make_volatile", null, ServerHooks.state());
-        EntityEvents.trigger(mindful, "tp:brute_make_mindful", null, ServerHooks.state());
-        EntityEvents.trigger(piercing, "tp:brute_make_piercing", null, ServerHooks.state());
-        EntityEvents.trigger(smouldering, "tp:brute_make_smouldering", null, ServerHooks.state());
+        EntityEvents.trigger(heedless, "tp:brute_make_volatile", null);
+        EntityEvents.trigger(mindful, "tp:brute_make_mindful", null);
+        EntityEvents.trigger(piercing, "tp:brute_make_piercing", null);
+        EntityEvents.trigger(smouldering, "tp:brute_make_smouldering", null);
         helper.setBlock(STAND.south(1), Blocks.DIRT);
         helper.setBlock(STAND.east(5).south(1), Blocks.DIRT);
         helper.setBlock(STAND.south(4), Blocks.OBSIDIAN);
@@ -2111,8 +2111,8 @@ public final class GoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(submerged, "tp:brute_submerge", null, ServerHooks.state());
-        EntityEvents.trigger(plain, "tp:brute_make_volatile", null, ServerHooks.state());
+        EntityEvents.trigger(submerged, "tp:brute_submerge", null);
+        EntityEvents.trigger(plain, "tp:brute_make_volatile", null);
         helper.setBlock(STAND.south(1), Blocks.DIRT);
         helper.setBlock(STAND.east(5).south(1), Blocks.DIRT);
         submerged.detonate();
@@ -2140,7 +2140,7 @@ public final class GoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(gentle, "tp:brute_soften", null, ServerHooks.state());
+        EntityEvents.trigger(gentle, "tp:brute_soften", null);
         Mob pig = pig(helper, STAND.east(1), BLOWS_TO_KILL);
         pig.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0);
         gentle.detonate();
@@ -2164,7 +2164,7 @@ public final class GoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(switching, "tp:brute_switch", null, ServerHooks.state());
+        EntityEvents.trigger(switching, "tp:brute_switch", null);
         helper.setBlock(STAND.east(1), Blocks.LEVER.defaultBlockState()
             .setValue(net.minecraft.world.level.block.LeverBlock.FACE,
                 net.minecraft.world.level.block.state.properties.AttachFace.FLOOR));
@@ -2185,7 +2185,7 @@ public final class GoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(launching, "tp:brute_launch", null, ServerHooks.state());
+        EntityEvents.trigger(launching, "tp:brute_launch", null);
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos above = helper.absolutePos(STAND.above(1));
         Platform.placeAt(player, above.getX() + 0.5, above.getY(), above.getZ() + 0.5, 0f, 0f);
@@ -2212,7 +2212,7 @@ public final class GoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(brute, "tp:brute_make_milky", null, ServerHooks.state());
+        EntityEvents.trigger(brute, "tp:brute_make_milky", null);
         brute.addEffect(new net.minecraft.world.effect.MobEffectInstance(
             net.minecraft.world.effect.MobEffects.WEAKNESS, WEAK_TICKS));
         helper.startSequence()
@@ -2354,7 +2354,7 @@ public final class GoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(brute, "tp:brute_make_frugal", null, ServerHooks.state());
+        EntityEvents.trigger(brute, "tp:brute_make_frugal", null);
         net.minecraft.world.entity.item.ItemEntity stones = dropped(helper, net.minecraft.world.item.Items.STONE, 5);
         net.minecraft.world.entity.item.ItemEntity apples = dropped(helper, net.minecraft.world.item.Items.APPLE, 3);
         brute.stock().pickUp(stones);
@@ -2395,7 +2395,7 @@ public final class GoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(brute, "tp:brute_bristle", null, ServerHooks.state());
+        EntityEvents.trigger(brute, "tp:brute_bristle", null);
         Mob pig = pig(helper, STAND.east(1), BLOWS_TO_KILL);
         Platform.placeAt(pig, brute.getX() + 0.6, brute.getY(), brute.getZ(), 0f, 0f);
         List<Long> hits = new ArrayList<>();
@@ -2427,7 +2427,7 @@ public final class GoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(brute, "tp:brute_steady_up", null, ServerHooks.state());
+        EntityEvents.trigger(brute, "tp:brute_steady_up", null);
         net.minecraft.server.level.ServerPlayer rider = helper.makeMockServerPlayerInLevel();
         helper.assertTrue(rider.startRiding(brute), BRUTE + " is rideable and a player could not get on.");
         helper.assertTrue(Math.abs(Platform.stepHeight(brute) - STEERED_STEP) < 0.01,
@@ -3146,7 +3146,7 @@ public final class GoalGameTests {
                 return;
             }
 
-            EntityEvents.trigger(brute, "tp:brute_make_tameable", null, ServerHooks.state());
+            EntityEvents.trigger(brute, "tp:brute_make_tameable", null);
             brute.mobInteract(feeder, net.minecraft.world.InteractionHand.MAIN_HAND);
             helper.assertTrue(feeder.getUUID().equals(brute.ownerUuid()),
                 BRUTE + " number " + (i + 1) + " was fed its taming item once and belongs to nobody.");
@@ -3308,7 +3308,7 @@ public final class GoalGameTests {
         AddonEntity brute = BehaviourGameTests.spawn(helper, BRUTE, where);
         if (brute == null) return null;
 
-        EntityEvents.trigger(brute, event, null, ServerHooks.state());
+        EntityEvents.trigger(brute, event, null);
         brute.setNoAi(false);
         return brute;
     }

@@ -119,7 +119,7 @@ public final class CommandGameTests {
         }
 
         Entity ember = place(helper, type, STAND);
-        EntityEvents.trigger(ember, "tp:ember_command", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_command", null);
 
         helper.succeedWhen(() -> {
             helper.assertTrue(Platform.tagsOf(ember).contains("tp_event_command_translated"),
@@ -276,7 +276,7 @@ public final class CommandGameTests {
 
         Entity lit = place(helper, ember, STAND);
         Entity cold = place(helper, ember, STAND.offset(1, 0, 0));
-        ServerHooks.state().setProperty(lit.getUUID(), "tp:kindled", true);
+        ServerSession.stateOf(lit).setProperty(lit.getUUID(), "tp:kindled", true);
         BlockPos at = helper.absolutePos(STAND);
         String near = "bedrock execute positioned " + at.getX() + " " + at.getY() + " " + at.getZ()
             + " as @e[type=tp:ember,r=3,";

@@ -79,6 +79,12 @@ public final class ServerSession {
         return server == null ? null : of(server);
     }
 
+    /** The add-on state of the server an entity is in, or null for an entity a client holds. */
+    public static AddonState stateOf(Entity entity) {
+        ServerSession session = of(entity);
+        return session == null ? null : session.state;
+    }
+
     void start(MinecraftServer server) {
         state = AddonState.load(server.getWorldPath(LevelResource.ROOT).resolve("data/mcaddon-state.json"));
         state.forgetPropertiesMadeOf(at.ioexception.mcaddon.entity.AddonEntity::republishes);

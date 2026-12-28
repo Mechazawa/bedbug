@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -94,7 +93,7 @@ public final class SettlerGameTests {
         AddonEntity settler = BehaviourGameTests.spawn(helper, SETTLER, STAND);
         if (settler == null) return null;
 
-        EntityEvents.trigger(settler, event, null, ServerHooks.state());
+        EntityEvents.trigger(settler, event, null);
         return settler;
     }
 }

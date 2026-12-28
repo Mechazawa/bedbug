@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -629,7 +628,7 @@ public final class KeeperGoalGameTests {
         if (keeper == null) return null;
 
         keeper.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
-        EntityEvents.trigger(keeper, event, null, ServerHooks.state());
+        EntityEvents.trigger(keeper, event, null);
         keeper.setNoAi(false);
         return keeper;
     }

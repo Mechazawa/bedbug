@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -651,7 +650,7 @@ public final class RoamGoalGameTests {
         AddonEntity roamer = BehaviourGameTests.spawn(helper, ROAMER, where);
         if (roamer == null) return null;
 
-        EntityEvents.trigger(roamer, event, null, ServerHooks.state());
+        EntityEvents.trigger(roamer, event, null);
         roamer.setNoAi(false);
         return roamer;
     }

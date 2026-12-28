@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -100,7 +100,7 @@ public final class Offspring {
             AddonEntity tamed = first.ownerUuid() != null ? first : second.ownerUuid() != null ? second : null;
             if (tamed != null) {
                 child.keepOwnerOf(tamed);
-                ServerHooks.state().setProperty(child.getUUID(), "is_tamed", true);
+                ServerSession.stateOf(child).setProperty(child.getUUID(), "is_tamed", true);
             }
         }
         variant.passOn(child, first, second, random);
