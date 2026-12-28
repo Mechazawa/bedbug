@@ -7,7 +7,6 @@ import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackDiscovery;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
-import at.ioexception.mcaddon.pack.PendingUpdates;
 import at.ioexception.mcaddon.pack.SemVer;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonRegistry;
@@ -27,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -102,7 +102,7 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
         boolean changed;
         do {
             List<Found> candidates = found.stream().filter(one -> !settled.containsKey(one)).toList();
-            Set<Found> twice = twice(candidates);
+            Set<Found> twice = twice(candidates, Found::versions);
             Set<UUID> given = candidates.stream().filter(one -> !twice.contains(one))
                 .flatMap(one -> one.versions().keySet().stream())
                 .collect(Collectors.toSet());
@@ -119,20 +119,55 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
             }
         } while (changed);
 
-        Set<UUID> offered = ActiveAddons.installed().packs().packs().stream().map(pack -> pack.manifest().uuid())
-            .collect(Collectors.toCollection(HashSet::new));
-        found.forEach(one -> offered.addAll(one.versions().keySet()));
-        return read.values().stream().map(addon -> addon.warnedAbout(offered)).toList();
+        Set<UUID> available = held.packs();
+        ActiveAddons.installed().packs().packs().forEach(pack -> available.add(pack.manifest().uuid()));
+        return warned(List.copyOf(read.values()), available);
     }
 
-    /** The add-ons a newer copy among `candidates`, or the first of two of one version, leaves out. */
-    private static Set<Found> twice(List<Found> candidates) {
-        Map<UUID, Found> newest = new HashMap<>();
-        candidates.forEach(one -> one.versions().forEach((uuid, version) -> newest.merge(uuid, one,
-            (kept, other) -> other.versions().get(uuid).compareTo(kept.versions().get(uuid)) > 0 ? other : kept)));
-        return candidates.stream()
-            .filter(one -> one.versions().keySet().stream().anyMatch(uuid -> newest.get(uuid) != one))
-            .collect(Collectors.toSet());
+    /**
+     * Each of `read` with a warning for what it needs that neither `available` nor an add-on of `read`
+     * that installs offers. A refused add-on installs nothing, so its packs are offered only where
+     * they are available already.
+     */
+    static List<DroppedAddon> warned(List<DroppedAddon> read, Set<UUID> available) {
+        Set<UUID> offered = new HashSet<>(available);
+        read.stream().filter(addon -> addon.verdict() != Verdict.REFUSED)
+            .flatMap(addon -> addon.packs().stream())
+            .forEach(pack -> offered.add(pack.manifest().uuid()));
+        return read.stream().map(addon -> addon.warnedAbout(offered)).toList();
+    }
+
+    /**
+     * The add-ons a newer copy among `candidates` leaves out. Each add-on is weighed whole against the
+     * copies kept before it that share a pack with it: it takes their place when it holds a higher
+     * version of a shared pack and a lower one of none, and is left out otherwise, so of copies of one
+     * version the first stays.
+     */
+    static <T> Set<T> twice(List<T> candidates, Function<T, Map<UUID, SemVer>> versions) {
+        List<T> kept = new ArrayList<>();
+        Set<T> left = new HashSet<>();
+        for (T one : candidates) {
+            List<T> sharing = kept.stream()
+                .filter(other -> versions.apply(other).keySet().stream().anyMatch(versions.apply(one)::containsKey))
+                .toList();
+            if (sharing.stream().allMatch(other -> newer(versions.apply(one), versions.apply(other)))) {
+                kept.removeAll(sharing);
+                left.addAll(sharing);
+                kept.add(one);
+            } else {
+                left.add(one);
+            }
+        }
+        return left;
+    }
+
+    /** Whether `one` holds a higher version than `other` of a pack both hold, and a lower one of none. */
+    private static boolean newer(Map<UUID, SemVer> one, Map<UUID, SemVer> other) {
+        List<Integer> compared = one.entrySet().stream()
+            .filter(pack -> other.containsKey(pack.getKey()))
+            .map(pack -> pack.getValue().compareTo(other.get(pack.getKey())))
+            .toList();
+        return compared.stream().anyMatch(order -> order > 0) && compared.stream().noneMatch(order -> order < 0);
     }
 
     private static DroppedAddon judged(Found one, HeldAddons held, Set<UUID> alongside) {
@@ -227,15 +262,8 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
             .orElse(null);
     }
 
-    /**
-     * Puts the add-on where it takes effect: a new one in `addons/`, whose entry is returned, and an
-     * update in the queue for the next start, which returns null.
-     */
+    /** Copies a new add-on, or one loaded at the next start, into `addons/` and returns its entry. */
     public Path install() throws IOException {
-        if (verdict == Verdict.UPDATE) {
-            PendingUpdates.stage(McAddonPaths.cache(), source, replaces);
-            return null;
-        }
         Path target = McAddonPaths.addons().resolve(name);
         Files.createDirectories(target.getParent());
         Archives.copy(source, target);

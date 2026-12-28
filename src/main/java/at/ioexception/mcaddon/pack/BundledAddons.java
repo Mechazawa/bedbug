@@ -201,7 +201,7 @@ public final class BundledAddons {
         Path named = cache.resolve("bundled-update").resolve(file);
         Files.createDirectories(named.getParent());
         Files.copy(archive.file(), named, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        PendingUpdates.stage(cache, named, List.of(installed.file()));
+        PendingUpdates.stage(cache, List.of(new PendingUpdates.Update(named, List.of(installed.file()))));
         Files.delete(named);
         return new Installed(file, archive.sha256(), archive.version());
     }

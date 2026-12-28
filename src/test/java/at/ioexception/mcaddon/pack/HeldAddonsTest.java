@@ -63,7 +63,7 @@ class HeldAddonsTest {
     void aPackTakingTheWaitingUpdatesPlaceMustHoldAllOfIt() throws IOException {
         archive(addons().resolve("A.mcpack"), pack("resources", RESOURCES, "1.0.0"));
         archive(addons().resolve("B.mcpack"), pack("data", BEHAVIOUR, "1.0.0"));
-        PendingUpdates.stage(cache(), archive(dropped("All.mcaddon"), pack("resources", RESOURCES, "2.0.0"),
+        stage(cache(), archive(dropped("All.mcaddon"), pack("resources", RESOURCES, "2.0.0"),
             pack("data", BEHAVIOUR, "2.0.0")), List.of("A.mcpack", "B.mcpack"));
         Path part = archive(dropped("Part.mcpack"), pack("resources", RESOURCES, "3.0.0"));
 
@@ -109,7 +109,7 @@ class HeldAddonsTest {
         Path older = archive(dropped("Mobs 0.9.mcaddon"), pack("data", BEHAVIOUR, "0.9.0"));
         assertEquals(HeldAddons.Kind.OLDER, match(older, Set.of(BEHAVIOUR)).kind());
 
-        PendingUpdates.stage(cache(), archive(dropped("Mobs 1.2.mcaddon"), pack("data", BEHAVIOUR, "1.2.0")),
+        stage(cache(), archive(dropped("Mobs 1.2.mcaddon"), pack("data", BEHAVIOUR, "1.2.0")),
             List.of("Mobs.mcaddon"));
         Path between = archive(dropped("Mobs 1.1.mcaddon"), pack("data", BEHAVIOUR, "1.1.0"));
         HeldAddons.Match waiting = match(between, Set.of(BEHAVIOUR));
@@ -150,5 +150,9 @@ class HeldAddonsTest {
             }
         }
         return archive;
+    }
+
+    private static void stage(Path cache, Path source, List<String> replaces) throws IOException {
+        PendingUpdates.stage(cache, List.of(new PendingUpdates.Update(source, replaces)));
     }
 }

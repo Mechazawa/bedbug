@@ -125,7 +125,9 @@ To choose the add-ons of a world:
 - For a saved world, press **Edit** in the world list, then **Add-Ons**. Each change is saved in the
   world at once and applies the next time the world opens. **Cancel** on Edit World does not undo it.
 - **Re-Create** starts from the add-ons of the world it copies. An add-on that world has not used
-  starts off, and you turn it on in the new world's **Add-Ons**. The world it copies is not changed.
+  starts off, and you turn it on in the new world's **Add-Ons**. The world it copies is not changed,
+  unless it has never saved a choice of add-ons: then the game asks first, as when you open that
+  world, and saves your answer in it.
 
 ### Bedrock behaviour for vanilla
 
