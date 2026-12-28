@@ -38,7 +38,7 @@ public final class GiveItemsToOwnerGoal extends Goal {
         this.reachDistance = Json.number(component, "reach_mob_distance", 3);
         this.throwForce = Json.number(component, "throw_force", 0.2);
         this.verticalMultiplier = Json.number(component, "vertical_throw_mul", 1.5);
-        String sound = Goals.text(component, "throw_sound");
+        String sound = Json.text(component, "throw_sound", null);
         this.throwSound = sound == null ? "charge" : sound;
         for (JsonElement element : Json.list(component, "on_item_throw")) {
             String event = element.isJsonPrimitive() ? element.getAsString()

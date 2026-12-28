@@ -51,7 +51,7 @@ public final class FollowAnyMobGoal extends Goal {
         this.filtered = component.has("filters");
         String named = Json.text(component, "preferred_actor_type", null);
         this.preferred = named == null || named.contains(":") ? named : "minecraft:" + named;
-        this.keptHome = Goals.flag(component, "use_home_position_restriction", true);
+        this.keptHome = Json.flag(component, "use_home_position_restriction", true);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 

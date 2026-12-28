@@ -114,7 +114,7 @@ final class MountJump {
      */
     private Vec3 dash(Player rider) {
         JsonObject dash = mount.components().live("minecraft:dash_action");
-        Vec3 heading = "passenger".equals(Goals.text(dash, "direction"))
+        Vec3 heading = "passenger".equals(Json.text(dash, "direction", null))
             ? rider.getLookAngle()
             : Vec3.directionFromRotation(0, mount.getYRot());
         double speed = Json.number(dash, "horizontal_momentum", 1)

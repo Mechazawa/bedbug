@@ -32,7 +32,7 @@ public final class MountPathingGoal extends Goal {
         this.mount = mount;
         this.speed = speed;
         this.keepAway = Json.number(component, "target_dist", 0);
-        this.tracking = Goals.flag(component, "track_target", false);
+        this.tracking = Json.flag(component, "track_target", false);
         setFlags(Goals.controls(component));
     }
 

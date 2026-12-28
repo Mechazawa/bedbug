@@ -47,10 +47,10 @@ public final class PanickingGoal extends PanicGoal {
         this.causes = component.has("damage_sources")
             ? DamageCause.allNamed(Json.list(component, "damage_sources"))
             : DEFAULT_CAUSES;
-        this.ignoresMobs = Goals.flag(component, "ignore_mob_damage", false);
-        this.forced = Goals.flag(component, "force", false);
-        this.prefersWater = Goals.flag(component, "prefer_water", false);
-        this.sound = Goals.text(component, "panic_sound");
+        this.ignoresMobs = Json.flag(component, "ignore_mob_damage", false);
+        this.forced = Json.flag(component, "force", false);
+        this.prefersWater = Json.flag(component, "prefer_water", false);
+        this.sound = Json.text(component, "panic_sound", null);
         JsonObject interval = Goals.object(component, "sound_interval");
         this.soundLow = Goals.ticks(interval, "range_min", 0);
         this.soundHigh = Math.max(soundLow, Goals.ticks(interval, "range_max", 0));

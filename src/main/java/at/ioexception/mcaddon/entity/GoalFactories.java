@@ -115,9 +115,9 @@ final class GoalFactories {
         entry("minecraft:behavior.tempt", fromBody(TemptedGoal::new)),
         entry("minecraft:behavior.float_tempt", fromBody(TemptedGoal::floating)),
         entry("minecraft:behavior.open_door", fromBody((entity, body) ->
-            new OpenDoorGoal(entity, Goals.flag(body, "close_door_after", true)))),
+            new OpenDoorGoal(entity, Json.flag(body, "close_door_after", true)))),
         entry("minecraft:annotation.open_door", fromBody((entity, body) ->
-            new OpenDoorGoal(entity, Goals.flag(body, "close_door_after", true)))),
+            new OpenDoorGoal(entity, Json.flag(body, "close_door_after", true)))),
         entry("minecraft:behavior.melee_box_attack", fromBody((entity, body) ->
             new MeleeGoal(entity, body, MeleeGoal.Kind.BOX, new MeleeBase(body, false)))),
         entry("minecraft:behavior.melee_attack", fromBody((entity, body) ->

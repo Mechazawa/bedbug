@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Mob;
@@ -18,7 +19,7 @@ public final class DoorBreakingGoal extends BreakDoorGoal {
     private final int breakTicks;
 
     public DoorBreakingGoal(Mob mob, JsonObject annotation) {
-        super(mob, atLeast(Goals.text(annotation, "min_difficulty")));
+        super(mob, atLeast(Json.text(annotation, "min_difficulty", null)));
         this.breakTicks = Goals.ticks(annotation, "break_time", 12);
     }
 

@@ -32,7 +32,7 @@ public final class MingleGoal extends Goal {
 
     public MingleGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        String named = Goals.text(component, "mingle_partner_type");
+        String named = Json.text(component, "mingle_partner_type", null);
         this.partnerType = named == null || named.isEmpty() ? null : AddonEntities.identifierOf(named);
         this.distance = Json.number(component, "mingle_distance", 2);
         this.speed = Json.number(component, "speed_multiplier", 1);

@@ -69,12 +69,12 @@ public final class Dwelling {
     private final Predicate<Holder<PoiType>> jobSite;
 
     private Dwelling(JsonObject component) {
-        this.findsPoi = Goals.flag(component, "can_find_poi", false);
-        String role = Goals.text(component, "dweller_role");
-        this.role = Role.named(role == null ? Goals.text(component, "dwelling_role") : role);
+        this.findsPoi = Json.flag(component, "can_find_poi", false);
+        String role = Json.text(component, "dweller_role", null);
+        this.role = Role.named(role == null ? Json.text(component, "dwelling_role", null) : role);
         this.base = (int) Json.number(component, "update_interval_base", BASE);
         this.variant = (int) Json.number(component, "update_interval_variant", VARIANT);
-        this.jobSite = profession(Goals.text(component, "preferred_profession"));
+        this.jobSite = profession(Json.text(component, "preferred_profession", null));
     }
 
     static Dwelling tryFrom(JsonObject component) {

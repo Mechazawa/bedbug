@@ -66,14 +66,14 @@ final class TemptedGoal extends Goal {
         this.speed = Json.number(goal, "speed_multiplier", 1);
         double stated = Json.number(goal, "within_radius", 0);
         this.reach = stated > 0 ? stated : DEFAULT_REACH;
-        this.vertical = Goals.flag(goal, "can_tempt_vertically", false);
+        this.vertical = Json.flag(goal, "can_tempt_vertically", false);
         double stop = Json.number(goal, "stop_distance", 1.5);
         this.stopDistance = stop < 0 ? 1.5 : stop;
-        this.scares = Goals.flag(goal, "can_get_scared", false);
-        this.whileRidden = Goals.flag(goal, "can_tempt_while_ridden", false);
+        this.scares = Json.flag(goal, "can_get_scared", false);
+        this.whileRidden = Json.flag(goal, "can_tempt_while_ridden", false);
         this.startEvent = Goals.event(goal, "on_tempt_start");
         this.endEvent = Goals.event(goal, "on_tempt_end");
-        this.sound = Goals.text(goal, "tempt_sound");
+        this.sound = Json.text(goal, "tempt_sound", null);
         this.soundGap = Goals.span(goal, "sound_interval", 0, 0);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }

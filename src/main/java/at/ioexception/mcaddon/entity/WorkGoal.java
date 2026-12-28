@@ -81,7 +81,7 @@ public final class WorkGoal extends Goal {
         this.composts = composts;
         this.speed = Json.number(component, "speed_multiplier", 0.5);
         this.activeTicks = (int) Json.number(component, "active_time", 0);
-        this.worksInRain = Goals.flag(component, "can_work_in_rain", false);
+        this.worksInRain = Json.flag(component, "can_work_in_rain", false);
         this.rainTolerance = (int) Json.number(component, "work_in_rain_tolerance", -1);
         this.cooldown = (int) Json.number(component, "goal_cooldown", 0);
         this.onArrival = Goals.event(component, "on_arrival");
@@ -89,8 +89,8 @@ public final class WorkGoal extends Goal {
         this.usesPerVisit = (int) Json.number(component, "block_interaction_max", 1);
         this.useDelayMin = (int) Json.number(component, "use_block_min", 100);
         this.useDelayMax = (int) Json.number(component, "use_block_max", 200);
-        this.canFill = Goals.flag(component, "can_fill_composter", true);
-        this.canEmpty = Goals.flag(component, "can_empty_composter", true);
+        this.canFill = Json.flag(component, "can_fill_composter", true);
+        this.canEmpty = Json.flag(component, "can_empty_composter", true);
         this.itemsPerUse = (int) Json.number(component, "items_per_use_max", 20);
         this.minItemCount = (int) Json.number(component, "min_item_count", 10);
         this.soundDelayMin = composts ? 0 : (int) Json.number(component, "sound_delay_min", 0);

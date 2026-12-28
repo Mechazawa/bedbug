@@ -48,8 +48,8 @@ public final class LookAroundAndSitGoal extends Goal {
         this.angleLow = Json.number(component, "min_angle_of_view_horizontal", -180);
         this.angleHigh = Json.number(component, "max_angle_of_view_horizontal", 180);
         this.cooldown = Goals.ticks(component, "random_look_around_cooldown", 0);
-        this.continuesLeashed = Goals.flag(component, "continue_if_leashed", false);
-        this.continuesOnReload = Goals.flag(component, "continue_sitting_on_reload", false);
+        this.continuesLeashed = Json.flag(component, "continue_if_leashed", false);
+        this.continuesOnReload = Json.flag(component, "continue_sitting_on_reload", false);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 

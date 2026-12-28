@@ -61,7 +61,7 @@ public final class Json {
     }
 
     public static String text(JsonObject json, String key, String fallback) {
-        JsonElement value = json.get(key);
+        JsonElement value = json == null ? null : json.get(key);
         return value == null || !value.isJsonPrimitive() ? fallback : value.getAsString();
     }
 

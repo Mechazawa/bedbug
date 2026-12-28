@@ -77,7 +77,7 @@ public final class NoteblockGoal extends Goal {
 
     /** `minecraft:behavior.go_and_give_items_to_noteblock`, which throws its items at one. */
     public static NoteblockGoal deliveringItems(AddonEntity mob, JsonObject component) {
-        String sound = Goals.text(component, "throw_sound");
+        String sound = Json.text(component, "throw_sound", null);
         return new NoteblockGoal(mob, component, true, DEFAULT_RANGE,
             Json.number(component, "reach_block_distance", 3), Json.number(component, "run_speed", 1),
             sound == null ? "charge" : sound);

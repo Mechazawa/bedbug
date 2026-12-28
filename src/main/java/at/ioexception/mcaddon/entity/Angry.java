@@ -57,7 +57,7 @@ public final class Angry {
         if (angry == null) return;
         if (spreads()) broadcast(owner.getTarget());
 
-        String sound = Goals.text(angry, "angry_sound");
+        String sound = Json.text(angry, "angry_sound", null);
         if (sound == null || owner.tickCount < nextSoundAt) return;
 
         owner.makeNoise(sound);
@@ -165,6 +165,6 @@ public final class Angry {
     /** Whether `minecraft:angry` is live and says its anger spreads, in either spelling of the flag. */
     private boolean spreads() {
         JsonObject angry = owner.components().live("minecraft:angry");
-        return Goals.flag(angry, "broadcast_anger", Goals.flag(angry, "broadcastAnger", false));
+        return Json.flag(angry, "broadcast_anger", Json.flag(angry, "broadcastAnger", false));
     }
 }

@@ -129,7 +129,7 @@ public final class Stock {
         int cap = Json.list(body, "items").stream()
             .filter(JsonElement::isJsonObject)
             .map(JsonElement::getAsJsonObject)
-            .filter(entry -> AddonEntity.names(Goals.text(entry, "item"), id))
+            .filter(entry -> AddonEntity.names(Json.text(entry, "item", null), id))
             .findFirst()
             .map(entry -> (int) Json.number(entry, "max_amount", -1))
             .orElse((int) Json.number(body, "all_items_max_amount", -1));

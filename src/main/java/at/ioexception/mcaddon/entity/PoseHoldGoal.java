@@ -64,10 +64,10 @@ public final class PoseHoldGoal extends Goal {
         this.onDone = Goals.event(component, "on_done");
         this.suspicionHorizontal = suspicionHorizontal;
         this.suspicionVertical = suspicionVertical;
-        this.vibrationsDisturb = Goals.flag(component, "vibration_is_disturbance", false);
-        this.suspicionDisturbs = Goals.flag(component, "suspicion_is_disturbance", false);
-        this.holdsWhenNamed = pose == Pose.DIGGING && !Goals.flag(component, "allow_dig_when_named", false);
-        this.startsInDaylight = Goals.flag(component, "digs_in_daylight", false);
+        this.vibrationsDisturb = Json.flag(component, "vibration_is_disturbance", false);
+        this.suspicionDisturbs = Json.flag(component, "suspicion_is_disturbance", false);
+        this.holdsWhenNamed = pose == Pose.DIGGING && !Json.flag(component, "allow_dig_when_named", false);
+        this.startsInDaylight = Json.flag(component, "digs_in_daylight", false);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 

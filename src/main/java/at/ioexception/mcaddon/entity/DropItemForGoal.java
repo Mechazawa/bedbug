@@ -93,7 +93,7 @@ public final class DropItemForGoal extends Goal {
         this.cooldown = Goals.ticks(component, "cooldown", 0.25);
         this.dayFrom = Goals.low(component, "time_of_day_range", 0);
         this.dayTo = Goals.high(component, "time_of_day_range", 1);
-        this.lootTable = Goals.text(component, "loot_table");
+        this.lootTable = Json.text(component, "loot_table", null);
         this.attemptEvent = Goals.event(component, "on_drop_attempt");
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }

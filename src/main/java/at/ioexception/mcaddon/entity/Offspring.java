@@ -69,15 +69,15 @@ public final class Offspring {
     }
 
     private Offspring(JsonObject component) {
-        this.inheritsOwner = Goals.flag(component, "inherit_tamed", true);
+        this.inheritsOwner = Json.flag(component, "inherit_tamed", true);
         this.inherited = names(component.get("property_inheritance"));
-        this.blended = Goals.flag(component, "blend_attributes", true)
+        this.blended = Json.flag(component, "blend_attributes", true)
             ? names(component.get("parent_centric_attribute_blending")) : List.of();
-        this.combinesColours = Goals.flag(component, "combine_parent_colors", false);
+        this.combinesColours = Json.flag(component, "combine_parent_colors", false);
 
         JsonObject mutation = Goals.object(component, "mutation_factor");
         this.colourMutation = Json.number(mutation, "color", 0);
-        boolean random = "random".equals(Goals.text(component, "mutation_strategy"));
+        boolean random = "random".equals(Json.text(component, "mutation_strategy", null));
 
         JsonObject denial = Goals.object(component, "deny_parents_variant");
         this.variant = new Trait("variant", Json.number(mutation, "variant", 0),

@@ -37,8 +37,8 @@ public final class EatMobGoal extends Goal {
         this.reachDistance = Json.number(component, "reach_mob_distance", 1);
         this.pullInForce = Json.number(component, "pull_in_force", 1);
         this.eatTime = Goals.ticks(component, "eat_animation_time", 1);
-        this.lootTable = Goals.text(component, "loot_table");
-        this.eatSound = Goals.text(component, "eat_mob_sound");
+        this.lootTable = Json.text(component, "loot_table", null);
+        this.eatSound = Json.text(component, "eat_mob_sound", null);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 

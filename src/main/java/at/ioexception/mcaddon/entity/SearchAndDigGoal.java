@@ -81,7 +81,7 @@ public final class SearchAndDigGoal extends Goal {
         this.itemAfter = Goals.ticks(component, "spawn_item_after_seconds", 0);
         this.itemOffset = Json.number(component, "spawn_item_pos_offset", 0);
         this.digOffset = Json.number(component, "target_dig_position_offset", 2.25);
-        this.itemTable = Goals.text(component, "item_table");
+        this.itemTable = Json.text(component, "item_table", null);
         this.onSearching = Goals.event(component, "on_searching_start");
         this.onSearchFailed = Goals.event(component, "on_fail_during_searching");
         this.onDigging = Goals.event(component, "on_digging_start");

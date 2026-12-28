@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerSession;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -53,7 +54,7 @@ public final class BarterGoal extends Goal {
         this.admires = admires;
         this.onStart = Goals.event(component, "on_admire_item_start");
         this.onStop = Goals.event(component, "on_admire_item_stop");
-        this.sound = Goals.text(component, "admire_item_sound");
+        this.sound = Json.text(component, "admire_item_sound", null);
         this.soundLow = Goals.ticksLow(component, "sound_interval", 0);
         this.soundHigh = Goals.ticksHigh(component, "sound_interval", 0);
         setFlags(admires ? EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK) : EnumSet.of(Goal.Flag.MOVE));

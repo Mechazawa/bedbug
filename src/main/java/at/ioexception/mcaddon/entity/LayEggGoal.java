@@ -58,11 +58,11 @@ public final class LayEggGoal extends Goal {
         this.goalRadius = Json.number(component, "goal_radius", 0.5);
         this.ground = Goals.blocks(component, "target_blocks");
         this.roomAbove = roomAbove(component);
-        this.egg = named(Goals.text(component, "egg_type"));
+        this.egg = named(Json.text(component, "egg_type", null));
         this.layEvent = Goals.event(component, "on_lay");
-        this.laySound = Goals.text(component, "lay_egg_sound");
-        this.fromBelow = Goals.flag(component, "allow_laying_from_below", false);
-        this.digs = Goals.flag(component, "use_default_animation", true);
+        this.laySound = Json.text(component, "lay_egg_sound", null);
+        this.fromBelow = Json.flag(component, "allow_laying_from_below", false);
+        this.digs = Json.flag(component, "use_default_animation", true);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.JUMP));
     }
 

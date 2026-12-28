@@ -55,8 +55,8 @@ public final class ChargeAttackGoal extends Goal {
         this.cooldownLow = cooldown[0];
         this.cooldownHigh = cooldown[1];
         this.runSpeed = runSpeed;
-        this.preSound = Goals.text(component, "pre_ram_sound");
-        this.impactSound = Goals.text(component, "ram_impact_sound");
+        this.preSound = Json.text(component, "pre_ram_sound", null);
+        this.impactSound = Json.text(component, "ram_impact_sound", null);
         this.chargeSpeed = chargeSpeed;
         this.minDistance = minDistance;
         this.maxDistance = maxDistance;

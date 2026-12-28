@@ -53,7 +53,7 @@ public final class SlimeGoal extends Goal {
         this.jumpChance = Json.number(component, "jump_chance_percentage", 80) / 100d;
         this.headTurn = (float) Json.number(component, "y_max_rotation", 10);
         this.pitchTurn = (float) Json.number(component, "x_max_rotation", 10);
-        this.persistsOnPlayers = Goals.flag(component, "set_persistent", false);
+        this.persistsOnPlayers = Json.flag(component, "set_persistent", false);
         // Only the kinds that decide where the entity faces take the look flag, so turning and
         // attacking do not silently stop every other goal from looking at anything.
         setFlags(switch (kind) {

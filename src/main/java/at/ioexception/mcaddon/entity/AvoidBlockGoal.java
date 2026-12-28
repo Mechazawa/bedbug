@@ -49,7 +49,7 @@ public final class AvoidBlockGoal extends Goal {
         this.interval = Math.max(1, (int) Json.number(component, "tick_interval", 1));
         this.walkSpeed = Json.number(component, "walk_speed_modifier", 1);
         this.sprintSpeed = Json.number(component, "sprint_speed_modifier", 1);
-        this.sound = Goals.text(component, "avoid_block_sound");
+        this.sound = Json.text(component, "avoid_block_sound", null);
         this.soundLow = Goals.ticksLow(component, "sound_interval", DEFAULT_SOUND_LOW);
         this.soundHigh = Goals.ticksHigh(component, "sound_interval", DEFAULT_SOUND_HIGH);
         this.onEscape = Json.list(component, "on_escape").stream()
@@ -57,7 +57,7 @@ public final class AvoidBlockGoal extends Goal {
             .map(trigger -> Goals.event(trigger.getAsJsonObject(), "event"))
             .filter(java.util.Objects::nonNull)
             .toList();
-        this.randomBlock = "random".equals(Goals.text(component, "target_selection_method"));
+        this.randomBlock = "random".equals(Json.text(component, "target_selection_method", null));
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

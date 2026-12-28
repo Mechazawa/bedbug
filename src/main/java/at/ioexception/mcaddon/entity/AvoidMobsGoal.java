@@ -75,9 +75,9 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
         this.sprintWithin = Json.number(goal, "sprint_distance", 7);
         this.fleeHorizontal = (int) Json.number(goal, "avoid_target_xz", 16);
         this.fleeVertical = (int) Json.number(goal, "avoid_target_y", 7);
-        this.dropsTarget = Goals.flag(goal, "remove_target", false);
+        this.dropsTarget = Json.flag(goal, "remove_target", false);
         this.chancePerStrength = Json.number(goal, "probability_per_strength", 1);
-        this.sound = Goals.text(goal, "avoid_mob_sound");
+        this.sound = Json.text(goal, "avoid_mob_sound", null);
         this.soundGap = Goals.span(goal, "sound_interval", DEFAULT_SOUND_LOW, DEFAULT_SOUND_HIGH);
         this.onEscape = Goals.object(goal, "on_escape_event");
     }
@@ -232,13 +232,13 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
             double fleeUntil = Json.number(goal, "max_flee", 10);
             double walk = Json.number(goal, "walk_speed_multiplier", 1);
             double sprint = Json.number(goal, "sprint_speed_multiplier", 1);
-            boolean throughWalls = Goals.flag(goal, "ignore_visibility", false);
+            boolean throughWalls = Json.flag(goal, "ignore_visibility", false);
 
             List<Entry> entries = new ArrayList<>();
             for (JsonElement element : Json.list(goal, "entity_types")) {
                 if (!element.isJsonObject()) continue;
                 JsonObject entry = element.getAsJsonObject();
-                boolean mustSee = Goals.flag(entry, "must_see", false);
+                boolean mustSee = Json.flag(entry, "must_see", false);
                 entries.add(new Entry(entries.size(), Goals.filter(entry, "filters"),
                     Json.number(entry, "max_dist", reach),
                     Json.number(entry, "max_height", -1),
@@ -248,9 +248,9 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
                     entry.has("must_see") ? mustSee : !throughWalls,
                     mustSee,
                     Goals.ticks(entry, "must_see_forget_duration", 3),
-                    Goals.flag(entry, "check_if_outnumbered", false),
+                    Json.flag(entry, "check_if_outnumbered", false),
                     Goals.ticks(entry, "cooldown", 0),
-                    Goals.flag(entry, "reevaluate_description", false),
+                    Json.flag(entry, "reevaluate_description", false),
                     (int) Json.number(entry, "priority", 0)));
             }
             return entries;
