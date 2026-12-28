@@ -65,7 +65,10 @@ public final class ReopenRefusedClientGameTest implements FabricClientGameTest {
                 recording = true;
             });
             AddonRows.click(context, "Reopen World");
-            Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof DatapackLoadFailureScreen,
+            // The reload's overlay fades over the failure screen, and the game hands no click to a
+            // screen while it is drawn.
+            Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof DatapackLoadFailureScreen
+                    && Worlds.overlay(client) == null,
                 PATIENCE, () -> "A world whose data packs fail did not show Java's failure screen.");
             List<AddonSet> activated = context.computeOnClient(client -> List.copyOf(ACTIVATED));
             Assert.that(activated.size() == 1 && !ActiveAddons.isActive(TEST),
