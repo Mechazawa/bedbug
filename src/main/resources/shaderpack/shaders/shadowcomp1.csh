@@ -7,7 +7,7 @@
 // light_walk.glsl stands for the atlas, once a frame for each block of the voxel grid and each light
 // of its cell whose light reaches into the block, from the block's middle to the light's, leaving the
 // block itself out: bit i of the block's texel in lightReach is set where nothing stops the cell's ith
-// light on the way. pointScattered reads it for every step of the march in that block, and pointLit
+// light on the way. pointScattered reads it for every step of the air's march in that block, and pointLit
 // for a surface whose light Java's block light no longer measures.
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;

@@ -94,6 +94,8 @@ vec3 waterInScatter(sampler2D waterLightSampler, vec3 start, vec3 startOffset, v
     float depth, float alongRay, vec3 albedo, float volumeExtinction, float g, vec3 waterToward, vec3 sun,
     float jitter, vec3 ambient) {
     vec3 directional = sun * henyeyGreenstein(g, dot(direction, waterToward));
+    // The sun's reach is asked only where there is a sun to reach.
+    bool lit = any(greaterThan(directional, vec3(0.0)));
     vec3 scattered = vec3(0.0);
     float transmittance = 1.0;
     float from = 0.0;
@@ -102,7 +104,7 @@ vec3 waterInScatter(sampler2D waterLightSampler, vec3 start, vec3 startOffset, v
         float along = mix(from, to, jitter) * alongRay;
         vec3 place = start + direction * along;
         vec3 eyeOffset = startOffset + direction * along;
-        vec3 source = directional * WATER_SUN_VISIBILITY(place, eyeOffset) + ambient;
+        vec3 source = (lit ? directional * WATER_SUN_VISIBILITY(place, eyeOffset) : vec3(0.0)) + ambient;
         float stepTransmittance = exp(-volumeExtinction * (to - from));
         scattered += transmittance * albedo * source * (1.0 - stepTransmittance);
         transmittance *= stepTransmittance;
