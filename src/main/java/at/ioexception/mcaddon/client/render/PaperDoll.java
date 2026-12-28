@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -45,7 +46,7 @@ public final class PaperDoll {
     }
 
     public static boolean shown() {
-        return remaining > 0 && OPTION.get() && !PlayerHud.hides(HudElement.PAPERDOLL);
+        return remaining > 0 && OPTION.get() && !ClientSession.current().hud.hides(HudElement.PAPERDOLL);
     }
 
     public static void draw(Platform.Painter painter) {

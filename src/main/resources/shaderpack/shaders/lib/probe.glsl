@@ -44,15 +44,15 @@ ProbeView probeView() {
 // The angle Java turns its stars by in radians, their mean light over the sphere, and the moon tile's
 // mean texel in linear light (ProbeSky).
 float starAngle() {
-    return state(222);
+    return state(SLOT_PROBE_SKY);
 }
 
 float starMeanLight() {
-    return state(223);
+    return state(SLOT_PROBE_SKY + 1);
 }
 
 vec3 moonTileMean() {
-    return stateVec3(224);
+    return stateVec3(SLOT_PROBE_SKY + 2);
 }
 
 // `direction` in the frame Java lays its stars out in: Java turns them by -90 degrees about Y and then

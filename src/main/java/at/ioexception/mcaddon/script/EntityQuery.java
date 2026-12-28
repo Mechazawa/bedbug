@@ -57,7 +57,10 @@ final class EntityQuery {
     }
 
     boolean matches(Entity entity) {
-        return tests.stream().allMatch(test -> test.test(entity));
+        for (Predicate<Entity> test : tests) {
+            if (!test.test(entity)) return false;
+        }
+        return true;
     }
 
     /** What the entity is: its registered type, and the Bedrock families that type belongs to. */

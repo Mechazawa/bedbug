@@ -1,12 +1,12 @@
 // Bedrock's clouds under Vibrant Visuals: bedrock.pbr.CloudLight is the same arithmetic and documents
 // it. The Bedbug Vibrant shader pack carries a copy of this file.
 
-const float CLOUD_BOTTOM = 192.33;
-const float CLOUD_TOP = 196.33;
-const float CLOUD_REACH = 16.0;
-const float CLOUD_PHASE_G = 0.5;
-const float CLOUD_EXTINCTION = 0.0625;
-const float CLOUD_WRAP = 0.307;
+const float CLOUD_BOTTOM = 192.33; // CloudLight.BOTTOM
+const float CLOUD_TOP = 196.33; // CloudLight.TOP
+const float CLOUD_REACH = 16.0; // CloudLight.REACH
+const float CLOUD_PHASE_G = 0.5; // CloudLight.PHASE_G
+const float CLOUD_EXTINCTION = 0.0625; // CloudLight.EXTINCTION
+const float CLOUD_WRAP = 0.307; // CloudLight.WRAP
 const float CLOUD_PI = 3.14159265;
 
 float cloudShade(vec3 normal) {

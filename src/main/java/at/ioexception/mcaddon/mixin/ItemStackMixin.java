@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -23,14 +23,16 @@ public abstract class ItemStackMixin {
         + "Lnet/minecraft/world/entity/EquipmentSlot;)V", at = @At("TAIL"))
     private void mcaddon$worn(int amount, LivingEntity holder,
         net.minecraft.world.entity.EquipmentSlot slot, CallbackInfo info) {
-        AddonItems.durabilityLost((ItemStack) (Object) this, holder);
+        ItemStack stack = (ItemStack) (Object) this;
+        if (AddonItem.tryFrom(stack) instanceof AddonItem own) own.durabilityLost(stack, holder);
     }
     //?} else {
     /*@Inject(method = "hurtAndBreak(ILnet/minecraft/world/entity/LivingEntity;"
         + "Ljava/util/function/Consumer;)V", at = @At("TAIL"))
     private void mcaddon$worn(int amount, LivingEntity holder,
         java.util.function.Consumer<LivingEntity> broke, CallbackInfo info) {
-        AddonItems.durabilityLost((ItemStack) (Object) this, holder);
+        ItemStack stack = (ItemStack) (Object) this;
+        if (AddonItem.tryFrom(stack) instanceof AddonItem own) own.durabilityLost(stack, holder);
     }
     *///?}
 }

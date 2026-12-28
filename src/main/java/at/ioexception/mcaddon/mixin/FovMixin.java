@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.client.render.PlayerFov;
+import at.ioexception.mcaddon.client.ClientSession;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,7 +22,7 @@ public abstract class FovMixin {
     @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
     private void mcaddon$packFov(float partialTick, CallbackInfoReturnable<Float> info) {
         float own = Minecraft.getInstance().options.fov().get();
-        info.setReturnValue(info.getReturnValueF() * PlayerFov.base(own) / own);
+        info.setReturnValue(info.getReturnValueF() * ClientSession.current().fov.base(own) / own);
     }
     //?} else {
     /*@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
@@ -30,7 +30,7 @@ public abstract class FovMixin {
         CallbackInfoReturnable<Double> info) {
         if (!useSetting) return;
         double own = Minecraft.getInstance().options.fov().get();
-        info.setReturnValue(info.getReturnValueD() * PlayerFov.base((float) own) / own);
+        info.setReturnValue(info.getReturnValueD() * ClientSession.current().fov.base((float) own) / own);
     }
     *///?}
 }

@@ -21,6 +21,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -195,9 +197,15 @@ public final class AddonInstall {
         }
     }
 
+    /** The screen for a failure, named by its cause: the wrappers a future and a stream put round it say nothing. */
     private static Screen failed(Screen back, Throwable failure) {
         McAddon.LOGGER.error("Could not install the dropped add-ons.", failure);
+        Throwable cause = failure;
+        while ((cause instanceof CompletionException || cause instanceof UncheckedIOException)
+            && cause.getCause() != null) {
+            cause = cause.getCause();
+        }
         return new AlertScreen(() -> Platform.setScreen(back), Component.translatable("mcaddon.drop.title"),
-            Component.translatable("mcaddon.drop.done.failed", String.valueOf(failure.getMessage())));
+            Component.translatable("mcaddon.drop.done.failed", String.valueOf(cause.getMessage())));
     }
 }

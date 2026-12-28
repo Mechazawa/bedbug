@@ -15,6 +15,7 @@ import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackSettings;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonItem;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.core.BlockPos;
@@ -1140,7 +1141,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
         if (slot == null) return 0;
 
         ItemStack held = worn(slot.java());
-        float declared = AddonItems.cooldownOf(held.getItem());
+        float declared = AddonItem.tryFrom(held) instanceof AddonItem own ? own.cooldown() : 0;
         return declared > 0 ? declared : Platform.cooldownSeconds(held);
     }
 
@@ -1150,19 +1151,19 @@ public final class EntityQueries implements MolangEnvironment.Queries {
      * 26 carries them on the stack, where the game's own spear keeps its as well. Below that only
      * the pack's own declaration states them, which is kept beside the item it belongs to.
      */
-    private AddonItems.KineticTimings kinetic() {
+    private AddonItem.KineticTimings kinetic() {
         ItemStack held = worn(EquipmentSlot.MAINHAND);
 
         //? if >=26 {
         net.minecraft.world.item.component.KineticWeapon weapon =
             held.get(net.minecraft.core.component.DataComponents.KINETIC_WEAPON);
         if (weapon != null) {
-            return new AddonItems.KineticTimings(weapon.delayTicks(),
+            return new AddonItem.KineticTimings(weapon.delayTicks(),
                 lasts(weapon.damageConditions()), lasts(weapon.knockbackConditions()),
                 lasts(weapon.dismountConditions()));
         }
         //?}
-        return AddonItems.kineticOf(held.getItem());
+        return AddonItem.tryFrom(held) instanceof AddonItem own ? own.kinetic() : null;
     }
 
     //? if >=26 {
@@ -1177,7 +1178,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
 
     /** One of the durations `minecraft:kinetic_weapon` states, in ticks, by the query reading it. */
     private double kineticTiming(String query) {
-        AddonItems.KineticTimings timings = kinetic();
+        AddonItem.KineticTimings timings = kinetic();
         if (timings == null) return 0;
 
         return switch (query) {

@@ -2,12 +2,13 @@ package at.ioexception.mcaddon.resource;
 
 import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.HeldAddons;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackDiscovery;
-import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.pack.PendingUpdates;
+import at.ioexception.mcaddon.pack.SemVer;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonRegistry;
 import at.ioexception.mcaddon.script.ScriptHost;
@@ -15,16 +16,17 @@ import at.ioexception.mcaddon.util.LangText;
 import net.minecraft.network.chat.Component;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -33,11 +35,11 @@ import java.util.stream.Collectors;
  *
  * @param name what the entry is called in `addons/` once installed, which its packs are reported under
  * @param message what the verdict means for this add-on, for the player
- * @param replaces the entry of `addons/` an update takes the place of, or null
+ * @param replaces the entries of `addons/` an update takes the place of, none for any other verdict
  * @param warnings what the add-on asks for that this game cannot give it, which does not stop it installing
  */
 public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Verdict verdict, Component message,
-    String replaces, List<Component> warnings) {
+    List<String> replaces, List<Component> warnings) {
 
     public enum Verdict {
         /** Installed, and registered at once or as the open world closes. */
@@ -60,73 +62,124 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
         }
     }
 
-    /** Every dropped file read, in the order dropped. A copy of an add-on dropped earlier in the list is refused. */
-    public static List<DroppedAddon> read(List<Path> dropped) {
-        AddonSet installed = ActiveAddons.installed();
-        Map<UUID, BedrockPack> byUuid = installed.packs().packs().stream()
-            .collect(Collectors.toMap(pack -> pack.manifest().uuid(), Function.identity(), (first, second) -> first));
-        List<DroppedAddon> read = new ArrayList<>();
-        Set<UUID> seen = new HashSet<>();
-        for (Path source : dropped) {
-            DroppedAddon addon = readOne(source, byUuid, seen);
-            addon.packs().forEach(pack -> seen.add(pack.manifest().uuid()));
-            read.add(addon);
+    /** A dropped file with the packs read out of it, before any verdict. */
+    private record Found(Path source, String name, List<BedrockPack> packs, List<LangText> problems) {
+        Map<UUID, SemVer> versions() {
+            Map<UUID, SemVer> versions = new LinkedHashMap<>();
+            packs.forEach(pack -> versions.putIfAbsent(pack.manifest().uuid(), pack.manifest().version()));
+            return versions;
         }
-        Set<UUID> offered = new HashSet<>(byUuid.keySet());
-        offered.addAll(seen);
-        return read.stream().map(addon -> addon.warnedAbout(offered)).toList();
-    }
-
-    private static DroppedAddon readOne(Path source, Map<UUID, BedrockPack> installed, Set<UUID> seen) {
-        String file = source.getFileName().toString();
-        String name = McAddonPaths.free(McAddonPaths.addons(), file).getFileName().toString();
-        List<LangText> problems = new ArrayList<>();
-        List<BedrockPack> packs = PackDiscovery.read(source, name, problems);
-        if (packs.isEmpty()) {
-            return problems.isEmpty() ? refused(source, "mcaddon.drop.refused.kind")
-                : refused(source, "mcaddon.drop.refused.because", problems.get(0).replacing(name, file).component());
-        }
-        if (packs.stream().anyMatch(pack -> seen.contains(pack.manifest().uuid()))) {
-            return new DroppedAddon(source, name, packs, Verdict.REFUSED,
-                Component.translatable("mcaddon.drop.refused.twice"), null, List.of());
-        }
-
-        Optional<BedrockPack> old = packs.stream().map(pack -> installed.get(pack.manifest().uuid()))
-            .filter(java.util.Objects::nonNull).findFirst();
-        if (old.isPresent()) return replacing(source, name, packs, old.get());
-
-        if (AddonRegistry.conflict(new PackSet(packs, List.of())).isPresent()) {
-            return new DroppedAddon(source, name, packs, Verdict.AFTER_RESTART,
-                Component.translatable("mcaddon.drop.after_restart"), null, List.of());
-        }
-        return new DroppedAddon(source, name, packs, Verdict.NEW, Component.translatable("mcaddon.drop.new"), null,
-            List.of());
     }
 
     /**
-     * A copy of an installed add-on. The same bytes are installed already, an older version is
-     * refused, and the same or a newer version is an update: an author may change a pack without
-     * raising its version.
+     * Every dropped file read, in the order dropped. Each is compared with what `addons/` holds and
+     * what waits to go there. Of two copies of one add-on in the drop the newer is read, the first of
+     * two of one version, and the other is refused.
      */
-    private static DroppedAddon replacing(Path source, String name, List<BedrockPack> packs, BedrockPack old) {
-        String archive = packs.get(0).archive();
-        if (archive != null && archive.equals(old.archive())) {
-            return new DroppedAddon(source, name, packs, Verdict.REFUSED,
-                Component.translatable("mcaddon.drop.refused.installed"), null, List.of());
+    public static List<DroppedAddon> read(List<Path> dropped) {
+        HeldAddons held;
+        try {
+            held = HeldAddons.read(McAddonPaths.addons(), McAddonPaths.cache());
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
         }
-        PackManifest manifest = packs.get(0).manifest();
-        if (manifest.version().compareTo(old.manifest().version()) < 0) {
-            return new DroppedAddon(source, name, packs, Verdict.REFUSED,
-                Component.translatable("mcaddon.drop.refused.older", old.manifest().version().toString()), null,
-                List.of());
+        Set<String> names = new HashSet<>();
+        List<Found> found = new ArrayList<>();
+        for (Path source : dropped) {
+            String name = McAddonPaths.free(McAddonPaths.addons(), source.getFileName().toString(), names)
+                .getFileName().toString();
+            names.add(name);
+            List<LangText> problems = new ArrayList<>();
+            found.add(new Found(source, name, PackDiscovery.read(source, name, problems), problems));
         }
-        return new DroppedAddon(source, name, packs, Verdict.UPDATE, Component.translatable("mcaddon.drop.update",
-            old.manifest().version().toString(), manifest.version().toString()), old.origin(), List.of());
+
+        // Two rules depend on each other: of two copies of one add-on the newer is read, and an add-on
+        // updating part of an entry needs the rest of the entry among the add-ons that install. So the
+        // verdicts are worked out again while an add-on is refused for a reason of its own, which takes
+        // it out of both questions.
+        Map<Found, DroppedAddon> settled = new HashMap<>();
+        Map<Found, DroppedAddon> read;
+        boolean changed;
+        do {
+            List<Found> candidates = found.stream().filter(one -> !settled.containsKey(one)).toList();
+            Set<Found> twice = twice(candidates);
+            Set<UUID> given = candidates.stream().filter(one -> !twice.contains(one))
+                .flatMap(one -> one.versions().keySet().stream())
+                .collect(Collectors.toSet());
+            read = new LinkedHashMap<>();
+            changed = false;
+            for (Found one : found) {
+                DroppedAddon verdict = settled.containsKey(one) ? settled.get(one) : twice.contains(one)
+                    ? refusing(one, Component.translatable("mcaddon.drop.refused.twice")) : judged(one, held, given);
+                if (!settled.containsKey(one) && !twice.contains(one) && verdict.verdict() == Verdict.REFUSED) {
+                    settled.put(one, verdict);
+                    changed = true;
+                }
+                read.put(one, verdict);
+            }
+        } while (changed);
+
+        Set<UUID> offered = ActiveAddons.installed().packs().packs().stream().map(pack -> pack.manifest().uuid())
+            .collect(Collectors.toCollection(HashSet::new));
+        found.forEach(one -> offered.addAll(one.versions().keySet()));
+        return read.values().stream().map(addon -> addon.warnedAbout(offered)).toList();
+    }
+
+    /** The add-ons a newer copy among `candidates`, or the first of two of one version, leaves out. */
+    private static Set<Found> twice(List<Found> candidates) {
+        Map<UUID, Found> newest = new HashMap<>();
+        candidates.forEach(one -> one.versions().forEach((uuid, version) -> newest.merge(uuid, one,
+            (kept, other) -> other.versions().get(uuid).compareTo(kept.versions().get(uuid)) > 0 ? other : kept)));
+        return candidates.stream()
+            .filter(one -> one.versions().keySet().stream().anyMatch(uuid -> newest.get(uuid) != one))
+            .collect(Collectors.toSet());
+    }
+
+    private static DroppedAddon judged(Found one, HeldAddons held, Set<UUID> alongside) {
+        Path source = one.source();
+        String name = one.name();
+        List<BedrockPack> packs = one.packs();
+        if (packs.isEmpty()) {
+            return one.problems().isEmpty() ? refused(source, "mcaddon.drop.refused.kind")
+                : refused(source, "mcaddon.drop.refused.because",
+                    one.problems().get(0).replacing(name, source.getFileName().toString()).component());
+        }
+        HeldAddons.Match match;
+        try {
+            match = held.match(source, one.versions(), alongside);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+        return switch (match.kind()) {
+            case NEW -> fresh(source, name, packs);
+            case UPDATE -> new DroppedAddon(source, name, packs, Verdict.UPDATE, Component.translatable(
+                "mcaddon.drop.update", match.from().toString(), match.to().toString()), match.replaces(), List.of());
+            case INSTALLED -> refusing(one, Component.translatable("mcaddon.drop.refused.installed"));
+            case OLDER -> refusing(one, Component.translatable("mcaddon.drop.refused.older", match.from().toString()));
+            case WAITING -> refusing(one, Component.translatable("mcaddon.drop.refused.waiting",
+                match.from().toString()));
+            case PARTIAL -> refusing(one, Component.translatable("mcaddon.drop.refused.partial",
+                String.join(", ", match.replaces())));
+        };
+    }
+
+    /** A new add-on, which installs at once unless it redefines something the game registered. */
+    private static DroppedAddon fresh(Path source, String name, List<BedrockPack> packs) {
+        if (AddonRegistry.conflict(new PackSet(packs, List.of())).isPresent()) {
+            return new DroppedAddon(source, name, packs, Verdict.AFTER_RESTART,
+                Component.translatable("mcaddon.drop.after_restart"), List.of(), List.of());
+        }
+        return new DroppedAddon(source, name, packs, Verdict.NEW, Component.translatable("mcaddon.drop.new"),
+            List.of(), List.of());
+    }
+
+    private static DroppedAddon refusing(Found one, Component message) {
+        return new DroppedAddon(one.source(), one.name(), one.packs(), Verdict.REFUSED, message, List.of(), List.of());
     }
 
     private static DroppedAddon refused(Path source, String key, Object... arguments) {
         return new DroppedAddon(source, source.getFileName().toString(), List.of(), Verdict.REFUSED,
-            Component.translatable(key, arguments), null, List.of());
+            Component.translatable(key, arguments), List.of(), List.of());
     }
 
     /**

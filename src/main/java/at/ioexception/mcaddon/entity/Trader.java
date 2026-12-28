@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -53,7 +53,7 @@ public final class Trader {
         String table = owner.components().text("minecraft:trade_table", "table");
         if (table == null) table = owner.components().text("minecraft:economy_trade_table", "table");
 
-        return AddonEntities.tradeTable(owner.getType(), table);
+        return owner.kind().tradeTable(table);
     }
 
     final Player customer() {
@@ -115,7 +115,7 @@ public final class Trader {
             offers = new MerchantOffers();
             shown = new ArrayList<>();
             if (trades != null) {
-                AddonEntities.gapsOf(owner.getType()).during(() ->
+                AddonEntityType.gapsOf(owner.getType()).during(() ->
                     trades.offers().stream().filter(offer -> offer.tier() < reached).forEach(this::add));
             }
         }

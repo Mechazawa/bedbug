@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.bedrock.camera.CameraPlacement;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.PlayerCamera;
 import net.minecraft.client.Camera;
 import net.minecraft.util.Mth;
@@ -57,21 +58,21 @@ public abstract class CameraMixin implements PlayerCamera.Adjustable {
     /*@Inject(method = "update",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;prepareCullFrustum()V"))
     private void mcaddon$applyAddonView(net.minecraft.client.DeltaTracker delta, CallbackInfo info) {
-        PlayerCamera.apply(this, delta.getGameTimeDeltaPartialTick(true));
+        ClientSession.current().camera.apply(this, delta.getGameTimeDeltaPartialTick(true));
     }
     *///?} else if >=26 {
     @Inject(method = "update", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/Camera;getViewRotationMatrix(Lorg/joml/Matrix4f;)Lorg/joml/Matrix4f;",
         ordinal = 0))
     private void mcaddon$applyAddonView(net.minecraft.client.DeltaTracker delta, CallbackInfo info) {
-        PlayerCamera.apply(this, delta.getGameTimeDeltaPartialTick(true));
+        ClientSession.current().camera.apply(this, delta.getGameTimeDeltaPartialTick(true));
     }
     //?} else {
     /*@Inject(method = "setup", at = @At("RETURN"))
     private void mcaddon$applyAddonView(net.minecraft.world.level.BlockGetter level,
         net.minecraft.world.entity.Entity entity, boolean thirdPerson, boolean reversed,
         float partialTick, CallbackInfo info) {
-        PlayerCamera.apply(this, partialTick);
+        ClientSession.current().camera.apply(this, partialTick);
     }
     *///?}
 

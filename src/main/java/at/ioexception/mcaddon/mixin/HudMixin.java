@@ -2,8 +2,8 @@ package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.bedrock.ui.HudPiece;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.PackHudText;
-import at.ioexception.mcaddon.client.render.PlayerHud;
 import at.ioexception.mcaddon.platform.Platform;
 import com.llamalad7.mixinextras.injector.WrapWithCondition;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,47 +33,47 @@ public abstract class HudMixin {
     //? if >=26 {
     @Inject(method = "extractItemHotbar", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHotbar(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.HOTBAR)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.HOTBAR)) info.cancel();
     }
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideCrosshair(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.CROSSHAIR)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.CROSSHAIR)) info.cancel();
     }
 
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideStatusEffects(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.STATUS_EFFECTS)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.STATUS_EFFECTS)) info.cancel();
     }
 
     @Inject(method = "extractSelectedItemName", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideItemText(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.ITEM_TEXT)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.ITEM_TEXT)) info.cancel();
     }
 
     @Inject(method = "extractVehicleHealth", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHorseHealth(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.HORSE_HEALTH)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.HORSE_HEALTH)) info.cancel();
     }
 
     @Inject(method = "extractHearts", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHealth(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.HEALTH)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.HEALTH)) info.cancel();
     }
 
     @Inject(method = "extractArmor", at = @At("HEAD"), cancellable = true)
     private static void mcaddon$hideArmor(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.ARMOR)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.ARMOR)) info.cancel();
     }
 
     @Inject(method = "extractFood", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHunger(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.HUNGER)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.HUNGER)) info.cancel();
     }
 
     @Inject(method = "extractAirBubbles", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideAirBubbles(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.AIR_BUBBLES)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.AIR_BUBBLES)) info.cancel();
     }
 
     @Inject(method = "extractBossOverlay", at = @At("HEAD"), cancellable = true)
@@ -101,32 +101,32 @@ public abstract class HudMixin {
     //?} else {
     /*@Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideCrosshair(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.CROSSHAIR)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.CROSSHAIR)) info.cancel();
     }
 
     @Inject(method = "renderEffects", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideStatusEffects(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.STATUS_EFFECTS)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.STATUS_EFFECTS)) info.cancel();
     }
 
     @Inject(method = "renderSelectedItemName", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideItemText(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.ITEM_TEXT)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.ITEM_TEXT)) info.cancel();
     }
 
     @Inject(method = "renderVehicleHealth", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHorseHealth(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.HORSE_HEALTH)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.HORSE_HEALTH)) info.cancel();
     }
 
     @Inject(method = "renderHearts", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHealth(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.HEALTH)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.HEALTH)) info.cancel();
     }
 
     @Inject(method = {"renderExperienceBar", "renderJumpMeter"}, at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideProgressBar(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.PROGRESS_BAR)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.PROGRESS_BAR)) info.cancel();
     }
     *///?}
 
@@ -138,7 +138,7 @@ public abstract class HudMixin {
             + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")})
     private boolean mcaddon$drawsProgressBar(net.minecraft.client.gui.contextualbar.ContextualBar bar,
         net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
-        return !PlayerHud.hides(HudElement.PROGRESS_BAR);
+        return !ClientSession.current().hud.hides(HudElement.PROGRESS_BAR);
     }
 
     @WrapWithCondition(method = "extractHotbarAndDecorations", at = @At(value = "INVOKE",
@@ -146,7 +146,7 @@ public abstract class HudMixin {
             + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;I)V"))
     private boolean mcaddon$drawsExperienceLevel(net.minecraft.client.gui.GuiGraphicsExtractor graphics,
         net.minecraft.client.gui.Font font, int level) {
-        return !PlayerHud.hides(HudElement.PROGRESS_BAR);
+        return !ClientSession.current().hud.hides(HudElement.PROGRESS_BAR);
     }
     *///?} else if >=26.2 {
     @WrapWithCondition(method = "extractHotbarAndDecorations", at = {
@@ -156,7 +156,7 @@ public abstract class HudMixin {
             + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")})
     private boolean mcaddon$drawsProgressBar(net.minecraft.client.gui.contextualbar.ContextualBar bar,
         net.minecraft.client.gui.GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker delta) {
-        return !PlayerHud.hides(HudElement.PROGRESS_BAR);
+        return !ClientSession.current().hud.hides(HudElement.PROGRESS_BAR);
     }
 
     @WrapWithCondition(method = "extractHotbarAndDecorations", at = @At(value = "INVOKE",
@@ -164,7 +164,7 @@ public abstract class HudMixin {
             + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;I)V"))
     private boolean mcaddon$drawsExperienceLevel(net.minecraft.client.gui.GuiGraphicsExtractor graphics,
         net.minecraft.client.gui.Font font, int level) {
-        return !PlayerHud.hides(HudElement.PROGRESS_BAR);
+        return !ClientSession.current().hud.hides(HudElement.PROGRESS_BAR);
     }
     //?} else if >=26 {
     /*@WrapWithCondition(method = "extractHotbarAndDecorations", at = {
@@ -175,7 +175,7 @@ public abstract class HudMixin {
             + "Lnet/minecraft/client/DeltaTracker;)V")})
     private boolean mcaddon$drawsProgressBar(net.minecraft.client.gui.contextualbar.ContextualBarRenderer bar,
         net.minecraft.client.gui.GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker delta) {
-        return !PlayerHud.hides(HudElement.PROGRESS_BAR);
+        return !ClientSession.current().hud.hides(HudElement.PROGRESS_BAR);
     }
 
     @WrapWithCondition(method = "extractHotbarAndDecorations", at = @At(value = "INVOKE",
@@ -183,27 +183,27 @@ public abstract class HudMixin {
             + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;I)V"))
     private boolean mcaddon$drawsExperienceLevel(net.minecraft.client.gui.GuiGraphicsExtractor graphics,
         net.minecraft.client.gui.Font font, int level) {
-        return !PlayerHud.hides(HudElement.PROGRESS_BAR);
+        return !ClientSession.current().hud.hides(HudElement.PROGRESS_BAR);
     }
     *///?} else if >=1.21 {
     /*@Inject(method = "renderItemHotbar", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHotbar(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.HOTBAR)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.HOTBAR)) info.cancel();
     }
 
     @Inject(method = "renderArmor", at = @At("HEAD"), cancellable = true)
     private static void mcaddon$hideArmor(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.ARMOR)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.ARMOR)) info.cancel();
     }
 
     @Inject(method = "renderFood", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHunger(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.HUNGER)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.HUNGER)) info.cancel();
     }
 
     @Inject(method = "renderExperienceLevel", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideExperienceLevel(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.PROGRESS_BAR)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.PROGRESS_BAR)) info.cancel();
     }
 
     @WrapWithCondition(method = "renderPlayerHealth",
@@ -214,12 +214,12 @@ public abstract class HudMixin {
             + "Lnet/minecraft/resources/Identifier;IIII)V"))
     private boolean mcaddon$drawsAirBubble(net.minecraft.client.gui.GuiGraphics graphics,
         net.minecraft.resources.Identifier sprite, int x, int y, int width, int height) {
-        return !PlayerHud.hides(HudElement.AIR_BUBBLES);
+        return !ClientSession.current().hud.hides(HudElement.AIR_BUBBLES);
     }
     *///?} else {
     /*@Inject(method = "renderHotbar", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideHotbar(CallbackInfo info) {
-        if (PlayerHud.hides(HudElement.HOTBAR)) info.cancel();
+        if (ClientSession.current().hud.hides(HudElement.HOTBAR)) info.cancel();
     }
 
     @WrapWithCondition(method = "renderPlayerHealth",
@@ -234,7 +234,7 @@ public abstract class HudMixin {
             + "Lnet/minecraft/resources/Identifier;IIIIII)V"))
     private boolean mcaddon$drawsArmor(net.minecraft.client.gui.GuiGraphics graphics,
         net.minecraft.resources.Identifier texture, int x, int y, int u, int v, int width, int height) {
-        return !PlayerHud.hides(HudElement.ARMOR);
+        return !ClientSession.current().hud.hides(HudElement.ARMOR);
     }
 
     @WrapWithCondition(method = "renderPlayerHealth",
@@ -249,7 +249,7 @@ public abstract class HudMixin {
             + "Lnet/minecraft/resources/Identifier;IIIIII)V"))
     private boolean mcaddon$drawsHunger(net.minecraft.client.gui.GuiGraphics graphics,
         net.minecraft.resources.Identifier texture, int x, int y, int u, int v, int width, int height) {
-        return !PlayerHud.hides(HudElement.HUNGER);
+        return !ClientSession.current().hud.hides(HudElement.HUNGER);
     }
 
     @WrapWithCondition(method = "renderPlayerHealth",
@@ -260,7 +260,7 @@ public abstract class HudMixin {
             + "Lnet/minecraft/resources/Identifier;IIIIII)V"))
     private boolean mcaddon$drawsAirBubble(net.minecraft.client.gui.GuiGraphics graphics,
         net.minecraft.resources.Identifier texture, int x, int y, int u, int v, int width, int height) {
-        return !PlayerHud.hides(HudElement.AIR_BUBBLES);
+        return !ClientSession.current().hud.hides(HudElement.AIR_BUBBLES);
     }
     *///?}
 }

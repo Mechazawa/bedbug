@@ -4,11 +4,13 @@ import at.ioexception.mcaddon.client.PlayerPackSettings;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSettings;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -70,6 +72,8 @@ public final class PackSettingsScreen extends ColumnScreen {
         heading(Component.translatable(world ? "mcaddon.settings.world" : "mcaddon.settings.player").getString());
         if (world && !PlayerPackSettings.connected()) {
             text(Component.translatable("mcaddon.settings.world.closed").getString(), Card.GREY);
+        } else if (world && !played()) {
+            text(Component.translatable("mcaddon.settings.world.not_played").getString(), Card.GREY);
         } else if (world && !drawnChangeable) {
             text(Component.translatable("mcaddon.settings.world.refused").getString(), Card.GREY);
         }
@@ -85,21 +89,21 @@ public final class PackSettingsScreen extends ColumnScreen {
         }
 
         PackSettings layer = world ? PackSettings.TOLD : PackSettings.CHOSEN;
-        boolean changeable = !world || drawnChangeable;
+        boolean changeable = !world || drawnChangeable && played();
         switch (declared.type()) {
             case "toggle" -> {
                 Button toggle = widget(Button.builder(Component.empty(), button ->
-                        change(world, declared.name(), new JsonPrimitive(!layer.of(declared.name()).enabled())))
+                        change(world, declared, new JsonPrimitive(!layer.of(declared).enabled())))
                     .bounds(left(), 0, WIDTH, BUTTON_HEIGHT).build());
                 show(() -> toggle.setMessage(labelled(declared, Component.translatable(
-                    layer.of(declared.name()).enabled() ? "mcaddon.settings.on" : "mcaddon.settings.off"))));
+                    layer.of(declared).enabled() ? "mcaddon.settings.on" : "mcaddon.settings.off"))));
                 toggle.active = changeable;
             }
             case "dropdown" -> {
                 Button dropdown = widget(Button.builder(Component.empty(), button ->
-                        change(world, declared.name(), new JsonPrimitive(following(layer.of(declared.name())))))
+                        change(world, declared, new JsonPrimitive(following(layer.of(declared)))))
                     .bounds(left(), 0, WIDTH, BUTTON_HEIGHT).build());
-                show(() -> dropdown.setMessage(labelled(declared, chosenText(layer.of(declared.name())))));
+                show(() -> dropdown.setMessage(labelled(declared, chosenText(layer.of(declared)))));
                 dropdown.active = changeable;
             }
             case "slider" -> {
@@ -114,16 +118,22 @@ public final class PackSettingsScreen extends ColumnScreen {
         nextRow();
     }
 
+    /** Whether the world plays this add-on, which is the only way its settings reach the world. */
+    private boolean played() {
+        return ActiveAddons.active().converted().stream()
+            .anyMatch(one -> one.root().equals(addon.converted().root()));
+    }
+
     private void show(Runnable shows) {
         shows.run();
         shown.add(shows);
     }
 
-    private void change(boolean world, String name, JsonElement value) {
+    private void change(boolean world, PackManifest.Setting setting, JsonElement value) {
         if (world) {
-            PlayerPackSettings.propose(name, value);
+            PlayerPackSettings.propose(setting.name(), value);
         } else {
-            PlayerPackSettings.choose(name, value);
+            PlayerPackSettings.choose(setting, value);
             shown.forEach(Runnable::run);
         }
     }
@@ -152,7 +162,9 @@ public final class PackSettingsScreen extends ColumnScreen {
 
     /**
      * A slider over a setting's range that stops on its steps, showing the value and not a
-     * fraction. Moving it changes the setting only when it lands on another step.
+     * fraction. Moving it changes the setting only when it lands on another step. A world's slider
+     * dragged with the pointer asks the server once, as it is let go, and keeps to the pointer while
+     * the server's answers to earlier changes arrive.
      */
     private final class SettingSlider extends AbstractSliderButton {
         private final PackManifest.Setting declared;
@@ -160,6 +172,7 @@ public final class PackSettingsScreen extends ColumnScreen {
         private final boolean world;
         private final double low;
         private final double high;
+        private boolean held;
 
         SettingSlider(PackManifest.Setting declared, PackSettings layer, boolean world) {
             super(left(), 0, WIDTH, BUTTON_HEIGHT, Component.empty(), 0);
@@ -172,7 +185,8 @@ public final class PackSettingsScreen extends ColumnScreen {
 
         /** Moves the slider to the value the setting holds, without changing the setting. */
         void showHeld() {
-            value = (layer.of(declared.name()).number() - low) / (high - low);
+            if (held) return;
+            value = Math.clamp((layer.of(declared).number() - low) / (high - low), 0, 1);
             updateMessage();
         }
 
@@ -188,9 +202,24 @@ public final class PackSettingsScreen extends ColumnScreen {
         }
 
         @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            held = world;
+            super.onClick(event, doubleClick);
+        }
+
+        @Override
+        public void onRelease(MouseButtonEvent event) {
+            super.onRelease(event);
+            if (!held) return;
+            held = false;
+            applyValue();
+        }
+
+        @Override
         protected void applyValue() {
-            if (pointedAt() != layer.of(declared.name()).number()) {
-                change(world, declared.name(), new JsonPrimitive(pointedAt()));
+            if (held) return;
+            if (pointedAt() != layer.of(declared).number()) {
+                change(world, declared, new JsonPrimitive(pointedAt()));
             }
         }
     }

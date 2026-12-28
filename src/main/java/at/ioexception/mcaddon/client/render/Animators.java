@@ -11,6 +11,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -51,7 +52,8 @@ public final class Animators {
         }
     }
 
-    private static final Map<String, Entry> ANIMATORS = new HashMap<>();
+    /** By entity id, then by what is drawn: the entity's identifier, or the attachable's key. */
+    private static final Map<Integer, Map<String, Entry>> ANIMATORS = new HashMap<>();
 
     private Animators() {
     }
@@ -94,8 +96,8 @@ public final class Animators {
 
     private static Entry entry(Entity entity, AddonClientAssets.Binding binding, String key, String itemSlot,
         float ageInTicks) {
-        return ANIMATORS.computeIfAbsent(entity.getId() + "/" + key,
-            id -> Entry.of(entity, binding, itemSlot != null, ageInTicks));
+        return ANIMATORS.computeIfAbsent(entity.getId(), id -> new LinkedHashMap<>())
+            .computeIfAbsent(key, drawn -> Entry.of(entity, binding, itemSlot != null, ageInTicks));
     }
 
     /**
@@ -129,9 +131,8 @@ public final class Animators {
      * on. An entity Java draws with a model of its own is posed through that model's parts as well.
      */
     public static void play(int entityId, PlayedAnimation request) {
-        ANIMATORS.forEach((key, entry) -> {
-            if (key.startsWith(entityId + "/")) entry.animator().playDirect(request);
-        });
+        ANIMATORS.getOrDefault(entityId, Map.of()).values()
+            .forEach(entry -> entry.animator().playDirect(request));
 
         ClientLevel level = Minecraft.getInstance().level;
         Entity entity = level == null ? null : level.getEntity(entityId);
@@ -147,13 +148,10 @@ public final class Animators {
      * underneath whatever is worn on it.
      */
     public static EntityAnimator rootOf(int entityId) {
-        return ANIMATORS.entrySet().stream()
-            .filter(entry -> entry.getKey().startsWith(entityId + "/"))
-            .map(Map.Entry::getValue)
-            .filter(entry -> !entry.queries().attached())
-            .map(Entry::animator)
-            .findFirst()
-            .orElse(null);
+        for (Entry entry : ANIMATORS.getOrDefault(entityId, Map.of()).values()) {
+            if (!entry.queries().attached()) return entry.animator();
+        }
+        return null;
     }
 
     /**
@@ -167,7 +165,7 @@ public final class Animators {
     }
 
     public static void forget(int entityId) {
-        ANIMATORS.keySet().removeIf(key -> key.startsWith(entityId + "/"));
+        ANIMATORS.remove(entityId);
     }
 
     public static void clear() {

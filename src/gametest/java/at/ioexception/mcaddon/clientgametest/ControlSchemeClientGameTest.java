@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.input.ControlScheme;
-import at.ioexception.mcaddon.client.PlayerControl;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -42,9 +42,10 @@ public final class ControlSchemeClientGameTest implements FabricClientGameTest {
     private static void refusedWithoutACamera(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("bedrock controlscheme @a set player_relative");
         context.waitTicks(5);
-        Assert.that(context.computeOnClient(client -> PlayerControl.scheme()) == ControlScheme.DEFAULT,
+        ControlScheme scheme = context.computeOnClient(client -> ClientSession.current().control.scheme());
+        Assert.that(scheme == ControlScheme.DEFAULT,
             "Expected /controlscheme ... set player_relative to be refused while no camera is set, and the client"
-                + " is on " + context.computeOnClient(client -> PlayerControl.scheme()) + ".");
+                + " is on " + scheme + ".");
     }
 
     /** The side keys turn the player where they would strafe, and the player looks level. */
@@ -89,7 +90,8 @@ public final class ControlSchemeClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("bedrock controlscheme @a clear");
         stand(context, world, 0, 0);
         world.getServer().runCommand("bedrock camera @a set tp:steered");
-        Worlds.waitForClient(context, client -> PlayerControl.scheme() == ControlScheme.CAMERA_RELATIVE, PATIENCE,
+        Worlds.waitForClient(context,
+            client -> ClientSession.current().control.scheme() == ControlScheme.CAMERA_RELATIVE, PATIENCE,
             () -> "Expected tp:steered's control_scheme to put the client on camera_relative.");
 
         Vec3 walked = walk(context);
@@ -125,13 +127,15 @@ public final class ControlSchemeClientGameTest implements FabricClientGameTest {
     private static void script(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("bedrock camera @a set minecraft:free pos 0.5 130 0.5 rot 60 0");
         scripted(context, world, "PlayerRelativeStrafe", "tp_control_PlayerRelativeStrafe");
-        Worlds.waitForClient(context, client -> PlayerControl.scheme() == ControlScheme.PLAYER_RELATIVE_STRAFE,
-            PATIENCE, () -> "Expected Player.setControlScheme to put the client on player_relative_strafe.");
+        Worlds.waitForClient(context,
+            client -> ClientSession.current().control.scheme() == ControlScheme.PLAYER_RELATIVE_STRAFE, PATIENCE,
+            () -> "Expected Player.setControlScheme to put the client on player_relative_strafe.");
         scripted(context, world, "clear", "tp_control_LockedPlayerRelativeStrafe");
 
         world.getServer().runCommand("bedrock camera @a clear");
         scripted(context, world, "CameraRelative", "tp_control_refused");
-        Worlds.waitForClient(context, client -> PlayerControl.scheme() == ControlScheme.DEFAULT, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().control.scheme() == ControlScheme.DEFAULT,
+            PATIENCE,
             () -> "Expected the client back on the locked scheme once the camera was cleared.");
         Assert.that(Math.abs(turned(context)) > 1,
             "Expected the mouse to turn the player again once the camera was cleared.");
@@ -147,7 +151,7 @@ public final class ControlSchemeClientGameTest implements FabricClientGameTest {
     private static void on(ClientGameTestContext context, TestSingleplayerContext world, String written,
         ControlScheme scheme) {
         world.getServer().runCommand("bedrock controlscheme @a set " + written);
-        Worlds.waitForClient(context, client -> PlayerControl.scheme() == scheme, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().control.scheme() == scheme, PATIENCE,
             () -> "Expected /controlscheme ... set " + written + " to reach the client.");
     }
 

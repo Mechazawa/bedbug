@@ -24,7 +24,9 @@ public abstract class SodiumEntityCullingMixin {
         /*float partialTicks,
         *///?}
         org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> info) {
-        if (at.ioexception.mcaddon.client.render.PlayerCamera.drawsFromAfar(entity)) info.setReturnValue(true);
+        if (at.ioexception.mcaddon.client.ClientSession.current().camera.drawsFromAfar(entity)) {
+            info.setReturnValue(true);
+        }
     }
     //?}
 }

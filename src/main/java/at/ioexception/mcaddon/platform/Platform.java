@@ -3236,11 +3236,15 @@ public final class Platform {
         *///?}
     }
 
-    /** Opens a saved singleplayer world by its directory name, the way the world list does. */
-    public static void openWorld(String name) {
+    /**
+     * Opens a saved singleplayer world by its directory name, the way the world list does. Every
+     * screen refusing the world (failed data packs, a backup question, an older version) runs
+     * `onCancel` from its Back or Cancel and does nothing else, so `onCancel` sets the next screen.
+     */
+    public static void openWorld(String name, Runnable onCancel) {
         net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
         //? if >=1.21 {
-        client.createWorldOpenFlows().openWorld(name, () -> { });
+        client.createWorldOpenFlows().openWorld(name, onCancel);
         //?} else {
         /*client.createWorldOpenFlows().loadLevel(client.screen, name);
         *///?}

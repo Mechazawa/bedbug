@@ -13,8 +13,6 @@ import com.google.gson.JsonObject;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.core.Holder;
-import net.minecraft.sounds.Music;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 
@@ -35,9 +33,6 @@ import java.util.Set;
  * exist before it can tell a client to play one.
  */
 public final class AddonSounds {
-    /** The track a pack asked for in each biome, by the name Bedrock and Java both give the biome. */
-    private static final Map<String, Music> MUSIC = new LinkedHashMap<>();
-
     /** What each level sound event the active packs give a sound plays. */
     private static final Map<String, EventSound> EVENTS = new LinkedHashMap<>();
 
@@ -181,11 +176,6 @@ public final class AddonSounds {
         return id == null ? null : BuiltInRegistries.SOUND_EVENT.getOptional(id).orElse(null);
     }
 
-    /** What a pack wants playing in the named biome, or null where no pack named that biome. */
-    public static Music musicIn(String biome) {
-        return MUSIC.get(biome);
-    }
-
     public static void register(List<ConvertedPack> packs) {
         Set<String> seen = new HashSet<>();
         int registered = 0;
@@ -238,29 +228,17 @@ public final class AddonSounds {
             .forEach(event -> GapReport.current().unsupported("swing sound " + event));
     }
 
-    /** Replaces the music chosen per biome with what these packs choose. */
-    public static void readMusic(List<ConvertedPack> packs) {
-        MUSIC.clear();
-        packs.forEach(AddonSounds::readMusic);
-    }
-
     /**
-     * The music a pack chose per biome, against the sound events it just registered.
+     * Names every music definition these packs give a biome whose event neither the pack nor the
+     * engine has, which plays nothing.
      *
      * A definition naming one of Bedrock's own tracks has no definition in the pack to convert, so
-     * it is read as Java's equivalent. One neither the pack nor the engine has plays nothing, so it
-     * is left out and the biome keeps whatever the game already plays there.
+     * it is read as Java's equivalent.
      */
-    private static void readMusic(ConvertedPack pack) {
-        MusicDefinitions.readAll(pack.pack()).forEach((biome, music) -> {
-            SoundEvent event = registered(BedrockSoundNames.java(music.event(), pack.namespace(),
-                pack.soundEvents()));
-            if (event == null) {
-                pack.pack().gaps().unsupported("music_definitions naming " + music.event());
-                return;
-            }
-            MUSIC.put(biome, new Music(Holder.direct(event),
-                music.minDelay(), music.maxDelay(), false));
-        });
+    public static void readMusic(List<ConvertedPack> packs) {
+        packs.forEach(pack -> MusicDefinitions.readAll(pack.pack()).values().stream()
+            .filter(music -> registered(BedrockSoundNames.java(music.event(), pack.namespace(),
+                pack.soundEvents())) == null)
+            .forEach(music -> pack.pack().gaps().unsupported("music_definitions naming " + music.event())));
     }
 }
