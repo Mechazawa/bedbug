@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.bedrock.behaviour.Despawn;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SpawnRuleDefinition;
-import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
@@ -20,10 +19,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
-import net.minecraft.world.entity.ai.goal.MoveTowardsTargetGoal;
-import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
-import net.minecraft.world.entity.ai.goal.RestrictSunGoal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WallClimberNavigation;
@@ -2358,13 +2353,8 @@ public sealed class AddonEntity extends PathfinderMob
         });
     }
 
-    /** What a pack's goals are added to, so a goal a group brings can be wrapped on the way in. */
-    private interface Selector {
-        void add(int priority, net.minecraft.world.entity.ai.goal.Goal goal);
-    }
-
     /** Whether the top level, or the named group where there is one, carries the component. */
-    private boolean has(String group, String component) {
+    final boolean has(String group, String component) {
         if (group == null) return definition.components().containsKey(component);
 
         com.google.gson.JsonObject site = definition.componentGroups().get(group);
@@ -2372,7 +2362,7 @@ public sealed class AddonEntity extends PathfinderMob
     }
 
     /** The body a component has beside the one being read, in the same group or at the top, else an empty one. */
-    private com.google.gson.JsonObject beside(String group, String component) {
+    final com.google.gson.JsonObject beside(String group, String component) {
         if (group != null && has(group, component)) {
             com.google.gson.JsonElement own = definition.componentGroups().get(group).get(component);
             if (own.isJsonObject()) return own.getAsJsonObject();
@@ -2391,414 +2381,20 @@ public sealed class AddonEntity extends PathfinderMob
     private int addBehaviour(String behaviour, com.google.gson.JsonObject goal, int order, String group) {
         int priority = (int) Json.number(goal, "priority", order);
         goalPriorities.add(priority);
-        Selector goals = (at, added) -> goalSelector.addGoal(at,
-            group == null ? added : new GroupGoal(this, group, added));
-        Selector targets = (at, added) -> targetSelector.addGoal(at,
-            group == null ? added : new GroupGoal(this, group, added));
-        double speed = Json.number(goal, "speed_multiplier", 1);
 
-        switch (behaviour) {
-            case "minecraft:behavior.float" -> goals.add(priority, new StayAfloatGoal(this, goal));
-            case "minecraft:behavior.panic" -> goals.add(priority, new PanickingGoal(this, goal));
-            case "minecraft:behavior.swell" ->
-                goals.add(priority, new SwellGoal(this, goal));
-            case "minecraft:behavior.beg" ->
-                goals.add(priority, new BegGoal(this, goal));
-
-            // One squid moves five ways, and Bedrock names each of them separately.
-            case "minecraft:behavior.squid_idle" ->
-                goals.add(priority, SquidGoal.idling(this));
-            case "minecraft:behavior.squid_dive" ->
-                goals.add(priority, SquidGoal.diving(this));
-            case "minecraft:behavior.squid_flee" ->
-                goals.add(priority, SquidGoal.fleeing(this));
-            case "minecraft:behavior.squid_move_away_from_ground" ->
-                goals.add(priority, SquidGoal.leavingGround(this));
-            case "minecraft:behavior.squid_out_of_water" ->
-                goals.add(priority, SquidGoal.flopping(this));
-            // A slime turns, hops, floats and closes on a target, and Bedrock names each of the
-            // four separately.
-            case "minecraft:behavior.slime_random_direction" ->
-                goals.add(priority, SlimeGoal.turning(this, goal));
-            case "minecraft:behavior.slime_keep_on_jumping" ->
-                goals.add(priority, SlimeGoal.hopping(this, goal));
-            case "minecraft:behavior.slime_float" ->
-                goals.add(priority, SlimeGoal.floating(this, goal));
-            case "minecraft:behavior.slime_attack" ->
-                goals.add(priority, SlimeGoal.attacking(this, goal));
-
-            case "minecraft:behavior.random_stroll" -> goals.add(priority, StrollGoal.walking(this, goal));
-            case "minecraft:behavior.move_outdoors" -> goals.add(priority, ShelterGoal.outdoors(this, goal));
-            case "minecraft:behavior.move_indoors" -> goals.add(priority, ShelterGoal.indoors(this, goal));
-            case "minecraft:behavior.explore_outskirts" -> goals.add(priority, new ExploreOutskirtsGoal(this, goal));
-            case "minecraft:behavior.look_at_player" -> goals.add(priority, LookGoal.atPlayers(this, goal));
-            case "minecraft:behavior.look_at_trading_player" ->
-                goals.add(priority, LookGoal.atTradingPlayer(this, goal));
-            case "minecraft:behavior.random_look_around" ->
-                goals.add(priority, new LookAroundGoal(this, goal));
-            case "minecraft:behavior.random_look_around_and_sit" ->
-                goals.add(priority, new LookAroundAndSitGoal(this, goal));
-
-            case "minecraft:behavior.look_at_entity" -> goals.add(priority, LookGoal.atEntities(this, goal));
-
-            // Bedrock names the kind of wandering; Java has one stroll goal and a speed.
-            case "minecraft:behavior.move_towards_dwelling_restriction",
-                 "minecraft:behavior.move_towards_home_restriction",
-                 "minecraft:behavior.move_towards_restriction" ->
-                goals.add(priority, new MoveTowardsRestrictionGoal(this, speed));
-            case "minecraft:behavior.go_home" -> goals.add(priority, new GoHomeGoal(this, goal));
-
-            case "minecraft:behavior.move_to_village" ->
-                goals.add(priority, StrollTowardsVillageGoal.intoVillage(this, goal));
-            case "minecraft:behavior.move_through_village" -> goals.add(priority, new VillagePatrolGoal(this, goal));
-            case "minecraft:behavior.mingle" -> goals.add(priority, new MingleGoal(this, goal));
-            case "minecraft:behavior.sleep" -> goals.add(priority, new SleepGoal(this, goal));
-            case "minecraft:behavior.drink_milk" -> goals.add(priority, new DrinkMilkGoal(this, goal));
-            case "minecraft:behavior.drink_potion" -> goals.add(priority, new DrinkPotionGoal(this, goal));
-            // `within_radius` is how near the target has to be for the walk towards it, as Java's
-            // golem states the same 32 Mojang's iron golem does.
-            case "minecraft:behavior.move_towards_target" ->
-                goals.add(priority, new MoveTowardsTargetGoal(this, speed,
-                    (float) Json.number(goal, "within_radius", 0)));
-
-            case "minecraft:behavior.random_hover", "minecraft:behavior.hover" ->
-                goals.add(priority, StrollGoal.flying(this, goal));
-            case "minecraft:behavior.random_fly" -> goals.add(priority, StrollGoal.flyingAbout(this, goal));
-            case "minecraft:behavior.float_wander" -> goals.add(priority, new FloatWanderGoal(this, goal));
-            case "minecraft:behavior.random_swim" -> goals.add(priority, StrollGoal.swimming(this, goal));
-            case "minecraft:behavior.swim_wander" -> goals.add(priority, StrollGoal.wandering(this, goal));
-            case "minecraft:behavior.move_to_water" -> goals.add(priority, MoveToMatchingBlockGoal.water(this, goal));
-            case "minecraft:behavior.move_to_liquid" -> goals.add(priority, MoveToMatchingBlockGoal.liquid(this, goal));
-            case "minecraft:behavior.swim_up_for_breath" ->
-                goals.add(priority, new BreatheGoal(this, goal));
-
-            case "minecraft:behavior.eat_block" ->
-                goals.add(priority, new GrazeGoal(this, goal));
-            case "minecraft:behavior.flee_sun", "minecraft:behavior.find_cover" ->
-                goals.add(priority, new FindCoverGoal(this, goal));
-            case "minecraft:behavior.restrict_sun" ->
-                goals.add(priority, new RestrictSunGoal(this));
-            case "minecraft:behavior.break_door" -> goals.add(priority, new DoorBreakingGoal(this,
-                beside(group, "minecraft:annotation.break_door")));
-            // The annotation carries the numbers and the behaviour the goal, so one alone is enough
-            // and both together are one goal.
-            case "minecraft:annotation.break_door" -> {
-                if (!has(group, "minecraft:behavior.break_door")) {
-                    goals.add(priority, new DoorBreakingGoal(this, goal));
-                }
-            }
-            case "minecraft:behavior.follow_mob" -> goals.add(priority, new FollowAnyMobGoal(this, goal));
-            case "minecraft:behavior.leap_at_target" -> goals.add(priority, new LeapGoal(this, goal));
-            case "minecraft:behavior.stalk_and_pounce_on_target" -> goals.add(priority, new PounceGoal(this, goal));
-            case "minecraft:behavior.play" -> goals.add(priority, new PlayGoal(this, goal));
-            case "minecraft:behavior.stroll_towards_village" ->
-                goals.add(priority, new StrollTowardsVillageGoal(this, goal));
-            case "minecraft:behavior.follow_owner" ->
-                goals.add(priority, new FollowOwnerGoal(this, goal));
-            case "minecraft:behavior.mount_pathing" ->
-                goals.add(priority, new MountPathingGoal(this, goal, speed));
-
-            case "minecraft:behavior.pickup_items" ->
-                goals.add(priority, new PickupItemsGoal(this, goal));
-
-            case "minecraft:behavior.avoid_mob_type" ->
-                goals.add(priority, new AvoidMobsGoal(this, goal));
-            case "minecraft:behavior.hide" -> goals.add(priority, new HideGoal(this, goal));
-            case "minecraft:behavior.avoid_block" ->
-                goals.add(priority, new AvoidBlockGoal(this, goal));
-
-            // Each of these three walks to what a memory sensor wrote down rather than to
-            // anything the goal itself was given, which is why none of them carries a target.
-            case "minecraft:memory_behavior.follow_target" ->
-                goals.add(priority, MemoryGoal.following(this));
-            case "minecraft:memory_behavior.flee_threat" ->
-                goals.add(priority, MemoryGoal.fleeing(this));
-            case "minecraft:memory_behavior.move_to_position" ->
-                goals.add(priority, MemoryGoal.movingToPosition(this));
-            case "minecraft:memory_behavior.melee_attack" ->
-                goals.add(priority, new MemoryMeleeGoal(this, goal));
-
-            case "minecraft:behavior.tempt" -> goals.add(priority, new TemptedGoal(this, goal));
-            case "minecraft:behavior.float_tempt" ->
-                goals.add(priority, TemptedGoal.floating(this, goal));
-            case "minecraft:behavior.open_door", "minecraft:annotation.open_door" ->
-                goals.add(priority,
-                    new OpenDoorGoal(this, Goals.flag(goal, "close_door_after", true)));
-
-            case "minecraft:behavior.melee_box_attack" ->
-                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.BOX, new MeleeBase(goal, false)));
-            case "minecraft:behavior.melee_attack" ->
-                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.PLAIN, new MeleeBase(goal, false)));
-            case "minecraft:behavior.delayed_attack" ->
-                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.DELAYED, new MeleeBase(goal, false)));
-            case "minecraft:behavior.stomp_attack" ->
-                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.STOMP, new MeleeBase(goal, false)));
-            case "minecraft:behavior.charge_attack" -> goals.add(priority, new VexChargeGoal(this, goal));
-            case "minecraft:behavior.nearest_attackable_target",
-                 "minecraft:behavior.nearest_prioritized_attackable_target" ->
-                targets.add(priority, new HuntGoal(this, goal, TargetSelection.from(goal, Player.class,
-                    Json.number(goal, "within_radius", 0))));
-            case "minecraft:behavior.hurt_by_target" ->
-                targets.add(priority, new RetaliateGoal(this, goal,
-                    TargetSelection.from(goal, net.minecraft.world.entity.LivingEntity.class, 0)));
-            case "minecraft:behavior.target_when_pushed" -> targets.add(priority, new PushedTargetGoal(this, goal,
-                TargetSelection.from(goal, net.minecraft.world.entity.LivingEntity.class, 0)));
-
-            case "minecraft:behavior.ranged_attack" -> goals.add(priority, new RangedGoal(this, goal, speed));
-            case "minecraft:behavior.ocelotattack" -> goals.add(priority, new OcelotGoal(this, goal));
-
-            case "minecraft:behavior.follow_parent" -> goals.add(priority,
-                FollowKinGoal.parent(this, goal));
-            case "minecraft:behavior.follow_caravan" -> goals.add(priority,
-                FollowKinGoal.caravan(this, goal));
-            case "minecraft:behavior.follow_target_leader" -> goals.add(priority,
-                FollowKinGoal.leader(this, goal));
-            case "minecraft:behavior.follow_target_captain" -> goals.add(priority,
-                FollowKinGoal.captain(this, goal));
-
-            case "minecraft:behavior.move_to_block" -> goals.add(priority,
-                MoveToMatchingBlockGoal.named(this, goal));
-            case "minecraft:behavior.move_to_land" -> goals.add(priority,
-                MoveToMatchingBlockGoal.land(this, goal));
-            case "minecraft:behavior.move_to_lava" -> goals.add(priority,
-                MoveToMatchingBlockGoal.lava(this, goal));
-            case "minecraft:behavior.move_to_random_block" -> goals.add(priority,
-                new MoveToRandomBlockGoal(this, goal));
-
-            case "minecraft:behavior.equip_item" -> goals.add(priority,
-                new EquipItemGoal(this));
-            case "minecraft:behavior.hold_ground" -> goals.add(priority, new HoldGroundGoal(this, goal));
-            case "minecraft:behavior.look_at_target" -> goals.add(priority, LookGoal.atTarget(this, goal));
-            // Java writes door handling as two goals under one base, and opening is the half
-            // Bedrock's own door interaction does.
-            case "minecraft:behavior.door_interact" ->
-                goals.add(priority, new OpenDoorGoal(this, true));
-
-            case "minecraft:behavior.raid_garden" -> goals.add(priority,
-                MoveToMatchingBlockGoal.raid(this, goal));
-            case "minecraft:behavior.harvest_farm_block" -> goals.add(priority,
-                MoveToMatchingBlockGoal.harvest(this, goal));
-            case "minecraft:behavior.fertilize_farm_block" -> goals.add(priority,
-                MoveToMatchingBlockGoal.fertilize(this, goal));
-            case "minecraft:behavior.stomp_turtle_egg" -> goals.add(priority, new StompEggGoal(this, goal));
-
-            case "minecraft:behavior.timer_flag_1", "minecraft:behavior.timer_flag_2",
-                 "minecraft:behavior.timer_flag_3" ->
-                goals.add(priority, new TimerFlagGoal(this, goal,
-                    behaviour.substring("minecraft:behavior.".length())));
-            case "minecraft:behavior.random_sitting" ->
-                goals.add(priority, RestGoal.sitting(this, goal));
-            case "minecraft:behavior.lay_down" ->
-                goals.add(priority, RestGoal.lyingDown(this, goal));
-            case "minecraft:behavior.knockback_roar" ->
-                goals.add(priority, new KnockbackRoarGoal(this, goal));
-            case "minecraft:behavior.eat_carried_item" ->
-                goals.add(priority, new EatCarriedItemGoal(this, goal));
-            case "minecraft:behavior.move_around_target" ->
-                goals.add(priority, new CircleTargetGoal(this, goal));
-            case "minecraft:behavior.jump_around_target" ->
-                goals.add(priority, new JumpAroundGoal(this, goal));
-
-            // What the entity does because it belongs to somebody. Each of these reads back the
-            // owner that taming stored, so an untamed entity carrying one simply never starts it.
-            case "minecraft:behavior.owner_hurt_target" -> targets.add(priority,
-                OwnerTargetGoal.whatTheOwnerHurt(this, goal));
-            case "minecraft:behavior.owner_hurt_by_target" -> targets.add(priority,
-                OwnerTargetGoal.whoHurtTheOwner(this, goal));
-            case "minecraft:behavior.defend_trusted_target" -> targets.add(priority,
-                OwnerTargetGoal.defendingTheOwner(this, goal));
-            case "minecraft:behavior.teleport_to_owner" -> goals.add(priority,
-                new TeleportToOwnerGoal(this, goal));
-            case "minecraft:behavior.go_and_give_items_to_owner" -> goals.add(priority,
-                new GiveItemsToOwnerGoal(this, goal));
-            case "minecraft:behavior.pet_sleep_with_owner" -> goals.add(priority,
-                PetRestGoal.besideSleepingOwner(this, goal));
-            case "minecraft:behavior.stay_while_sitting" -> goals.add(priority,
-                PetRestGoal.whileSitting(this));
-            case "minecraft:behavior.find_mount" -> goals.add(priority,
-                new FindMountGoal(this, goal));
-
-            case "minecraft:behavior.roar" -> goals.add(priority,
-                PoseHoldGoal.roaring(this, goal));
-            case "minecraft:behavior.croak" -> goals.add(priority,
-                PoseHoldGoal.croaking(this, goal));
-            case "minecraft:behavior.sniff" -> goals.add(priority,
-                PoseHoldGoal.sniffing(this, goal));
-            case "minecraft:behavior.emerge" -> goals.add(priority,
-                PoseHoldGoal.emerging(this, goal));
-            case "minecraft:behavior.dig" -> goals.add(priority,
-                PoseHoldGoal.digging(this, goal));
-            case "minecraft:behavior.random_search_and_dig" -> goals.add(priority,
-                new SearchAndDigGoal(this, goal));
-
-            // What a Bedrock dolphin does that nothing else does.
-            case "minecraft:behavior.random_breach" -> goals.add(priority,
-                DolphinGoal.breaching(this, goal));
-            case "minecraft:behavior.find_underwater_treasure" -> goals.add(priority,
-                DolphinGoal.seekingTreasure(this, goal));
-            case "minecraft:behavior.swim_with_entity" -> goals.add(priority,
-                new SwimWithEntityGoal(this, goal));
-
-            case "minecraft:behavior.play_dead" -> goals.add(priority,
-                new PlayDeadGoal(this, goal));
-            case "minecraft:behavior.scared" -> goals.add(priority,
-                new ScaredGoal(this, goal));
-            case "minecraft:behavior.take_flower" -> goals.add(priority,
-                new TakeFlowerGoal(this, goal));
-            case "minecraft:behavior.celebrate" -> goals.add(priority,
-                CelebrateGoal.winning(this, goal));
-            case "minecraft:behavior.celebrate_survive" -> goals.add(priority,
-                CelebrateGoal.surviving(this, goal));
-            case "minecraft:behavior.sneeze" -> goals.add(priority,
-                new SneezeGoal(this, goal));
-            case "minecraft:behavior.roll" -> goals.add(priority,
-                new RollGoal(this, goal));
-            case "minecraft:behavior.swim_idle" -> goals.add(priority,
-                new SwimIdleGoal(this, goal));
-            case "minecraft:behavior.restrict_open_door" -> goals.add(priority,
-                new RestrictOpenDoorGoal(this));
-            case "minecraft:behavior.rise_to_liquid_level" -> goals.add(priority,
-                new RiseToLiquidLevelGoal(this, goal));
-            case "minecraft:behavior.move_to_poi" -> goals.add(priority,
-                new MoveToPoiGoal(this, goal));
-            case "minecraft:behavior.jump_to_block" -> goals.add(priority,
-                new JumpToBlockGoal(this, goal));
-            case "minecraft:behavior.lay_egg" -> goals.add(priority,
-                new LayEggGoal(this, goal));
-            case "minecraft:behavior.eat_mob" -> goals.add(priority,
-                new EatMobGoal(this, goal));
-            case "minecraft:behavior.fire_at_target" -> goals.add(priority,
-                new FireAtTargetGoal(this, goal));
-            case "minecraft:behavior.charge_held_item" -> goals.add(priority,
-                new ChargeHeldItemGoal(this, goal));
-            case "minecraft:behavior.circle_around_anchor" -> goals.add(priority,
-                new CircleAroundAnchorGoal(this, goal));
-            case "minecraft:behavior.controlled_by_player" -> goals.add(priority,
-                new ControlledByPlayerGoal(this, goal));
-
-            case "minecraft:behavior.take_block" -> goals.add(priority,
-                CarryBlockGoal.taking(this, goal));
-            case "minecraft:behavior.place_block" -> goals.add(priority,
-                CarryBlockGoal.placing(this, goal));
-            case "minecraft:behavior.enderman_take_block" -> goals.add(priority,
-                CarryBlockGoal.endermanTaking(this, goal));
-            case "minecraft:behavior.enderman_leave_block" -> goals.add(priority,
-                CarryBlockGoal.endermanLeaving(this, goal));
-
-            case "minecraft:behavior.ram_attack" -> goals.add(priority,
-                ChargeAttackGoal.ramming(this, goal));
-            case "minecraft:behavior.swoop_attack" -> goals.add(priority,
-                ChargeAttackGoal.swooping(this, goal));
-            case "minecraft:behavior.aquatic_charge_attack" -> goals.add(priority,
-                ChargeAttackGoal.chargingUnderwater(this, goal));
-
-            case "minecraft:behavior.breed" -> goals.add(priority,
-                new BreedGoal(this, goal));
-            case "minecraft:behavior.trade_with_player" -> goals.add(priority,
-                TradeGoal.whileTrading(this, goal));
-            case "minecraft:behavior.trade_interest" -> goals.add(priority,
-                TradeGoal.showingWares(this, goal));
-
-            // A villager's working life: the shift at a station, the handing round of what was
-            // gathered, and the pair of behaviours that make another villager.
-            case "minecraft:behavior.work" -> goals.add(priority,
-                WorkGoal.working(this, goal));
-            case "minecraft:behavior.work_composter" -> goals.add(priority,
-                WorkGoal.composting(this, goal));
-            case "minecraft:behavior.share_items" -> goals.add(priority,
-                new ShareItemsGoal(this, goal));
-            case "minecraft:behavior.transport_items" -> goals.add(priority,
-                new TransportItemsGoal(this, goal));
-            case "minecraft:behavior.drop_item_for" -> goals.add(priority,
-                new DropItemForGoal(this, goal));
-            case "minecraft:behavior.offer_flower" -> goals.add(priority,
-                new OfferFlowerGoal(this, goal));
-            case "minecraft:behavior.inspect_bookshelf" -> goals.add(priority,
-                MoveToMatchingBlockGoal.bookshelf(this, goal));
-            // Bedrock's villager courtship is its own pair of behaviours; what they come to is
-            // the same walk towards a willing partner that every other pack animal does.
-            case "minecraft:behavior.make_love", "minecraft:behavior.receive_love" ->
-                goals.add(priority, new BreedGoal(this, goal));
-            case "minecraft:behavior.nap" -> goals.add(priority, new NapGoal(this, goal));
-            case "minecraft:behavior.snacking" -> goals.add(priority,
-                new SnackGoal(this, goal));
-
-            case "minecraft:behavior.admire_item" -> goals.add(priority,
-                BarterGoal.admiring(this, goal));
-            case "minecraft:behavior.barter" -> goals.add(priority,
-                BarterGoal.bartering(this, goal));
-
-            // A wind-up held at range: a guardian's beam and a warden's boom.
-            case "minecraft:behavior.guardian_attack" -> goals.add(priority,
-                BeamAttackGoal.beam(this, goal));
-            case "minecraft:behavior.sonic_boom" -> goals.add(priority,
-                BeamAttackGoal.sonicBoom(this, goal));
-            case "minecraft:behavior.investigate_suspicious_location" ->
-                goals.add(priority, new InvestigateGoal(this, goal));
-
-            case "minecraft:behavior.silverfish_merge_with_stone" ->
-                goals.add(priority, SilverfishGoal.merging(this));
-            case "minecraft:behavior.silverfish_wake_up_friends" ->
-                goals.add(priority, SilverfishGoal.wakingFriends(this));
-
-            case "minecraft:behavior.vex_random_move" ->
-                goals.add(priority, new VexMoveGoal(this));
-            case "minecraft:behavior.vex_copy_owner_target" -> targets.add(priority,
-                OwnerTargetGoal.whatTheOwnerIsAfter(this, goal));
-
-            case "minecraft:behavior.wither_random_attack_pos_goal" ->
-                goals.add(priority,
-                    WitherGoal.loosingShots(this, goal));
-            case "minecraft:behavior.wither_target_highest_damage" ->
-                targets.add(priority,
-                    WitherGoal.answeringTheWorstAttacker(this, goal));
-
-            case "minecraft:behavior.player_ride_tamed" -> goals.add(priority, new PlayerRideGoal(this, goal));
-            case "minecraft:behavior.run_around_like_crazy" -> goals.add(priority,
-                new BuckRiderGoal(this, goal));
-            case "minecraft:behavior.ocelot_sit_on_block" -> goals.add(priority,
-                MoveToMatchingBlockGoal.sitOnBlock(this, goal));
-            case "minecraft:behavior.skeleton_horse_trap" -> goals.add(priority,
-                new HorseTrapGoal(this, goal));
-            case "minecraft:behavior.defend_village_target" -> targets.add(priority,
-                new DefendVillageGoal(this, goal));
-            case "minecraft:behavior.use_kinetic_weapon" -> goals.add(priority,
-                new KineticWeaponGoal(this, goal, new MeleeBase(goal, true)));
-
-            case "minecraft:behavior.stay_near_noteblock" -> goals.add(priority,
-                NoteblockGoal.stayingNear(this, goal));
-            case "minecraft:behavior.go_and_give_items_to_noteblock" ->
-                goals.add(priority,
-                    NoteblockGoal.deliveringItems(this, goal));
-
-            // A dragon's flight and its three attacks, anchored on the place the entity is kept
-            // near rather than on the podium Java writes each of these phases around.
-            case "minecraft:behavior.dragonholdingpattern" ->
-                goals.add(priority, DragonFlightGoal.circling(this));
-            case "minecraft:behavior.dragontakeoff" ->
-                goals.add(priority, DragonFlightGoal.takingOff(this));
-            case "minecraft:behavior.dragonlanding" ->
-                goals.add(priority, DragonFlightGoal.landing(this));
-            case "minecraft:behavior.dragonscanning" ->
-                goals.add(priority, DragonFlightGoal.scanning(this));
-            case "minecraft:behavior.dragonchargeplayer" -> goals.add(priority,
-                DragonAttackGoal.charging(this, goal));
-            case "minecraft:behavior.dragonstrafeplayer" -> goals.add(priority,
-                DragonAttackGoal.strafing(this, goal));
-            case "minecraft:behavior.dragonflaming" -> goals.add(priority,
-                DragonAttackGoal.flaming(this, goal));
-
-            case "minecraft:behavior.send_event" -> goals.add(priority,
-                SpellGoal.sendingEvents(this, goal));
-            case "minecraft:behavior.summon_entity" -> goals.add(priority,
-                SpellGoal.summoning(this, goal));
-
-            // A behaviour this switch does not name may still be one the entity carries out on
-            // its own clock rather than through a goal, so the register decides, not the switch.
-            default -> {
-                if (!AddonEntities.implemented(behaviour)) AddonEntities.gapsOf(getType()).unsupported(behaviour);
-            }
+        GoalFactories.GoalFactory factory = GoalFactories.GOALS.get(behaviour);
+        net.minecraft.world.entity.ai.goal.GoalSelector selector = goalSelector;
+        if (factory == null) {
+            factory = GoalFactories.TARGETS.get(behaviour);
+            selector = targetSelector;
         }
+        if (factory == null) {
+            if (!AddonEntities.implemented(behaviour)) AddonEntities.gapsOf(getType()).unsupported(behaviour);
+            return priority;
+        }
+
+        net.minecraft.world.entity.ai.goal.Goal added = factory.build(this, goal, group);
+        if (added != null) selector.addGoal(priority, group == null ? added : new GroupGoal(this, group, added));
         return priority;
     }
 
