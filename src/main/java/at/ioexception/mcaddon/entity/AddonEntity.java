@@ -3686,6 +3686,17 @@ public sealed class AddonEntity extends PathfinderMob
         return wrapper == null ? null : at.ioexception.mcaddon.util.Json.text(wrapper, "event", null);
     }
 
+    /** Whether `minecraft:equippable` takes an item Java puts in this slot. */
+    public boolean equips(net.minecraft.world.entity.EquipmentSlot slot) {
+        return components().list("minecraft:equippable", "slots").stream()
+            .filter(com.google.gson.JsonElement::isJsonObject)
+            .map(accepted -> Json.text(accepted.getAsJsonObject(), "item", null))
+            .filter(java.util.Objects::nonNull)
+            .map(AddonItems::named)
+            .filter(java.util.Objects::nonNull)
+            .anyMatch(item -> getEquipmentSlotForItem(new ItemStack(item)) == slot);
+    }
+
     /**
      * Putting an item on the entity, which is what `minecraft:equippable` lets a player do.
      *

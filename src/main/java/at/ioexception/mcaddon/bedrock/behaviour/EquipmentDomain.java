@@ -2,9 +2,6 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonItems;
-import at.ioexception.mcaddon.util.Json;
-import com.google.gson.JsonElement;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -18,7 +15,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -107,17 +103,7 @@ public record EquipmentDomain(@Nullable Group group, @Nullable EquipmentSlot slo
      */
     private static boolean wears(LivingEntity living, EquipmentSlot slot) {
         return !living.getItemBySlot(slot).isEmpty() || Platform.wearsIn(living, slot)
-            || living instanceof AddonEntity addon && equips(addon, slot);
-    }
-
-    private static boolean equips(AddonEntity addon, EquipmentSlot slot) {
-        return addon.components().list("minecraft:equippable", "slots").stream()
-            .filter(JsonElement::isJsonObject)
-            .map(accepted -> Json.text(accepted.getAsJsonObject(), "item", null))
-            .filter(Objects::nonNull)
-            .map(AddonItems::named)
-            .filter(Objects::nonNull)
-            .anyMatch(item -> addon.getEquipmentSlotForItem(new ItemStack(item)) == slot);
+            || living instanceof AddonEntity addon && addon.equips(slot);
     }
 
     /** A player's inventory, or a mob's own container beside the slots Bedrock counts as its inventory. */
