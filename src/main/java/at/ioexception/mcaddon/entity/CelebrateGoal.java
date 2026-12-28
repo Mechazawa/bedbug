@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
@@ -114,7 +113,7 @@ public final class CelebrateGoal extends Goal {
     @Override
     public void stop() {
         if (celebrated >= duration && endEvent != null) {
-            EntityEvents.trigger(mob, endEvent, null, ServerHooks.state());
+            EntityEvents.trigger(mob, endEvent, null);
         }
     }
 }

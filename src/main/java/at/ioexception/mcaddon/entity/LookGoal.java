@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.util.Mth;
@@ -72,7 +71,7 @@ final class LookGoal extends LookAtPlayerGoal {
                 || looker.getRandom().nextFloat() < chance);
         }
         if (!super.canUse()) return false;
-        if (inView() && filters.matches(new Filter.Context(looker, lookAt, lookAt, ServerHooks.state()))) {
+        if (inView() && filters.matches(new Filter.Context(looker, lookAt, lookAt))) {
             return true;
         }
 

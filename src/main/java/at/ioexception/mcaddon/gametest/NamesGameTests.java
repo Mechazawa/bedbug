@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -52,7 +52,7 @@ public final class NamesGameTests {
      */
     @GameTest()
     public void aScriptNamesTheGamesOwnBlocksTheWayBedrockDoes(GameTestHelper helper) {
-        if (!packLoaded() || ServerHooks.scripts() == null) {
+        if (!packLoaded() || ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -198,7 +198,7 @@ public final class NamesGameTests {
     /** A run cleared by another run of the same tick never fires. */
     @GameTest()
     public void aRunClearedDuringThePumpDoesNotFire(GameTestHelper helper) {
-        if (!packLoaded() || ServerHooks.scripts() == null) {
+        if (!packLoaded() || ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }

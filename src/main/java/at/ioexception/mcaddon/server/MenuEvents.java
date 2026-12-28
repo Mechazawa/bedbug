@@ -58,8 +58,9 @@ public final class MenuEvents {
     }
 
     private static void crafted(Player player, RecipeMenu recipe, ItemStack result) {
-        ScriptHost scripts = ServerHooks.scripts();
-        if (scripts == null || !(player instanceof ServerPlayer)) return;
+        if (!(player instanceof ServerPlayer server)) return;
+        ScriptHost scripts = ServerSession.of(server).scripts();
+        if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("player", ScriptHost.EntityHandle.of(player));
@@ -89,7 +90,7 @@ public final class MenuEvents {
     }
 
     private static void cursor(Player player, String event, ItemStack item) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(player.level());
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();

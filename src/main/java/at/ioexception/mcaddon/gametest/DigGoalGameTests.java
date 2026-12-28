@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -452,7 +451,7 @@ public final class DigGoalGameTests {
         AddonEntity digger = BehaviourGameTests.spawn(helper, DIGGER, where);
         if (digger == null) return null;
 
-        EntityEvents.trigger(digger, event, null, ServerHooks.state());
+        EntityEvents.trigger(digger, event, null);
         digger.setNoAi(false);
         return digger;
     }

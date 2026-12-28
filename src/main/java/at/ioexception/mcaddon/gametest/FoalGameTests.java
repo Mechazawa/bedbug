@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -38,7 +37,7 @@ public final class FoalGameTests {
         Player feeder = Platform.mockPlayer(helper);
         feeder.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 2));
         for (AddonEntity parent : List.of(first, second)) {
-            EntityEvents.trigger(parent, "tp:foal_unblend", null, ServerHooks.state());
+            EntityEvents.trigger(parent, "tp:foal_unblend", null);
             parent.setNoAi(false);
             parent.getAttribute(Attributes.MAX_HEALTH).setBaseValue(PARENT_HEALTH);
             parent.mobInteract(feeder, InteractionHand.MAIN_HAND);

@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -222,7 +221,7 @@ public final class HagglerGameTests {
     /** Raises the event whose group transforms the trader and finds what it became. */
     static AddonEntity transformed(GameTestHelper helper, AddonEntity trader, String event,
         net.minecraft.world.entity.Entity cause) {
-        EntityEvents.trigger(trader, event, cause, ServerHooks.state());
+        EntityEvents.trigger(trader, event, cause);
         return helper.getLevel().getEntitiesOfClass(AddonEntity.class, trader.getBoundingBox().inflate(1),
             found -> found != trader && found.isAlive()).stream().findFirst().orElse(null);
     }
@@ -231,7 +230,7 @@ public final class HagglerGameTests {
         AddonEntity haggler = BehaviourGameTests.spawn(helper, HAGGLER, STAND);
         if (haggler == null) return null;
 
-        EntityEvents.trigger(haggler, event, null, ServerHooks.state());
+        EntityEvents.trigger(haggler, event, null);
         return haggler;
     }
 

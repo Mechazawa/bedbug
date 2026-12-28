@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -279,7 +278,7 @@ public final class PathingGameTests {
         AddonEntity wayfarer = BehaviourGameTests.spawn(helper, WAYFARER, where);
         if (wayfarer == null) return null;
 
-        if (event != null) EntityEvents.trigger(wayfarer, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(wayfarer, event, null);
         wayfarer.setOnGround(where.getY() <= 2);
         return wayfarer;
     }

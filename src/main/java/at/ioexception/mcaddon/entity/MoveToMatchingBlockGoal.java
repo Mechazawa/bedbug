@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -550,7 +549,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
     @Override
     protected boolean isValidTarget(LevelReader level, BlockPos at) {
         return wanted.test(level.getBlockState(at)) && (blockFilter == null
-            || blockFilter.matches(Filter.Context.aboutBlock(mob, ServerHooks.state(), at.immutable())));
+            || blockFilter.matches(Filter.Context.aboutBlock(mob, at.immutable())));
     }
 
     /** A crop that bone meal would no longer change is one that has finished growing. */

@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -80,6 +79,6 @@ public final class HoldGroundGoal extends Goal {
     }
 
     private void raise(AddonEntity entity) {
-        if (arrivalEvent != null) EntityEvents.trigger(entity, arrivalEvent, null, ServerHooks.state());
+        if (arrivalEvent != null) EntityEvents.trigger(entity, arrivalEvent, null);
     }
 }

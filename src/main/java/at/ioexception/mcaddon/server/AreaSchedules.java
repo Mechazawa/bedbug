@@ -71,7 +71,10 @@ public final class AreaSchedules {
     AreaSchedules() {
     }
 
+    private AddonState state;
+
     void load(AddonState state) {
+        this.state = state;
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved != null && saved.isJsonArray()) {
             saved.getAsJsonArray().forEach(entry -> waiting.add(Waiting.decode(entry.getAsJsonObject())));
@@ -181,7 +184,6 @@ public final class AreaSchedules {
     }
 
     private void save() {
-        AddonState state = ServerHooks.state();
         if (state == null) return;
         JsonArray saved = new JsonArray();
         waiting.forEach(entry -> saved.add(entry.encode()));

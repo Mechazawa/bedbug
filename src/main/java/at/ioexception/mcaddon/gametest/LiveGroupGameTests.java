@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.bedrock.behaviour.Families;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -38,7 +37,7 @@ public final class LiveGroupGameTests {
 
     private static AddonEntity trailer(GameTestHelper helper, String event, BlockPos where) {
         AddonEntity trailer = BehaviourGameTests.spawn(helper, TRAILER, where);
-        if (trailer != null) EntityEvents.trigger(trailer, event, null, ServerHooks.state());
+        if (trailer != null) EntityEvents.trigger(trailer, event, null);
         return trailer;
     }
 
@@ -117,7 +116,7 @@ public final class LiveGroupGameTests {
             helper.assertTrue(Families.of(trailer).contains("tp_flagged")
                     && Boolean.TRUE.equals(trailer.value("family.tp_flagged")),
                 TRAILER + " is not in the family its group names.");
-            EntityEvents.trigger(trailer, "tp:trailer_unflag", null, ServerHooks.state());
+            EntityEvents.trigger(trailer, "tp:trailer_unflag", null);
             helper.assertTrue(!Families.of(trailer).contains("tp_flagged")
                     && Boolean.FALSE.equals(trailer.value("family.tp_flagged")),
                 TRAILER + " stayed in the family its group named after the group left.");
@@ -135,7 +134,7 @@ public final class LiveGroupGameTests {
         }
 
         float plain = trailer.getPickRadius();
-        EntityEvents.trigger(trailer, "tp:trailer_flag", null, ServerHooks.state());
+        EntityEvents.trigger(trailer, "tp:trailer_flag", null);
         helper.assertTrue(trailer.getPickRadius() > plain + 1,
             TRAILER + " reaches " + trailer.getPickRadius() + " with a four block hit box in its group.");
         helper.succeed();

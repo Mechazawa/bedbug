@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.script.ScriptHost;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -42,7 +42,7 @@ public final class ScriptToolGameTests {
      */
     @GameTest(maxTicks = 200)
     public void aProfileNamesTheFunctionAScriptSpentItsTimeIn(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -95,7 +95,7 @@ public final class ScriptToolGameTests {
      */
     @GameTest(maxTicks = 400)
     public void aDebuggerStopsAtABreakpointAndReadsTheStack(GameTestHelper helper) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(helper.getLevel().getServer()).scripts();
         ScriptHost.ScriptedPack pack = scripts == null ? null : scripts.scripted().stream()
             .filter(scripted -> Files.isRegularFile(scripted.pack().file("scripts/weigh.js")))
             .findFirst().orElse(null);

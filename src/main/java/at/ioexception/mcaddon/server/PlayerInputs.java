@@ -38,7 +38,7 @@ public final class PlayerInputs {
         if (!changed) return false;
 
         Channels.sendInstruction(player, KIND, Integer.toString(InputPermission.bits(disabled)));
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(player).scripts();
         if (scripts != null) {
             Map<String, Object> fields = new LinkedHashMap<>();
             fields.put("player", ScriptHost.EntityHandle.of(player));

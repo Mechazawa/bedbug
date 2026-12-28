@@ -4,7 +4,8 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
+import at.ioexception.mcaddon.state.AddonState;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -156,8 +157,8 @@ public final class RevenantGameTests {
         Mob left = still(helper, "pig", new BlockPos(3, 0, 5));
         Platform.leashTo(led, parent);
         Platform.leashTo(left, alone);
-        EntityEvents.trigger(parent, "tp:revenant_make_gone_with_children", null, ServerHooks.state());
-        EntityEvents.trigger(alone, "tp:revenant_make_gone", null, ServerHooks.state());
+        EntityEvents.trigger(parent, "tp:revenant_make_gone_with_children", null);
+        EntityEvents.trigger(alone, "tp:revenant_make_gone", null);
 
         helper.runAfterDelay(1, () -> {
             helper.assertTrue(parent.isRemoved() && alone.isRemoved(), REVENANT + " did not despawn.");
@@ -312,7 +313,7 @@ public final class RevenantGameTests {
         Platform.placeAt(shot, at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5, 0f, 0f);
         helper.getLevel().addFreshEntity(shot);
         AddonEntity quarrel = (AddonEntity) shot;
-        if (event != null) EntityEvents.trigger(quarrel, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(quarrel, event, null);
         quarrel.launchAsProjectile(null, aim);
         return quarrel;
     }
@@ -331,14 +332,15 @@ public final class RevenantGameTests {
     }
 
     private static void assertArrival(GameTestHelper helper, AddonEntity revenant, String expected) {
-        Object arrival = ServerHooks.state().property(revenant.getUUID(), "tp:arrival");
+        Object arrival = ServerSession.stateOf(revenant).property(revenant.getUUID(), "tp:arrival");
         helper.assertTrue(expected.equals(arrival),
             REVENANT + " arrived " + arrival + " where " + expected + " was due.");
     }
 
     private static void assertSeen(GameTestHelper helper, AddonEntity revenant, boolean hurt, boolean byPlayer) {
-        boolean hurtSeen = Boolean.TRUE.equals(ServerHooks.state().property(revenant.getUUID(), "tp:hurt_seen"));
-        boolean playerSeen = Boolean.TRUE.equals(ServerHooks.state().property(revenant.getUUID(), "tp:player_seen"));
+        AddonState state = ServerSession.stateOf(revenant);
+        boolean hurtSeen = Boolean.TRUE.equals(state.property(revenant.getUUID(), "tp:hurt_seen"));
+        boolean playerSeen = Boolean.TRUE.equals(state.property(revenant.getUUID(), "tp:player_seen"));
         helper.assertTrue(hurtSeen == hurt, REVENANT + " on_hurt ran: " + hurtSeen + ", where " + hurt + " was due.");
         helper.assertTrue(playerSeen == byPlayer,
             REVENANT + " on_hurt_by_player ran: " + playerSeen + ", where " + byPlayer + " was due.");
@@ -356,7 +358,7 @@ public final class RevenantGameTests {
 
     private static AddonEntity revenant(GameTestHelper helper, String event, BlockPos where) {
         AddonEntity revenant = BehaviourGameTests.spawn(helper, REVENANT, where);
-        if (revenant != null && event != null) EntityEvents.trigger(revenant, event, null, ServerHooks.state());
+        if (revenant != null && event != null) EntityEvents.trigger(revenant, event, null);
         return revenant;
     }
 }

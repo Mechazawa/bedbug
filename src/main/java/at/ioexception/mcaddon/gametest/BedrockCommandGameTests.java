@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.server.Cheats;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.TickingAreas;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.ServerIdentity;
@@ -822,6 +824,28 @@ public final class BedrockCommandGameTests {
         helper.succeed();
     }
 
+    /**
+     * The cheats switch belongs to the server it was turned on, so a second server in the process, as
+     * a client's own world beside a dedicated server is, keeps cheats on while this one turns them off.
+     */
+    @GameTest()
+    public void anotherServersCheatsStayOnWhileThisOneTurnsThemOff(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        net.minecraft.commands.CommandSourceStack typist =
+            helper.getLevel().getServer().createCommandSourceStack().withEntity(player);
+        Cheats another = new ServerSession().cheats;
+        try {
+            typed(helper, "changesetting allow-cheats false");
+            helper.assertTrue(ServerSession.of(typist).cheats.refuses(typist, "give @s minecraft:diamond"),
+                "this server let a player type /give with cheats off.");
+            helper.assertFalse(another.refuses(typist, "give @s minecraft:diamond"),
+                "another server took this server's cheats off as well.");
+        } finally {
+            typed(helper, "changesetting allow-cheats true");
+        }
+        helper.succeed();
+    }
+
     /** A player using a block with an empty hand, the way pressing the use key reaches it. */
     private static void use(ServerPlayer player, ServerLevel level, BlockPos at) {
         player.gameMode.useItemOn(player, level, net.minecraft.world.item.ItemStack.EMPTY,
@@ -868,7 +892,8 @@ public final class BedrockCommandGameTests {
      */
     @GameTest()
     public void serverIdentitySavesReportsAndDeletesItsKey(GameTestHelper helper) {
-        String running = ServerIdentity.running().publicText();
+        ServerIdentity identity = ServerSession.of(helper.getLevel().getServer()).identity();
+        String running = identity.publicText();
         typed(helper, "serveridentity delete");
         List<String> unsaved = typed(helper, "serveridentity status");
         helper.assertTrue(unsaved.stream().anyMatch(line -> line.startsWith("No saved")),
@@ -889,7 +914,7 @@ public final class BedrockCommandGameTests {
 
         typed(helper, "serveridentity delete");
         helper.assertTrue(!Files.exists(ServerIdentity.savedKey()), "delete left the key file in place.");
-        helper.assertTrue(ServerIdentity.running().publicText().equals(running), "delete changed the running key.");
+        helper.assertTrue(identity.publicText().equals(running), "delete changed the running key.");
         helper.succeed();
     }
 

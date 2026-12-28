@@ -62,14 +62,14 @@ public final class AddonEntities {
      * the conversion files every table under the namespace the add-on's own content uses, so the id
      * is those two put together. Null when the type came from no converted pack.
      */
-    public static Identifier lootTable(EntityType<?> type, String table) {
+    public static Identifier lootTable(EntityType<?> type, String table, net.minecraft.server.MinecraftServer server) {
         String namespace = NAMESPACES.get(type);
         if (namespace == null) return null;
 
         Identifier own = Platform.id(namespace, at.ioexception.mcaddon.bedrock.behaviour.LootTableDefinition
             .javaPath(table));
         return at.ioexception.mcaddon.bedrock.behaviour.VanillaLoot.orJavasOwn(
-            at.ioexception.mcaddon.server.ServerHooks.server(), own, table);
+            server, own, table);
     }
 
     /** The namespace of the add-on that declared the type, or null for a type no add-on did. */

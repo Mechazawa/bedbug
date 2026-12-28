@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -166,7 +165,7 @@ public final class DropItemForGoal extends Goal {
 
     /** Raises the attempt and, at the pack's chance, leaves the gift. */
     private void offer() {
-        if (attemptEvent != null) EntityEvents.trigger(mob, attemptEvent, target, ServerHooks.state());
+        if (attemptEvent != null) EntityEvents.trigger(mob, attemptEvent, target);
         if (!(mob.level() instanceof ServerLevel level) || mob.getRandom().nextDouble() >= dropChance) return;
 
         Vec3 from = mob.getEyePosition();
@@ -190,7 +189,7 @@ public final class DropItemForGoal extends Goal {
             return List.of(held);
         }
 
-        Identifier table = AddonEntities.lootTable(mob.getType(), lootTable);
+        Identifier table = AddonEntities.lootTable(mob.getType(), lootTable, mob.level().getServer());
         return table == null ? List.of()
             : Platform.rollLoot(level, table, mob).stream().filter(stack -> !stack.isEmpty()).toList();
     }

@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
@@ -78,7 +77,7 @@ public final class FireAtTargetGoal extends Goal {
             return false;
         }
 
-        return conditions.matches(new Filter.Context(mob, target, target, ServerHooks.state()));
+        return conditions.matches(new Filter.Context(mob, target, target));
     }
 
     @Override
