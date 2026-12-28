@@ -38,7 +38,7 @@ vec3 viewForward() {
 // position from the anchor turned into the light's frame.
 vec2 shadowRingCentre() {
     ivec3 anchor = (cameraPositionInt >> SHADOW_ANCHOR_BITS) << SHADOW_ANCHOR_BITS;
-    vec3 ahead = viewForward() * state(148);
+    vec3 ahead = viewForward() * state(SLOT_CASCADE_BOXES);
     vec2 centre = (mat3(shadowModelView) * (vec3(cameraPositionInt - anchor) + cameraPositionFract + ahead)).xy;
     return shadowModelView[3].xy + (mat3(shadowModelView) * ahead).xy - mod(centre, SHADOW_COARSEST_TEXEL);
 }
@@ -123,9 +123,9 @@ bool inShadowBox(vec3 playerPosition, vec3 centre, float halfWidth) {
 }
 
 ShadowCascade shadowCascade(vec3 playerPosition) {
-    const int FIRST = 126;
-    const int BOXES = 148;
-    int last = max(int(state(56) + 0.5), 1) - 1;
+    const int FIRST = SLOT_CASCADES;
+    const int BOXES = SLOT_CASCADE_BOXES;
+    int last = max(int(state(SLOT_CASCADE_COUNT) + 0.5), 1) - 1;
     vec3 forward = viewForward();
     int index = 0;
     while (index < last && !inShadowBox(playerPosition, forward * state(BOXES + 2 * index),
@@ -151,15 +151,15 @@ const float CLOUD_LAYER_HALF_WIDTH = 300.26;
 const float CLOUD_LAYER_AHEAD = 64.0;
 
 bool cloudsShade() {
-    return state(142) > 0.5;
+    return state(SLOT_CLOUDS_SHADE) > 0.5;
 }
 
 float surfaceCloudEdge() {
-    return state(145);
+    return state(SLOT_SURFACE_CLOUD_EDGE);
 }
 
 float airCloudEdge() {
-    return state(156);
+    return state(SLOT_AIR_CLOUD_EDGE);
 }
 
 float cloudCover(vec2 worldXZ, float edge) {

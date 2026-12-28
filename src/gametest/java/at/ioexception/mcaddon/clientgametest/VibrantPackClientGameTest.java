@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.ShadowTexels;
+import at.ioexception.mcaddon.client.render.StateSlot;
 import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -42,17 +43,19 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
 
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, true));
             context.waitTicks(2);
-            int flags = context.computeOnClient(client ->
-                (int) Float.intBitsToFloat(MadeImages.pixels(VibrantPack.STATE).getPixelsABGR()[0]));
+            int flags = (int) slot(context, StateSlot.PARTS.index());
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, false));
             Assert.that(flags == 1 << VibrantVisuals.WATER.ordinal(),
                 () -> "the state image's options are " + Integer.toBinaryString(flags) + " with only Water on.");
 
-            // Slots 38 to 40 hold the air's ambient light in linear light and slot 43 the emissive
-            // desaturation, which the test pack states as 0.15, so one slot written over the other shows in
-            // either. Slots 47 to 52 hold the ambient terms: the sky ambient's strength, the camera's
-            // eased sky light, and its white ambient floor at 0.03 lux.
-            int[] read = {38, 39, 40, 43, 47, 48, 49, 50, 51, 52};
+            // The air's ambient light in linear light, the emissive desaturation, which the test pack
+            // states as 0.15, and the ambient terms: the sky ambient's strength, the camera's eased sky
+            // light, and its white ambient floor at 0.03 lux.
+            int airAt = StateSlot.AIR_AMBIENT.index();
+            int floorAt = StateSlot.AMBIENT_FLOOR.index();
+            int[] read = {airAt, airAt + 1, airAt + 2, StateSlot.EMISSIVE_DESATURATION.index(),
+                StateSlot.SKY_STRENGTH.index(), StateSlot.CAMERA_SKY.index(), floorAt, floorAt + 1, floorAt + 2,
+                floorAt + 3};
             float[][] slots = context.computeOnClient(client -> {
                 int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
                 Vector3f air = CameraSkyLight.airAmbient(client.level, Platform.mainCamera(client));
@@ -72,20 +75,20 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
             }
             Assert.near(slots[1][9], 0.03f, 1e-6f, "the test pack's ambient illuminance");
 
-            // Slot 44 holds the test pack's texel size of 32, and the player's Blocky Shadow Detail
-            // once it overrides the pack's.
+            // The shadow texels are the test pack's 32, and the player's Blocky Shadow Detail once it
+            // overrides the pack's.
             context.runOnClient(client -> ShadowTexels.OPTION.set(ShadowTexels.SIXTY_FOUR));
             context.waitTicks(2);
-            float packs = slot(context, 44);
+            float packs = slot(context, StateSlot.SHADOW_TEXELS.index());
             context.runOnClient(client -> ShadowTexels.OVERRIDE.set(true));
             context.waitTicks(2);
-            float chosen = slot(context, 44);
+            float chosen = slot(context, StateSlot.SHADOW_TEXELS.index());
             context.runOnClient(client -> {
                 ShadowTexels.OPTION.set(ShadowTexels.SIXTEEN);
                 ShadowTexels.OVERRIDE.set(false);
             });
-            Assert.near(packs, 32, 0, "state slot 44 with the override off");
-            Assert.near(chosen, 64, 0, "state slot 44 with Blocky Shadow Detail at 64 overriding the pack");
+            Assert.near(packs, 32, 0, "the shadow texels with the override off");
+            Assert.near(chosen, 64, 0, "the shadow texels with Blocky Shadow Detail at 64 overriding the pack");
 
             int pixel = centre(context);
             Assert.that((pixel & 0xFFFFFF) != 0, "the frame drawn through " + VibrantPack.NAME + " is black.");

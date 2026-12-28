@@ -33,7 +33,7 @@ vec3 genericCurve(vec3 colour, vec4 curve, float crossSaturation) {
 }
 
 // ToneMapper.GENERIC_TOP: the brightest a pixel of Java's frame is read as.
-const float GENERIC_TOP = 0.8;
+const float GENERIC_TOP = 0.8; // ToneMapper.GENERIC_TOP
 
 // ToneMapper.topExposed: the exposed scene light white at GENERIC_TOP is read as. A value above one,
 // which only the Bedbug Vibrant pack writes, is that many times this light over PAST_TOP.
@@ -44,7 +44,7 @@ float genericTopExposed(vec4 curve) {
 // ToneMapper.PAST_TOP: the frame value the pack hands the top itself on as, when it hands light past the
 // top. It stays above one through the pack's sixteen bit float target and the frame encoding, so the
 // top is never read back as exactly one, which is Java's own white.
-const float PAST_TOP = 1.01;
+const float PAST_TOP = 1.01; // ToneMapper.PAST_TOP
 
 // Exposed scene light as the Bedbug Vibrant pack hands it to a grade reading its frame as scene light,
 // in linear light: what generic shows of it up to the top, and light past the top as a value above one

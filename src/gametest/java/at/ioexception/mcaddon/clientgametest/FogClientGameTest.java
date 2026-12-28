@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.PlayerFog;
+import at.ioexception.mcaddon.client.render.StateSlot;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -405,14 +406,16 @@ public final class FogClientGameTest implements FabricClientGameTest {
     /**
      * With the sky scattering painting, the sky the Bedbug Vibrant pack is handed while the camera is in
      * lava or powder snow has the teal zenith (0, 0.2, 0.2) and horizon (0, 0.8, 0.8) Bedrock swaps in
-     * there, and is marked to fog toward the fog colour: slots 64 to 66, 68 to 70 and 102 of its state.
+     * there, and is marked to fog toward the fog colour: the first two rows of its sky and the fluid mark
+     * in its tenth.
      */
     private static void assertFluidSky(ClientGameTestContext context, String fluid) {
         if (!VibrantPack.irisLoaded()) return;
         context.waitTicks(2);
         float[] sky = context.computeOnClient(client -> {
             int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
-            int[] slots = {64, 65, 66, 68, 69, 70, 102};
+            int rows = StateSlot.SKY.index();
+            int[] slots = {rows, rows + 1, rows + 2, rows + 4, rows + 5, rows + 6, rows + 38};
             float[] values = new float[slots.length];
             for (int index = 0; index < slots.length; index++) {
                 values[index] = Float.intBitsToFloat(state[slots[index]]);

@@ -214,8 +214,7 @@ float waterFogShare(float distance) {
 // way its layer drifts (MoteDrift, which moves the layers once a game tick), showing one blue weather
 // texel at 134/255 alpha. Decided here, so a ray tests a few motes a layer: a layer's field is cut into
 // MOTE_CELLS_ACROSS cells a side and 92 of them hold a mote each, at a place hashed from the cell.
-const float MOTE_PERIOD = 30.0;
-const int MOTE_LAYERS = 10;
+const float MOTE_PERIOD = 30.0; // MoteDrift.PERIOD
 const int MOTE_CELLS_ACROSS = 5;
 const int MOTE_CELLS = MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS;
 const int MOTES_A_LAYER = 92;

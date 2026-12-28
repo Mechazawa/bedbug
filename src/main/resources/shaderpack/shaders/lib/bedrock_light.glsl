@@ -42,6 +42,6 @@ vec3 bedrockAmbient(vec2 lightCoord) {
 vec3 weatherLight(vec3 albedo, vec3 block) {
     vec4 sky = skyAmbient();
     vec4 floorLight = ambientFloor();
-    vec3 ambient = max(block * 5.625 + sky.rgb * sky.a, floorLight.rgb * floorLight.a) * SURFACE_PER_LUX;
+    vec3 ambient = max(block * SURFACE_BLOCK_AMBIENT_LUX + sky.rgb * sky.a, floorLight.rgb * floorLight.a) * SURFACE_PER_LUX;
     return albedo * (ambient + SURFACE_DIRECT * directionalLight() * albedo);
 }

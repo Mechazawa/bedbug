@@ -18,11 +18,11 @@ import at.ioexception.mcaddon.bedrock.Keyframes;
  */
 public final class CloudLight {
     public static final float BOTTOM = 192.33f;
-    static final float TOP = 196.33f;
-    static final float REACH = 16;
-    static final float PHASE_G = 0.5f;
-    static final float EXTINCTION = 0.0625f;
-    static final float WRAP = 0.307f;
+    public static final float TOP = 196.33f;
+    public static final float REACH = 16;
+    public static final float PHASE_G = 0.5f;
+    public static final float EXTINCTION = 0.0625f;
+    public static final float WRAP = 0.307f;
 
     /** The grey a full rain turns the clouds toward, and the share it takes: `atmospheric_weather.json`. */
     private static final float RAIN_GREY = 191 / 255f;

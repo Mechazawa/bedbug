@@ -8,8 +8,8 @@
 // from state.glsl's waterLightCorner(); a block outside them is not known.
 // Needs volume.glsl and state.glsl.
 
-const int WATER_LIGHT_SIDE = 80;
-const int WATER_LIGHT_TILES = 9;
+const int WATER_LIGHT_SIDE = 80; // WaterLight.SIDE
+const int WATER_LIGHT_TILES = 9; // WaterLight.TILES
 const int WATER_LIGHT_STEPS = 32;
 const int WATER_SUN_CELLS = 32;
 // Bedrock's water_extinction_distance_shift, which its deferred lighting configuration sets to 0.
