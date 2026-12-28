@@ -4706,7 +4706,8 @@ world's set is active and the resources reloaded before `recreateWorldData` load
 `createFromExisting` then takes `ActiveAddons.world()`, the list that load just opened, as the
 pending choice. Re-Create asks nothing about add-ons the source list does not name and writes nothing
 into the source world: those stay off, and Create World's Add-Ons screen turns them on. Only a
-source world with no list at all is asked about first, as opening it would be. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
+source world with no list at all is asked about first, as opening it would be, and the list chosen there
+is written into it. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
 `AddonsScreen.forWorld`: the world's list with every installed add-on it does not name added as off
 (`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated, which
 a yellow line over the rows says, since Edit World's own Cancel does not undo a switch. A
@@ -4888,7 +4889,11 @@ already taken, or a file of one kind of pack that the other kind links to throug
 dependencies and that nothing staying depends on. It drops an update waiting for one of them, and the
 confirm screen names the other add-ons that go. The row then says it is removed at the next start and
 offers **Keep** in Remove's place, which takes the markers of the same entries away again
-(`PendingUpdates.keep`); a dropped update stays dropped. A marker that cannot be written or taken
+(`PendingUpdates.keep`); a dropped update stays dropped. Each marker holds a JSON array of the
+entries it was queued with, since `removal` is not symmetric (a file holding both kinds of pack takes
+a separate half with it, and that half does not take the file), so Keep takes back the entries its
+marker names and every entry whose marker names it. A marker holding nothing takes back what
+`removal` gives now. A marker that cannot be written or taken
 away is a toast. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
 entries to `.mcaddon/replaced/`. The entry is not moved while the game runs, because a pack folder is
 read where it is and `ServedArchives` copies an installed archive from `addons/` for a joining client.
@@ -4995,8 +5000,9 @@ pause menu throws away what the player asked for and buys nothing.
 - **Verdicts.** `NEW` installs. `AFTER_RESTART` is a new add-on `AddonRegistry.conflict` finds
   redefining a registered object, copied into `addons/` only. `.mcworld`, `.mctemplate`, a file of
   any other kind and an archive with no pack are refused. A script module this mod lacks and a pack
-  dependency neither installed nor dropped are warnings, because startup loads such a pack from
-  `addons/` with the same problems reported.
+  dependency neither installed, waiting nor among the drop's add-ons that install are warnings,
+  because startup loads such a pack from `addons/` with the same problems reported. A refused add-on
+  installs nothing, so its packs answer no dependency (`DroppedAddon.warned`).
 - **What a drop is compared with is the files.** `pack/HeldAddons` reads every entry of `addons/`
   and every update waiting in `.mcaddon/pending/`, by their manifests, so an add-on copied in during
   this run counts at once (one installed in an open world, or one waiting for a restart). An entry
@@ -5013,20 +5019,31 @@ pause menu throws away what the player asked for and buys nothing.
   beside it, startup's `newestCopies` ignores the whole older entry. An add-on installed as two
   `.mcpack` files and updated by one `.mcaddon` loses both files.
 - **Of two copies of one add-on in a drop the newer is read**, the first of two of one version, and
-  the other is refused as dropped twice, whatever order the files came in. A copy refused for a
+  the other is refused as dropped twice, whatever order the files came in. Each add-on is weighed
+  whole against the copies kept before it that share a pack with it (`DroppedAddon.twice`): it takes
+  their place when it holds a higher version of a shared pack and a lower one of none, and is refused
+  otherwise, so a copy higher in one pack and lower in another leaves the first kept. A copy refused for a
   reason of its own (older, partial) leaves the question, so the verdicts are worked out again until
   none changes: a whole update dropped beside a newer partial one installs.
 - **An update never swaps live.** A block is never rebound, spawn and feature rules are Fabric biome
   modifications that would be added twice, and scripts keep the old copy. `pack/PendingUpdates`
-  stages the new entry in a numbered folder of `.mcaddon/pending/` beside a `.replaces` note, a JSON
-  array naming the entries it replaces, so two updates of one file name never meet, and
+  stages the updates of one drop together: each in a numbered folder beside a `.replaces` note, a JSON
+  array naming the entries it replaces, so two updates of one file name never meet, all in one
+  numbered folder of `.mcaddon/pending/`, and
   `PackDiscovery.scan` puts them in place, oldest first, before reading `addons/`, keeping the old
   entries in `.mcaddon/replaced/`. An entry an earlier update of the same start put in place is never
   retired by a later one. An update lying in `pending/` itself with a `<name>.replaces` note beside it,
-  holding one name, is read too. Staging an update supersedes a waiting one holding a pack of the same
-  add-on, so the later of two drops goes in alone and replaces the entries both named; the waiting
-  one is forgotten only once the new copy is whole.
-- **Install.** `AddonInstall.install` copies each add-on (`DroppedAddon.install`), reads the new ones
+  holding one name, is read too, and so is a numbered folder holding one update and its note. Staging
+  supersedes every waiting update holding a pack of the same add-on, so the later of two drops goes
+  in alone and each of its updates sharing a pack with a superseded one replaces that one's entries
+  too. The staging is built in `.mcaddon/staging/` with a `.supersedes` note naming the updates it
+  supersedes, and moved into `pending/` in one atomic move. Until that move every earlier update
+  waits whole and none of the new ones does; from it on the superseded ones no longer count, and they
+  and the note are deleted after it, or by the next `PendingUpdates.apply` where the game stopped in
+  between. So a drop splitting one waiting update into two files is all queued or not at all. `apply`
+  clears `staging/` and, once every update is in place, whatever else `pending/` holds.
+- **Install.** `AddonInstall.install` stages the drop's updates in one `PendingUpdates.stage`, copies
+  each other add-on (`DroppedAddon.install`), reads the new ones
   again from their copies and converts them with `AddonPacks.convertBeside`, whose function names
   cover the installed add-ons as well, sorted by `PackOrder` among the installed packs. A conversion
   that throws removes the copies. The packs are then handed to `AddonSession.install`.

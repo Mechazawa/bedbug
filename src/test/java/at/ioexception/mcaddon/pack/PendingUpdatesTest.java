@@ -35,7 +35,7 @@ class PendingUpdatesTest {
         Path update = Files.writeString(Files.createDirectories(directory.resolve("dropped")).resolve("Mobs.mcaddon"),
             "new");
 
-        PendingUpdates.stage(cache, update, List.of("Mobs.mcaddon"));
+        stage(cache, update, List.of("Mobs.mcaddon"));
         assertEquals("old", Files.readString(addons.resolve("Mobs.mcaddon")));
 
         PendingUpdates.apply(cache, addons);
@@ -55,8 +55,8 @@ class PendingUpdatesTest {
         Path first = addon(Files.createDirectories(directory.resolve("a")).resolve("addon.mcaddon"), mobs);
         Path second = addon(Files.createDirectories(directory.resolve("b")).resolve("addon.mcaddon"), blocks);
 
-        PendingUpdates.stage(cache, first, List.of("Mobs.mcaddon"));
-        PendingUpdates.stage(cache, second, List.of("Blocks.mcaddon"));
+        stage(cache, first, List.of("Mobs.mcaddon"));
+        stage(cache, second, List.of("Blocks.mcaddon"));
         PendingUpdates.apply(cache, addons);
 
         assertEquals(List.of("addon (2).mcaddon", "addon.mcaddon"), names(addons));
@@ -72,8 +72,8 @@ class PendingUpdatesTest {
         addon(addons.resolve("Mobs 1.0.mcaddon"), mobs);
         Path dropped = Files.createDirectories(directory.resolve("dropped"));
 
-        PendingUpdates.stage(cache, addon(dropped.resolve("Mobs 1.1.mcaddon"), mobs), List.of("Mobs 1.0.mcaddon"));
-        PendingUpdates.stage(cache, addon(dropped.resolve("Mobs 1.2.mcaddon"), mobs), List.of("Mobs 1.0.mcaddon"));
+        stage(cache, addon(dropped.resolve("Mobs 1.1.mcaddon"), mobs), List.of("Mobs 1.0.mcaddon"));
+        stage(cache, addon(dropped.resolve("Mobs 1.2.mcaddon"), mobs), List.of("Mobs 1.0.mcaddon"));
         assertEquals(1, PendingUpdates.waiting(cache).size());
         PendingUpdates.apply(cache, addons);
 
@@ -91,7 +91,7 @@ class PendingUpdatesTest {
         Path update = Files.createDirectories(directory.resolve("dropped")).resolve("Mobs.mcaddon");
         archive(update, manifest("resources", resources), manifest("data", behaviour));
 
-        PendingUpdates.stage(cache, update, List.of("Mobs BP.mcpack", "Mobs RP.mcpack"));
+        stage(cache, update, List.of("Mobs BP.mcpack", "Mobs RP.mcpack"));
         PendingUpdates.apply(cache, addons);
 
         assertEquals(List.of("Mobs.mcaddon"), names(addons));
@@ -102,12 +102,12 @@ class PendingUpdatesTest {
         Path cache = directory.resolve("cache");
         UUID mobs = UUID.randomUUID();
         Path dropped = Files.createDirectories(directory.resolve("dropped"));
-        PendingUpdates.stage(cache, addon(dropped.resolve("Mobs 1.1.mcaddon"), mobs), List.of("Mobs.mcaddon"));
+        stage(cache, addon(dropped.resolve("Mobs 1.1.mcaddon"), mobs), List.of("Mobs.mcaddon"));
         Path broken = Files.createDirectories(dropped.resolve("Mobs 1.2"));
         Files.writeString(broken.resolve("manifest.json"), manifest("data", mobs));
         Files.createSymbolicLink(broken.resolve("gone.png"), broken.resolve("nowhere.png"));
 
-        assertThrows(IOException.class, () -> PendingUpdates.stage(cache, broken, List.of("Mobs.mcaddon")));
+        assertThrows(IOException.class, () -> stage(cache, broken, List.of("Mobs.mcaddon")));
         assertEquals(List.of("Mobs 1.1.mcaddon"), PendingUpdates.waiting(cache).stream()
             .map(update -> update.entry().getFileName().toString()).toList());
     }
@@ -121,9 +121,9 @@ class PendingUpdatesTest {
         addon(addons.resolve("Mobs copy.mcaddon"), mobs);
         Path dropped = Files.createDirectories(directory.resolve("dropped"));
 
-        PendingUpdates.stage(cache, addon(dropped.resolve("Mobs 1.1.mcaddon"), mobs),
+        stage(cache, addon(dropped.resolve("Mobs 1.1.mcaddon"), mobs),
             List.of("Mobs.mcaddon", "Mobs copy.mcaddon"));
-        PendingUpdates.stage(cache, addon(dropped.resolve("Mobs 1.2.mcaddon"), mobs), List.of("Mobs.mcaddon"));
+        stage(cache, addon(dropped.resolve("Mobs 1.2.mcaddon"), mobs), List.of("Mobs.mcaddon"));
         PendingUpdates.apply(cache, addons);
 
         assertEquals(List.of("Mobs 1.2.mcaddon"), names(addons));
@@ -139,9 +139,9 @@ class PendingUpdatesTest {
         addon(addons.resolve("Right.mcaddon"), right);
         Path dropped = Files.createDirectories(directory.resolve("dropped"));
 
-        PendingUpdates.stage(cache, addon(dropped.resolve("Left.mcaddon"), right),
+        stage(cache, addon(dropped.resolve("Left.mcaddon"), right),
             List.of("Left.mcaddon", "Right.mcaddon"));
-        PendingUpdates.stage(cache, addon(dropped.resolve("Other.mcaddon"), left), List.of("Left.mcaddon"));
+        stage(cache, addon(dropped.resolve("Other.mcaddon"), left), List.of("Left.mcaddon"));
         PendingUpdates.apply(cache, addons);
 
         assertEquals(List.of("Left.mcaddon", "Other.mcaddon"), names(addons));
@@ -183,7 +183,7 @@ class PendingUpdatesTest {
         Path update = Files.writeString(Files.createDirectories(directory.resolve("dropped")).resolve("Mobs.mcaddon"),
             "new");
 
-        PendingUpdates.stage(cache, update, List.of("Mobs v1.mcaddon"));
+        stage(cache, update, List.of("Mobs v1.mcaddon"));
         PendingUpdates.apply(cache, addons);
 
         assertEquals("another add-on", Files.readString(addons.resolve("Mobs.mcaddon")));
@@ -201,7 +201,7 @@ class PendingUpdatesTest {
         addon(addons.resolve("Blocks.mcaddon"), UUID.randomUUID());
         Path dropped = Files.createDirectories(directory.resolve("dropped")).resolve("Mobs next.mcaddon");
         addon(dropped, mobs);
-        PendingUpdates.stage(cache, dropped, List.of("Mobs.mcaddon"));
+        stage(cache, dropped, List.of("Mobs.mcaddon"));
 
         PendingUpdates.remove(cache, addons, "Mobs.mcaddon");
         assertTrue(PendingUpdates.removing(cache, "Mobs.mcaddon"));
@@ -243,6 +243,97 @@ class PendingUpdatesTest {
         assertEquals(Set.of("Both.mcaddon", "Blocks old.mcaddon"), PendingUpdates.removal(addons, "Both.mcaddon"));
     }
 
+    @Test
+    void aDropSplittingAWaitingUpdateIsQueuedWholeOrNotAtAll() throws IOException {
+        Path cache = directory.resolve("cache");
+        Path addons = Files.createDirectories(directory.resolve("addons"));
+        UUID resources = UUID.randomUUID();
+        UUID behaviour = UUID.randomUUID();
+        archive(addons.resolve("Mobs 1.mcaddon"), manifest("resources", resources), manifest("data", behaviour));
+        Path dropped = Files.createDirectories(directory.resolve("dropped"));
+        Path whole = dropped.resolve("Mobs 2.mcaddon");
+        archive(whole, manifest("resources", resources), manifest("data", behaviour));
+        stage(cache, whole, List.of("Mobs 1.mcaddon"));
+
+        Path resourcePack = dropped.resolve("Mobs RP 3.mcpack");
+        archive(resourcePack, manifest("resources", resources));
+        Path broken = Files.createDirectories(dropped.resolve("Mobs BP 3"));
+        Files.writeString(broken.resolve("manifest.json"), manifest("data", behaviour));
+        Files.createSymbolicLink(broken.resolve("gone.png"), broken.resolve("nowhere.png"));
+        assertThrows(IOException.class, () -> PendingUpdates.stage(cache, List.of(
+            new PendingUpdates.Update(resourcePack, List.of("Mobs 1.mcaddon")),
+            new PendingUpdates.Update(broken, List.of("Mobs 1.mcaddon")))));
+        assertEquals(List.of("Mobs 2.mcaddon"), waitingNames(cache));
+
+        Path behaviourPack = dropped.resolve("Mobs BP 3.mcpack");
+        archive(behaviourPack, manifest("data", behaviour));
+        PendingUpdates.stage(cache, List.of(new PendingUpdates.Update(resourcePack, List.of("Mobs 1.mcaddon")),
+            new PendingUpdates.Update(behaviourPack, List.of("Mobs 1.mcaddon"))));
+        assertEquals(List.of("Mobs RP 3.mcpack", "Mobs BP 3.mcpack"), waitingNames(cache));
+        PendingUpdates.apply(cache, addons);
+
+        assertEquals(List.of("Mobs BP 3.mcpack", "Mobs RP 3.mcpack"), names(addons));
+        assertFalse(Files.exists(cache.resolve("pending")));
+    }
+
+    @Test
+    void anUpdateAStagingSupersedesNoLongerCountsBeforeItIsDeleted() throws IOException {
+        Path cache = directory.resolve("cache");
+        Path addons = Files.createDirectories(directory.resolve("addons"));
+        Files.writeString(addons.resolve("Mobs.mcaddon"), "1");
+        Path pending = Files.createDirectories(cache.resolve("pending"));
+        Files.writeString(Files.createDirectories(pending.resolve("1")).resolve("Mobs 2.mcaddon"), "2");
+        Files.writeString(pending.resolve("1").resolve(".replaces"), "[\"Mobs.mcaddon\"]");
+        Path later = Files.createDirectories(pending.resolve("2").resolve("1"));
+        Files.writeString(later.resolve("Mobs 3.mcaddon"), "3");
+        Files.writeString(later.resolve(".replaces"), "[\"Mobs.mcaddon\"]");
+        Files.writeString(pending.resolve("2").resolve(".supersedes"), "[\"1\"]");
+
+        assertEquals(List.of("Mobs 3.mcaddon"), waitingNames(cache));
+        PendingUpdates.apply(cache, addons);
+
+        assertEquals(List.of("Mobs 3.mcaddon"), names(addons));
+    }
+
+    @Test
+    void aStagingAStoppedGameLeftPartWayPutsNothingInPlace() throws IOException {
+        Path cache = directory.resolve("cache");
+        Path addons = Files.createDirectories(directory.resolve("addons"));
+        Files.writeString(Files.createDirectories(cache.resolve("staging").resolve("1")).resolve("Mobs.mcaddon"),
+            "half");
+        Files.writeString(Files.createDirectories(cache.resolve("pending").resolve("3")).resolve("Mobs.mcaddon"),
+            "half");
+
+        assertTrue(PendingUpdates.waiting(cache).isEmpty());
+        PendingUpdates.apply(cache, addons);
+
+        assertEquals(List.of(), names(addons));
+        assertFalse(Files.exists(cache.resolve("staging")));
+        assertFalse(Files.exists(cache.resolve("pending")));
+    }
+
+    @Test
+    void keepTakesBackTheEntriesARemovalQueuedWithIt() throws IOException {
+        Path cache = directory.resolve("cache");
+        Path addons = Files.createDirectories(directory.resolve("addons"));
+        UUID separate = UUID.randomUUID();
+        archive(addons.resolve("Combined.mcaddon"), manifest("resources", UUID.randomUUID()),
+            manifest("data", UUID.randomUUID(), separate));
+        archive(addons.resolve("Separate RP.mcpack"), manifest("resources", separate));
+        assertEquals(Set.of("Separate RP.mcpack"), PendingUpdates.removal(addons, "Separate RP.mcpack"));
+
+        PendingUpdates.remove(cache, addons, "Combined.mcaddon");
+        assertTrue(PendingUpdates.removing(cache, "Separate RP.mcpack"));
+        PendingUpdates.keep(cache, addons, "Separate RP.mcpack");
+
+        assertFalse(PendingUpdates.removing(cache, "Combined.mcaddon"));
+        assertFalse(PendingUpdates.removing(cache, "Separate RP.mcpack"));
+    }
+
+    private static List<String> waitingNames(Path cache) throws IOException {
+        return PendingUpdates.waiting(cache).stream().map(update -> update.entry().getFileName().toString()).toList();
+    }
+
     private static Path addon(Path archive, UUID uuid) throws IOException {
         archive(archive, manifest("data", uuid));
         return archive;
@@ -276,5 +367,9 @@ class PendingUpdatesTest {
                 out.closeEntry();
             }
         }
+    }
+
+    private static void stage(Path cache, Path source, List<String> replaces) throws IOException {
+        PendingUpdates.stage(cache, List.of(new PendingUpdates.Update(source, replaces)));
     }
 }
