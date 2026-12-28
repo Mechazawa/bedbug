@@ -175,6 +175,7 @@ public final class AddonModels {
     private final Map<String, Optional<ThirdLayers>> layered = new HashMap<>();
     private final Map<String, Optional<Identifier>> inverted = new HashMap<>();
     private final Map<String, Optional<Identifier>> vanilla = new HashMap<>();
+    private final Map<String, Identifier> identifiers = new HashMap<>();
 
     public AddonModels(BedrockAssets assets, ConvertedPack converted) {
         this.assets = assets;
@@ -297,14 +298,23 @@ public final class AddonModels {
             number(controller.uvScaleV(), environment, 1f));
 
         List<BoneMaterial> boneMaterials = boneMaterials(controller, definition, environment);
-        List<MaterialDefinition> materials = boneMaterials.isEmpty() ? NO_MATERIAL
-            : boneMaterials.stream().map(BoneMaterial::material).distinct().toList();
+        List<MaterialDefinition> materials = NO_MATERIAL;
+        if (!boneMaterials.isEmpty()) {
+            materials = new ArrayList<>(boneMaterials.size());
+            for (BoneMaterial rule : boneMaterials) {
+                if (!materials.contains(rule.material())) materials.add(rule.material());
+            }
+        }
         List<Pass> passes = new ArrayList<>();
         for (MaterialDefinition material : materials) {
-            PartVisibility owned = materials.size() < 2 ? PartVisibility.EVERYTHING
-                : new PartVisibility(boneMaterials.stream()
-                    .map(rule -> new PartVisibility.Rule(rule.pattern(), rule.material().equals(material)))
-                    .toList());
+            PartVisibility owned = PartVisibility.EVERYTHING;
+            if (materials.size() > 1) {
+                List<PartVisibility.Rule> rules = new ArrayList<>(boneMaterials.size());
+                for (BoneMaterial rule : boneMaterials) {
+                    rules.add(new PartVisibility.Rule(rule.pattern(), rule.material().equals(material)));
+                }
+                owned = new PartVisibility(rules);
+            }
             float lightMultiplier = number(controller.lightMultiplier(), environment, 1f);
             boolean redWhenHurt = (material == null || material.laysOverlay()) && controller.hurt() == null;
             if (material != null && material.masksDepth()) {
@@ -772,8 +782,11 @@ public final class AddonModels {
         MadeImages.register(id, NativeImage.read(new ByteArrayInputStream(png.toByteArray())));
     }
 
-    private static Identifier identifierOf(String mapped) {
-        int colon = mapped.indexOf(':');
-        return Platform.id(mapped.substring(0, colon), "textures/" + mapped.substring(colon + 1) + ".png");
+    /** Kept per path, because every pass of every entity asks for its texture each frame. */
+    private Identifier identifierOf(String mapped) {
+        return identifiers.computeIfAbsent(mapped, path -> {
+            int colon = path.indexOf(':');
+            return Platform.id(path.substring(0, colon), "textures/" + path.substring(colon + 1) + ".png");
+        });
     }
 }
