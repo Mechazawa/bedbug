@@ -57,8 +57,9 @@ record AddonEntry(ConvertedPack converted, boolean active) {
      * while one is open, and with no world open as an add-on no world has switched off.
      */
     Compatibility report() {
-        boolean inWorld = net.minecraft.client.Minecraft.getInstance().getConnection() != null;
-        return Compatibility.of(converted, inWorld ? ActiveAddons.active() : null);
+        net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+        return Compatibility.of(converted, client.getConnection() != null ? ActiveAddons.active() : null,
+            client.getSingleplayerServer());
     }
 
     boolean hasSettings() {

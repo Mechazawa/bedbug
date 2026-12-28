@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.BedrockTree;
 import at.ioexception.mcaddon.server.Cheats;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -70,6 +71,8 @@ public final class CustomCommands {
             if (command != null) found.add(command);
         }
         declared = List.copyOf(found);
+        Cheats cheats = ServerSession.of(server).cheats;
+        found.forEach(command -> cheats.declare(command.name(), command.cheatsRequired()));
         if (found.isEmpty()) return;
 
         BedrockTree tree = BedrockTree.of(server);
@@ -100,13 +103,15 @@ public final class CustomCommands {
                 .filter(scripted -> scripted.pack().manifest().uuid().equals(pack))
                 .map(scripted -> scripted.pack().gaps())
                 .findFirst().orElse(GapReport.SHARED);
-            Cheats.declare(Json.text(command, "name", ""),
-                !command.has("cheatsRequired") || command.get("cheatsRequired").getAsBoolean());
             return new Declared(host, index, command, gaps);
         }
 
         String name() {
             return Json.text(command, "name", "");
+        }
+
+        boolean cheatsRequired() {
+            return !command.has("cheatsRequired") || command.get("cheatsRequired").getAsBoolean();
         }
 
         void addTo(BedrockTree tree, CommandDispatcher<CommandSourceStack> java) {

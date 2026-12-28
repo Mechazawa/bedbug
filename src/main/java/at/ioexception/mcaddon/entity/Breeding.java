@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -90,7 +89,7 @@ public final class Breeding {
             return false;
         }
         return Goals.filter(breedable, "love_filters")
-                .matches(new Filter.Context(owner, feeder, feeder, ServerHooks.state()))
+                .matches(new Filter.Context(owner, feeder, feeder))
             && environmentAllows(breedable);
     }
 

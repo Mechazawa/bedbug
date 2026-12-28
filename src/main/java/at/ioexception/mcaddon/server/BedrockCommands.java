@@ -631,7 +631,7 @@ public final class BedrockCommands {
 
         int fired = 0;
         for (Entity target : targets) {
-            if (EntityEvents.trigger(target, event, null, ServerHooks.state())) fired++;
+            if (EntityEvents.trigger(target, event, null)) fired++;
         }
         if (fired == 0) {
             command.getSource().sendFailure(

@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -252,7 +251,7 @@ public final class TinkerGameTests {
         AddonEntity tinker = BehaviourGameTests.spawn(helper, TINKER, where);
         if (tinker == null) return null;
 
-        EntityEvents.trigger(tinker, "tp:tinker_make_" + group, null, ServerHooks.state());
+        EntityEvents.trigger(tinker, "tp:tinker_make_" + group, null);
         tinker.setNoAi(false);
         return tinker;
     }

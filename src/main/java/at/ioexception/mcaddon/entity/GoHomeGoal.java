@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -133,13 +132,13 @@ public final class GoHomeGoal extends Goal {
         }
 
         void raise(AddonEntity mob, BlockPos home) {
-            if (!filters.matches(Filter.Context.aboutBlock(mob, ServerHooks.state(), home))) return;
+            if (!filters.matches(Filter.Context.aboutBlock(mob, home))) return;
             if (!"self".equals(target)) {
                 GapReport.current().unsupported("minecraft:behavior.go_home target " + target);
                 return;
             }
 
-            EntityEvents.trigger(mob, event, null, ServerHooks.state());
+            EntityEvents.trigger(mob, event, null);
         }
     }
 }

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.block;
 
 import at.ioexception.mcaddon.script.surface.Blocks;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -55,7 +55,8 @@ public final class NeighbourChanges {
 
     /** Notes a block set to another state for every listening block beside it. */
     public void changed(ServerLevel level, BlockPos position, BlockState before, BlockState after) {
-        if (!listening || before == after || ServerHooks.scripts() == null || !level.getServer().isSameThread()) {
+        if (!listening || before == after || ServerSession.scriptsOf(level) == null
+            || !level.getServer().isSameThread()) {
             return;
         }
         for (Direction side : Direction.values()) {

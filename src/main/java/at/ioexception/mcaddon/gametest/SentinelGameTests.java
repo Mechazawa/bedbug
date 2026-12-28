@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -46,7 +45,7 @@ public final class SentinelGameTests {
 
         sentinel.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
         if (group != null) {
-            EntityEvents.trigger(sentinel, "tp:sentinel_make_" + group, null, ServerHooks.state());
+            EntityEvents.trigger(sentinel, "tp:sentinel_make_" + group, null);
         }
         sentinel.setNoAi(false);
         return sentinel;

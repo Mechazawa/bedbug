@@ -9,9 +9,10 @@ import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.script.ScriptHost;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.LangText;
 import com.google.gson.Gson;
+import net.minecraft.server.MinecraftServer;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -80,11 +81,12 @@ public record Compatibility(String name, Verdict verdict, List<LangText> problem
 
     /**
      * The report of an installed or visiting add-on, as this process sees it now. `world` is the set
-     * the world open in this process plays, or null with no world open, where no add-on is off.
+     * the world open in this process plays, or null with no world open, where no add-on is off, and
+     * `server` the server running the add-on's script here, or null where none does.
      */
-    public static Compatibility of(ConvertedPack addon, AddonSet world) {
+    public static Compatibility of(ConvertedPack addon, AddonSet world, MinecraftServer server) {
         boolean active = world == null || world.converted().stream().anyMatch(one -> one.root().equals(addon.root()));
-        ScriptHost host = ServerHooks.scripts();
+        ScriptHost host = server == null ? null : ServerSession.of(server).scripts();
         List<BedrockPack> scripted = addon.behaviours().stream()
             .filter(pack -> pack.manifest().scriptEntry() != null)
             .toList();

@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -81,7 +80,8 @@ public final class CommandGameTests {
             helper.succeed();
             return;
         }
-        helper.assertTrue(ServerHooks.scripts() != null, "the synthetic pack's script is not running.");
+        helper.assertTrue(ServerSession.of(helper.getLevel().getServer()).scripts() != null,
+            "the synthetic pack's script is not running.");
 
         LivingEntity stand = (LivingEntity) place(helper, vanilla("armor_stand"), STAND);
         stand.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
@@ -98,7 +98,7 @@ public final class CommandGameTests {
             helper.assertTrue(Platform.tagsOf(villager).contains("tp_selected_as_villager_v2"),
                 "a selector naming minecraft:villager_v2 did not select the villager.");
 
-            List<String> report = ServerHooks.scripts().coverage().report();
+            List<String> report = ServerSession.of(helper.getLevel().getServer()).scripts().coverage().report();
             helper.assertTrue(reportedUnder(report, UNTRANSLATED, "    command sendshowstoreoffer x"),
                 "the script's sendshowstoreoffer command is not reported as untranslatable: " + report);
         });
@@ -119,7 +119,7 @@ public final class CommandGameTests {
         }
 
         Entity ember = place(helper, type, STAND);
-        EntityEvents.trigger(ember, "tp:ember_command", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_command", null);
 
         helper.succeedWhen(() -> {
             helper.assertTrue(Platform.tagsOf(ember).contains("tp_event_command_translated"),
@@ -276,7 +276,7 @@ public final class CommandGameTests {
 
         Entity lit = place(helper, ember, STAND);
         Entity cold = place(helper, ember, STAND.offset(1, 0, 0));
-        ServerHooks.state().setProperty(lit.getUUID(), "tp:kindled", true);
+        ServerSession.stateOf(lit).setProperty(lit.getUUID(), "tp:kindled", true);
         BlockPos at = helper.absolutePos(STAND);
         String near = "bedrock execute positioned " + at.getX() + " " + at.getY() + " " + at.getZ()
             + " as @e[type=tp:ember,r=3,";

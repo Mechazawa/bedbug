@@ -1,8 +1,9 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.server.EntityPropertySync;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.VanillaEvents;
+import at.ioexception.mcaddon.state.AddonState;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +34,8 @@ public abstract class MobEventsMixin {
             && at.ioexception.mcaddon.registry.ActiveAddons.world().bedrockForVanilla()) {
             cured.mcaddon$cured(zombie);
         }
-        if (ServerHooks.state() != null) EntityPropertySync.passSkin((Mob) (Object) this, into, ServerHooks.state());
+        AddonState state = ServerSession.stateOf((Mob) (Object) this);
+        if (state != null) EntityPropertySync.passSkin((Mob) (Object) this, into, state);
         VanillaEvents.transformed(into);
     }
 }

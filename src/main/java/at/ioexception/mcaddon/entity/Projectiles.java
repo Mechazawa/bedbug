@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -504,13 +503,13 @@ public final class Projectiles {
 
         Entity struck = hit instanceof EntityHitResult on ? on.getEntity() : null;
         if (ServerEntityDefinition.flag(definition, "affect_projectile", false)) {
-            EntityEvents.trigger(mob, event, struck, ServerHooks.state());
+            EntityEvents.trigger(mob, event, struck);
         }
         if (ServerEntityDefinition.flag(definition, "affect_target", false) && struck != null) {
-            EntityEvents.trigger(struck, event, mob, ServerHooks.state());
+            EntityEvents.trigger(struck, event, mob);
         }
         if (ServerEntityDefinition.flag(definition, "affect_shooter", false) && shooter != null) {
-            EntityEvents.trigger(shooter, event, mob, ServerHooks.state());
+            EntityEvents.trigger(shooter, event, mob);
         }
     }
 

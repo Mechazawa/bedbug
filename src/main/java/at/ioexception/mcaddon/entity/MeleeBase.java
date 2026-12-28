@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.EntityType;
@@ -147,9 +146,9 @@ final class MeleeBase {
             target.setRemainingFireTicks(Math.max(target.getRemainingFireTicks(),
                 2 * attacker.level().getDifficulty().getId() * Goals.TICKS_PER_SECOND));
         }
-        if (onAttack != null) EntityEvents.trigger(attacker, onAttack, target, ServerHooks.state());
+        if (onAttack != null) EntityEvents.trigger(attacker, onAttack, target);
         if (onKill != null && !target.isAlive()) {
-            EntityEvents.trigger(attacker, onKill, target, ServerHooks.state());
+            EntityEvents.trigger(attacker, onKill, target);
         }
     }
 }

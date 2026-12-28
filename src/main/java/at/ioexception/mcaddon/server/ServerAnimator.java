@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.bedrock.animation.AnimationPlayer;
 import at.ioexception.mcaddon.bedrock.behaviour.AnimationScript;
 import at.ioexception.mcaddon.bedrock.entity.EntityQueries;
 import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
+import at.ioexception.mcaddon.state.AddonState;
 import net.minecraft.world.entity.Entity;
 
 import java.util.HashMap;
@@ -48,10 +49,10 @@ public final class ServerAnimator {
         this.clips = clips;
         this.script = script;
         this.player = new AnimationPlayer(clips, entity);
+        AddonState state = ServerSession.stateOf(entity);
         player.environment().setQueries(new EntityQueries(entity, player, EntityQueries.Drawn.NONE,
-            () -> ServerHooks.state() == null ? Map.of() : ServerHooks.state().properties(entity.getUUID()),
-            false));
-        if (ServerHooks.state() != null) player.environment().shareTemporaries(ServerHooks.state().temporaries());
+            () -> state == null ? Map.of() : state.properties(entity.getUUID()), false));
+        if (state != null) player.environment().shareTemporaries(state.temporaries());
     }
 
     public MolangEnvironment environment() {

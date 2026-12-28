@@ -105,7 +105,7 @@ public final class SneezeGoal extends Goal {
     private void drop(ServerLevel level) {
         if (lootTable == null || mob.getRandom().nextDouble() > dropChance) return;
 
-        Identifier table = AddonEntities.lootTable(mob.getType(), lootTable);
+        Identifier table = AddonEntities.lootTable(mob.getType(), lootTable, mob.level().getServer());
         if (table == null) return;
 
         for (ItemStack stack : Platform.rollLoot(level, table, mob)) {

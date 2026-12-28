@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -228,7 +227,7 @@ public final class PhysicsGameTests {
         }
 
         live(SETTLE, anchored);
-        EntityEvents.trigger(anchored, "tp:bobber_unanchor", null, ServerHooks.state());
+        EntityEvents.trigger(anchored, "tp:bobber_unanchor", null);
         helper.assertTrue(anchored.getDeltaMovement().y < -DRAG,
             BOBBER + " drags down by 0.7 and moves " + anchored.getDeltaMovement().y + " a tick.");
         helper.succeed();
@@ -512,7 +511,7 @@ public final class PhysicsGameTests {
         AddonEntity bobber = BehaviourGameTests.spawn(helper, BOBBER, where);
         if (bobber == null) return null;
 
-        if (group != null) EntityEvents.trigger(bobber, "tp:bobber_make_" + group, null, ServerHooks.state());
+        if (group != null) EntityEvents.trigger(bobber, "tp:bobber_make_" + group, null);
         bobber.setNoAi(false);
         return bobber;
     }
@@ -523,7 +522,7 @@ public final class PhysicsGameTests {
         if (shoaler == null) return null;
 
         shoaler.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
-        EntityEvents.trigger(shoaler, "tp:shoaler_make_" + group, null, ServerHooks.state());
+        EntityEvents.trigger(shoaler, "tp:shoaler_make_" + group, null);
         shoaler.setNoAi(false);
         return shoaler;
     }

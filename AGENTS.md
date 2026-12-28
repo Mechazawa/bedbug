@@ -1591,8 +1591,8 @@ These are the checks it runs, and what each one catches:
   Java's commands held in the tree keep their own requirements. `/mcaddon` asks GameDirectors. Java's own `place` forms keep the level Java asks for them. A test of one of
   those types it through Java's own tree instead of through `BedrockLines`.
 
-  **`allow-cheats` refuses only what a player types.** `server.Cheats` holds the switch for the
-  session and `CommandsMixin` asks it at the head of `Commands.performCommand`, where a typed command
+  **`allow-cheats` refuses only what a player types.** `server.Cheats`, on the server's session,
+  holds the switch and `CommandsMixin` asks it at the head of `Commands.performCommand`, where a typed command
   still carries the source that typed it; a command whose source is a player is refused unless
   Bedrock's command metadata marks it `requires_cheats` false (the line after `/bedrock` is judged by
   the Bedrock command it names, and a script's custom command by its `cheatsRequired`). Which origins
@@ -1601,7 +1601,8 @@ These are the checks it runs, and what each one catches:
   controller's command and an entity event's `queue_command` all ran a cheat command. Bedrock refuses
   some game rules with cheats off (`commands.gamerule.type.nocheatsenabled`) without publishing
   which, so `gamerule` is left to run. `changesettingAllowCheatsStopsWhatAPlayerTypes` in
-  `BedrockCommandGameTests` asserts both halves.
+  `BedrockCommandGameTests` asserts both halves, and `anotherServersCheatsStayOnWhileThisOneTurnsThemOff`
+  that a second server in the process keeps its own switch.
 
   `MusicClientGameTest` plays the test pack's chime through `/bedrock music` and reads back the
   track the client plays: music heard everywhere, looping when asked, turned down by `music volume`,
@@ -4597,7 +4598,7 @@ since its report says whether the add-on is on in this world.
 rule and feature rule selectors, which Fabric asks again as each server is constructed
 (`MinecraftServerMixin` calls `BiomeModificationImpl.finalizeWorldGen`). The feature rule gate is
 required, because `addFeature` throws on a placed feature the world's registries lack. The server's
-scripts (`ServerHooks.start`), the pack structures and the script gametest structure search read
+scripts (`ServerSession.start`), the pack structures and the script gametest structure search read
 `ActiveAddons.active()`. `/mcaddon packs` and the resource pack listing of `ServerAdmin` stay on the
 installed set, since they describe what a server holds and can hand out. `ActiveAddons.isActive(set)`
 compares converted roots, so a resolved subset equals the active set whichever object carries it.
@@ -6472,9 +6473,17 @@ and the script register at server stop are at `DEBUG`.
 
 **What one server holds in memory is a field of `server.ServerSession`.** The `MinecraftServer`
 object carries its session (`MinecraftServerSessionMixin`), and `ServerSession.of` reaches it from
-the server, a player or a command source. A session is made with its server and gone with it, so
-nothing has to be cleared as a server stops, a world opened after another starts with none of its
-state, and a dedicated server and a client in one process (the client game tests) share none.
+the server, a player, a command source, a level or an entity, the last two answering null on a
+client. A session is made with its server and gone with it, so nothing has to be cleared as a
+server stops, a world opened after another starts with none of its state, and a dedicated server and
+a client in one process (the client game tests) share none.
+
+- **The saved `AddonState` and the `ScriptHost` are the session's** (`state()`, `scripts()`), loaded
+  and started by `ServerSession.start` as the server has started and the scripts stopped by
+  `stopScripts` as it stops, so both are null before. `ServerSession.stateOf(entity)` and
+  `scriptsOf(level)` answer null for what a client holds: a client never reads a server's state,
+  even the integrated server's in the same process. `EntityEvents.trigger` and `Filter.Context` find
+  the state through the entity they are about, so a caller passes none.
 
 - **An owner of per-server state is an instance, and the session holds the one instance.**
   `PlayerHuds` keeps its map in a private field and its behaviour in instance methods. What needs no
@@ -6489,9 +6498,16 @@ state, and a dedicated server and a client in one process (the client game tests
   the `Addon*` maps written beside them, the installed and the active add-on set
   (`ActiveAddons`), the gap reports, and a cache of a pure function (`PackCommand`'s translations).
 - **An owner that reads a section of the saved `AddonState`** is made empty with the session and
-  filled by its `load` as the server starts (`ServerHooks.start`).
+  filled by its `load` as the server starts (`ServerSession.start`), keeping the state it was given
+  to save its section into.
 - **An owner that still holds per-server state in a static** keeps its `load` and `forget` calls in
-  `ServerHooks` until it is moved. New per-server state goes into the session.
+  `ServerHooks` and `ServerSession.start` until it is moved. New per-server state goes into the
+  session. Those left: `CustomCommands.declared` (its `rebuilt` runs in a command registration
+  callback, which names no server), `SelectorTags.OPEN` (finished by every server's tick),
+  `ScriptDebugger.current`, `ScriptProfiler`'s running sampler, `ScriptDiagnostics`' capture,
+  `ScriptBridge.PENDING`, `VanillaEvents.BRED`, `WorldPackSettings` (which writes
+  `PackSettings.WORLD`), `RemovedAddons.BY_SERVER`, `PackSurfaces`' running rules,
+  `PacketLimits`' active file and `ServedArchives`.
 
 Decided against, with the reason:
 
@@ -6585,7 +6601,7 @@ pack's line means what it means without this mod. A script's command is the one 
 `/bedrock` being the way in, because Bedrock's players type it as `/vn:menu`: `script.CustomCommands`
 puts it into Java's tree under its namespaced name, which no command of Java's has, at the level
 `Platform.requiring` maps its `permissionLevel` to and under the same `allow-cheats` rule
-(`Cheats.declare`). A name another mod's command already holds stays that mod's, and the script's
+(`Cheats.declare` on the server's session). A name another mod's command already holds stays that mod's, and the script's
 command is named among its pack's gaps and reached through `/bedrock` alone. The commands live as
 long as the scripts that declared them: `CustomCommands.rebuilt` puts them into each command set the
 game builds again on a data pack reload (the Bedrock tree too), and `forget` drops them as the server
@@ -6672,8 +6688,8 @@ check, so a bad file is logged at `ERROR` and a generated key used. It publishes
 client's question either, so `client.TrustedServers` asks in plain words of its own (the
 `mcaddon.server_trust.*` keys in `en_us.json`), keeps the trusted keys by the address the player
 typed in `mcaddon_trusted_servers.json` in the game directory, and asks once the world is up with no
-other screen open. The key is one per process, so a dedicated server and a client in one process
-(the client game tests) read the same `running()`. `ServerTrustClientGameTest` starts three servers on
+other screen open. Each server holds its key on its session (`ServerSession.identity()`), so a
+dedicated server and a client's own world in one process present keys of their own. `ServerTrustClientGameTest` starts three servers on
 one port with `Worlds.server(context, port)`, because every other server test takes a free port and
 so a new address, which a client trusts without asking: one with no saved key that the client keeps
 nothing of, one with the saved key it keeps, and one whose new key is asked about only once saved.

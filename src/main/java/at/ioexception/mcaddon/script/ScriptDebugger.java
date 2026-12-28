@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.script;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -103,7 +103,7 @@ public final class ScriptDebugger {
     public static ScriptDebugger listen(MinecraftServer server, int port) throws IOException {
         closeCurrent();
         ServerSocket listener = new ServerSocket(port, 1, InetAddress.getLoopbackAddress());
-        ScriptDebugger debugger = new ScriptDebugger(server, ServerHooks.scripts(), listener);
+        ScriptDebugger debugger = new ScriptDebugger(server, ServerSession.of(server).scripts(), listener);
         current = debugger;
         Thread accepting = new Thread(() -> {
             try {
@@ -129,7 +129,7 @@ public final class ScriptDebugger {
             socket.close();
             throw refused;
         }
-        ScriptDebugger debugger = new ScriptDebugger(server, ServerHooks.scripts(), null);
+        ScriptDebugger debugger = new ScriptDebugger(server, ServerSession.of(server).scripts(), null);
         current = debugger;
         debugger.attach(socket);
         return debugger;
