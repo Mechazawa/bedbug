@@ -75,6 +75,18 @@ vec4 moteInCube(int layer, int cell) {
     return vec4(middle + mod(place - middle + 0.5 * MOTE_PERIOD, MOTE_PERIOD) - 0.5 * MOTE_PERIOD, 1.0);
 }
 
+// How far a mote's quad reaches from its place: its seen length along its heading and half its width.
+const float MOTE_REACH = MOTE_LENGTH + 0.5 * MOTE_WIDTH;
+
+// The shift from the copy of a mote at `place` (from the eye, in the cube) to its copy past the faces
+// of the cube `place` lies within MOTE_REACH of, whose quad may reach into the cube; nothing along an
+// axis whose faces it lies near neither of.
+vec3 moteOtherCopy(vec3 place) {
+    vec3 fromMiddle = place - moteCubeMiddle();
+    return mix(vec3(0.0), -sign(fromMiddle) * MOTE_PERIOD,
+        greaterThan(abs(fromMiddle), vec3(0.5 * MOTE_PERIOD - MOTE_REACH)));
+}
+
 // How far along the unit world `direction` the ray from the eye meets the mote of `layer` it meets
 // first, short of `reach` blocks, or -1 where it meets none.
 float moteAlongLayer(vec3 direction, float reach, int layer) {

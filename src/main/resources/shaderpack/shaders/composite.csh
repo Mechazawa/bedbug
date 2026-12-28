@@ -65,19 +65,17 @@ layout(r32ui) uniform writeonly uimage2D moteTiles;
 #include "/lib/camera_volume.glsl"
 #include "/lib/motes.glsl"
 
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
 const int MOTES = MOTE_LAYERS * MOTE_CELLS;
 // The pixels each mote's quad may cover, as the corners of a box: from its place to its seen length
 // along its heading, widened by its width and two pixels. A box whose low corner lies past its high one
 // covers none.
 shared vec4 moteBoxes[MOTES];
 
-vec4 moteBox(int mote) {
+vec4 moteBoxAt(vec3 place, vec3 heading) {
     const vec4 NONE = vec4(1.0, 1.0, 0.0, 0.0);
-    int layer = mote / MOTE_CELLS;
-    vec4 place = moteInCube(layer, mote % MOTE_CELLS);
-    if (place.w < 0.0) return NONE;
-    vec4 from = gbufferModelView * vec4(place.xyz, 1.0);
-    vec4 to = gbufferModelView * vec4(place.xyz + moteHeading(layer) * MOTE_LENGTH, 1.0);
+    vec4 from = gbufferModelView * vec4(place, 1.0);
+    vec4 to = gbufferModelView * vec4(place + heading * MOTE_LENGTH, 1.0);
     float near = min(-from.z, -to.z);
     if (max(-from.z, -to.z) < 0.05) return NONE;
     vec2 screen = vec2(viewWidth, viewHeight);
@@ -89,6 +87,21 @@ vec4 moteBox(int mote) {
     float reach = 0.5 * MOTE_WIDTH * max(gbufferProjection[0][0] * screen.x, gbufferProjection[1][1] * screen.y)
         * 0.5 / near + 2.0;
     return vec4(min(fromPixel, toPixel) - reach, max(fromPixel, toPixel) + reach);
+}
+
+// The box of the mote's copy in the cube, and of its copy past a near face (moteOtherCopy) with it.
+vec4 moteBox(int mote) {
+    int layer = mote / MOTE_CELLS;
+    vec4 place = moteInCube(layer, mote % MOTE_CELLS);
+    if (place.w < 0.0) return vec4(1.0, 1.0, 0.0, 0.0);
+    vec3 heading = moteHeading(layer);
+    vec4 box = moteBoxAt(place.xyz, heading);
+    vec3 shift = moteOtherCopy(place.xyz);
+    if (any(notEqual(shift, vec3(0.0)))) {
+        vec4 other = moteBoxAt(place.xyz + shift, heading);
+        box = other.x > other.z ? box : box.x > box.z ? other : vec4(min(box.xy, other.xy), max(box.zw, other.zw));
+    }
+    return box;
 }
 
 // Lists the motes each tile of the screen may show: the group's invocations work out every mote's box
@@ -110,95 +123,16 @@ void listMotes(ivec2 tile) {
     imageStore(moteTiles, moteTileTexel(tile, 0), uvec4(count));
 }
 
-// The light the air scatters per unit of its extinction at `point` from the eye, `viewDepth` blocks of
-// view depth off.
-vec3 airSource(vec3 point, float viewDepth, vec3 direction, vec3 directional, vec3 ambient, vec3 towardLight,
-    bool shafts, bool points) {
-    float seen = shafts ? airVisibility(point, viewDepth, cameraPosition + point, towardLight) : 1.0;
-    vec3 source = directional * seen + ambient;
-#ifdef IRIS_FEATURE_CUSTOM_IMAGES
-    // A sample inside a block that stops light scatters none of it. The step a surface ends part way
-    // through is sampled where the step lies, inside the block or past it, and the walks that light
-    // the air leave the block they start in out, so a sample in a wall would take the light of a lamp
-    // behind the wall onto the wall's face.
-    vec3 inGrid = cameraPosition - vec3(voxelOrigin(cameraPosition)) + point;
-    ivec3 block = ivec3(floor(inGrid));
-    bool inGridBounds = all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID));
-    if (points && !(inGridBounds && imageLoad(lightStops, block).r != 0u)) {
-        source += pointScattered(inGrid, direction, airPhaseG());
-    }
+#define CAMERA_VOLUME_STORE
 #endif
-    return source;
-}
+#include "/lib/volume_march.glsl"
 
 void main() {
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
     if (cameraWaterDrawn()) listMotes(tile);
-    bool air = airDrawn();
-    if (!air && !cameraWaterDrawn() || any(greaterThanEqual(tile, volumeTiles()))) return;
+    if (!airDrawn() && !cameraWaterDrawn() || any(greaterThanEqual(tile, volumeTiles()))) return;
     vec2 middle = min((vec2(tile) + 0.5) * float(VOLUME_TILE), vec2(viewWidth, viewHeight) - 0.5);
-    vec3 direction = normalize(playerPositionOf(viewPositionAt(middle / vec2(viewWidth, viewHeight), 0.5)));
-    float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
-    vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    float offset = stepOffset(vec2(tile));
-    int slices = volumeSlices();
-
-    vec4 density = airDensity();
-    vec3 albedo;
-    vec3 ambient;
-    vec3 directional;
-    float extinction;
-    bool shafts;
-    if (air) {
-        // Bedrock's air takes no sun while the camera has no sky light, and the End flash wherever it is.
-        // The air keeps Bedrock's ratio to the surfaces, which deferred lights by SURFACE_DIRECT of the
-        // sun.
-        float airUnit = bedrockLight() ? SURFACE_DIRECT : 1.0;
-        directional = eyeBrightness.y > 0 || endFlashLight()
-            ? directionalLight() * henyeyGreenstein(airPhaseG(), dot(direction, towardLight)) * airUnit
-            : vec3(0.0);
-        albedo = airAlbedo();
-        ambient = airAmbient() * airUnit;
-        extinction = airExtinction() * density.x;
-    } else {
-        directional = SURFACE_DIRECT * directionalLight()
-            * henyeyGreenstein(waterPhaseG(), dot(direction, towardLight));
-        albedo = waterAlbedo();
-        ambient = waterAmbient();
-        extinction = waterVolumeExtinction();
-    }
-    // The shadow map is read only where it can dim a light.
-    bool lit = any(greaterThan(directional, vec3(0.0)));
-    bool points = air && partOn(PART_POINT_LIGHTS);
-
-    // The volume is integrated in linear light, as Bedrock's is, so a little light scattered in a dark
-    // place shows as much as it does in Bedrock's frame.
-    vec3 scattered = vec3(0.0);
-    float transmittance = 1.0;
-    float from = air ? volumeStepEnd(-1) : 0.0;
-    for (int k = 0; k < slices; k++) {
-        float to = volumeStepEnd(k);
-        float at = mix(from, to, offset);
-        vec3 point = direction * (at * alongRay);
-        vec3 source;
-        float stepTransmittance;
-        if (air) {
-            // Bedrock's PopulateVolume takes the air away by the distance fog at each froxel.
-            stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y)
-                * (1.0 - distanceFog(point)) * (to - from));
-            source = airSource(point, at, direction, directional, ambient, towardLight,
-                lit && partOn(PART_SUN_SHADOWS), points);
-        } else {
-            stepTransmittance = exp(-extinction * (to - from));
-            vec3 waterToward = towardLight;
-            source = (lit ? directional * WATER_SUN_VISIBILITY(cameraPosition + point, point) : vec3(0.0))
-                + ambient;
-        }
-        scattered += transmittance * albedo * source * (1.0 - stepTransmittance);
-        transmittance *= stepTransmittance;
-        imageStore(cameraVolume, volumeTexel(tile, k), vec4(scattered, transmittance));
-        from = to;
-    }
+    marchCameraVolume(middle, volumeFar(), stepOffset(vec2(tile)), tile);
 #endif
 }

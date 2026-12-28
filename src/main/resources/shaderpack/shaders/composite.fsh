@@ -91,9 +91,9 @@ float viewDepthOf(vec3 playerPosition) {
 
 // The sun reaches the water where the shadow map and the clouds let it, as they let it into the air,
 // and with Sun Shadows off where waterSunTrace finds it; nowhere a block of no sky light.
-#define WATER_SUN_VISIBILITY(place, eyeOffset) (waterSkyGate(waterLightSampler, place) \
+#define WATER_SUN_VISIBILITY(place, eyeOffset) (waterSkyGate(waterLight, place) \
     * (partOn(PART_SUN_SHADOWS) ? airVisibility(eyeOffset, viewDepthOf(eyeOffset), place, waterToward) \
-        : waterSunTrace(waterLightSampler, place, waterToward)))
+        : waterSunTrace(waterLight, place, waterToward)))
 #include "/lib/water_light.glsl"
 #include "/lib/cloud_light.glsl"
 #include "/lib/reflections.glsl"
@@ -101,6 +101,7 @@ float viewDepthOf(vec3 playerPosition) {
 #include "/lib/light_cells.glsl"
 #include "/lib/light_walk.glsl"
 #include "/lib/point_lights.glsl"
+#include "/lib/volume_march.glsl"
 #include "/lib/bedrock_light.glsl"
 #include "/lib/cloud_face.glsl"
 #include "/lib/probe.glsl"
@@ -173,7 +174,8 @@ vec4 cameraVolumeAt(vec2 pixel, float viewDepth) {
         mix(volumeInTile(ivec2(low.x, high.y), below, within), volumeInTile(high, below, within), share.x),
         share.y);
 #else
-    return vec4(0.0, 0.0, 0.0, 1.0);
+    // Without custom images nothing holds the volume, so the pixel marches its own ray.
+    return marchCameraVolume(pixel, min(viewDepth, volumeFar()), stepOffset(pixel), ivec2(-1));
 #endif
 }
 
@@ -252,8 +254,14 @@ float moteAlongListed(vec3 direction, float limit) {
         int mote = int(imageLoad(moteTiles, moteTileTexel(tile, slot)).r);
         int layer = mote / MOTE_CELLS;
         vec4 place = moteInCube(layer, mote % MOTE_CELLS);
-        float along = moteMet(place.xyz, direction, moteHeading(layer), nearest > 0.0 ? nearest : reach);
+        vec3 heading = moteHeading(layer);
+        float along = moteMet(place.xyz, direction, heading, nearest > 0.0 ? nearest : reach);
         if (along > 0.0) nearest = along;
+        vec3 shift = moteOtherCopy(place.xyz);
+        if (any(notEqual(shift, vec3(0.0)))) {
+            along = moteMet(place.xyz + shift, direction, heading, nearest > 0.0 ? nearest : reach);
+            if (along > 0.0) nearest = along;
+        }
     }
     return nearest;
 #else

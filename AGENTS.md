@@ -8754,7 +8754,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   share of the step's light, sampled where the step lies, which may be behind the surface. A sample
   inside a block that stops point light (`lightStops`) scatters no point light: the walks of
   `shadowcomp1.csh` leave out the block they start in, so a sample in a wall took the light of a
-  lantern behind it onto the wall's face (`HiddenLightAirClientGameTest`). Each
+  lantern behind it onto the wall's face (`HiddenLightAirClientGameTest`). The march is
+  `lib/volume_march.glsl`; where Iris offers no custom images (every Iris 1.11 and 1.12 build answers
+  that it does), nothing holds the volume and each pixel marches its own ray as the tile does. Each
   step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `Volumetric.Volume.shade` closes in one integral. The march runs in linear light, as Bedrock's volume does
@@ -9376,7 +9378,8 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
     quad may cover (its copy in the cube, from its place to its seen length along its heading, widened
     by its width and two pixels) and lists in `moteTiles` the motes over each tile of 8 by 8 pixels, up
     to seven; a pixel tests those (`moteAlongListed`), and walks every layer's cells where its tile
-    holds more.
+    holds more. A mote whose copy in the cube lies within its quad's reach of a face is boxed and
+    tested with its copy past that face too (`moteOtherCopy`), whose quad may reach into the cube.
   - The block light at a mote is the water's block light there, as `surface_block_light` gives it.
     Bedrock reads it from its occlusion map, whose block light was nothing in every capture.
   - Bedrock keeps them in the water by its occlusion height map turned over (medium confidence). Here
