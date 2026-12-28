@@ -78,7 +78,7 @@ public final class McAddonClient implements ClientModInitializer {
                 case CameraView.FADE -> at.ioexception.mcaddon.client.render.PlayerFade.accept(body);
                 case CameraView.FOV -> at.ioexception.mcaddon.client.render.PlayerFov.accept(body,
                     net.minecraft.client.Minecraft.getInstance().options.fov().get());
-                case at.ioexception.mcaddon.server.PlayerControlSchemes.KIND -> PlayerControl.accept(body);
+                case at.ioexception.mcaddon.server.PlayerControlSchemes.KIND -> session.control.accept(body);
                 case at.ioexception.mcaddon.bedrock.aim.AimAssistTargeting.KIND -> PlayerAimAssist.accept(body);
                 case at.ioexception.mcaddon.server.BedrockRules.KIND ->
                     at.ioexception.mcaddon.client.render.PlayerRules.accept(body);
@@ -110,7 +110,8 @@ public final class McAddonClient implements ClientModInitializer {
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("aim_assist"), PlayerAimAssist::draw);
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_screen"),
             at.ioexception.mcaddon.client.render.PlayerFade::draw);
-        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("control_pointer"), PlayerControl::drawPointer);
+        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("control_pointer"),
+            painter -> ClientSession.current().control.drawPointer(painter));
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("pack_hud"),
             at.ioexception.mcaddon.client.render.PackHudText::draw);
         // A chunk the server sends again is read into the chunk the client already holds.
@@ -167,7 +168,6 @@ public final class McAddonClient implements ClientModInitializer {
         JavaModelPoses.clear();
         EntityProperties.clear();
         PlayerFog.clear();
-        PlayerControl.clear();
         PlayerAimAssist.clear();
         PlayerMusic.clear();
         PlayerSounds.clear();

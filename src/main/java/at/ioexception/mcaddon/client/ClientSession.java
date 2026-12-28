@@ -19,7 +19,8 @@ public final class ClientSession {
     /** The session of the connection last seen open, until it is ended. */
     private static ClientSession followed;
 
-    public final PlayerCamera camera = new PlayerCamera();
+    public final PlayerControl control = new PlayerControl();
+    public final PlayerCamera camera = new PlayerCamera(control);
     public final PlayerHud hud = new PlayerHud();
     public final PlayerInput input = new PlayerInput();
 

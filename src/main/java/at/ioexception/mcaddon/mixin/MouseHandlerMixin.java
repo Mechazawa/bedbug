@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.client.ClientSession;
-import at.ioexception.mcaddon.client.PlayerControl;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.MouseHandler;
@@ -23,7 +22,8 @@ public abstract class MouseHandlerMixin {
     @WrapOperation(method = "turnPlayer",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
     private void mcaddon$turnsWithTheCamera(LocalPlayer player, double yaw, double pitch, Operation<Void> turn) {
-        if (ClientSession.current().input.allows(InputPermission.CAMERA) && !PlayerControl.takesMouse(yaw, pitch)) {
+        ClientSession session = ClientSession.current();
+        if (session.input.allows(InputPermission.CAMERA) && !session.control.takesMouse(yaw, pitch)) {
             turn.call(player, yaw, pitch);
         }
     }

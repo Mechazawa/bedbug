@@ -48,6 +48,7 @@ public final class PlayerCamera {
     private static final Set<Holder<MobEffect>> DRAWN_EFFECTS = Set.of(MobEffects.NIGHT_VISION,
         MobEffects.BLINDNESS, MobEffects.DARKNESS, MobEffects.NAUSEA, MobEffects.CONDUIT_POWER);
 
+    private final PlayerControl control;
     private final List<Running> shakes = new ArrayList<>();
     private CameraView view = CameraView.CLEARED;
     private long viewStart;
@@ -68,6 +69,11 @@ public final class PlayerCamera {
     private static boolean ticking;
 
     private record Running(CameraShake shake, long start) {
+    }
+
+    /** The camera turns the control scheme keeps are laid over every frame this places. */
+    public PlayerCamera(PlayerControl control) {
+        this.control = control;
     }
 
     /** What a mixin lets this mod change about a camera the game has already set up. */
@@ -131,7 +137,7 @@ public final class PlayerCamera {
                 if (orbit.alignsFollowed()) turn(player, player.getXRot(), boom.yRot());
             }
         }
-        PlayerControl.seed();
+        control.seed();
         chooseCamera();
     }
 
@@ -174,7 +180,7 @@ public final class PlayerCamera {
         lastFrame = now;
         shakes.removeIf(running -> running.shake().finishedAt(elapsed(running.start(), now)));
 
-        CameraPlacement natural = PlayerControl.turnedCamera(camera.mcaddon$placement());
+        CameraPlacement natural = control.turnedCamera(camera.mcaddon$placement());
         boolean unset = view.cleared() && attachment.detached() && shakes.isEmpty();
         if (unset || Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) {
             last = natural;
