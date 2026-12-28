@@ -1173,7 +1173,7 @@ public final class Worldgen {
             written.entrySet().forEach(state -> states.put(state.getKey(), state.getValue().getAsString()));
         }
 
-        if (DataValues.vanilla(name) == null) {
+        if (Names.vanilla(name) == null) {
             if (!states.isEmpty()) GapReport.current().unsupported("feature block states");
             return new BlockReference(BedrockBlockNames.packOwn(name), Map.of());
         }

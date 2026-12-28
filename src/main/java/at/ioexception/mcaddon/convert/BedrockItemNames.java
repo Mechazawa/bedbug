@@ -108,7 +108,7 @@ public final class BedrockItemNames {
      * Bedrock ignores one there, or holds the variant in a component {@link ItemVariant} writes.
      */
     public static String java(String bedrock, int data) {
-        String name = DataValues.vanilla(bedrock);
+        String name = Names.vanilla(bedrock);
         if (name == null) return BedrockBlockNames.packOwn(bedrock);
 
         name = name.toLowerCase(Locale.ROOT);
@@ -116,10 +116,10 @@ public final class BedrockItemNames {
         if (built != null) return built;
 
         String tipped = ItemVariant.item(name, data);
-        if (tipped != null) return shipped(DataValues.vanilla(tipped));
+        if (tipped != null) return shipped(Names.vanilla(tipped));
         if (DataValues.split(name)) {
             String member = DataValues.item(name, data);
-            return member == null ? null : shipped(DataValues.vanilla(member));
+            return member == null ? null : shipped(Names.vanilla(member));
         }
         return shipped(javaName(name));
     }
@@ -131,7 +131,7 @@ public final class BedrockItemNames {
      * `spawn_egg` names its mob by a number from before Bedrock's mobs had ids.
      */
     public static boolean bedrockOnly(String bedrock) {
-        String name = DataValues.vanilla(bedrock);
+        String name = Names.vanilla(bedrock);
         String lower = name == null ? null : name.toLowerCase(Locale.ROOT);
         return lower != null && (ITEMLESS.contains(lower) || BEFORE_26_4.contains(lower)
             || BedrockBlockNames.bedrockOnly(bedrock));

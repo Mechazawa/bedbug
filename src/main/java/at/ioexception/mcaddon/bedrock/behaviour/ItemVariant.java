@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.convert.Names;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -103,7 +104,7 @@ public record ItemVariant(JsonObject components, String potion) {
     }
 
     private static String name(String bedrock) {
-        String name = DataValues.vanilla(bedrock);
+        String name = Names.vanilla(bedrock);
         return name == null ? null : name.toLowerCase(Locale.ROOT);
     }
 
