@@ -192,7 +192,9 @@ public final class EntityEvents {
                         Json.number(values, "value", ceiling)));
                 }
             }
-            case "minecraft:hide" -> hide(entity);
+            case "minecraft:hide" -> {
+                if (entity instanceof AddonEntity addon) addon.hide();
+            }
             case "minecraft:absorption" -> {
                 if (entity instanceof AddonEntity addon) addon.absorb(values);
             }
@@ -257,26 +259,6 @@ public final class EntityEvents {
     public static net.minecraft.resources.Identifier effect(String named) {
         return named == null ? null
             : net.minecraft.resources.Identifier.tryParse(named.contains(":") ? named : "minecraft:" + named);
-    }
-
-    /**
-     * `minecraft:hide` sends the entity to whatever it calls home and leaves it there.
-     *
-     * Bedrock brings this in through a component group when a raid starts rather than declaring it
-     * on the entity, which is why it acts the moment the group arrives instead of every tick. An
-     * entity with nowhere to call home stops what it was doing and stays where it is.
-     */
-    private static void hide(Entity entity) {
-        if (!(entity instanceof AddonEntity addon)) return;
-
-        addon.setTarget(null);
-        addon.setValue("is_hiding", true);
-        net.minecraft.core.BlockPos home = Platform.homeOf(addon);
-        if (home == null) {
-            addon.getNavigation().stop();
-            return;
-        }
-        addon.getNavigation().moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 1);
     }
 
     /**

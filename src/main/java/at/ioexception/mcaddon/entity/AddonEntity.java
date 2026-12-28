@@ -287,6 +287,24 @@ public sealed class AddonEntity extends PathfinderMob
         wearTheSkinOfAnNpc();
     }
 
+    /**
+     * `minecraft:hide` sends the entity to whatever it calls home and leaves it there.
+     *
+     * Bedrock brings this in through a component group when a raid starts rather than declaring it
+     * on the entity, which is why it acts the moment the group arrives instead of every tick. An
+     * entity with nowhere to call home stops what it was doing and stays where it is.
+     */
+    public void hide() {
+        setTarget(null);
+        setValue("is_hiding", true);
+        net.minecraft.core.BlockPos home = Platform.homeOf(this);
+        if (home == null) {
+            getNavigation().stop();
+            return;
+        }
+        getNavigation().moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 1);
+    }
+
     /** The absorption `minecraft:absorption` grants, as the entity arrives or a group brings it. */
     public void absorb(com.google.gson.JsonObject absorption) {
         if (absorption != null) setAbsorptionAmount((float) Json.number(absorption, "value", 0));
