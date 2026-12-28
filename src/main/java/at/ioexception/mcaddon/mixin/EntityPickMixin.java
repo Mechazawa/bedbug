@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,6 +23,7 @@ public abstract class EntityPickMixin {
         Entity self = (Entity) (Object) this;
         if (hitFluids || !(self instanceof LivingEntity living)) return hitFluids;
 
-        return AddonItems.clipsLiquid(living.getItemInHand(InteractionHand.MAIN_HAND));
+        return AddonItem.tryFrom(living.getItemInHand(InteractionHand.MAIN_HAND)) instanceof AddonItem held
+            && held.clipsLiquid();
     }
 }

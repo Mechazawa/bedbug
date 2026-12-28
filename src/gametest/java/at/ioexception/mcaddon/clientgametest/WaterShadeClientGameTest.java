@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
-import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.WaterMedia;
 import at.ioexception.mcaddon.platform.Platform;
@@ -58,7 +58,7 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
             float[] near = waterAhead(context, world, new Vec3(0.5, EYE_Y, 1.5));
             float[] expected = scattered(context);
             world.getServer().runCommand("bedrock fog @a push tp:clear shade");
-            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+            Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
                 () -> "the pushed tp:clear never reached the client.");
             float[] nearClear = waterAhead(context, world, new Vec3(0.5, EYE_Y, 1.5));
             float[] expectedClear = scattered(context);

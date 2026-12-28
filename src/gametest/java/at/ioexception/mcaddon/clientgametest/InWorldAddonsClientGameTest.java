@@ -55,7 +55,7 @@ public final class InWorldAddonsClientGameTest implements FabricClientGameTest {
             Path root = save.getSaveDirectory();
             WorldAddonList.read(root).orElseThrow().naming(ActiveAddons.installed()).write(root);
 
-            context.runOnClient(client -> Platform.openWorld(root.getFileName().toString()));
+            context.runOnClient(client -> Platform.openWorld(root.getFileName().toString(), () -> { }));
             ClientGameTestImpl.waitForWorldLoad(context);
             Assert.that(!ActiveAddons.isActive(TOUR), "A world naming the tour off plays it.");
 

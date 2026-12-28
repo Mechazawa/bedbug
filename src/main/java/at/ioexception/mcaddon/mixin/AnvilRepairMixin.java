@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.item.Repairable;
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -30,7 +30,7 @@ public abstract class AnvilRepairMixin {
     @WrapOperation(method = "createResult", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/world/item/ItemStack;isValidRepairItem(Lnet/minecraft/world/item/ItemStack;)Z"))
     private boolean mcaddon$accepts(ItemStack repaired, ItemStack other, Operation<Boolean> original) {
-        Repairable repairs = AddonItems.repairsOf(repaired.getItem());
+        Repairable repairs = AddonItem.tryFrom(repaired) instanceof AddonItem own ? own.repairs() : null;
         if (repairs == null) return original.call(repaired, other);
         return !other.is(repaired.getItem()) && repairs.accepts(other);
     }
@@ -39,7 +39,7 @@ public abstract class AnvilRepairMixin {
         at = @At(value = "INVOKE", target = "Ljava/lang/Math;min(II)I"))
     private int mcaddon$materialRepair(int java, @Local(ordinal = 1) ItemStack result,
         @Local(ordinal = 2) ItemStack addition) {
-        Repairable repairs = AddonItems.repairsOf(result.getItem());
+        Repairable repairs = AddonItem.tryFrom(result) instanceof AddonItem own ? own.repairs() : null;
         OptionalInt amount = repairs == null ? OptionalInt.empty() : repairs.amount(result, addition);
         return amount.isPresent() ? Math.min(result.getDamageValue(), amount.getAsInt()) : java;
     }
@@ -48,7 +48,7 @@ public abstract class AnvilRepairMixin {
         target = "Lnet/minecraft/world/item/ItemStack;setDamageValue(I)V", ordinal = 1))
     private void mcaddon$combine(ItemStack result, int java, Operation<Void> original,
         @Local(ordinal = 2) ItemStack addition) {
-        Repairable repairs = AddonItems.repairsOf(result.getItem());
+        Repairable repairs = AddonItem.tryFrom(result) instanceof AddonItem own ? own.repairs() : null;
         OptionalInt damage = repairs == null ? OptionalInt.empty() : repairs.combined(result, addition, 12);
         original.call(result, damage.orElse(java));
     }

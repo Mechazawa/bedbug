@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.BlockLightQuality;
-import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -56,7 +56,7 @@ public final class HiddenLightAirClientGameTest implements FabricClientGameTest 
             context.waitFor(client -> client.player.getX() == 6.5);
             Worlds.waitForChunks(world);
             world.getServer().runCommand("bedrock fog @a push tp:haze haze");
-            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+            Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
                 () -> "the pushed tp:haze never reached the client.");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
             Stage.lookAt(context, new Vec3(1, floor + 2.5, 0.5));

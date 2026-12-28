@@ -15,8 +15,8 @@ struct WaterCells {
     float shares[4];
 };
 
-const float WATER_CELL = 16.0;
-const int WATER_CELLS = 32;
+const float WATER_CELL = 16.0; // WaterOptics.CELL
+const int WATER_CELLS = 32; // WaterBiomes.CELLS
 
 float waterTableFloat(sampler2D table, int row, int column) {
     uvec4 bytes = uvec4(round(texelFetch(table, ivec2(column, row), 0) * 255.0));

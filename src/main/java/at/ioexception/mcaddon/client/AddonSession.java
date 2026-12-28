@@ -216,7 +216,9 @@ public final class AddonSession {
                 shown.complete(null);
             }
             if (client.getConnection() == null) {
-                leaveIfEnded();
+                // A world opened again right after leaving one plays its own set, so the leave's
+                // reload to the installed set is left to the open, which needs only one.
+                if (openAfterLeaving == null) leaveIfEnded();
                 registerWaiting();
                 if (openAfterLeaving != null && !client.hasSingleplayerServer()) {
                     Runnable open = openAfterLeaving;
@@ -286,9 +288,12 @@ public final class AddonSession {
      *
      * The resources have to be reloaded before the world loads, and the reload goes through the same
      * chain as a join's, so the two never overlap. A world whose list does not name every installed
-     * add-on, or that has none, first shows the player its list, and opens once they have chosen.
+     * add-on, or that has none, first shows the player its list, and opens once they have chosen,
+     * unless `asksAboutNewcomers` is false and the world has a list: Re-Create copies the world, so
+     * its list is not written and an add-on it does not name stays off, which Create World's own list
+     * can turn on.
      */
-    public static boolean holdOpen(Path world, Runnable open) {
+    public static boolean holdOpen(Path world, boolean asksAboutNewcomers, Runnable open) {
         if (reopening) return false;
         // A disconnect drops the tasks queued for the client thread, a reload's stages among them, so
         // nothing is started until the world being left has let go.
@@ -297,16 +302,22 @@ public final class AddonSession {
             openAfterLeaving = open;
             return true;
         }
-        leaveIfEnded();
-        registerWaiting();
         AddonSet installed = ActiveAddons.installed();
-        WorldAddonList list = WorldAddonList.read(world).orElseGet(() -> new WorldAddonList(List.of()));
-        Optional<WorldAddonList> asked = list.withNewcomers(installed);
+        Optional<WorldAddonList> saved = WorldAddonList.read(world);
+        WorldAddonList list = saved.orElseGet(() -> new WorldAddonList(List.of()));
+        Optional<WorldAddonList> asked = asksAboutNewcomers || saved.isEmpty()
+            ? list.withNewcomers(installed) : Optional.empty();
         if (asked.isPresent()) {
+            leaveIfEnded();
+            registerWaiting();
             Platform.setScreen(AddonsScreen.forFirstOpen(Platform.currentScreen(), world, asked.get(), open));
             return true;
         }
         AddonSet set = list.resolve(installed);
+        // The world's own set takes the place of the installed set a leave would put back, so a world
+        // left and opened again activates and reloads once.
+        leaving = false;
+        registerWaiting();
         if (settled.isDone() && ActiveAddons.isActive(set)) return false;
 
         play(set).thenRun(() -> Platform.schedule(() -> {

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
-import at.ioexception.mcaddon.client.render.PlayerFog;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -59,7 +59,7 @@ public final class WaterVolumeClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 Platform.hideHud(client, true);
             });
-            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+            Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
                 () -> "the pushed tp:clear never reached the client.");
 
             world.getServer().runCommand("tp @a 41.5 " + FEET + " 9.0");

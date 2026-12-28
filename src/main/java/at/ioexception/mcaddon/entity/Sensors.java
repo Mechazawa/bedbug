@@ -638,7 +638,7 @@ public final class Sensors {
      */
     public static void blockBroken(Level level, Player breaker, BlockPos pos, BlockState broken) {
         if (!(level instanceof ServerLevel)) return;
-        if (watchingBlocks == null) watchingBlocks = AddonEntities.anyDeclares("minecraft:block_sensor");
+        if (watchingBlocks == null) watchingBlocks = AddonEntities.anyoneDeclares("minecraft:block_sensor");
         if (!watchingBlocks) return;
 
         if (ServerSession.of(level.getServer()).state() == null) return;

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import net.minecraft.world.entity.Entity;
 
 import java.util.HashSet;
@@ -156,8 +157,9 @@ public final class Families {
     public static Set<String> of(Entity entity) {
         if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon) return addon.components().families();
 
-        ServerEntityDefinition own = AddonEntities.definitionOf(entity.getType());
-        if (own != null) return own.families();
+        if (AddonEntityType.tryFrom(entity.getType()) instanceof AddonEntityType own) {
+            return own.definition().families();
+        }
 
         String identifier = AddonEntities.identifierOf(entity.getType());
         Set<String> families = VANILLA.getOrDefault(identifier, Set.of());

@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.entity.Travelled;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
+import at.ioexception.mcaddon.registry.AddonItem;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.state.AddonState;
@@ -317,7 +318,8 @@ public sealed interface Filter {
                 case "has_silk_touch" -> flag(entity instanceof LivingEntity living
                     && Platform.enchantmentsOf(living.getMainHandItem()).containsKey("silk_touch"));
                 case "has_item_with_component" -> inDomain(entity, context, domain == null ? "hand" : domain,
-                    stack -> AddonItems.componentsOf(stack.getItem()).contains(text()));
+                    stack -> AddonItem.tryFrom(stack) instanceof AddonItem own
+                        && own.componentNames().contains(text()));
                 case "actor_has_item_with_enchantment_in_slot" -> inDomain(entity, context, domain,
                     stack -> Platform.enchantmentsOf(stack).containsKey(text()));
                 case "has_ability" -> ability(entity);

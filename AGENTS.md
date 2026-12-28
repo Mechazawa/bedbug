@@ -409,6 +409,11 @@ These are the checks it runs, and what each one catches:
     ground, out of the sky and out of reach. A goal picking a random spot by what is around it, such
     as `find_cover` looking for shade three blocks down, picks spots there and walks to the end of a
     partial path. A test of such a goal builds on a floor raised `RAISED` blocks.
+  - **A flight on open ground covers a random distance in a set time** (a client game test).
+    `DefaultRandomPos.getPosAway` draws a height up to 7 blocks up or down and keeps only a spot on
+    ground, so on a flat world many looks find nothing and a kept spot may be one short hop off.
+    `GroupGoalClientGameTest` waits for the ember to be 5 blocks off rather than reading it after 40
+    ticks, which once found it at 4.6.
   - **A sensor pass runs every ten ticks.** Anything called from `AddonEntity.tick`'s
     `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
     states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
@@ -1765,7 +1770,7 @@ These are the checks it runs, and what each one catches:
   clear air, less under water, a few blocks in lava or powder snow and 5 under blindness.
   `FogRendererMixin` hands the end of each frame's fog, painted or Java's own, to
   `PlayerFog.drawnTo`; before 26 nothing reports it and R is the render distance held to 72.
-  `PlayerCamera.drawsFromAfar` answers for `EntityRenderDistanceMixin` and
+  `ClientSession.current().camera.drawsFromAfar` answers for `EntityRenderDistanceMixin` and
   `SodiumEntityCullingMixin`; the frustum still decides. Bedrock keeps such a player only past
   `R - 10` blocks, because its own gather already takes every actor within R of the camera. Decided
   here, as Java's own distance rule stands in for that gather and leaves a pig undrawn past about 58
@@ -2417,7 +2422,7 @@ read the easing as 0.99 to the power of a whole number of frames.
   with a subsurface share its face, 1 down, 2 up, 3 west, 4 east, 5 north, 6 south), `ambient`,
   `direct` (the sun on a white texel, the subsurface light included), `specular`, `albedo`,
   `subsurface` (how much sun the shadows let through, how much comes through from behind, the share),
-  `probe` and `split` (`F0 A + B`, `A`, `B`). Every other pixel reads nothing. The term is slot 229 of
+  `probe` and `split` (`F0 A + B`, `A`, `B`). Every other pixel reads nothing. The term is `StateSlot.DEBUG_TERM` of
   the pack's state; a development run starts with `-Dmcaddon.debugTerm=<term>`, and no other run
   draws one. `LeafDuskClientGameTest` reads the terms off a leaf's underside at 12400.
 
@@ -3186,9 +3191,9 @@ where a lux is `SURFACE_PER_LUX` (0.0251), and read back through `generic`'s inv
 that light came out at about 0.4 of Bedrock's lux in a dark frame. Where Bedrock's average sits at the
 histogram's floor of 2^-3 (a closed room lit by the ambient floor, a forest at midnight) nothing
 exposes that back, and the Bedrock pairs' closed room (scene 10) showed at 7 against Bedrock's 23.
-So while the grade reads the frame as a scene (state slot 104, `ColourGrading.current().toneMaps()`)
+So while the grade reads the frame as a scene (`StateSlot.GRADE_READS_SCENE`, `ColourGrading.current().toneMaps()`)
 `composite.fsh` hands every pixel with geometry on as `generic` of its light over `SURFACE_PER_LUX`
-times the reference exposure (slots 105 to 110), which the grade's inverse reads back as exactly
+times the reference exposure (`GENERIC_CURVE`, `GENERIC_CROSS_SATURATION` and `REFERENCE_EXPOSURE`), which the grade's inverse reads back as exactly
 that light in lux. The sky stays Java's colour, and a pixel Java's fog took is mixed back toward its
 unscaled colour by the fog's share, so the fog meets the sky as before. With the scene in lux the
 directional light is the lighting file's lux too (`LightingDefinition.brightness`): by day the sun's
@@ -4300,7 +4305,7 @@ not visible or of an alpha of nothing (bindings included, so a title can hide it
 Decided here: a piece Bedrock reaches by several entries (the two horse heart and air bubble
 renderers, the full and empty experience bar) is hidden only when all of them are, because Java
 draws it as one thing; the touch and pocket layouts are not followed. `PackHudText.hides` caches the
-answer per title state; `PlayerHud.hides` asks it beside `/hud`, and `HudMixin` asks it for the boss
+answer per title state; the session's `PlayerHud.hides` asks it beside `/hud`, and `HudMixin` asks it for the boss
 bars, the sidebar, the vignette and the chat, which stays drawn while the chat screen is open because
 Bedrock's chat screen is a screen of its own. `PlayerRules` leaves out the coordinates and the day
 count a pack hides. Any other change to a piece's own definition (a texture, a shadow, an offset) is
@@ -4454,7 +4459,7 @@ Bedrock client 1.26.65.1): Bedrock lights End surfaces with the flash as it ligh
 sun, through the same deferred shading and its cascaded shadows from the flash's direction, and its air
 scatters the flash. `DirectionalLightSkyLightHeuristicToggles` is off in the End, so no sky light cuts
 it. In `Level.END`, `VibrantPack` writes the flash (`EndSky.flash`: its colour, its lux over 100 and the
-direction Java's flash stands in) as the directional light, nothing between flashes, and slot 221
+direction Java's flash stands in) as the directional light, nothing between flashes, and `StateSlot.END_FLASH_LIGHT`
 (`endFlashLight()`), under which `sunReach`, `sunThrough` and `sunLightAt` take no sky light into
 account, as does the water's `waterSkyGate`, and the air scatters it whatever the camera's sky light.
 `shaders.properties` sets Iris's `endFlashShadows`, which in the End turns the shadow map and
@@ -4524,10 +4529,10 @@ Vulkan on 26.3.
 | --- | --- | --- | --- |
 | Graphics Mode (`GraphicsMode`) | Classic, Vibrant Visuals | Classic draws nothing of Vibrant Visuals; `VibrantVisuals.on()` asks it first | Bedrock's graphics mode; Simple and Fancy are Classic, Ray Traced is left out |
 | Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows Ultra, volumetric fog Medium and reflections High, Visuals every quality to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | Performance is PC tier 3's Performance, the preset Bedrock 1.26.65.1 ran on the owner's machine (FINDINGS-RE section 59.1); Bedrock ranks the device, which Java cannot |
-| Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the cascades read by view depth, each with its bias, slope bias and filter taps (slots 56, 126 to 141), and the cloud shadow's edge | `cascade_range`, `cascade_bias`, `cascade_slope_bias`, `cascade_pcf_width` (capped at 9 as Bedrock's shader is) and `cloud_shadow_pcf_width` of `shadow_configuration.pc.*.json`; Off is Bedbug's own |
-| Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights, Point Lights+ | point lights in the air only, in the air and on surfaces, or also shaded by opaque blocks on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ is Bedbug's own drawing of Bedrock's point light shadows, which Bedrock's PC presets never choose; Point Lights++ is left out |
-| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57), and the air's cloud shadow edge takes `shadow_pcf_scale` 0.125, 0.25, 0.5 and 1 of the cloud filter's width (slot 156) | `depth_slices` and `shadow_pcf_scale` of `volumetric_fog_configuration.pc.*.json` (FINDINGS-RE sections 59.7 and 89.1); tile size left out |
-| Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
+| Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the cascades read by view depth, each with its bias, slope bias and filter taps (`StateSlot.CASCADES`), and the cloud shadow's edge | `cascade_range`, `cascade_bias`, `cascade_slope_bias`, `cascade_pcf_width` (capped at 9 as Bedrock's shader is) and `cloud_shadow_pcf_width` of `shadow_configuration.pc.*.json`; Off is Bedbug's own |
+| Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights, Point Lights+ | point lights in the air only, in the air and on surfaces, or also shaded by opaque blocks on surfaces (`StateSlot.BLOCK_LIGHT_QUALITY`) | the wiki's Block Light Quality; Point Lights+ is Bedbug's own drawing of Bedrock's point light shadows, which Bedrock's PC presets never choose; Point Lights++ is left out |
+| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (`AIR_SLICES`), and the air's cloud shadow edge takes `shadow_pcf_scale` 0.125, 0.25, 0.5 and 1 of the cloud filter's width (`AIR_CLOUD_EDGE`) | `depth_slices` and `shadow_pcf_scale` of `volumetric_fog_configuration.pc.*.json` (FINDINGS-RE sections 59.7 and 89.1); tile size left out |
+| Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (`REFLECTIONS`, `MARCH_STEPS` to `PROBE_SAMPLES`) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Blocky Shadow Detail, Ignore Add-On Shadow Detail | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Volumetric Fog, Water and PBR Shading are drawn by the Bedbug Vibrant pack alone | Bedbug's own |
 | Download Default Visuals, Download Block Materials (`MojangDownload`) | On, Off (off until the player agrees) | fetch Mojang's own water, sky, lighting, grading and fog files and lay them under the add-ons, and Mojang's block texture sets as labPBR maps (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
 
@@ -4619,8 +4624,8 @@ created all call before their data packs load. It takes `WorldAddonList.open`: t
 else `client.WorldAddons.takePending()` (the list Create World chose), else
 `WorldAddonList.defaults` of a fallback (every add-on on as `ConvertedPack.onInNewWorlds` says),
 the fallback being the installed set for a world that has `level.dat` and the active set for one
-being created. The list is written back once it names an add-on, so a game with none installed
-writes no file into its worlds, and `ActiveAddons.open` activates `list.resolve(installed)`
+being created. The list is written back once it names an add-on or turns Bedrock behaviour for
+vanilla on, so a game with none installed writes no file into a world nobody chose anything for, and `ActiveAddons.open` activates `list.resolve(installed)`
 when it differs from the active set, and keeps the list as `ActiveAddons.world()`. Only a dedicated
 server (or a client path that skips `openWorld`) reaches the defaults fallback for a saved world,
 because nobody there can answer a question: a client asks first, as the next paragraph says.
@@ -4631,7 +4636,9 @@ is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installe
 it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
 has not used them, and returns true so the open waits. Open World writes the list and runs
 the open again, which then finds every add-on named and goes on as below. Cancel and Escape write
-nothing and go back to the world list. Create World keeps its
+nothing and go back to the world list. **Turn All On** turns on the add-ons that are on in new
+worlds and leaves the ones Bedbug carries off, and a row the world's saved list does not name carries
+no dimension warning, since the world never had that dimension. Create World keeps its
 own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
 deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and
 reads the world and the file back, then opens it again through the test API, which would wait
@@ -4641,7 +4648,9 @@ A client has to reload its resources before a saved world loads, so `WorldOpenFl
 `WorldOpenFlows.openWorld` while the world's set is not the active one, or while `AddonSession`'s
 `settled` chain is still busy, and `AddonSession.holdOpen` activates the set on that chain, reloads
 and calls `openWorld` again. A join's activation and a world's never overlap that way, and the
-hook then finds the set active and changes nothing. `holdOpen` sets `visiting`, so the play
+hook then finds the set active and changes nothing. A world opened right after one is left (Reopen
+World) activates its own set and reloads once: the leave the disconnect noted is dropped in favour of
+the world's set, as `holdOpen` plays a set either way. `holdOpen` sets `visiting`, so the play
 connection's disconnect, which Fabric raises for a single player world too, puts the installed set
 back through the same `leave`. `ServedArchives` hands an installed add-on the active set leaves out
 as not active, which is the dormant path, so a LAN host serves its world's set and a dedicated
@@ -4688,9 +4697,12 @@ the same leave when its connection ends. Re-Create goes through `WorldListEntryM
 `recreateWorld` behind `AddonSession.holdOpen` the way a saved world's open is held, so the source
 world's set is active and the resources reloaded before `recreateWorldData` loads its data packs;
 `createFromExisting` then takes `ActiveAddons.world()`, the list that load just opened, as the
-pending choice. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
+pending choice. Re-Create asks nothing about add-ons the source list does not name and writes nothing
+into the source world: those stay off, and Create World's Add-Ons screen turns them on. Only a
+source world with no list at all is asked about first, as opening it would be. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
 `AddonsScreen.forWorld`: the world's list with every installed add-on it does not name added as off
-(`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated. A
+(`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated, which
+a yellow line over the rows says, since Edit World's own Cancel does not undo a switch. A
 row whose add-on is off there and whose converted pack holds a dimension
 (`ConvertedPack.addsDimension`) carries a warning that the world may not open without it.
 
@@ -4781,11 +4793,12 @@ Traps met building it:
   a flag the client's own tick takes instead, and an enter takes any leave still owed first. The
   tick takes it only once the client holds no connection: a leave taken between the network
   thread's event and `Minecraft.disconnect` starts a resource reload whose stages are dropped with
-  the other tasks, and that reload never finishes. The client's per-connection state
-  (`McAddonClient.forgetConnection`: the camera, the fog, the heads-up display, the input, the aim
-  assist, the music and the rest) is cleared from the same event and its task can be dropped the
-  same way, so every new connection clears it again as it joins. `ConnectionStateClientGameTest`
-  holds both.
+  the other tasks, and that reload never finishes. What a server set for the client's player lives
+  in the `ClientSession` the play connection carries (see "Per-connection state on the client"), so a
+  closed connection takes it along, and `ClientSession.follow` gives back the player's own camera on
+  the next tick or join, whichever comes first. The owners not yet moved there are cleared by
+  `McAddonClient.forgetConnection` from the same event and again as each connection joins.
+  `ConnectionStateClientGameTest` holds all of it.
 - **Every client game test joining a dedicated server is handed the served add-on.** The server and
   the client share one process, so the add-on is registered from the first such test on, and a test
   cannot ask whether it was registered before the join; it asks whether the server installed it.
@@ -4881,7 +4894,10 @@ this mod's own.
 `.mcaddon/removing/`) with every entry of `PendingUpdates.removal`: one holding a pack of an entry
 already taken, or a file of one kind of pack that the other kind links to through its manifest
 dependencies and that nothing staying depends on. It drops an update waiting for one of them, and the
-confirm screen names the other add-ons that go. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
+confirm screen names the other add-ons that go. The row then says it is removed at the next start and
+offers **Keep** in Remove's place, which takes the markers of the same entries away again
+(`PendingUpdates.keep`); a dropped update stays dropped. A marker that cannot be written or taken
+away is a toast. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
 entries to `.mcaddon/replaced/`. The entry is not moved while the game runs, because a pack folder is
 read where it is and `ServedArchives` copies an installed archive from `addons/` for a joining client.
 
@@ -4896,9 +4912,14 @@ World**, active while the written list differs from the one the world opened wit
 reopens through the existing session machinery and nothing else. `Platform.leaveWorld` saves and
 leaves the world as the pause menu's own button does (`Minecraft.disconnectFromWorld`, which waits
 for the integrated server to stop), and `Platform.openWorld` opens the folder through the world
-list's path, where `WorldOpenFlowsMixin` and `AddonSession.holdOpen` take the leave the disconnect
-noted, activate the list's set on the `settled` chain, reload the resources and open the world. A
-LAN guest is disconnected with the host, as with any leave. `InWorldAddonsClientGameTest` turns the
+list's path, where `WorldOpenFlowsMixin` and `AddonSession.holdOpen` drop the leave the disconnect
+noted, activate the list's set on the `settled` chain, reload the resources once and open the world.
+Java's screens refusing a world (failed data packs, a backup question, an older version) only run the
+`onCancel` `Platform.openWorld` is given, so Reopen World's puts the installed set back and opens the
+world list. A LAN guest is disconnected with the host, as with any leave.
+`ReopenRefusedClientGameTest` reopens a world carrying a data pack whose biome does not decode,
+counts one activation on the way to Java's failure screen, and presses Back onto the world list
+with the installed set active. `InWorldAddonsClientGameTest` turns the
 Vibrant Visuals Tour on from the pause menu of a world that names it off, reads the list written and
 the tour still inactive, turns the test add-on off and on again reading the warning, presses Reopen
 World and finds the tour active and its guide book in the inventory. It saves the screen to
@@ -4947,6 +4968,12 @@ single player host, raises `packSettingChange` and sends every player the values
 may change them. `client/PlayerPackSettings` keeps `CHOSEN` in
 `config/mcaddon-pack-settings.json` and redraws an open `PackSettingsScreen` when the server
 answers; the screen asks again as it opens, so an operator made or unmade since the join is seen.
+The screen reads and sets each value through the add-on's own declaration (`PackSettings.of(Setting)`
+and `set(Setting, value)`), so a player's resource pack settings of an add-on that is not active
+change and are kept for when it plays. Its world settings are greyed out with a line saying so while
+the world does not play it, since the server refuses a setting no active pack declares. A world's
+slider dragged with the pointer asks the server once, as it is let go.
+`AddonListChoicesClientGameTest` changes a resource pack toggle of the Showcase on the title screen.
 
 `PackSettingsClientGameTest` reaches the screen from the pause menu, moves every control with the
 pointer (the wheel first brings it into the column's window), reads the world's values back through
@@ -6363,7 +6390,7 @@ thread is in, else `SHARED`. A scope is opened with `report.during(...)`, and th
 - `PackConverter.convert`, against the add-on's resource pack, and each registration loop
   (`AddonEntities`, `AddonItems`, `AddonBlocks`, `AddonBrewing`, `AddonWorldgen`, `AddonFogs`) per pack.
 - `AddonEntity.tick`, `hurtServer` and `mobInteract`, building a merchant's offers, and
-  `EntityEvents.trigger`, against the pack that declared the entity (`AddonEntities.gapsOf(type)`).
+  `EntityEvents.trigger`, against the pack that declared the entity (`AddonEntityType.gapsOf(type)`).
 - `BlockEvents.run`, against the report the block events were built under. `DurabilitySensor` keeps
   its item's report the same way.
 
@@ -6424,7 +6451,9 @@ against an add-on; the second is not on its screen at all, since any add-on may 
 **The verdict** (`Verdict.Facts.verdict()`, decided with a Fable agent; `VerdictTest` holds it) is the
 worst fact, and the sentence names that fact alone:
 
-- **Off in this world** while the add-on is not active.
+- **Off in this world** while the add-on is not active in the world this process has open.
+  `Compatibility.of` takes the set that world plays, or null with no world open (the add-on lists on
+  the title screen, Create World and Edit World, and the start's log line), where no add-on is off.
 - **Does not work: its script did not start** when its script did not start and it adds no
   entity, item or block of its own.
 - **Mostly works: its script did not start** when it does add some, and **Mostly works: its script
@@ -6450,7 +6479,9 @@ to the console, a command block or a function, and to anybody with `full`; `veri
 tests read that text. `/mcaddon report` sends a client with this mod the report as the
 `compatibility` instruction, built on the server, where the add-on's script runs, and trimmed under a
 network string's length; any other source is given the report as text. `CompatibilityGameTests` and
-`CompatibilityClientGameTest` hold both halves.
+`CompatibilityClientGameTest` hold both halves. The Add-Ons screen's report on a server the client
+does not host is built in the client, which never ran the script, so for an add-on with a script it
+adds a grey line naming `/mcaddon report` as where the script's state is known.
 
 **What the start logs.** One `Loaded <name> <version>: N entities, N items, N blocks, N sounds, a
 script, N notes; see the Add-Ons screen.` per add-on (`a script` only where it ships one; `verify.py`
@@ -6511,9 +6542,44 @@ Decided against, with the reason:
   the list of what a server holds, readable in one place, and the `server` package already names
   every owner.
 
-The client's counterpart is not built. Its per-connection state (`PlayerCamera`, `PlayerFog`,
-`PackHudText` and the rest `McAddonClient.forgetConnection` clears) belongs in one object the play
-connection carries the same way, so that a connection that ended holds none of it.
+## Per-connection state on the client
+
+**What one server told the client about its player is a field of `client.ClientSession`.** The play
+connection (`ClientPacketListener`) carries its session (`ClientPacketListenerSessionMixin`), so a
+new connection starts with none of what the last one set, and no `clear()` can leave a field
+behind. It follows `ServerSession`'s shape: the owners are instances, the fields of the session
+list them, and a caller names the session (`ClientSession.current().camera.apply(...)`).
+
+- **`ClientSession.current()` is never null.** With no connection open it answers a session no
+  connection carries, which holds the defaults: the title screen hides no piece of the display and
+  hears from the camera it was handed. An instruction is handed only to a session a connection
+  carries (`connected()`), so one arriving after its connection closed changes nothing.
+- **Owners in one session reach each other through their constructors**: the camera holds its
+  session's `PlayerControl` and the control its `PlayerFov`. The steering is handed the camera's
+  placement by `KeyboardInputMixin`.
+- **What a connection changed outside its session is given back by `ClientSession.follow`**, which
+  ends the last session once the open connection is another or none. Today that is the player's own
+  camera type, which a camera order replaces in `options`. It runs on the client's own thread as a
+  connection joins and on every client tick, because the task a close queues on the network thread
+  can be dropped and the client game tests do not tick between connections.
+- **What outlives a connection on purpose is not in the session**: the trusted server keys
+  (`TrustedServers`'s file), the player's own pack settings (`PlayerPackSettings`'s file and
+  `PackSettings.CHOSEN`), and `WebSocketLink`, since Bedrock's WebSocket is the game's and outlives
+  the world (it sends its subscriptions again to each server joined).
+- **Render state that follows the frame or the level stays static**: the followed fog, the eased air
+  and the water's clock of `PlayerFog` start afresh with a new `ClientLevel`, which a new connection
+  always brings.
+
+In the session: the camera (`PlayerCamera`), the control scheme (`PlayerControl`), the field of view
+(`PlayerFov`), the fade (`PlayerFade`), the hidden display pieces (`PlayerHud`), the input taken away
+(`PlayerInput`), the Bedrock rules the client draws by (`PlayerRules`) and the pushed fog. Still
+static, cleared by `McAddonClient.forgetConnection` and to move next: `Animators`, `JavaModelPoses`,
+`EntityProperties`, `PlayerAimAssist`, `PlayerMusic`, `PlayerSounds`, `PackHudText`, `PlayerShapes`,
+`AddonEmitters`, the connection half of `TrustedServers` (the key a server presented) and of
+`PlayerPackSettings` (`PackSettings.TOLD` and whether the player may change the world's values).
+`PlayerMusic` stops its track as it is cleared, which a session's end then has to do. The level-keyed
+caches `CameraSkyLight`, `WeatherWeights`, `UnderwaterLight`, `WaterBiomes`, `WaterLight`, `ProbeSky`
+and `SkyScattering`'s cache are to be checked for keying on the `ClientLevel` instance.
 
 ## Conventions
 
@@ -6541,6 +6607,12 @@ the reads that once saw the top level alone.
 
 **Nothing global holds one pack's data.** Every geometry, animation and controller map belongs to the
 pack it came from, because two add-ons can name a geometry the same thing.
+
+**What a pack states about an item or an entity type is one record.** `registry.AddonItem` and
+`registry.AddonEntityType` hold everything kept beside the registered item or type, rebuilt whole as
+a set binds it, and `AddonItem.tryFrom(item)` and `AddonEntityType.tryFrom(type)` answer null for the
+game's own. `AddonEntity.kind()` is an entity's record. A new item component or entity fact is a field
+on the record, never a map of its own in `AddonItems` or `AddonEntities`.
 
 **A pack's failures are reported, not swallowed.** An unimplemented script member, a sound file that
 is missing, a command that does not parse: each is counted and shown, never thrown and never
@@ -6640,7 +6712,7 @@ the camera allows it, else the preset's own, else the locked one, which is Java'
 works it out again, and the client is sent it as an instruction whenever it changes.
 `client.PlayerControl` acts on it from `KeyboardInputMixin`, which hands it each tick's movement, and
 `MouseHandlerMixin`, which hands it each mouse turn; under the schemes that turn the camera the
-camera keeps a turn of its own, which `PlayerCamera.apply` puts in place of the player's. Mojang's
+camera keeps a turn of its own, which the session's `PlayerCamera.apply` puts in place of the player's. Mojang's
 table of the schemes each camera allows leaves out `minecraft:control_scheme_camera`, which allows
 all five here, and publishes no rate for the side keys' turn under `player_relative`, which is half
 a circle a second here. A script, an entity event, a timeline, a dialogue scene and a block hand their lines to
@@ -7473,7 +7545,7 @@ Decided where Mojang publishes nothing:
   (4 pi)` lux, the engine's blue sky ambient colour (0.473, 0.656, 1) at the strength the deferred
   pass takes, `s` the camera's own sky light over 16, linearly, and no block light, which Bedrock on PC
   gives its volume none of (`SurfaceLight.Ambient.scattered` times `SurfaceLight.DIRECT`, `WaterFrame.Light.ambient`,
-  slots 118 to 120 of the pack's state). The colour is that of the moment, which the camera in water
+  `StateSlot.WATER_AMBIENT` of the pack's state). The colour is that of the moment, which the camera in water
   changes (below). In the open at noon that is (0.022, 0.031, 0.047) here, against the
   0.2 of the sun's phase, so lit water scatters mostly the sun's light. It once took Java's light map
   at each place, a grey light three times as strong, which turned open water a deep saturated blue
@@ -7496,7 +7568,7 @@ Decided where Mojang publishes nothing:
   a block not loaded lets it through. A place whose block has no sky light takes no sun, as Bedrock's
   `DirectionalLightSkyLightHeuristicToggles` keeps the sun out of a cell of no sky light.
   A block outside the 80 the image holds is not known, so it lets the sun through: the image's
-  lowest block is state slot 123 (`waterLightCorner`), and without that test water past the five
+  lowest block is `StateSlot.WATER_LIGHT_CORNER` (`waterLightCorner`), and without that test water past the five
   sections read the light of the block 80 off, which left blocky patches of no sun in a far river.
   `WaterLightClientGameTest` reads a flooded room through a hole in its roof and the same view turned
   under the roof, and a far pool one of whose halves lies 80 blocks from a block of stone.
@@ -7531,7 +7603,7 @@ Decided where Mojang publishes nothing:
   around the camera, each at the camera's height. A water surface seen from the air takes the cells
   around its own place (`gbuffers_water` and `composite` in the Bedbug Vibrant pack):
   `client/render/WaterBiomes` keeps Bedrock's two inputs as images, the map and a table of each
-  index's water and waves, with the map's centre in state slots 217 and 218, and `water_biomes.glsl`
+  index's water and waves, with the map's centre in `StateSlot.WATER_BIOMES_ORIGIN`, and `water_biomes.glsl`
   (copied into the pack's `lib/`) mixes them as `WaterOptics.around` does. A cell is read again as its
   chunk loads, as a block in it changes and as the server sends its biomes again
   (`ChunkBiomesWaterMixin`, for `/fillbiome`), and the whole map as its centre moves. The table is
@@ -7598,7 +7670,7 @@ Java's disc is one colour fogged toward one fog colour, which put the fog colour
 sky and could draw no glow around the sun; Bedrock's deferred pass works the term out per pixel
 (`DoDeferredShading`, the sky's pixels at depth 1 take the fog term in full). A shader pack draws its
 own sky, so the pass draws nothing under one; the Bedbug Vibrant pack draws the same term in
-`gbuffers_skybasic` from the rows `VibrantPack` writes into its state image from slot 64 on, through
+`gbuffers_skybasic` from the rows `VibrantPack` writes into its state image at `StateSlot.SKY`, through
 the one function both include (`skyShown` in `sky_scattering.glsl`). `EnvironmentAttributeProbeMixin` also hands
 `SkyScattering` `SKY_COLOR`, `FOG_COLOR` and `SUNRISE_SUNSET_COLOR` as the client's attribute probe
 (the camera's, the only one there is) gives them out, so the option off changes nothing. The arithmetic is `AtmosphereDefinition.Sky.scatter`, Bedrock's
@@ -7634,8 +7706,8 @@ works three directions through by hand. Decided where nothing is published:
   in `EngineValues`, so a glow far brighter than the sky keeps its hue and fades into it over a wide
   band, where scaling it down whole cut it off near the sun. With the colour grading option on the
   grade takes this light back through `generic`'s inverse, so it is mapped once. **A frame the grade
-  tone maps takes the sky at the reference exposure** (`AutoExposure.REFERENCE`, slot 64's fourth
-  channel, `VibrantPack`), as it takes every lit pixel: Bedrock's sky is one more pixel of the scene
+  tone maps takes the sky at the reference exposure** (`AutoExposure.REFERENCE`, the first sky
+  row's fourth channel, `VibrantPack`), as it takes every lit pixel: Bedrock's sky is one more pixel of the scene
   its auto exposure exposes, so a dusk or night sky stays as dark against the clouds and the ground
   as in Bedrock and the grade's exposure lifts them together. At noon the two exposures are the same.
 - **The colours as Bedrock uploads them**, read from the Bedrock client 1.26.65.1: a sky colour
@@ -7751,7 +7823,7 @@ in-scatter, and dimmed by the air's transmittance like the sky behind it. `bedro
 `StarsColor`: `0.5 s^2`, `s = clamp((0.25 - 2 cos a) clamp(1 - 3 L, 0, 1), 0, 1)`, `a` the sun's angle
 and `L` the rain level at the partial tick. Thunder takes no part. At midnight the stars are whole
 while `L` is at most 5/27 and gone from 1/3. Bedrock draws no stars while `StarsColor` is nothing.
-`VibrantPack.frame` writes it into state slot 220 each drawn frame in a dimension with the overworld's
+`VibrantPack.frame` writes it into `StateSlot.STARS_COLOUR` each drawn frame in a dimension with the overworld's
 sky. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way and
 discards them at nothing. **The stars are Bedrock's field** while Bedbug Vibrant draws (FINDINGS-RE
 117.3, `bedrock.StarField`): Java's old star algorithm fed by MT19937 seeded 10842, each draw a 32 bit
@@ -7867,7 +7939,7 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   behind the air where 244.75 blocks of it would leave a tenth. The composite's march scales each
   step's extinction by `1 - f` at the step's sample point, which scales its in-scatter alike, with `f`
   the fog the composite lays over the terrain (`distanceFog`, `Volumetric.DistanceFade`): the fog
-  Bedbug painted (state slots 146 and 147), else Iris's copy of Java's fog unless it is Java's default
+  Bedbug painted (`StateSlot.PAINTED_FOG`), else Iris's copy of Java's fog unless it is Java's default
   of 0 to 1024 blocks, and the edge of the render distance, whichever is thicker. Decided here: the
   edge, a ramp over the last tenth of the render distance (4 to 64 blocks) measured by the larger of
   the distance across the ground and the height, stands for Bedrock's default distance fog, which
@@ -8052,7 +8124,7 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `4 pi b^2 m^2` with `b` 4 and `emissive_brightness_multiplier` `m` 1 (read from the Bedrock client
   1.26.65.1, FINDINGS-RE 116.4.4). `CameraSkyLight.lighting` blends the value over the biome corners
   as the rest of the lighting around the camera. Bedbug Vibrant reads it from
-  state slot 43 (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
+  `StateSlot.EMISSIVE_DESATURATION` (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
   `SurfaceLight.emission` are the same arithmetic as `TextureSet.desaturated`. A pack naming
   none states 0. `BlockPbrClientGameTest` reads what the emitting `tp:glow` shows over the same block with no emission,
   `tp:dull`, under the shader pack, because the pack's reflections and ambient terms are not modelled
@@ -8161,12 +8233,25 @@ player picks it in Iris's shader pack screen. Iris is `compileOnly` like Sodium:
 without Iris.
 
 **The programs are static; the data is an image.** `VibrantPack.STATE`
-(`mcaddon:dynamic/vibrant_state`) is one row of `VibrantPack.SLOTS` texels, each holding a float as
+(`mcaddon:dynamic/vibrant_state`) is one row of `StateSlot.COUNT` texels, each holding a float as
 its four bytes in memory order (`setPixelABGR` of `Float.floatToRawIntBits`), written every client
 tick. The pack names it as an Iris custom texture by resource location (`customTexture.vibrantState`
 in `shaders.properties`), which Iris looks up in the texture manager on every bind, so an image
 uploaded again is read on the next frame. `shaders/lib/state.glsl` decodes a slot with `texelFetch`
-and `uintBitsToFloat`. Slot 0 holds one bit per `VibrantVisuals` constant, in declaration order.
+and `uintBitsToFloat`. `StateSlot.PARTS` holds one bit per `VibrantVisuals` constant, in declaration order.
+
+**`StateSlot` is the layout, and Java is the source of every number the shaders share with it.**
+Each `StateSlot` constant is a run of floats, laid out in declaration order, and Java writes it with
+`StateSlot.X.put(state, values)`, which refuses values of another width. The pack reads a slot only
+by its name: `lib/slots.glsl` holds `SLOT_<name>` and the mote layout, and `state.glsl` includes it
+and names an accessor for each. `ShaderLayoutTest` writes `slots.glsl` from `StateSlot`, writes each
+constant in its `SHARED` list (a GLSL `const` line in a shared include or a pack file, ending in a
+comment naming its Java source) from the Java value, and fails on a shader reading a slot by number
+or naming a `SLOT_` no constant declares. A file it had to write again fails the run, so the next
+run passes once the written file is committed. The constants stay in place in their own files,
+because a shared include is read by two preprocessors (`#moj_import` and Iris's `#include`) and
+cannot include another file. A new slot or shared number goes into `StateSlot` or `SHARED`, never
+by hand into GLSL.
 
 **Java's light map is read between its texels.** The pack lights a pixel from Java's light map at the
 light coordinate its face's corners blend (`lightmapAt` in `lib/common.glsl`), interpolated by hand
@@ -8187,10 +8272,10 @@ and while colour grading is on the pack's `final` writes the frame through `enco
 half of eight bits, the power in alpha. `GradePass` copies the frame aside through
 `frame_decode.glsl` into sixteen bits a channel, read back with `decodeFrame`, before any of its
 passes reads it, and draws even a grade that leaves the frame alone, so the encoding never reaches
-the screen. `VibrantPack.encodesFrames` is slot 46 of the state the pack draws with now, set while
+the screen. `VibrantPack.encodesFrames` is `StateSlot.FRAME_ENCODED` of the state the pack draws with now, set while
 the grade exposes the frame (colour grading on, or `VibrantPack.drawsBedrockLight`), and the pack in
 use is Bedbug Vibrant. 26.1.2 has no sixteen bit format to read
-it back into, so there slot 46 stays nothing and the bands stay. `CaveLightClientGameTest` reads a gray concrete floor down a
+it back into, so there `FRAME_ENCODED` stays nothing and the bands stay. `CaveLightClientGameTest` reads a gray concrete floor down a
 graded dark cave: no pixel differs by more than 6 percent from the next, where the eight bit hand-over
 made steps of 16 percent.
 On 26.1.2 a test reading the frame through `UngradedFrame` gets those eight bits, stopped at one. A
@@ -8244,7 +8329,7 @@ distance, as Bedrock's fog stack falls through a layer that leaves a setting out
 fog states only water, and Bedrock fogs its snowfall by those distances (read from the Bedrock client
 1.26.65.1, FINDINGS-RE sections 26.1 and 117.1). The start is then held at no more than
 `R - clamp((R - 40) / 2, 4, 96)` (`PlayerFog.held`). **These distances reach the pack through its
-state image** (`PlayerFog.painted`, slots 146 and 147, `paintedFogDistances()` in `state.glsl`):
+state image** (`PlayerFog.painted`, `StateSlot.PAINTED_FOG`, `paintedFogDistances()` in `state.glsl`):
 Iris hands a pack its own copy of the game's fog, which `PlayerFog.paint` does not reach, and in rain
 that copy holds Java's default of 0 to 1024 blocks, so a pack reading it drew no rain fog at all (pair
 16 went from 20 to 29 in the pair gate, FINDINGS-RE section 52.1). `composite` reads the painted
@@ -8295,7 +8380,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   linear light mapping): `max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)` lux times
   `SURFACE_PER_LUX`, so a cave darkens fast away from its openings while the camera is in it and less
   fast while the camera stands in the open. The sky intensity, the eased camera sky light `c` and the
-  floor reach the pack as state slots 47 to 52 (`skyIntensity()`, `cameraSky()`, `ambientFloor()`).
+  floor reach the pack as `StateSlot.SKY_STRENGTH`, `CAMERA_SKY` and `AMBIENT_FLOOR` (`skyIntensity()`, `cameraSky()`, `ambientFloor()`).
   `B` is Java's block light less the light Java's map holds where no light reaches (bluish, and far
   from black), so a place no light reaches falls to the floor. Removing it everywhere keeps the block
   share continuous where a light's reach ends. Bedrock takes 5.625 lux of a full block light, against
@@ -8494,13 +8579,13 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   block, and finds no cell that changes; with the earlier map, warped round its middle, 2 to 8 cells
   changed at each line of Iris's grid crossed. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
   128 blocks past the box's half width (`Cascade.depthBlocks`), a lit face at Ultra moving 0.083,
-  0.37, 0.79 and 1.33 blocks toward the light. The four cascades write slots 126 to 141 (reach, bias
-  in blocks, slope in blocks, taps) and 148 to 155 (the slice's middle and the half width), their
-  count slot 56. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
+  0.37, 0.79 and 1.33 blocks toward the light. The four cascades write `StateSlot.CASCADES` (reach,
+  bias in blocks, slope in blocks, taps) and `CASCADE_BOXES` (the slice's middle and the half width),
+  their count `CASCADE_COUNT`. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
   Bedrock client 1.26.65.1 uploads (`ShadowFilterOffsetAndRangeFarAndMapSizeAndNormalOffsetStrength`,
   read on a running game). `shadow_style` comes from the active packs' `shadows/global.json`
-  (`bedrock.ShadowStyle`, the last pack stating one winning, slot 45). The texel size is the pack's
-  `texel_size` (slot 44); where no active pack states one it is the player's
+  (`bedrock.ShadowStyle`, the last pack stating one winning, `StateSlot.BLOCKY_SHADOWS`). The texel size is the pack's
+  `texel_size` (`StateSlot.SHADOW_TEXELS`); where no active pack states one it is the player's
   `client.render.ShadowTexels` option (Blocky Shadow Detail, 4 to 64, 16 by default, saved as
   `mcaddon.shadowTexels`), and `ShadowTexels.OVERRIDE` (Ignore Add-On Shadow Detail, off by
   default, `mcaddon.overrideShadowTexels`) has the option win over a pack's too
@@ -8544,14 +8629,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `VibrantPack` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
   Off and the cloud colour not clear, and the sun above the horizon, since Bedrock's clouds cast no
   shadow while the light is the moon: read from the Bedrock client 1.26.65.1, FINDINGS-RE 59.6 and
-  62.10), the drift in cells and the height (slots 142 to 145), each
+  62.10), the drift in cells and the height (`StateSlot.CLOUDS_SHADE` to `SURFACE_CLOUD_EDGE`), each
   client tick. Decided here: a surface reads the slab at points no more than six blocks apart across,
   the most covered deciding, and the air and the water read it once, in its middle. Bedrock's cloud
   layer is an orthographic box 300.26 blocks either side of the camera plus 64 blocks along its
   forward way, 2048 texels across (0.2932 blocks a texel, FINDINGS-RE 51.2), and a point outside it
   across the light takes no cloud shadow. A cell's edge fades over the filter's taps across, a texel
-  of that layer each: 9 (`cloud_shadow_pcf_width` held to 9, slot 145) on a surface and on the water's
-  sun glint, and `round(s width)` held to 9 in the air and the water's volume (slot 156), `s` the
+  of that layer each: 9 (`cloud_shadow_pcf_width` held to 9, `SURFACE_CLOUD_EDGE`) on a surface and on the water's
+  sun glint, and `round(s width)` held to 9 in the air and the water's volume (`AIR_CLOUD_EDGE`), `s` the
   Volumetric Fog Quality's `shadow_pcf_scale`: 1 at Low, 4 at Medium, 8 at High and 9 at Ultra with
   Ultra's shadows (FINDINGS-RE sections 59.7 and 89.1). Bedrock's
   water extinction, caustics multiplier and ambient terms read no shadow; the caustics multiply a
@@ -8611,7 +8696,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `Volumetric.Volume.shade` closes in one integral. The march runs in linear light, as Bedrock's volume does
   before its tone mapper, on the frame decoded by the 2.2 power and with Java's ambient
-  light (slot 38, `CameraSkyLight.airAmbient`), each step a view depth apart; Java's frame values add the same small light to a dark wall at a fraction of its
+  light (`StateSlot.AIR_AMBIENT`, `CameraSkyLight.airAmbient`), each step a view depth apart; Java's frame values add the same small light to a dark wall at a fraction of its
   brightness, and a sunlit beam in a cave did not show. The air takes no sun while the camera has no
   sky light (`eyeBrightness`), as in Bedrock, so a beam shows only to a camera some sky light reaches.
   While `deferred` relights the surfaces with Bedrock's light (`bedrockLight()` in `state.glsl`: Sun
@@ -8636,15 +8721,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   which a march per pixel cannot afford, so a step takes one compare and its ordered offsets spread
   the samples over the pixels around. The water's volume reads the shadow the same way, and a water
   surface reads it as a surface facing up. The directional radiance and the ambient
-  light come from the state image (slots 10 and 38), so both passes light the air alike. A sky pixel
+  light come from the state image (`DIRECTIONAL_LIGHT` and `AIR_AMBIENT`), so both passes light the air alike. A sky pixel
   takes the air to the volume's far end, and a cloud the air to the point where its ray meets the
   cloud slab. A lit cloud takes the air in its own light before it is handed on; the sky, already
   shown through `generic`, is read back into the grade's scene light to take it (`airOverShown` in
   `composite.fsh`), and is left alone where no air lies, since a reading back stops at the top of
   `generic`. `PackAirClientGameTest` reads the sky 60 degrees up through
   `tp:haze` as `Volumetric.Volume.shade` sees it to `Volumetric.Volume.REACH`.
-- **Point Lights** (Block Light Quality, `VibrantVisuals.POINT_LIGHTS`, slot 0 bit 6, Standard by
-  default; Volumetric Lights adds them to the air alone, slot 58). Bedrock 1.26.65.1
+- **Point Lights** (Block Light Quality, `VibrantVisuals.POINT_LIGHTS`, bit 6 of `StateSlot.PARTS`, Standard by
+  default; Volumetric Lights adds them to the air alone, `BLOCK_LIGHT_QUALITY`). Bedrock 1.26.65.1
   on PC draws no point lights: its platform configuration sets `block_lights` off in every preset,
   its video settings offer no such option, and a running game kept the light list empty with
   torches placed. With the option on, Bedbug lights a pixel from every point light block
@@ -8813,7 +8898,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   no point lights, and the Minecraft Wiki's Vibrant Visuals history gives them only a static light
   colour (`#f3dfc5` before Preview 26.0.23), Bedrock's coloured block light, which Bedbug does not
   draw. Their point light colours in community packs are those packs' own.
-- **Point Lights+** (Block Light Quality's fourth value, slot 58 at 3, off unless chosen) shades a
+- **Point Lights+** (Block Light Quality's fourth value, `BLOCK_LIGHT_QUALITY` at 3, off unless chosen) shades a
   surface from a point light behind an opaque block. Bedrock draws point light shadows only at its
   Point Lights+ and ++ settings, which its PC presets never choose: a shadow atlas per light with a
   face per axis, one point compare of the surface's light depth against the nearest occluder and a
@@ -8908,7 +8993,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   then the same of the terracotta behind a cracked `tp:glaze`, against the terracotta with no glaze. The
   glaze states no collision box, since Java's ambient occlusion darkens a face behind a block whose
   collision shape is whole.
-- **Java's sky light takes the hue of the sun or the moon** (`LightingDefinition.Moment`, slot 53 and
+- **Java's sky light takes the hue of the sun or the moon** (`LightingDefinition.Moment`, `StateSlot.DIRECTIONAL_HUE` and
   `directionalHue` in `state.glsl`). Java has no moon of its own: its night sky light is its day
   light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet
   and a pink cherry leaf purple. Bedrock lights the night by its moon, #a3b6ff in Mojang's
@@ -8928,7 +9013,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   stated light to `min(1, max(directional_light_strength, 1 - 2 k))` of its lux
   (`AtmosphericWeather.directionalShare`, Mojang's strength being nothing) and its hue toward `rain_sky_color`'s grey, 103 over
   255, by the weather weight k (`WeatherWeights`, read from the Bedrock client 1.26.65.1)
-  (`LightingDefinition.Moment.brightness`, slot 62, which `directionalHue` scales Java's light map light to). The sky ambient,
+  (`LightingDefinition.Moment.brightness`, `DIRECTIONAL_BRIGHTNESS`, which `directionalHue` scales Java's light map light to). The sky ambient,
   whose strength is the directional light's lux, falls with it, as Bedrock's does. The air, the
   water, the clouds and the Iris pack's direct light all take it. `MidnightClientGameTest` reads white concrete under the midnight moon
   at a hue of about 219, where Java's light gave 235, and the midnight sky near its zenith colour's.
@@ -8952,13 +9037,13 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   vertex colour and its own shade; the face's way comes from the screen. `CloudColor` is
   `(0.1 + 0.9 f, 0.1 + 0.9 f, 0.15 + 0.85 f)`, `f = clamp(2 cos(2 pi key) + 0.5, 0, 1)` at the sun's
   turn, mixed toward 191/255 by 0.95 of the rain level and toward 30/255 by 0.95 of the thunder level
-  (`CloudLight.colour`, slots 114 to 116). Bedrock draws its clouds with blending off, so a lit cloud
+  (`CloudLight.colour`, `StateSlot.CLOUD_COLOUR`). Bedrock draws its clouds with blending off, so a lit cloud
   is drawn at an alpha of one and hides the sky behind it. Its light is not held to one: a cloud marks
   colortex1 (alpha 0.25, blending off for that target, its fog share in red), and the composite pass
   tells a cloud by that mark alone, since Java's cloud pipeline writes depth. It hands a cloud to the
   grade at its own lux like any lit pixel, with the air over it to its own view depth, passes Java's
   render fog by and fogs it toward the sky the frame draws there from 0.9 of a reach over the next
-  whole of it (`CloudLight.fogReach`, slot 117): `R mix(3, 1, k)`, R the render distance and k the
+  whole of it (`CloudLight.fogReach`, `CLOUD_FOG_REACH`): `R mix(3, 1, k)`, R the render distance and k the
   weather weight: the clouds' own `cloud_render_distance_scale` of 3 mixed toward
   `atmospheric_weather.json`'s 1, read from the Bedrock client 1.26.65.1 (960 blocks clear at a render
   distance of 320; a slope of 1.96 read live fits an upload a second older). A cloud nearer than 0.9 of that in weather is not fogged, in Bedrock either; what hides the
@@ -9111,14 +9196,14 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   toward teal runs on the camera being in a fluid, while the rayleigh term of 0.5 and the `max` of
   0.8 are water's alone, so the sky keeps its own stops and terms (`AtmosphereDefinition.Sky.inFluid`).
   There it fogs toward the fog colour, not the sky term (`AtmosphericScatteringToggles.y`),
-  which the rows mark in slot 102 (`curveSaturation.z`), water's mark
-  being slot 101. `FogClientGameTest.media` reads the rows in lava and in powder snow. Every pixel under
+  which the rows mark in `curveSaturation.z`, water's mark being
+  `curveSaturation.y`. `FogClientGameTest.media` reads the rows in lava and in powder snow. Every pixel under
   water is mixed toward its term in the pixel's direction (`underwaterFog` in `composite.fsh`, toward
   Bedrock's underground fog colour (0, 0.016, 0.016) where the sky light is under 0.9375) by the
   water fog's share at its distance, before the water's volume, and an indirect specular is weighed
   by the share the fog leaves. The distances are the water block blended down the fog stack, each
   place's cleared through its `transition_fog` and followed as the drawn water fog is
-  (`PlayerFog.shownWater`, slots 121 and 122), Mojang's being 0
+  (`PlayerFog.shownWater`, `StateSlot.WATER_FOG`), Mojang's being 0
   to 60 blocks; the block's `fog_color` is not read here, as Bedrock does not. They reach the pack through its state image. Without a pack's water fog, Java's own distances
   stand. The sky probe under water holds that sky, faded below the horizon as in the air (see "The
   probe" under Reflections). A
@@ -9273,7 +9358,7 @@ missed by 36 %. It then freezes the world with a roof over all but one column an
 block long streaks in place of Java's, and reads that the column top's light adds the same along each
 streak and less to each higher one.
 
-**Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
+**Reflections** (`client/render/Reflections`, `StateSlot.REFLECTIONS`) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
 screen space reflections under Vibrant Visuals (`SSRRayMarch`, `SSRRayMarchHZB`, `SSRFillGaps` and
 `SSRGetReflectedColor` in veka0/mcbe-shader-codebase), over image based lighting from a probe of the
@@ -9314,13 +9399,13 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   222). A cloud replaces the texel at the light the frame gives it, unfaded, fogged toward the sky as
   the frame fogs it (`probeCloud`). Decided here: the ray from the camera walks the cells of Java's
   cloud texture on Bedrock's grid (`cloud_cells.glsl`, which the cloud shadows read too) through the
-  slab, out to Java's cloud range (slots 143, 144, 227 and 228), and the face it enters is lit as
+  slab, out to Java's cloud range (`StateSlot.CLOUD_DRIFT`, `CLOUD_BOTTOM`, `CLOUDS_DRAWN` and `CLOUD_REACH`), and the face it enters is lit as
   `gbuffers_clouds` lights a face (`cloud_face.glsl`). Decided here too, since the samples of a level
   would hit a star only now and then: a blurred level takes the stars' mean light over the sphere
-  (`StarMap.meanLight`, slot 223), and only a mirror's own reading takes the map. The sun's core and
+  (`StarMap.meanLight`, in `StateSlot.PROBE_SKY`), and only a mirror's own reading takes the map. The sun's core and
   the moon's tile cover 7.15 and 18.92 degrees, which the
   convolution's samples would miss, so a stored level blurs them by the lobe itself (`probeBodies`):
-  the core's light (the moon's whole tile at its mean texel, slots 224 to 226) over its solid angle
+  the core's light (the moon's whole tile at its mean texel, also in `PROBE_SKY`) over its solid angle
   weighed by `D / 4` toward it and its facing, over the mean
   facing of the level's samples, the sharpest level at an alpha of 0.06 so the core reaches the texels
   round it. A mirror's own reading (`skyProbe`) draws them point by point. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
@@ -9349,7 +9434,7 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   `end_ibl_fade_light_level` 12, which Bedrock reads against sixteen times its 0 to 1 sky light), times
   `ibl_indirect_contribution_multiplier` 0.5, times the `sky.intensity` of the lighting around the
   camera, blended as the sky ambient's is (`IBLParameters.z`, FINDINGS-RE 116.4.5, read from the
-  Bedrock client 1.26.65.1; state slot 230). Mojang's own files state an intensity of 1, and the test
+  Bedrock client 1.26.65.1; `StateSlot.SKY_INTENSITY`). Mojang's own files state an intensity of 1, and the test
   pack's 0.8, which `LeafDuskClientGameTest` reads in the probe's weight. Where it is brighter, a metal reflects the floor of
   0.02 lux mixed toward its block light (Java's light map less what it holds where no light reaches)
   by the block light's luminance, times its metalness (`surface_environment`; read from the Bedrock

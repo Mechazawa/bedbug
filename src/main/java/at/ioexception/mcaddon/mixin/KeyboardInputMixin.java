@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
-import at.ioexception.mcaddon.client.PlayerControl;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.PlayerInput;
 import net.minecraft.client.player.KeyboardInput;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,31 +25,35 @@ public abstract class KeyboardInputMixin extends net.minecraft.client.player.Cli
     @Inject(method = "tick", at = @At("TAIL"))
     private void mcaddon$letGoOfLockedKeys(CallbackInfo info) {
         net.minecraft.world.entity.player.Input pressed = keyPresses;
+        ClientSession session = ClientSession.current();
+        PlayerInput input = session.input;
         keyPresses = new net.minecraft.world.entity.player.Input(
-            pressed.forward() && PlayerInput.allows(InputPermission.MOVE_FORWARD),
-            pressed.backward() && PlayerInput.allows(InputPermission.MOVE_BACKWARD),
-            pressed.left() && PlayerInput.allows(InputPermission.MOVE_LEFT),
-            pressed.right() && PlayerInput.allows(InputPermission.MOVE_RIGHT),
-            pressed.jump() && PlayerInput.allows(InputPermission.JUMP),
-            pressed.shift() && PlayerInput.allows(InputPermission.SNEAK),
+            pressed.forward() && input.allows(InputPermission.MOVE_FORWARD),
+            pressed.backward() && input.allows(InputPermission.MOVE_BACKWARD),
+            pressed.left() && input.allows(InputPermission.MOVE_LEFT),
+            pressed.right() && input.allows(InputPermission.MOVE_RIGHT),
+            pressed.jump() && input.allows(InputPermission.JUMP),
+            pressed.shift() && input.allows(InputPermission.SNEAK),
             pressed.sprint());
-        moveVector = PlayerControl.steer(new net.minecraft.world.phys.Vec2(
+        moveVector = session.control.steer(new net.minecraft.world.phys.Vec2(
             mcaddon$impulse(keyPresses.left(), keyPresses.right()),
-            mcaddon$impulse(keyPresses.forward(), keyPresses.backward())).normalized());
+            mcaddon$impulse(keyPresses.forward(), keyPresses.backward())).normalized(), session.camera.placement());
     }
 //?} else {
 /*public abstract class KeyboardInputMixin extends net.minecraft.client.player.Input {
     @Inject(method = "tick", at = @At("TAIL"))
     private void mcaddon$letGoOfLockedKeys(boolean slow, float slowFactor, CallbackInfo info) {
-        up &= PlayerInput.allows(InputPermission.MOVE_FORWARD);
-        down &= PlayerInput.allows(InputPermission.MOVE_BACKWARD);
-        left &= PlayerInput.allows(InputPermission.MOVE_LEFT);
-        right &= PlayerInput.allows(InputPermission.MOVE_RIGHT);
-        jumping &= PlayerInput.allows(InputPermission.JUMP);
-        shiftKeyDown &= PlayerInput.allows(InputPermission.SNEAK);
+        ClientSession session = ClientSession.current();
+        PlayerInput input = session.input;
+        up &= input.allows(InputPermission.MOVE_FORWARD);
+        down &= input.allows(InputPermission.MOVE_BACKWARD);
+        left &= input.allows(InputPermission.MOVE_LEFT);
+        right &= input.allows(InputPermission.MOVE_RIGHT);
+        jumping &= input.allows(InputPermission.JUMP);
+        shiftKeyDown &= input.allows(InputPermission.SNEAK);
         float scale = slow ? slowFactor : 1f;
-        net.minecraft.world.phys.Vec2 steered = PlayerControl.steer(new net.minecraft.world.phys.Vec2(
-            mcaddon$impulse(left, right) * scale, mcaddon$impulse(up, down) * scale));
+        net.minecraft.world.phys.Vec2 steered = session.control.steer(new net.minecraft.world.phys.Vec2(
+            mcaddon$impulse(left, right) * scale, mcaddon$impulse(up, down) * scale), session.camera.placement());
         leftImpulse = steered.x;
         forwardImpulse = steered.y;
     }

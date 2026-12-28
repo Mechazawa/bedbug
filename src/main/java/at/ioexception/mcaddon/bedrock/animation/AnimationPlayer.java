@@ -25,8 +25,6 @@ public final class AnimationPlayer {
     /** Clip names already reported as missing, so the log names each of them once. */
     private static final java.util.Set<String> MISSING = new java.util.HashSet<>();
 
-    private static final float TICKS_PER_SECOND = 20f;
-
     /** One clip in flight, with its own clock. */
     private static final class Running {
         final BedrockAnimation animation;
@@ -230,10 +228,6 @@ public final class AnimationPlayer {
         clip.shortestPath = shortestPath;
     }
 
-    public void stopAll() {
-        running.clear();
-    }
-
     /**
      * Advances every clip by `deltaSeconds` and rebuilds the bone poses.
      *
@@ -387,9 +381,5 @@ public final class AnimationPlayer {
     /** The clips that are currently running, for a controller to reason about. */
     public List<String> playing() {
         return new ArrayList<>(running.keySet());
-    }
-
-    public static float secondsPerTick() {
-        return 1f / TICKS_PER_SECOND;
     }
 }
