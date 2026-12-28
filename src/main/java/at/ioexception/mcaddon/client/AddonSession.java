@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
+import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.mixin.ConnectScreenInvoker;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.McAddonPaths;
@@ -340,6 +341,11 @@ public final class AddonSession {
         WAITING.add(installed);
         registerWaiting();
         return installed.registered();
+    }
+
+    /** The add-ons installed while this world is open, which register once it closes. */
+    public static List<ConvertedPack> waiting() {
+        return WAITING.stream().flatMap(one -> one.added().converted().stream()).toList();
     }
 
     private static void registerWaiting() {

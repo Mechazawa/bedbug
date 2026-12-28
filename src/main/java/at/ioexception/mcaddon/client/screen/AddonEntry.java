@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.screen;
 
+import at.ioexception.mcaddon.client.AddonSession;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 
@@ -11,13 +12,14 @@ import java.util.stream.Stream;
  * came out of the same file, and whether this game is playing with it now.
  *
  * An add-on the player installed is listed whether it is active or not, and so is one a server
- * handed over for this visit, which is active and not installed.
+ * handed over for this visit, which is active and not installed, and one installed while this world
+ * is open, which registers once it closes.
  */
 record AddonEntry(ConvertedPack converted, boolean active) {
 
     static List<AddonEntry> loaded() {
         List<java.nio.file.Path> active = ActiveAddons.active().converted().stream().map(ConvertedPack::root).toList();
-        return ActiveAddons.loaded().stream()
+        return Stream.concat(ActiveAddons.loaded().stream(), AddonSession.waiting().stream())
             .map(converted -> new AddonEntry(converted, active.contains(converted.root())))
             .toList();
     }

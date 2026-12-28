@@ -108,6 +108,10 @@ public final class BundledAddons {
      * Brings `addons/` in line with `archives` and with the record in `recordFile`: an archive the
      * record does not name is installed, or taken as the entry already holding its add-on, and one
      * whose entry is still there is updated when the jar's copy differs and is not older.
+     *
+     * The record says what the mod put in `addons/`. An entry whose bytes differ from it, or another
+     * entry holding the add-on where the recorded one is gone, is the player's own copy, which only a
+     * higher version replaces. With no entry holding the add-on at all, the player deleted it.
      */
     static void reconcile(List<Carried> archives, Path addons, Path cache, Path recordFile) {
         Map<String, Installed> record = read(recordFile);
@@ -115,18 +119,31 @@ public final class BundledAddons {
         Map<Path, Set<UUID>> present = new LinkedHashMap<>();
         for (Carried archive : archives) {
             try {
-                Installed installed = record.get(archive.name());
-                if (installed == null) {
+                Installed recorded = record.get(archive.name());
+                Installed installed;
+                boolean players;
+                if (recorded == null || !Files.exists(addons.resolve(recorded.file()))) {
                     if (present.isEmpty()) present.putAll(headers(addons));
-                    installed = adopted(archive, present).orElse(null);
-                    if (installed == null) {
-                        record.put(archive.name(), copied(archive, addons));
+                    Optional<Installed> held = adopted(archive, present);
+                    if (held.isEmpty()) {
+                        if (recorded == null) record.put(archive.name(), copied(archive, addons));
                         continue;
                     }
-                } else if (!Files.exists(addons.resolve(installed.file()))) {
-                    continue;
+                    installed = held.get();
+                    players = recorded != null;
+                } else {
+                    Path file = addons.resolve(recorded.file());
+                    String sha256 = Files.isDirectory(file) ? "" : Archives.sha256(file);
+                    players = !sha256.equals(recorded.sha256());
+                    installed = players ? new Installed(recorded.file(), sha256, newest(manifests(file))) : recorded;
                 }
-                record.put(archive.name(), updated(archive, installed, cache));
+                if (replaces(archive, installed, players) && !waitingNewer(archive, cache)) {
+                    record.put(archive.name(), staged(archive, installed, cache));
+                } else {
+                    // The record keeps what the mod put there, so a player's copy is told apart again next start.
+                    record.put(archive.name(), players
+                        ? new Installed(installed.file(), recorded.sha256(), recorded.version()) : installed);
+                }
             } catch (IOException failure) {
                 McAddon.LOGGER.error("Could not install {}.", archive.name(), failure);
             }
@@ -148,21 +165,35 @@ public final class BundledAddons {
 
     private static Installed copied(Carried archive, Path addons) throws IOException {
         Files.createDirectories(addons);
-        Path target = McAddonPaths.free(addons, archive.name());
+        Path target = McAddonPaths.free(addons, archive.name(), Set.of());
         Files.copy(archive.file(), target);
         McAddon.LOGGER.info("Installed {}, which comes with Bedbug.", target.getFileName());
         return new Installed(target.getFileName().toString(), archive.sha256(), archive.version());
     }
 
-    /** `installed`, or the jar's copy staged to replace it where that differs and is not older. */
-    private static Installed updated(Carried archive, Installed installed, Path cache) throws IOException {
-        if (archive.sha256().equals(installed.sha256()) || archive.version().compareTo(installed.version()) < 0) {
-            return installed;
-        }
+    /**
+     * Whether the jar's copy replaces the entry: where it differs and is not older, or is newer where
+     * the entry is the player's own copy.
+     */
+    private static boolean replaces(Carried archive, Installed installed, boolean players) {
+        int newer = archive.version().compareTo(installed.version());
+        return !archive.sha256().equals(installed.sha256()) && (players ? newer > 0 : newer >= 0);
+    }
+
+    /** Whether the player dropped an update of the add-on that waits to go in and is not older than the jar's. */
+    private static boolean waitingNewer(Carried archive, Path cache) throws IOException {
+        return PendingUpdates.waiting(cache).stream()
+            .map(update -> manifests(update.entry()))
+            .filter(held -> held.stream().anyMatch(manifest -> archive.uuids().contains(manifest.uuid())))
+            .anyMatch(held -> newest(held).compareTo(archive.version()) >= 0);
+    }
+
+    /** Stages the jar's copy to replace the entry, and what the record then says of it. */
+    private static Installed staged(Carried archive, Installed installed, Path cache) throws IOException {
         Path named = cache.resolve("bundled-update").resolve(installed.file());
         Files.createDirectories(named.getParent());
         Files.copy(archive.file(), named, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        PendingUpdates.stage(cache, named, installed.file());
+        PendingUpdates.stage(cache, named, List.of(installed.file()));
         Files.delete(named);
         return new Installed(installed.file(), archive.sha256(), archive.version());
     }

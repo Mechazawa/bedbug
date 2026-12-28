@@ -45,8 +45,10 @@ import java.util.zip.ZipOutputStream;
  * install and the rest are refused, each for its own reason. Installed, the second add-on waits for
  * the world to close and is off in the world until the outcome's button writes it on in the world's
  * list. Once the world closes it is registered, its entity type with it, and the world opens again
- * playing it. On the title screen a newer version of the test add-on is offered as an update, which
- * waits in the queue for the next start, and a second copy of the add-on just installed is refused.
+ * playing it. While the world is open the waiting add-on has a row on the world's Add-Ons screen and
+ * a second drop of it is refused as installed. On the title screen the newest of two later versions
+ * of the test add-on is offered as an update, which waits in the queue for the next start, the other
+ * is refused as dropped twice, and a second copy of the add-on just installed is refused.
  * The title screen's Add-Ons screen then names the broken files of the addons folder, and an open
  * row there removes its add-on, which is queued for the next start.
  */
@@ -69,7 +71,8 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             Path empty = Files.writeString(files.resolve("empty.mcaddon"), "Not a zip.");
             Path bedrockWorld = Files.writeString(files.resolve("Survival.mcworld"), "A Bedrock world.");
             Path copy = Files.copy(testAddon, files.resolve("test-addon.mcaddon"));
-            Path update = raised(testAddon, files.resolve("test-addon-next.mcaddon"));
+            Path update = raised(testAddon, files.resolve("test-addon-next.mcaddon"), 9);
+            Path between = raised(testAddon, files.resolve("test-addon-between.mcaddon"), 8);
 
             TestWorldSave save;
             try (TestSingleplayerContext world = context.worldBuilder().create()) {
@@ -110,6 +113,16 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                     "Turning the add-on on did not write it on in the world's list.");
                 screenshot(context, "outcome-in-world");
                 AddonRows.click(context, "Done");
+                context.waitForScreen(AddonsScreen.class);
+                Assert.that(context.computeOnClient(client -> AddonRows.row(SECOND) != null),
+                    "The world's Add-Ons screen has no row for the add-on waiting for the world to close.");
+
+                context.runOnClient(client -> Platform.currentScreen().onFilesDrop(List.of(second)));
+                context.waitForScreen(AddonDropScreen.class);
+                String again = text(context);
+                Assert.that(again.contains("this add-on is installed already"),
+                    "The add-on installed in this world is offered again: " + again);
+                AddonRows.click(context, "Cancel");
             }
 
             Worlds.waitForClient(context, client -> ActiveAddons.installed().converted().stream()
@@ -125,7 +138,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             }
             Served.waitForInstalled(context);
 
-            drop(context, () -> AddonsScreen.of(new TitleScreen()), List.of(update, second));
+            drop(context, () -> AddonsScreen.of(new TitleScreen()), List.of(between, update, second));
             screenshot(context, "confirm-title");
             colour(context, "Test Add-On 9.0.0", "Updates the installed version", Card.YELLOW);
             String asked = text(context);
@@ -133,13 +146,16 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 "A newer version of the test add-on is not offered as an update: " + asked);
             Assert.that(asked.contains("this add-on is installed already"),
                 "A second copy of the add-on just installed is not refused: " + asked);
+            colour(context, "Test Add-On 8.0.0", "you dropped this add-on twice", Card.RED);
             install(context);
             screenshot(context, "outcome-title");
             colour(context, "Test Add-On 9.0.0", "Start the game again to finish it", Card.YELLOW);
             Assert.that(text(context).contains("Start the game again to finish it"),
                 "The outcome does not say the update waits for the next start.");
-            Assert.that(Files.isRegularFile(McAddonPaths.cache().resolve("pending").resolve("test-addon-next.mcaddon")),
-                "The update does not wait in the queue for the next start.");
+            Assert.that(PendingUpdates.waiting(McAddonPaths.cache()).stream()
+                    .map(waiting -> waiting.entry().getFileName().toString()).toList()
+                    .equals(List.of("test-addon-next.mcaddon")),
+                "The update does not wait in the queue for the next start, alone.");
             AddonRows.click(context, "Done");
             context.waitForScreen(AddonsScreen.class);
             Assert.that(context.computeOnClient(client -> AddonRows.row(SECOND) != null),
@@ -228,8 +244,8 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             .collect(Collectors.joining(" ")));
     }
 
-    /** The archive with every manifest's header version raised, a later release of the same add-on. */
-    private static Path raised(Path archive, Path target) throws IOException {
+    /** The archive with every manifest's header version raised to `major`, a later release of the same add-on. */
+    private static Path raised(Path archive, Path target, int major) throws IOException {
         try (ZipInputStream in = new ZipInputStream(Files.newInputStream(archive));
              ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(target))) {
             for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
@@ -238,7 +254,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                     JsonObject manifest = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8))
                         .getAsJsonObject();
                     JsonArray version = new JsonArray();
-                    List.of(9, 0, 0).forEach(version::add);
+                    List.of(major, 0, 0).forEach(version::add);
                     manifest.getAsJsonObject("header").add("version", version);
                     bytes = manifest.toString().getBytes(StandardCharsets.UTF_8);
                 }

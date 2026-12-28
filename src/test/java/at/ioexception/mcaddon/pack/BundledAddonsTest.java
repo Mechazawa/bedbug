@@ -103,6 +103,49 @@ class BundledAddonsTest {
         assertArrayEquals(Files.readAllBytes(carried.file()), Files.readAllBytes(own));
     }
 
+    @Test
+    void aNewerCopyThePlayerPutInItsPlaceStaysAgainstAnOlderJar() throws IOException {
+        start(carried("1.1.0", "first"));
+        Path own = archive(directory.resolve("own.mcaddon"), "1.3.0", "player");
+        Files.copy(own, addons().resolve(NAME), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+
+        start(carried("1.2.0", "second"));
+        start(carried("1.2.0", "second"));
+        assertArrayEquals(Files.readAllBytes(own), Files.readAllBytes(addons().resolve(NAME)));
+
+        BundledAddons.Carried newer = carried("1.4.0", "third");
+        start(newer);
+        assertArrayEquals(Files.readAllBytes(newer.file()), Files.readAllBytes(addons().resolve(NAME)));
+    }
+
+    @Test
+    void aCopyThePlayerPutUnderAnotherNameIsFollowed() throws IOException {
+        start(carried("1.0.0", "first"));
+        Files.delete(addons().resolve(NAME));
+        Path own = archive(addons().resolve("Showcase 1.3.mcaddon"), "1.3.0", "player");
+        byte[] players = Files.readAllBytes(own);
+
+        start(carried("1.2.0", "second"));
+        assertEquals(List.of("Showcase 1.3.mcaddon"), names(addons()));
+        assertArrayEquals(players, Files.readAllBytes(own));
+
+        BundledAddons.Carried newer = carried("1.4.0", "third");
+        start(newer);
+        assertEquals(List.of("Showcase 1.3.mcaddon"), names(addons()));
+        assertArrayEquals(Files.readAllBytes(newer.file()), Files.readAllBytes(own));
+    }
+
+    @Test
+    void anUpdateThePlayerDroppedIsNotTakenOverByAnOlderJar() throws IOException {
+        start(carried("1.0.0", "first"));
+        Path dropped = archive(directory.resolve("dropped.mcaddon"), "1.3.0", "player");
+        PendingUpdates.stage(cache(), dropped, List.of(NAME));
+
+        start(carried("1.2.0", "second"));
+        assertEquals(List.of("dropped.mcaddon"), names(addons()));
+        assertArrayEquals(Files.readAllBytes(dropped), Files.readAllBytes(addons().resolve("dropped.mcaddon")));
+    }
+
     private BundledAddons.Carried carried(String version, String content) throws IOException {
         Path jar = Files.createDirectories(directory.resolve("jar-" + content));
         return BundledAddons.Carried.read(archive(jar.resolve(NAME), version, content));
