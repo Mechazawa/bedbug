@@ -335,6 +335,12 @@ public final class FogClientGameTest implements FabricClientGameTest {
      */
     private static void eases(ClientGameTestContext context, TestSingleplayerContext world) {
         float distance = context.computeOnClient(client -> PlayerFog.renderDistanceBlocks());
+        // The easing starts from the fog the last frame was painted with, so a frame has to be painted
+        // with the glade's fog first: the client may hold the glade round the camera before it draws one.
+        Worlds.waitForClient(context, client -> Math.abs(Worlds.fog(client).environmentalStart - 0.3f * distance)
+            < DISTANCE_TOLERANCE, PATIENCE, () -> "the camera stands in tp:glade and the fog starts at "
+            + Worlds.fog(Minecraft.getInstance()).environmentalStart + " blocks where the glade starts it at "
+            + 0.3f * distance + ".");
         context.runOnClient(client -> PlayerFog.easing(true));
         world.getServer().runCommand("bedrock fog @a push tp:dusk ease");
         Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,

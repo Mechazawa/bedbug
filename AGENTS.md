@@ -512,6 +512,19 @@ These are the checks it runs, and what each one catches:
     blue to the pixel it covers: `WaterLightClientGameTest` read the dim water under a roof as 1a1b36
     where it is 020316, and failed. A test reading dim water from under it takes the median of a
     square (`VibrantShaders.middle`).
+  - **The colour grade exposes each view by its own average** (a client game test). With Sun Shadows,
+    PBR or point lights on, every frame Bedbug Vibrant lights is exposed, so two views read one after
+    the other are brought toward one brightness. Under the bottom fog's `#44AFF5` the water under a
+    roof is lit enough for that: on the cluster's software renderer `WaterLightClientGameTest` read the
+    roofed view at 396a75 and the view under the hole at 4f6966. A test comparing the brightness of
+    two views holds the exposure across both (`VibrantShaders.heldExposure`).
+  - **A client can hold a biome before it draws a frame with it** (a client game test). The fog a
+    frame is painted with is read from the biomes round the camera as the frame is drawn, so a wait on
+    the client's biomes can end before any frame took them. On the cluster `FogClientGameTest` turned
+    the easing on straight after filling `tp:glade` back round the camera, and the fog eased from the
+    last frame's mix of the glade and the bottom fog, held at 60 blocks, where it should have eased
+    from the glade's 24. A test reading an eased fog first waits for a frame painted with the fog it
+    eases from.
   - **Process-wide drift state carries over from earlier classes** (a client game test). `VibrantPack`'s
     `MoteDrift` moves for as long as the client runs, so where the water motes' layers stood when
     `WaterMotesClientGameTest` began depended on the classes before it, and a mote is 0.03 blocks wide, so
