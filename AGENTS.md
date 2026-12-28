@@ -592,7 +592,11 @@ These are the checks it runs, and what each one catches:
   `Submitted` extracts at a partial tick of nothing, which is earlier than the frame before it
   drew. An animator therefore never winds its clock back to a moment it has already passed: a clock
   wound back replays a stretch of every clip on the next frame, so each probe would make the clips
-  run faster than the world and a test of anything timed would see it happen early.
+  run faster than the world and a test of anything timed would see it happen early. A frame moves
+  an animator to `tickCount + partialTick`: `Animators.of` takes the partial tick and reads the age
+  off the entity itself, so no caller can add the partial tick a second time.
+  `AnimationClientGameTest.frameClock` draws a frame at a quarter and at three quarters of one
+  tick and reads the clock half a tick apart.
   - `clientgametest/Born` and `clientgametest/Heard` write down every pack particle the client adds
     and every sound it is asked to play, through the test mod's own mixins in
     `mcaddon-gametest.mixins.json`. A particle is kept with its velocity and lifetime as it was
