@@ -421,13 +421,14 @@ vec3 airScattered(vec3 direction, float alongRay, float viewEnd, out float trans
     vec4 density = airDensity();
     if (!partOn(PART_VOLUMETRIC_FOG) || isEyeInWater != 0 || density.x <= 0.0) return vec3(0.0);
 
-    bool shafts = partOn(PART_SUN_SHADOWS);
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     // Bedrock's air takes no sun while the camera has no sky light, and the End flash wherever it is.
     // The air keeps Bedrock's ratio to the surfaces, which deferred lights by SURFACE_DIRECT of the sun.
     float airUnit = bedrockLight() ? SURFACE_DIRECT : 1.0;
     vec3 directional = eyeBrightness.y > 0 || endFlashLight()
         ? directionalLight() * henyeyGreenstein(airPhaseG(), dot(direction, towardLight)) * airUnit : vec3(0.0);
+    // The shadow map is read only where it can dim a light.
+    bool shafts = partOn(PART_SUN_SHADOWS) && any(greaterThan(directional, vec3(0.0)));
     vec3 albedo = airAlbedo();
     vec3 ambient = airAmbient() * airUnit;
     float extinction = airExtinction() * density.x;
