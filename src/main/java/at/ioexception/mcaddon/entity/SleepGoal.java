@@ -121,7 +121,7 @@ public final class SleepGoal extends Goal {
 
     private BlockPos freeBed() {
         if (!(mob.level() instanceof ServerLevel level)) return null;
-        BlockPos home = Dwelling.home(mob);
+        BlockPos home = mob.claims().home();
         if (home != null && isFree(level, home)) return home;
 
         return level.getPoiManager().findAll(type -> type.is(PoiTypes.HOME), at -> isFree(level, at),

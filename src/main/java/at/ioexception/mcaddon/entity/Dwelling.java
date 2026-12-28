@@ -1,22 +1,17 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.state.PropertyVector;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 
-import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -33,12 +28,9 @@ import java.util.function.Predicate;
  * `passive` dweller as a cat to the cat spawner's count of a village's cats (`CatSpawnerMixin`).
  */
 public final class Dwelling {
-    /** How far Java's villager looks for a point of interest to claim, as `AcquirePoi` does. */
-    private static final int SEARCH_RADIUS = 48;
     /** Every vanilla dweller checks every 60 ticks plus up to 40, and Mojang states no default. */
     private static final int BASE = 60;
     private static final int VARIANT = 40;
-    private static final List<String> KEYS = List.of("dweller_home", "dweller_meeting", "dweller_job_site");
 
     /** The part a dweller plays in its village, as `dweller_role` names it. */
     public enum Role {
@@ -89,44 +81,9 @@ public final class Dwelling {
     void claim(AddonEntity mob) {
         if (!findsPoi || role != Role.INHABITANT || !(mob.level() instanceof ServerLevel level)) return;
 
-        claim(mob, level, KEYS.get(0), type -> type.is(PoiTypes.HOME));
-        claim(mob, level, KEYS.get(1), type -> type.is(PoiTypes.MEETING));
-        claim(mob, level, KEYS.get(2), jobSite);
-    }
-
-    private static void claim(AddonEntity mob, ServerLevel level, String key, Predicate<Holder<PoiType>> kind) {
-        BlockPos held = claimed(mob, key);
-        if (held != null && level.getPoiManager().exists(held, kind)) return;
-
-        level.getPoiManager().findClosest(kind, mob.blockPosition(), SEARCH_RADIUS, PoiManager.Occupancy.HAS_SPACE)
-            .flatMap(nearest -> level.getPoiManager().take(kind, (type, at) -> at.equals(nearest), nearest, 1))
-            .ifPresent(at -> {
-                mob.setValue(key, new PropertyVector(at.getX(), at.getY(), at.getZ()));
-                level.sendParticles(ParticleTypes.HAPPY_VILLAGER, mob.getX(), mob.getEyeY() + 0.5, mob.getZ(),
-                    5, 0.3, 0.3, 0.3, 0);
-            });
-    }
-
-    /** The bed the entity claimed, or null. */
-    static BlockPos home(AddonEntity mob) {
-        return claimed(mob, KEYS.get(0));
-    }
-
-    /** The job site the entity claimed, or null. */
-    static BlockPos jobSite(AddonEntity mob) {
-        return claimed(mob, KEYS.get(2));
-    }
-
-    /** Gives back every ticket the entity holds, as Java's villager does when it dies. */
-    static void release(AddonEntity mob) {
-        if (!(mob.level() instanceof ServerLevel level)) return;
-
-        KEYS.stream().map(key -> claimed(mob, key)).filter(java.util.Objects::nonNull)
-            .forEach(at -> level.getPoiManager().release(at));
-    }
-
-    private static BlockPos claimed(AddonEntity mob, String key) {
-        return mob.value(key) instanceof PropertyVector at ? BlockPos.containing(at.x(), at.y(), at.z()) : null;
+        mob.claims().take(level, PoiClaims.HOME, type -> type.is(PoiTypes.HOME));
+        mob.claims().take(level, PoiClaims.MEETING, type -> type.is(PoiTypes.MEETING));
+        mob.claims().take(level, PoiClaims.JOB_SITE, jobSite);
     }
 
     /**

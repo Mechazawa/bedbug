@@ -259,7 +259,7 @@ public final class WorkGoal extends Goal {
                 type -> type.value().is(Blocks.COMPOSTER.defaultBlockState()),
                 mob.blockPosition(), SEARCH_RADIUS, PoiManager.Occupancy.ANY).orElse(null);
         }
-        BlockPos claimed = Dwelling.jobSite(mob);
+        BlockPos claimed = mob.claims().jobSite();
         if (claimed != null && level.getPoiManager().exists(claimed,
             type -> type.is(PoiTypeTags.ACQUIRABLE_JOB_SITE))) {
             return claimed;

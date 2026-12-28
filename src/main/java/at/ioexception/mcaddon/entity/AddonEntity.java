@@ -71,6 +71,7 @@ public sealed class AddonEntity extends PathfinderMob
     private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
     private final Home home = new Home(this);
+    private final PoiClaims claims = new PoiClaims(this);
     private final Stock stock = new Stock(this);
     private final StatedAttributes statedAttributes = new StatedAttributes(this);
     private final Breeding breeding = new Breeding(this);
@@ -689,6 +690,10 @@ public sealed class AddonEntity extends PathfinderMob
 
     public Stock stock() {
         return stock;
+    }
+
+    PoiClaims claims() {
+        return claims;
     }
 
     public Taming taming() {
@@ -3865,7 +3870,7 @@ public sealed class AddonEntity extends PathfinderMob
         super.remove(reason);
         letGoOfTheWorld();
         if (bossBar != null) bossBar.removeAllPlayers();
-        if (reason.shouldDestroy()) Dwelling.release(this);
+        if (reason.shouldDestroy()) claims.release();
     }
 
     /** The game tick of the next look round the dwelling `minecraft:dweller` names. */
