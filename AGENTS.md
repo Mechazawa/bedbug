@@ -5025,8 +5025,10 @@ pause menu throws away what the player asked for and buys nothing.
   `addons/`, and given a verdict. `McAddonPaths.free` adds ` (2)` where an entry, or another file of
   the same drop, holds the name: before an archive's extension, and after a folder's whole name.
   `AddonDropScreen.confirm` lists each add-on, its packs, the verdict and its warnings, with Install
-  and Cancel. Install names how many add-ons it installs or stages (`Install 1 Add-On`), and with
-  none it is greyed out and the question says none of the files can be installed. Java's own screen asks before it reads; this one reads first so the question can say
+  and Cancel. Install names how many add-ons it installs or stages (`Install 1 Add-On`), reads Update
+  when each of them is an update, and with none it is greyed out and the question says none of the
+  files can be installed. A copy the drop leaves out names the version of the newer copy that
+  installs. A card whose message names the file leaves out the title line, which would repeat it. Java's own screen asks before it reads; this one reads first so the question can say
   what each file does.
 - **Verdicts.** `NEW` installs. `AFTER_RESTART` is a new add-on `AddonRegistry.conflict` finds
   redefining a registered object, copied into `addons/` only. `.mcworld`, `.mctemplate`, a file of

@@ -21,9 +21,9 @@ import java.util.stream.Collectors;
 /**
  * What a drop of add-on files does, before and after: a card per file with the add-on's icon, name,
  * version and packs and what installing it does, in green, yellow for a wait and red for a refusal,
- * with Install, which names how many it installs and is off when none can, and Cancel; then what
- * became of each, with a button in the card of a new add-on that turns it on in the single player
- * world that is open. Both lists put the refused files last.
+ * with Install, which names how many it installs, reads Update when each of them is an update and is
+ * off when none can, and Cancel; then what became of each, with a button in the card of a new add-on
+ * that turns it on in the single player world that is open. Both lists put the refused files last.
  */
 public final class AddonDropScreen extends ColumnScreen {
     private final List<DroppedAddon> dropped;
@@ -57,7 +57,7 @@ public final class AddonDropScreen extends ColumnScreen {
             dropped.stream()
                 .sorted(Comparator.comparing(addon -> addon.verdict() == DroppedAddon.Verdict.REFUSED))
                 .forEach(addon -> {
-                    List<Card.Line> lines = described(addon);
+                    List<Card.Line> lines = described(addon, addon.message());
                     lines.add(new Card.Line(addon.message(), addon.verdict().colour()));
                     addon.warnings().forEach(warning -> lines.add(new Card.Line(warning, Card.YELLOW)));
                     card(icons.of(addon.icon()), lines, addon.verdict() == DroppedAddon.Verdict.REFUSED, List.of());
@@ -67,7 +67,7 @@ public final class AddonDropScreen extends ColumnScreen {
         outcome.results().stream()
             .sorted(Comparator.comparing(result -> result.became() == DroppedAddon.Verdict.REFUSED))
             .forEach(result -> {
-                List<Card.Line> lines = described(result.addon());
+                List<Card.Line> lines = described(result.addon(), result.outcome());
                 boolean turnsOn = outcome.world() != null && result.playable();
                 lines.add(new Card.Line(turnsOn && turnedOn.contains(result.addon().uuid())
                     ? Component.translatable("mcaddon.drop.done.new_in_world.on") : result.outcome(),
@@ -82,10 +82,15 @@ public final class AddonDropScreen extends ColumnScreen {
         }
     }
 
-    /** The add-on's name and version, and a grey line naming its packs where it has any. */
-    private static List<Card.Line> described(DroppedAddon addon) {
+    /**
+     * The add-on's name and version, unless the message under it names the file already, and a grey
+     * line naming its packs where it has any.
+     */
+    private static List<Card.Line> described(DroppedAddon addon, Component message) {
         List<Card.Line> lines = new ArrayList<>();
-        lines.add(new Card.Line(Component.literal(addon.title()), Card.WHITE));
+        if (!message.getString().contains(addon.title())) {
+            lines.add(new Card.Line(Component.literal(addon.title()), Card.WHITE));
+        }
         if (!addon.packs().isEmpty()) lines.add(new Card.Line(contents(addon.packs()), Card.GREY));
         return lines;
     }
@@ -119,8 +124,12 @@ public final class AddonDropScreen extends ColumnScreen {
     List<Button> footer() {
         if (outcome != null) return super.footer();
         long count = installable();
-        Button install = Button.builder(count == 1 ? Component.translatable("mcaddon.drop.install")
-                : Component.translatable("mcaddon.drop.install.many", count),
+        // A drop of updates alone changes nothing until the next start, so its button says Update.
+        boolean updates = count > 0 && dropped.stream().allMatch(addon -> addon.verdict() == DroppedAddon.Verdict.UPDATE
+            || addon.verdict() == DroppedAddon.Verdict.REFUSED);
+        String key = updates ? "mcaddon.drop.update_button" : "mcaddon.drop.install";
+        Button install = Button.builder(count == 1 ? Component.translatable(key)
+                : Component.translatable(key + ".many", count),
             button -> AddonInstall.install(parent, dropped)).build();
         install.active = count > 0;
         return List.of(install, Button.builder(CommonComponents.GUI_CANCEL, button -> onClose()).build());

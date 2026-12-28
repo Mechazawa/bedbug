@@ -57,6 +57,9 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
     private static final String SECOND = "tq";
     private static final UUID SECOND_UUID = UUID.fromString("69ad336a-08f9-460e-96cb-04f5fc523976");
     private static final int PATIENCE = 1200;
+    /** The heading over the column and the buttons under it, which the column's window leaves out. */
+    private static final int COLUMN_MARGIN = 32;
+    private static final int NOTCHES = 100;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -84,7 +87,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 Assert.that(asked.contains("Second Test Add-On 1.0.0")
                         && asked.contains("Ready to install. No restart is needed."),
                     "The second add-on is not offered for install: " + asked);
-                Assert.that(asked.contains("Not installed: this is not an add-on."),
+                Assert.that(asked.contains("Cannot install: this is not an add-on."),
                     "A text file is not refused as no add-on: " + asked);
                 Assert.that(asked.contains("empty.mcaddon is not a valid add-on file. Download it again."),
                     "An archive holding no pack is not refused: " + asked);
@@ -93,10 +96,14 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 Assert.that(asked.contains("this add-on is installed already"),
                     "A copy of the installed test add-on is not refused: " + asked);
                 colour(context, "Second Test Add-On 1.0.0", "Ready to install.", Card.GREEN);
-                colour(context, "notes.txt", "Not installed", Card.RED);
+                colour(context, "notes.txt", "Cannot install", Card.RED);
+                Assert.that(context.computeOnClient(client ->
+                        card("empty.mcaddon").getMessage().getString().indexOf("empty.mcaddon")
+                            == card("empty.mcaddon").getMessage().getString().lastIndexOf("empty.mcaddon")),
+                    "A refused card names its file twice.");
                 screenshot(context, "confirm-in-world");
 
-                install(context);
+                install(context, "Install 1 Add-On");
                 String outcome = text(context);
                 Assert.that(outcome.contains("In this world, it stays off until you turn it on."),
                     "The outcome does not say the add-on is off in this world: " + outcome);
@@ -152,14 +159,18 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
 
             drop(context, () -> AddonsScreen.of(new TitleScreen()), List.of(between, update, second));
             screenshot(context, "confirm-title");
+            scrollWhole(context);
+            screenshot(context, "confirm-title-end");
             colour(context, "Test Add-On 9.0.0", "Updates version", Card.YELLOW);
             String asked = text(context);
             Assert.that(asked.contains("Updates version 1.0.0 to 9.0.0. Restart the game to finish."),
                 "A newer version of the test add-on is not offered as an update: " + asked);
             Assert.that(asked.contains("this add-on is installed already"),
                 "A second copy of the add-on just installed is not refused: " + asked);
-            colour(context, "Test Add-On 8.0.0", "you dropped this add-on twice", Card.RED);
-            install(context);
+            colour(context, "Test Add-On 8.0.0", "version 9.0.0 of this add-on is also in this drop", Card.RED);
+            Assert.that(context.computeOnClient(client -> labelled("Update 1 Add-On").active),
+                "Install does not read Update when the one add-on it installs is an update.");
+            install(context, "Update 1 Add-On");
             screenshot(context, "outcome-title");
             colour(context, "Test Add-On 9.0.0", "The update is ready. Restart the game to finish.", Card.YELLOW);
             Assert.that(text(context).contains("The update is ready. Restart the game to finish."),
@@ -184,6 +195,8 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                     "The Add-Ons screen does not write the home folder as ~: " + listed);
             }
             screenshot(context, "addons-title");
+            scrollWhole(context);
+            screenshot(context, "addons-title-end");
             remove(context);
             AddonRows.click(context, "Done");
         } catch (IOException failure) {
@@ -214,8 +227,8 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
     }
 
     /** Presses Install and waits for the screen saying what became of each add-on. */
-    private static void install(ClientGameTestContext context) {
-        AddonRows.click(context, "Install 1 Add-On");
+    private static void install(ClientGameTestContext context, String label) {
+        AddonRows.click(context, label);
         Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonDropScreen screen
                 && screen.children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
                     && button.getMessage().getString().equals("Done"))
@@ -228,6 +241,28 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
         int drawn = context.computeOnClient(client -> card(title).colourOf(fragment));
         Assert.that(drawn == colour, "The line \"" + fragment + "\" of " + title + " is drawn in "
             + Integer.toHexString(drawn) + ", not " + Integer.toHexString(colour) + ".");
+    }
+
+    /**
+     * Turns the wheel down until the last card of the column stands whole in its window, the place
+     * between the heading and the buttons under the column, which the wheel has to reach.
+     */
+    private static void scrollWhole(ClientGameTestContext context) {
+        for (int notch = 0; notch < NOTCHES; notch++) {
+            boolean whole = context.computeOnClient(client -> {
+                Card last = Platform.currentScreen().children().stream()
+                    .filter(Card.class::isInstance).map(Card.class::cast)
+                    .max(java.util.Comparator.comparingInt(Card::getY)).orElseThrow();
+                return last.getY() >= COLUMN_MARGIN
+                    && last.getY() + last.getHeight() <= Platform.currentScreen().height - COLUMN_MARGIN;
+            });
+            if (whole) return;
+            context.getInput().setCursorPos(context.computeOnClient(client -> client.getWindow().getWidth() / 2.0),
+                context.computeOnClient(client -> client.getWindow().getHeight() / 2.0));
+            context.getInput().scroll(-1);
+            context.waitTick();
+        }
+        throw new AssertionError("The wheel never brought the column's last card whole into view.");
     }
 
     private static Card card(String title) {
