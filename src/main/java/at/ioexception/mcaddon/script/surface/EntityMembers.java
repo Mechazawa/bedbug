@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.server.EntityPropertySync;
 import at.ioexception.mcaddon.state.AddonState;
@@ -295,7 +295,8 @@ public final class EntityMembers extends Surface {
         Entity entity = entity(id);
         if (entity == null) return null;
 
-        ServerEntityDefinition definition = AddonEntities.definitionOf(entity.getType());
+        ServerEntityDefinition definition = AddonEntityType.tryFrom(entity.getType()) instanceof AddonEntityType kind
+            ? kind.definition() : null;
         ServerEntityDefinition.Property property = definition == null ? null : definition.properties().get(name);
         if (property == null) return unsupported("Entity.resetProperty(" + name + ")");
 
@@ -418,8 +419,8 @@ public final class EntityMembers extends Surface {
         if (found instanceof AddonEntity addon) {
             body = addon.components().live(component);
         } else {
-            ServerEntityDefinition definition = found == null ? null
-                : AddonEntities.definitionOf(found.getType());
+            ServerEntityDefinition definition = found != null
+                && AddonEntityType.tryFrom(found.getType()) instanceof AddonEntityType kind ? kind.definition() : null;
             body = definition == null ? null : definition.components().get(component);
         }
         return body == null ? null : body.toString();
@@ -431,8 +432,8 @@ public final class EntityMembers extends Surface {
         Entity found = entity(id);
         if (found instanceof AddonEntity addon) return addon.components().names().toArray(String[]::new);
 
-        ServerEntityDefinition definition = found == null ? null
-            : AddonEntities.definitionOf(found.getType());
+        ServerEntityDefinition definition = found != null
+            && AddonEntityType.tryFrom(found.getType()) instanceof AddonEntityType kind ? kind.definition() : null;
         return definition == null ? new String[0]
             : definition.components().keySet().toArray(String[]::new);
     }

@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.screen;
 import at.ioexception.mcaddon.client.AddonSession;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.registry.ActiveAddons;
+import at.ioexception.mcaddon.report.Compatibility;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -56,6 +57,16 @@ record AddonEntry(ConvertedPack converted, boolean active) {
     /** Whether the add-on was installed while this world is open and registers once it closes. */
     boolean waiting() {
         return AddonSession.waiting().contains(converted);
+    }
+
+    /**
+     * How well the add-on works as this client sees it: against the set a world or a server plays
+     * while one is open, and with no world open as an add-on no world has switched off.
+     */
+    Compatibility report() {
+        net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+        return Compatibility.of(converted, client.getConnection() != null ? ActiveAddons.active() : null,
+            client.getSingleplayerServer());
     }
 
     boolean hasSettings() {

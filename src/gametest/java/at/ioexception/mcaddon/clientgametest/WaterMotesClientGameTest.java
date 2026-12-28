@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.water.MoteDrift;
-import at.ioexception.mcaddon.client.render.PlayerFog;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -61,7 +61,7 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 Platform.hideHud(client, true);
             });
-            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+            Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
                 () -> "the pushed tp:clear never reached the client.");
 
             // The layers drift for as long as the process runs, so where they stand depends on the classes

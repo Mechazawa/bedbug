@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
-import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -481,7 +481,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("fill -6 112 " + WALL + " 6 132 " + WALL + " minecraft:black_concrete");
         world.getServer().runCommand("fillbiome -12 108 -12 12 136 40 minecraft:plains");
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
-        Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
             () -> "the pushed tp:haze never reached the client.");
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
         Worlds.waitForChunks(world);
@@ -531,7 +531,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
         List<Integer> shadowed = faces.stream().map(shaders::pixelAt).toList();
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
-        Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
             () -> "the pushed tp:haze never reached the client.");
         int clear = shaders.pixelAt(faces.get(1));
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));

@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.Rides;
@@ -366,8 +367,8 @@ public final class BehaviourGameTests {
     @GameTest()
     public void anEntityWearsWhatItsTableRolled(GameTestHelper helper) {
         EntityType<?> type = AddonEntities.typeOf(ENTITY);
-        if (type == null || AddonEntities.definitionOf(type) == null
-            || !AddonEntities.definitionOf(type).components().containsKey("minecraft:equipment")) {
+        if (!(AddonEntityType.tryFrom(type) instanceof AddonEntityType kind)
+            || !kind.definition().components().containsKey("minecraft:equipment")) {
             helper.succeed();
             return;
         }
@@ -1858,7 +1859,7 @@ public final class BehaviourGameTests {
         scoopable.mobInteract(player, InteractionHand.MAIN_HAND);
         helper.assertTrue(scoopable.isRemoved(),
             ENTITY + " carries minecraft:bucketable and was not scooped up.");
-        Item bucketItem = AddonEntities.bucketOf(scoopable.getType());
+        Item bucketItem = AddonEntityType.tryFrom(scoopable.getType()).bucket();
         ItemStack bucket = carried(player, bucketItem);
         helper.assertTrue(!bucket.isEmpty(), "The player holds no bucket of " + ENTITY + ".");
 

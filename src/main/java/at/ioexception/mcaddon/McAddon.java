@@ -93,7 +93,7 @@ public final class McAddon implements ModInitializer {
         // either drops belongs in the same register as the components an entity declares.
         at.ioexception.mcaddon.server.ServerHooks.entitiesReport().forEach(LOGGER::debug);
         ActiveAddons.loaded().stream()
-            .map(addon -> at.ioexception.mcaddon.report.Compatibility.of(addon, null))
+            .map(addon -> at.ioexception.mcaddon.report.Compatibility.of(addon, null, null))
             .map(at.ioexception.mcaddon.report.Compatibility::logLine)
             .forEach(LOGGER::info);
         AddonCreativeTab.register();

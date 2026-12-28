@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,6 +27,8 @@ public abstract class AttackMissMixin {
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;resetAttackStrengthTicker()V"))
     private void mcaddon$missed(CallbackInfoReturnable<Boolean> info) {
-        if (AddonItems.swingSoundsOf(player.getMainHandItem().getItem()) != null) Channels.sendSwingMissed();
+        if (AddonItem.tryFrom(player.getMainHandItem()) instanceof AddonItem held && held.swings() != null) {
+            Channels.sendSwingMissed();
+        }
     }
 }

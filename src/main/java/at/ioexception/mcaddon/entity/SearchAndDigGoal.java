@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -190,7 +189,7 @@ public final class SearchAndDigGoal extends Goal {
     /** Whether the item table handed anything out, dropped `spawn_item_pos_offset` ahead of the entity. */
     private boolean unearth(ServerLevel level) {
         Identifier table = itemTable == null ? null
-            : AddonEntities.lootTable(mob.getType(), itemTable, level.getServer());
+            : mob.kind().lootTable(itemTable, level.getServer());
         if (table == null) return false;
 
         Vec3 at = mob.position().add(Vec3.directionFromRotation(0, mob.getYRot()).scale(itemOffset));

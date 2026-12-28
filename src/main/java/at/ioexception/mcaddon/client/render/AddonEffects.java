@@ -19,6 +19,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * The sounds and particles an entity's animations ask for, played where the entity is.
@@ -83,7 +84,7 @@ public final class AddonEffects {
         if (AddonParticles.definitionOf(particleId) != null) {
             AddonEmitters.Anchor left = AddonEmitters.Anchor.at(at);
             return AddonEmitters.start(particleId, bound ? entity : null,
-                bound ? () -> anchor(entity, animator, models, locator) : () -> left,
+                bound ? new BoundAnchor(entity, animator, models, locator) : () -> left,
                 animator.environment()::query, preEffectScript);
         }
 
@@ -124,5 +125,43 @@ public final class AddonEffects {
             entity instanceof AddonEntity addon ? AddonEntityRenderer.drawnScale(addon, animator) : animator.scale());
         return AddonEmitters.Anchor.atLocator(feet, modelSpace.last().pose().mul(placed),
             animator.posedAt() * 20f);
+    }
+
+    /**
+     * The anchor of a bound emitter, worked out again only once the entity ticked, moved or turned or
+     * its animator posed again. Every particle of the emitter asks for it each tick, and working it
+     * out resolves the entity's render passes and poses the locator.
+     */
+    private static final class BoundAnchor implements Supplier<AddonEmitters.Anchor> {
+        private final Entity entity;
+        private final EntityAnimator animator;
+        private final AddonModels models;
+        private final String locator;
+        private AddonEmitters.Anchor last;
+        private int tickCount;
+        private int poses;
+        private Vec3 feet;
+        private float yaw;
+
+        BoundAnchor(Entity entity, EntityAnimator animator, AddonModels models, String locator) {
+            this.entity = entity;
+            this.animator = animator;
+            this.models = models;
+            this.locator = locator;
+        }
+
+        @Override
+        public AddonEmitters.Anchor get() {
+            float yawNow = entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot();
+            if (last == null || tickCount != entity.tickCount || poses != animator.poses()
+                || feet != entity.position() || yaw != yawNow) {
+                last = anchor(entity, animator, models, locator);
+                tickCount = entity.tickCount;
+                poses = animator.poses();
+                feet = entity.position();
+                yaw = yawNow;
+            }
+            return last;
+        }
     }
 }

@@ -289,7 +289,7 @@ class ParticleDefinitionTest {
         ParticleDefinition.Particle particle = effect("""
             {
               "minecraft:particle_expire_if_in_blocks": ["minecraft:water", "minecraft:lava"],
-              "minecraft:particle_expire_not_in_blocks": ["minecraft:air"]
+              "minecraft:particle_expire_if_not_in_blocks": ["minecraft:air"]
             }
             """).particle();
 

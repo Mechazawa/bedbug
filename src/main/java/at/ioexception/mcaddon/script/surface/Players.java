@@ -12,6 +12,7 @@ import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.client.render.BedrockParticles;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.registry.AddonParticles;
 import at.ioexception.mcaddon.script.RawMessage;
 import at.ioexception.mcaddon.script.ScriptCoverage;
@@ -632,7 +633,8 @@ public final class Players extends Surface {
         Entity entity = entity(entityId);
         if (player == null || entity == null) return "The entity is not valid.";
 
-        ServerEntityDefinition definition = AddonEntities.definitionOf(entity.getType());
+        ServerEntityDefinition definition = AddonEntityType.tryFrom(entity.getType()) instanceof AddonEntityType kind
+            ? kind.definition() : null;
         ServerEntityDefinition.Property property = definition == null ? null : definition.properties().get(name);
         if (property == null) return "No property " + name + " on " + AddonEntities.identifierOf(entity.getType());
         if (!property.clientSync()) return name + " is not client_sync, so no client draws from it.";

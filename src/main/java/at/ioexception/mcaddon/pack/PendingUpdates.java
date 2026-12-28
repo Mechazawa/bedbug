@@ -192,6 +192,11 @@ public final class PendingUpdates {
         return pack.packDependencies().stream().anyMatch(one -> one.uuid().equals(needed.uuid()));
     }
 
+    /** Takes back the removal of `entry` and of every entry {@link #removal} takes with it. */
+    public static void keep(Path cache, Path addons, String entry) throws IOException {
+        for (String name : removal(addons, entry)) Files.deleteIfExists(cache.resolve("removing").resolve(name));
+    }
+
     /** Whether the entry of `addons/` is removed at the next start. */
     public static boolean removing(Path cache, String entry) {
         return Files.exists(cache.resolve("removing").resolve(entry));

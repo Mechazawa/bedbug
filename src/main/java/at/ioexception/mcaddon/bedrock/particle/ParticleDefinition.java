@@ -45,8 +45,8 @@ public record ParticleDefinition(String identifier, String material, String text
         "minecraft:emitter_shape_sphere", "minecraft:particle_appearance_billboard",
         "minecraft:particle_appearance_lighting", "minecraft:particle_appearance_tinting",
         "minecraft:particle_expire_if_in_blocks", "minecraft:particle_expire_if_not_in_blocks",
-        "minecraft:particle_expire_not_in_blocks", "minecraft:particle_initial_speed",
-        "minecraft:particle_initial_spin", "minecraft:particle_initialization",
+        "minecraft:particle_initial_speed", "minecraft:particle_initial_spin",
+        "minecraft:particle_initialization",
         "minecraft:particle_kill_plane", "minecraft:particle_lifetime_events",
         "minecraft:particle_lifetime_expression", "minecraft:particle_motion_collision",
         "minecraft:particle_motion_dynamic", "minecraft:particle_motion_parametric");
@@ -142,7 +142,7 @@ public record ParticleDefinition(String identifier, String material, String text
                 Billboard.read(components),
                 ParticleTint.read(components),
                 blocks(components, "minecraft:particle_expire_if_in_blocks"),
-                expireNotInBlocks(components),
+                blocks(components, "minecraft:particle_expire_if_not_in_blocks"),
                 readKillPlane(components),
                 start == null ? null : new Initialization(
                     ParticleJson.expression(start, "per_render_expression", 0),
@@ -214,12 +214,6 @@ public record ParticleDefinition(String identifier, String material, String text
         private static float coefficient(JsonElement value) {
             boolean number = value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber();
             return number ? value.getAsFloat() : 0;
-        }
-
-        /** Packs are written with either the name the schema gives this or the shorter one. */
-        private static List<String> expireNotInBlocks(JsonObject components) {
-            List<String> named = blocks(components, "minecraft:particle_expire_if_not_in_blocks");
-            return named.isEmpty() ? blocks(components, "minecraft:particle_expire_not_in_blocks") : named;
         }
 
         private static List<String> blocks(JsonObject components, String key) {

@@ -112,6 +112,10 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 AddonRows.clickInColumn(context, "Turn on in this world");
                 Assert.that(WorldAddonList.read(save.getSaveDirectory()).orElseThrow().plays(SECOND_UUID),
                     "Turning the add-on on did not write it on in the world's list.");
+                String turnedOn = text(context);
+                Assert.that(turnedOn.contains("this world plays it the next time it opens")
+                        && !turnedOn.contains("off in this world"),
+                    "The card still says the add-on is off in this world after it was turned on: " + turnedOn);
                 screenshot(context, "outcome-in-world");
                 AddonRows.click(context, "Done");
                 context.waitForScreen(AddonsScreen.class);

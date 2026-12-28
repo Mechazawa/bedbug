@@ -1,7 +1,9 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.PlayerFog;
+import at.ioexception.mcaddon.client.render.StateSlot;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -92,8 +94,9 @@ public final class FogClientGameTest implements FabricClientGameTest {
         waitForColour(context, DUSK, "tp:fog_glade was popped and the frame's fog never went back to tp:dusk.");
 
         world.getServer().runCommand("bedrock fog @a pop dusk");
-        Worlds.waitForClient(context, client -> PlayerFog.active() == null && !matches(Worlds.fog(client), DUSK),
-            PATIENCE, () -> "the last fog on the stack was popped and the frame kept tp:dusk's colour.");
+        Worlds.waitForClient(context,
+            client -> ClientSession.current().fog() == null && !matches(Worlds.fog(client), DUSK), PATIENCE,
+            () -> "the last fog on the stack was popped and the frame kept tp:dusk's colour.");
     }
 
     private static void biome(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -343,14 +346,14 @@ public final class FogClientGameTest implements FabricClientGameTest {
             + 0.3f * distance + ".");
         context.runOnClient(client -> PlayerFog.easing(true));
         world.getServer().runCommand("bedrock fog @a push tp:dusk ease");
-        Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
             () -> "tp:dusk was pushed and never reached the client.");
         float first = context.computeOnClient(client -> Worlds.fog(client).environmentalStart);
         context.waitTicks(20);
         float later = context.computeOnClient(client -> Worlds.fog(client).environmentalStart);
         context.runOnClient(client -> PlayerFog.easing(false));
         world.getServer().runCommand("bedrock fog @a pop ease");
-        Worlds.waitForClient(context, client -> PlayerFog.active() == null, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().fog() == null, PATIENCE,
             () -> "tp:dusk was popped and the client kept it.");
 
         float firstFrames = framesEased(first, 0.3f * distance, 0.2f * distance);
@@ -405,14 +408,16 @@ public final class FogClientGameTest implements FabricClientGameTest {
     /**
      * With the sky scattering painting, the sky the Bedbug Vibrant pack is handed while the camera is in
      * lava or powder snow has the teal zenith (0, 0.2, 0.2) and horizon (0, 0.8, 0.8) Bedrock swaps in
-     * there, and is marked to fog toward the fog colour: slots 64 to 66, 68 to 70 and 102 of its state.
+     * there, and is marked to fog toward the fog colour: the first two rows of its sky and the fluid mark
+     * in its tenth.
      */
     private static void assertFluidSky(ClientGameTestContext context, String fluid) {
         if (!VibrantPack.irisLoaded()) return;
         context.waitTicks(2);
         float[] sky = context.computeOnClient(client -> {
             int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
-            int[] slots = {64, 65, 66, 68, 69, 70, 102};
+            int rows = StateSlot.SKY.index();
+            int[] slots = {rows, rows + 1, rows + 2, rows + 4, rows + 5, rows + 6, rows + 38};
             float[] values = new float[slots.length];
             for (int index = 0; index < slots.length; index++) {
                 values[index] = Float.intBitsToFloat(state[slots[index]]);

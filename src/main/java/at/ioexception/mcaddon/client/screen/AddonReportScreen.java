@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.report.Compatibility;
 import at.ioexception.mcaddon.report.NoteKind;
 import at.ioexception.mcaddon.report.Verdict;
 import at.ioexception.mcaddon.util.LangText;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -26,16 +27,27 @@ public final class AddonReportScreen extends ColumnScreen {
     private static final int DETAILS_WIDTH = 120;
 
     private final Compatibility report;
+    /** Whether the add-on's script runs on a server this client does not host, which tells it nothing of it. */
+    private final boolean scriptOnServer;
     private boolean details;
 
     AddonReportScreen(Screen parent, AddonEntry addon) {
-        this(parent, Compatibility.of(addon.converted(),
-            net.minecraft.client.Minecraft.getInstance().getSingleplayerServer()));
+        this(parent, addon.report(), onServer());
     }
 
     public AddonReportScreen(Screen parent, Compatibility report) {
+        this(parent, report, false);
+    }
+
+    private AddonReportScreen(Screen parent, Compatibility report, boolean onServer) {
         super(Component.translatable("mcaddon.report.title", report.name()), parent);
         this.report = report;
+        this.scriptOnServer = onServer && report.contents().script();
+    }
+
+    private static boolean onServer() {
+        Minecraft client = Minecraft.getInstance();
+        return client.getConnection() != null && !client.hasSingleplayerServer();
     }
 
     public Compatibility report() {
@@ -49,6 +61,9 @@ public final class AddonReportScreen extends ColumnScreen {
         LangText contents = report.contents().sentence();
         if (contents != null) lines.add(new Card.Line(contents.component(), Card.GREY));
         report.problems().forEach(problem -> lines.add(new Card.Line(problem.component(), PROBLEM)));
+        if (scriptOnServer) {
+            lines.add(new Card.Line(Component.translatable("mcaddon.report.script_on_server"), Card.GREY));
+        }
         card(null, lines, report.verdict().level() == Verdict.Level.BROKEN, List.of());
 
         Map<NoteKind.Group, List<Compatibility.Notice>> groups = report.notices().stream()

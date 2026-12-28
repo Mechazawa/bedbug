@@ -97,7 +97,7 @@ public final class CreateWorldAddonsClientGameTest implements FabricClientGameTe
         context.clickScreenButton("gui.cancel");
     }
 
-    private static WorldSelectionList.WorldListEntry entry(String levelId) {
+    static WorldSelectionList.WorldListEntry entry(String levelId) {
         WorldSelectionList list = (WorldSelectionList) field(SelectWorldScreen.class, "list", Platform.currentScreen());
         return list.children().stream()
             .filter(WorldSelectionList.WorldListEntry.class::isInstance)

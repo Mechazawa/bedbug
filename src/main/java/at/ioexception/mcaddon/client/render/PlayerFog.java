@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonFogs;
 import net.minecraft.client.Camera;
@@ -22,10 +23,11 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
- * The fog `/fog` left on top of this client's own stack.
+ * The fog this client paints: Bedrock's fog stack, from the fog `/fog` left on top of the player's own
+ * stack ({@link ClientSession#fog}) down to the biomes' fogs, eased and held as Bedrock draws it.
  *
- * The server keeps the stack and sends the numbers, so nothing here reads a pack. What the client
- * owns is the render distance, which is what a fog written as a multiple of it is resolved against.
+ * The server keeps the player's stack and sends its top, so the client owns only the render distance,
+ * which is what a fog written as a multiple of it is resolved against.
  */
 public final class PlayerFog {
     private static final int BLOCKS_PER_CHUNK = 16;
@@ -58,7 +60,6 @@ public final class PlayerFog {
     /** How far an eased fog setting moves toward its target once a drawn frame, read from the Bedrock client. */
     private static final float EASE_PER_FRAME = 0.01f;
 
-    private static FogDefinition active;
     /** What {@link #paint} last answered, which the Bedbug Vibrant pack fogs by. */
     private static FogDefinition.Medium painted;
     /** Before 26 nothing reports the drawn fog, so it stays unbounded. */
@@ -84,19 +85,6 @@ public final class PlayerFog {
     private static ClientLevel easedLevel;
 
     private PlayerFog() {
-    }
-
-    public static void accept(FogDefinition fog) {
-        active = fog;
-    }
-
-    public static void clear() {
-        active = null;
-    }
-
-    /** Null while the player's stack is empty, which leaves the game's own fog alone. */
-    public static FogDefinition active() {
-        return active;
     }
 
     /**
@@ -226,7 +214,8 @@ public final class PlayerFog {
         if (medium == FogType.POWDER_SNOW) return mean(level, at, FogDefinition::powderSnow, blocks, false);
         if (medium == FogType.WATER) {
             FogDefinition.Medium water = water(level, at);
-            return water == null || active != null && active.water() != null ? water : drawn.reaching(water);
+            FogDefinition pushed = ClientSession.current().fog();
+            return water == null || pushed != null && pushed.water() != null ? water : drawn.reaching(water);
         }
         if (medium != FogType.NONE) return null;
 
@@ -234,7 +223,8 @@ public final class PlayerFog {
         // so the stack is blended down to its bottom whatever the add-ons state, as Bedrock's always is.
         boolean raining = weather > 0 && VibrantPack.drawing();
         FogDefinition.Medium air = mean(level, at, FogDefinition::air, blocks, raining);
-        if (air != null && (active == null || active.air() == null)) air = drawn.reaching(air);
+        FogDefinition pushed = ClientSession.current().fog();
+        if (air != null && (pushed == null || pushed.air() == null)) air = drawn.reaching(air);
         FogDefinition.Medium weatherFog = mean(level, at, FogDefinition::weather, blocks, raining);
         return weatherFog != null && weather > 0 ? (air == null ? drawn : air).mix(weatherFog, weather) : air;
     }
@@ -286,7 +276,8 @@ public final class PlayerFog {
 
     /** Whether the pushed fog or an add-on's fog at one of the biome layer's places states a setting. */
     private static boolean addedBy(ClientLevel level, BlockPos at, Function<FogDefinition, ?> setting) {
-        return active != null && setting.apply(active) != null || layer(at)
+        FogDefinition pushed = ClientSession.current().fog();
+        return pushed != null && setting.apply(pushed) != null || layer(at)
             .map(place -> AddonFogs.forBiome(level.getBiome(place).getRegisteredName()))
             .anyMatch(fog -> fog != null && setting.apply(fog) != null);
     }
@@ -396,8 +387,9 @@ public final class PlayerFog {
      * distance is never null (FINDINGS-RE 117.1).
      */
     private static <T> List<T> layered(ClientLevel level, BlockPos camera, Function<FogDefinition, T> setting) {
+        FogDefinition pushed = ClientSession.current().fog();
         return layer(camera)
-            .map(place -> Stream.of(active, biomeFog(level.getBiome(place)), FogDefinition.FALLBACK)
+            .map(place -> Stream.of(pushed, biomeFog(level.getBiome(place)), FogDefinition.FALLBACK)
                 .filter(Objects::nonNull)
                 .map(setting)
                 .filter(Objects::nonNull)
@@ -416,8 +408,8 @@ public final class PlayerFog {
      * biome's in force, as Bedrock's fog stack falls through a layer that does not state a setting.
      */
     public static Volumetric.Volume volumetric(Holder<Biome> biome, String medium) {
-        Volumetric.Volume pushed = active == null || active.volumetric() == null ? null
-            : active.volumetric().volume(medium);
+        FogDefinition top = ClientSession.current().fog();
+        Volumetric.Volume pushed = top == null || top.volumetric() == null ? null : top.volumetric().volume(medium);
         if (pushed != null) return pushed;
 
         FogDefinition own = biomeFog(biome);

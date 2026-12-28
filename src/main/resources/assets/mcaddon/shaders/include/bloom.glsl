@@ -8,7 +8,7 @@
 // light and the sun's disc alike, in sixteen bits a channel and in the eight bits 26.1.2 offers. A level
 // is read only through texelFetch, so every filter mixes unpacked light.
 
-const float BLOOM_INTENSITY = 0.02;
+const float BLOOM_INTENSITY = 0.02; // EngineValues.BLOOM_INTENSITY
 const float EXPONENT_BIAS = 128.0;
 
 vec4 packBloom(vec3 scene) {

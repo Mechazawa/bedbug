@@ -3,17 +3,21 @@
 // of the directional light reaches the texel past the shadows, 1 where nothing casts any. The Bedbug
 // Vibrant shader pack carries a copy of this file.
 
-const float SURFACE_DIRECT = 0.8;
+const float SURFACE_DIRECT = 0.8; // SurfaceLight.DIRECT
 // The illuminance of Bedrock's vanilla sun, which SURFACE_DIRECT of Java's sky light stands for.
-const float SURFACE_SUN_LUX = 100.0;
-const float SURFACE_DIELECTRIC = 0.04;
-const float SURFACE_MIN_ROUGHNESS = 0.05;
-const float SURFACE_EPSILON = 1e-4;
+const float SURFACE_SUN_LUX = 100.0; // SurfaceLight.SUN_LUX
+const float SURFACE_DIELECTRIC = 0.04; // SurfaceLight.DIELECTRIC
+const float SURFACE_MIN_ROUGHNESS = 0.05; // SurfaceLight.MIN_ROUGHNESS
+const float SURFACE_EPSILON = 1.0E-4; // SurfaceLight.EPSILON
 const float SURFACE_PI = 3.14159265;
 // The linear light here of one lux of Bedrock's ambient light: Bedrock's sun has a 1/pi in its diffuse
 // term that SURFACE_DIRECT's lacks, and its ambient term has none.
 const float SURFACE_PER_LUX = SURFACE_DIRECT * SURFACE_PI / SURFACE_SUN_LUX;
 const vec3 SURFACE_LUMA = vec3(0.2126, 0.7152, 0.0722);
+// The lux of a whole block light in Bedrock's ambient term.
+const float SURFACE_BLOCK_AMBIENT_LUX = 5.625; // SurfaceLight.Ambient.BLOCK
+// Bedrock's `BlockLightIndirectSpecularIntensity`.
+const float SURFACE_BLOCK_SPECULAR = 0.1; // SurfaceLight.Ambient.BLOCK_SPECULAR
 
 // The sky ambient's colour and strength in lux and the ambient floor (colour as bytes over 255, then
 // lux), as SurfaceLight.Ambient holds them, and the camera's sky light from 0 to 1 as Bedrock eases it.
@@ -24,10 +28,10 @@ struct SurfaceAmbient {
 };
 
 // Bedrock's diffuse ambient light, SurfaceLight.Ambient.diffuse: in lux
-// max(block 5.625 + Sky.rgb Sky.w mix(s^5, s^3, camera), floor).
+// max(block SURFACE_BLOCK_AMBIENT_LUX + Sky.rgb Sky.w mix(s^5, s^3, camera), floor).
 vec3 surface_ambient(SurfaceAmbient ambient, float skyLevel, vec3 block) {
     float reach = mix(pow(skyLevel, 5.0), pow(skyLevel, 3.0), ambient.cameraSky);
-    return max(block * 5.625 + ambient.sky.rgb * ambient.sky.a * reach, ambient.floorLight.rgb * ambient.floorLight.a)
+    return max(block * SURFACE_BLOCK_AMBIENT_LUX + ambient.sky.rgb * ambient.sky.a * reach, ambient.floorLight.rgb * ambient.floorLight.a)
         * SURFACE_PER_LUX;
 }
 
@@ -45,7 +49,7 @@ vec3 surface_schlick(vec3 at, vec3 grazing, float cosine) {
 // Bedrock's subsurface scattering (FINDINGS-RE section 52.3, read from the Bedrock client 1.26.65.1):
 // a share s of the diffuse light wraps round the texel by 0.307, divided by (1 + 0.307)^2, and light
 // from behind comes through at the share the shadow map's thickness lets through.
-const float SURFACE_WRAP = 0.307;
+const float SURFACE_WRAP = 0.307; // SurfaceLight.Scattering.WRAP
 const float SURFACE_WRAP_SPREAD = (1.0 + SURFACE_WRAP) * (1.0 + SURFACE_WRAP);
 
 // The light the sun or the moon reflects off the texel, `sun` being its light. `sunlit` is how much of
@@ -85,7 +89,8 @@ vec3 surface_direct(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, v
 
 // The lux a whole emissive channel gives a white texel: `DoDeferredShading`'s
 // `EmissiveMultiplier`, 64 pi (read from the Bedrock client 1.26.65.1).
-const float SURFACE_EMISSIVE_LUX = 64.0 * SURFACE_PI;
+const float SURFACE_EMISSIVE_MULTIPLIER = 64.0; // SurfaceLight.EMISSIVE_MULTIPLIER
+const float SURFACE_EMISSIVE_LUX = SURFACE_EMISSIVE_MULTIPLIER * SURFACE_PI;
 
 // The light a glowing texel gives off: its albedo mixed toward its Rec. 709 luminance by the
 // desaturation of the whole-world lighting, times the emissive channel and SURFACE_EMISSIVE_LUX, in
@@ -97,10 +102,10 @@ vec3 surface_emission(vec3 albedo, float emissive, float desaturation) {
 
 // What a surface's ambient specular reflects before the split sum: the sky probe `skyReflected`,
 // already weighed by the sky light, or where the light a metal throws back is brighter, that. The
-// metal's light is the floor mixed toward the block light's specular share (5.625 x 0.1 lux) by that
+// metal's light is the floor mixed toward the block light's specular share by that
 // share's luminance in lux.
 vec3 surface_environment(vec3 skyReflected, SurfaceAmbient ambient, vec3 block, float metalness) {
-    vec3 specular = block * 0.5625;
+    vec3 specular = block * (SURFACE_BLOCK_AMBIENT_LUX * SURFACE_BLOCK_SPECULAR);
     vec3 local = mix(ambient.floorLight.rgb * ambient.floorLight.a, specular,
         clamp(dot(specular, SURFACE_LUMA), 0.0, 1.0)) * metalness * SURFACE_PER_LUX;
     return dot(skyReflected, SURFACE_LUMA) >= dot(local, SURFACE_LUMA) ? skyReflected : local;
