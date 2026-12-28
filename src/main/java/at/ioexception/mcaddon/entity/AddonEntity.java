@@ -1225,11 +1225,6 @@ public sealed class AddonEntity extends PathfinderMob
     }
     //?}
 
-    /** Raises one of the entity's own events, for a goal that names one. */
-    void raiseEvent(String event) {
-        fire(event);
-    }
-
     /** Whether an item list a component carries names this stack, in any shape of item descriptor. */
     static boolean named(com.google.gson.JsonObject body, String field,
         net.minecraft.world.item.ItemStack stack) {
@@ -2057,7 +2052,7 @@ public sealed class AddonEntity extends PathfinderMob
     private float healthLastTick = -1;
 
     /** Runs one of a component's named events, and does nothing when the pack named none. */
-    private void fire(String event) {
+    void fire(String event) {
         if (event != null) EntityEvents.trigger(this, event, null);
     }
 

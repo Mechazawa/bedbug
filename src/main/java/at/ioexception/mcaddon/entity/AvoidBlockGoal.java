@@ -107,7 +107,7 @@ public final class AvoidBlockGoal extends Goal {
 
     @Override
     public void stop() {
-        if (found != null && !withinSearch(found)) onEscape.forEach(mob::raiseEvent);
+        if (found != null && !withinSearch(found)) onEscape.forEach(mob::fire);
         found = null;
         towards = null;
         mob.setValue("is_avoiding_block", false);

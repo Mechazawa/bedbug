@@ -167,7 +167,7 @@ final class TemptedGoal extends Goal {
         remember();
         seenPitch = player.getXRot();
         seenYaw = player.getYRot();
-        if (startEvent != null) mob.raiseEvent(startEvent);
+        mob.fire(startEvent);
         nextSoundAt = mob.tickCount;
     }
 
@@ -176,7 +176,7 @@ final class TemptedGoal extends Goal {
         player = null;
         halt();
         calmUntil = mob.tickCount + CALM_DOWN_TICKS;
-        if (endEvent != null) mob.raiseEvent(endEvent);
+        mob.fire(endEvent);
     }
 
     /** Steering point to point gives the move control somewhere to go each tick, or it stops. */

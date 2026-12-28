@@ -137,7 +137,7 @@ public final class Breeding {
             : entry.getAsJsonObject().has("breed_event")
                 ? Goals.event(entry.getAsJsonObject(), "breed_event")
                 : Goals.text(entry.getAsJsonObject(), "event");
-        owner.raiseEvent(event);
+        owner.fire(event);
         return !Goals.flag(breedable, "causes_pregnancy", false);
     }
 

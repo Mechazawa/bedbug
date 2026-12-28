@@ -218,6 +218,6 @@ public final class SearchAndDigGoal extends Goal {
     }
 
     private void raise(String event) {
-        if (event != null) mob.raiseEvent(event);
+        mob.fire(event);
     }
 }

@@ -94,14 +94,14 @@ final class PickupItemsGoal extends Goal {
     public void start() {
         untilRepath = 0;
         lyingAt = wanted.position();
-        if (startEvent != null) mob.raiseEvent(startEvent);
+        mob.fire(startEvent);
     }
 
     @Override
     public void stop() {
         wanted = null;
         mob.getNavigation().stop();
-        if (endEvent != null) mob.raiseEvent(endEvent);
+        mob.fire(endEvent);
     }
 
     @Override
