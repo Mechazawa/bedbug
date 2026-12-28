@@ -12,17 +12,18 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
  * One add-on as a row of the add-on list: its icon, its name and version over one line of its
- * description, the state the screen gives it, and room on the right for the buttons the screen puts
- * over it: an On/Off switch where the add-on can be switched, then settings and report. Under the name
- * go why the add-on works only in part, in red, and a warning about turning it off. A click on the row
- * opens it to the full descriptions, the authors and the kinds of pack it holds, with room under them
- * for a Remove button the screen puts there, and another closes it.
+ * description with the state the screen gives it at its end, and room on the right for the buttons the
+ * screen puts over it: an On/Off switch where the add-on can be switched, then settings and report.
+ * Under the name go why the add-on works only in part, in red, and a warning about turning it off. A
+ * click on the row opens it to the full descriptions, the authors and the kinds of pack it holds, with
+ * room under them for a Remove button the screen puts there, and another closes it.
  */
 public final class AddonRow extends AbstractWidget {
     static final int HEADER = 40;
@@ -38,6 +39,8 @@ public final class AddonRow extends AbstractWidget {
     private static final int OUTLINE = 0xFFFFFFFF;
     private static final int NAME = 0xFFFFFFFF;
     private static final int QUIET = 0xFFAAAAAA;
+    /** A pointer passing over the list shows no tooltip over the rows and buttons it crosses. */
+    private static final Duration TOOLTIP_DELAY = Duration.ofMillis(700);
     /** Where the line under the name begins, from the row's top. */
     private static final int BODY_TOP = 22;
 
@@ -58,6 +61,7 @@ public final class AddonRow extends AbstractWidget {
     private final List<String> details;
     private final String state;
     private final int stateColour;
+    /** Where the line under the name ends, left of the state shown at its end. */
     private final int textRight;
 
     /**
@@ -94,7 +98,10 @@ public final class AddonRow extends AbstractWidget {
         }));
         this.details = expanded ? details(addon, textRight - textLeft(), width - textLeft() - PAD) : List.of();
         setMessage(Component.literal(title));
-        if (!expanded) setTooltip(Tooltip.create(Component.translatable("mcaddon.addons.row.more")));
+        if (!expanded) {
+            setTooltip(Tooltip.create(Component.translatable("mcaddon.addons.row.more")));
+            setTooltipDelay(TOOLTIP_DELAY);
+        }
         setHeight(Math.max(HEADER, BODY_TOP + bodyLines() * LINE + PAD) + room);
     }
 
@@ -212,7 +219,7 @@ public final class AddonRow extends AbstractWidget {
                 painter.fill(left + width - 1, top, left + width, top + height, OUTLINE);
             }
             painter.image(icon, left + PAD, top + (HEADER - ICON) / 2, ICON, ICON);
-            painter.text(shortened(title, textRight - textLeft()), left + textLeft(), top + 10, NAME);
+            painter.text(shortened(title, controlsLeft() - PAD - textLeft()), left + textLeft(), top + 10, NAME);
             List<String> body = expanded ? details : List.of(summary);
             int line = top + BODY_TOP;
             for (String text : body) {
@@ -220,7 +227,7 @@ public final class AddonRow extends AbstractWidget {
                 line += LINE;
             }
             if (!switchable) {
-                painter.text(state, left + textRight + PAD, top + (HEADER - font.lineHeight) / 2, stateColour);
+                painter.text(state, left + textRight + PAD, top + BODY_TOP, stateColour);
             }
             if (!trouble.isEmpty()) {
                 painter.text(trouble, left + textLeft(), line, troubleColour);

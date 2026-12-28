@@ -114,7 +114,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 Assert.that(WorldAddonList.read(save.getSaveDirectory()).orElseThrow().plays(SECOND_UUID),
                     "Turning the add-on on did not write it on in the world's list.");
                 String turnedOn = text(context);
-                Assert.that(turnedOn.contains("Reopen the world to use it.") && !turnedOn.contains("stays off"),
+                Assert.that(turnedOn.contains("To use it now, press Reopen World") && !turnedOn.contains("stays off"),
                     "The card still says the add-on is off in this world after it was turned on: " + turnedOn);
                 Assert.that(!AddonRows.shows(context, "Turn on in this world"),
                     "The button turning the add-on on stays after it was pressed.");
@@ -161,8 +161,8 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             colour(context, "Test Add-On 8.0.0", "you dropped this add-on twice", Card.RED);
             install(context);
             screenshot(context, "outcome-title");
-            colour(context, "Test Add-On 9.0.0", "Start the game again to finish it", Card.YELLOW);
-            Assert.that(text(context).contains("Start the game again to finish it"),
+            colour(context, "Test Add-On 9.0.0", "The update is ready. Restart the game to finish.", Card.YELLOW);
+            Assert.that(text(context).contains("The update is ready. Restart the game to finish."),
                 "The outcome does not say the update waits for the next start.");
             Assert.that(PendingUpdates.waiting(McAddonPaths.cache()).stream()
                     .map(waiting -> waiting.entry().getFileName().toString()).toList()

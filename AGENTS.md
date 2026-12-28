@@ -4952,7 +4952,8 @@ fallback), name and version over one truncated description line, a state label o
 and two `IconButton`s laid over the row's right edge (gear for `PackSettingsScreen`, disabled with a
 tooltip when no pack has settings; info for `AddonReportScreen`). With no switch the label is On or
 Off on a server the client does not host, and outside a world On in new worlds or Off in new worlds
-(`ConvertedPack.onInNewWorlds`), in grey, since a bare On or Off there named the set the title
+(`ConvertedPack.onInNewWorlds`), in grey at the end of the description line so the name keeps its
+version, since a bare On or Off there named the set the title
 screen holds and gave the player nothing to switch. A click on the row body, which a closed row's
 tooltip offers, opens it to the full descriptions, the authors and a `Contains:` line naming the
 kinds of pack; the screen keeps which roots are open and rebuilds, so the column learns the new
