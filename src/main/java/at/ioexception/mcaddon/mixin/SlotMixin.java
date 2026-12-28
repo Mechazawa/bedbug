@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -24,6 +24,6 @@ public abstract class SlotMixin {
         if (!(self.container instanceof Inventory)) return;
         if (self.getContainerSlot() != Inventory.SLOT_OFFHAND) return;
 
-        if (AddonItems.refusedOffHand(stack)) allowed.setReturnValue(false);
+        if (AddonItem.tryFrom(stack) instanceof AddonItem own && own.offHandRefused()) allowed.setReturnValue(false);
     }
 }

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.item.Repairable;
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -19,7 +19,7 @@ public abstract class RepairItemRecipeMixin {
         target = "Lnet/minecraft/world/item/ItemStack;setDamageValue(I)V"))
     private void mcaddon$combine(ItemStack made, int java, Operation<Void> original,
         @Local(ordinal = 0) ItemStack first, @Local(ordinal = 1) ItemStack second) {
-        Repairable repairs = AddonItems.repairsOf(first.getItem());
+        Repairable repairs = AddonItem.tryFrom(first) instanceof AddonItem own ? own.repairs() : null;
         OptionalInt damage = repairs == null ? OptionalInt.empty() : repairs.combined(first, second, 5);
         original.call(made, damage.orElse(java));
     }

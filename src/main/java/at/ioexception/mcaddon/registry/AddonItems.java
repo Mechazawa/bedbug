@@ -9,8 +9,6 @@ import at.ioexception.mcaddon.convert.BedrockItemNames;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.convert.SpawnEggAppearance;
 import at.ioexception.mcaddon.item.AddonScriptedItem;
-import at.ioexception.mcaddon.item.DurabilitySensor;
-import at.ioexception.mcaddon.item.Repairable;
 import at.ioexception.mcaddon.item.AddonShooterItem;
 import at.ioexception.mcaddon.item.AddonThrowableItem;
 import at.ioexception.mcaddon.pack.BedrockPack;
@@ -31,7 +29,6 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -54,77 +51,17 @@ public final class AddonItems {
      */
     private static final Map<Item, String> REPORTED = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<String, String> NAMED = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final List<Item> DYEABLE = new ArrayList<>();
-    private static final Set<Item> KEPT = new HashSet<>();
-    private static final Map<Item, String> PROJECTILES = new LinkedHashMap<>();
-    private static final Map<Item, Set<at.ioexception.mcaddon.bedrock.behaviour.DamageCause>> ABSORBED =
-        new LinkedHashMap<>();
-    private static final Map<Item, Set<String>> COMPONENTS = new LinkedHashMap<>();
-    private static final Map<Item, KineticTimings> KINETIC = new LinkedHashMap<>();
-    private static final Map<Item, Float> COOLDOWNS = new LinkedHashMap<>();
-    private static final Map<Item, DurabilitySensor> SENSORS = new LinkedHashMap<>();
-    private static final Map<Item, Repairable> REPAIRS = new LinkedHashMap<>();
-    private static final Set<Item> OFF_HAND_REFUSED = new HashSet<>();
-    private static final Set<Item> LIQUID_CLIPPED = new HashSet<>();
-    private static final Map<Item, SwingSounds> SWINGS = new LinkedHashMap<>();
-    private static final Map<Item, Integer> BAG_LIMITS = new LinkedHashMap<>();
-    private static final Map<Item, Integer> STORAGE_WEIGHTS = new LinkedHashMap<>();
 
-    /** The items built from an item definition, as opposed to a block's item or a spawn egg. */
-    private static final Set<Item> BUILT = new HashSet<>();
+    /** Every item built from an item definition, bound to what its definition says. */
+    static final Map<Item, AddonItem> BOUND = new LinkedHashMap<>();
 
     private AddonItems() {
     }
 
-    /** The durations `minecraft:kinetic_weapon` states, in ticks, which a pack reads back by name. */
-    public record KineticTimings(int delay, int damage, int knockback, int dismount) {
-    }
-
-    /** The kinetic weapon timings of a pack's own item, or null for anything else. */
-    public static KineticTimings kineticOf(Item item) {
-        return KINETIC.get(item);
-    }
-
-    /** The repair amounts a pack stated on this item, or null where it stated none. */
-    public static Repairable repairsOf(Item item) {
-        return REPAIRS.get(item);
-    }
-
-    /** How long `minecraft:cooldown` keeps a pack's own item busy, in seconds, or nothing. */
-    public static float cooldownOf(Item item) {
-        return COOLDOWNS.getOrDefault(item, 0f);
-    }
-
-    /** The sounds `minecraft:swing_sounds` names for a pack's own item, or null for anything else. */
-    public static SwingSounds swingSoundsOf(Item item) {
-        return SWINGS.get(item);
-    }
-
     /** Every level sound event an item's `minecraft:swing_sounds` names. */
     public static Set<String> swingEvents() {
-        return SWINGS.values().stream().flatMap(SwingSounds::named)
-            .collect(java.util.stream.Collectors.toSet());
-    }
-
-    /**
-     * How much a bag holds, in Bedrock's weight units, of which a stack of 64 weighs 64: what its
-     * `minecraft:storage_weight_limit` states, and 64 for any other bag, which is what Java's own
-     * bundle holds.
-     */
-    public static int bagLimitOf(Item bag) {
-        return BAG_LIMITS.getOrDefault(bag, 64);
-    }
-
-    /**
-     * What one of an item weighs inside a bag, in the same units, where its
-     * `minecraft:storage_weight_modifier` says, or -1 where Java's own weight stands.
-     *
-     * Bedrock keeps an item stating a weight of nothing out of every bag. It is answered as more
-     * than any bag holds, which keeps it out the same way and never has a bag divide by nothing.
-     */
-    public static int bagWeightOf(Item item) {
-        int stated = STORAGE_WEIGHTS.getOrDefault(item, -1);
-        return stated == 0 ? 65 : stated;
+        return BOUND.values().stream().map(AddonItem::swings).filter(java.util.Objects::nonNull)
+            .flatMap(SwingSounds::named).collect(java.util.stream.Collectors.toSet());
     }
 
     public static Map<String, Item> all() {
@@ -133,7 +70,7 @@ public final class AddonItems {
 
     /** The items a pack declared dyeable, which the drawing side has to paint their dyed colour. */
     public static List<Item> dyeable() {
-        return DYEABLE;
+        return BOUND.values().stream().filter(AddonItem::dyeable).map(AddonItem::item).toList();
     }
 
     /**
@@ -171,79 +108,6 @@ public final class AddonItems {
     }
 
     /**
-     * The component names a pack wrote on an item, which its filters ask about by name.
-     *
-     * Java keeps no such list on an item, and only the components this mod acts on leave any trace
-     * on the registered one, so what the pack declared is kept whole beside it. An item of the
-     * game's own has none.
-     */
-    public static Set<String> componentsOf(Item item) {
-        return COMPONENTS.getOrDefault(item, Set.of());
-    }
-
-    /**
-     * The entity an item launches when something fires it.
-     *
-     * `minecraft:projectile` on the ammunition says what flies. Ammunition with no such component is
-     * one of the game's own, where the entity carries the item's name: an arrow fires an arrow.
-     */
-    public static String projectileOf(Item ammunition) {
-        String declared = PROJECTILES.get(ammunition);
-        return declared != null ? declared : BuiltInRegistries.ITEM.getKey(ammunition).toString();
-    }
-
-    /**
-     * Lets a dropped stack lie there forever where the pack asked it to.
-     *
-     * `minecraft:should_despawn` switches off the five minutes a dropped item lasts. Bedrock states
-     * that on the item and Java counts the time on the entity carrying it, so the answer is given
-     * to each drop as it comes into the world.
-     */
-    public static void keepDropped(net.minecraft.world.entity.Entity entity) {
-        if (entity instanceof net.minecraft.world.entity.item.ItemEntity dropped
-            && KEPT.contains(dropped.getItem().getItem())) {
-            dropped.setUnlimitedLifetime();
-        }
-    }
-
-    /**
-     * Whether the off hand refuses this stack.
-     *
-     * Bedrock takes nothing into that slot until `minecraft:allow_off_hand` lets it in, so every
-     * item a behaviour pack declares is kept out of it unless the pack asked otherwise. The game's
-     * own items are Java's business and keep Java's answer.
-     */
-    public static boolean refusedOffHand(net.minecraft.world.item.ItemStack stack) {
-        return OFF_HAND_REFUSED.contains(stack.getItem());
-    }
-
-    /**
-     * Whether holding this stack lets the crosshair stop at water and lava.
-     *
-     * `minecraft:liquid_clipped` is what asks for it, and Java casts the same ray for every item,
-     * so the question has to be asked of whatever is in hand at the moment it is cast.
-     */
-    public static boolean clipsLiquid(net.minecraft.world.item.ItemStack stack) {
-        return LIQUID_CLIPPED.contains(stack.getItem());
-    }
-
-    /**
-     * Shows what `minecraft:durability_sensor` asks for, as a pack's own item takes damage.
-     *
-     * The durability the sensor measures is what the stack has left, which Java counts from the
-     * other end as the damage done to it.
-     */
-    public static void durabilityLost(net.minecraft.world.item.ItemStack stack,
-        net.minecraft.world.entity.LivingEntity holder) {
-        DurabilitySensor sensor = SENSORS.get(stack.getItem());
-        if (sensor == null || !(holder.level() instanceof net.minecraft.server.level.ServerLevel level)) {
-            return;
-        }
-
-        sensor.reached(level, holder, stack.getMaxDamage() - stack.getDamageValue());
-    }
-
-    /**
      * Registers an item per definition these add-ons carry that is not registered yet, and a spawn
      * egg per spawnable entity type of theirs, then binds every one of their items to what they
      * declare. Returns the items the set declares, registered now or earlier.
@@ -253,7 +117,8 @@ public final class AddonItems {
         for (Declared one : declared(set.packs())) {
             Item item = one.pack().gaps().during(() -> {
                 Item built = register(set, one);
-                if (built != null) bind(one.definition(), built);
+                // Replacing what an earlier set said, which another release of the add-on may differ in.
+                if (built != null) BOUND.put(built, AddonItem.of(built, one.definition()));
                 return built;
             });
             if (item == null) continue;
@@ -272,7 +137,7 @@ public final class AddonItems {
     private static Item register(AddonSet set, Declared declared) {
         ItemDefinition definition = declared.definition();
         Item existing = BY_IDENTIFIER.get(definition.identifier());
-        if (existing != null && BUILT.contains(existing)) return existing;
+        if (existing != null && BOUND.containsKey(existing)) return existing;
         Identifier id = identifier(definition.identifier());
         if (id == null || BuiltInRegistries.ITEM.containsKey(id)) return null;
 
@@ -291,7 +156,6 @@ public final class AddonItems {
 
         Item item = build(set, definition, properties(definition, id), id);
         Registry.register(BuiltInRegistries.ITEM, id, item);
-        BUILT.add(item);
         AddonRegistry.built(declared.shape());
         BY_IDENTIFIER.put(definition.identifier(), item);
         //? if <26.3 {
@@ -325,107 +189,6 @@ public final class AddonItems {
         }
     }
 
-    /**
-     * Binds a registered item to what its definition says, replacing what an earlier set said.
-     *
-     * Everything here is kept beside the item rather than on it, which is what lets a definition
-     * of the same item from another release of its add-on take over.
-     */
-    private static void bind(ItemDefinition definition, Item item) {
-        List.of(PROJECTILES, KINETIC, COOLDOWNS, SENSORS, REPAIRS, ABSORBED, SWINGS, BAG_LIMITS, STORAGE_WEIGHTS)
-            .forEach(map -> map.remove(item));
-        List.of(KEPT, OFF_HAND_REFUSED, LIQUID_CLIPPED).forEach(held -> held.remove(item));
-        DYEABLE.remove(item);
-
-        COMPONENTS.put(item, Set.copyOf(definition.components().keySet()));
-        if (definition.dyeColour() >= 0) DYEABLE.add(item);
-        if (definition.components().containsKey("minecraft:should_despawn")
-            && !definition.declaredTrue("minecraft:should_despawn")) {
-            KEPT.add(item);
-        }
-
-        String flies = definition.text("minecraft:projectile", "projectile_entity");
-        if (flies != null) PROJECTILES.put(item, flies);
-
-        // What a pack stated, kept beside the item so every version answers the same number, even
-        // where the game has no component of its own to hold it.
-        if (definition.components().containsKey("minecraft:kinetic_weapon")) {
-            KINETIC.put(item, new KineticTimings(
-                (int) definition.number("minecraft:kinetic_weapon", "delay", 0f),
-                maxDuration(definition, "damage_conditions"),
-                maxDuration(definition, "knockback_conditions"),
-                maxDuration(definition, "dismount_conditions")));
-        }
-        float busyFor = definition.number("minecraft:cooldown", "duration", 0f);
-        if (busyFor > 0f) COOLDOWNS.put(item, busyFor);
-
-        SwingSounds swings = SwingSounds.tryFrom(definition);
-        if (swings != null) SWINGS.put(item, swings);
-        // Bedrock caps a bag at 64 and has no weight below nothing.
-        if (definition.components().containsKey("minecraft:storage_weight_limit")) {
-            BAG_LIMITS.put(item, Math.max(0, Math.min(64, Math.round(
-                definition.number("minecraft:storage_weight_limit", "max_weight_limit", 64f)))));
-        }
-        if (definition.components().containsKey("minecraft:storage_weight_modifier")) {
-            STORAGE_WEIGHTS.put(item, Math.max(0, Math.round(
-                definition.number("minecraft:storage_weight_modifier", "weight_in_storage_item", 4f))));
-        }
-
-        DurabilitySensor sensor = DurabilitySensor.tryFrom(definition);
-        if (sensor != null) SENSORS.put(item, sensor);
-        Repairable repairs = Repairable.tryFrom(definition);
-        if (repairs != null) REPAIRS.put(item, repairs);
-
-        // The two editions disagree about the default: Java takes anything in the off hand and
-        // Bedrock takes nothing there until `allow_off_hand` says so, which is why a pack's own item
-        // is refused whether or not it declares the component.
-        if (!definition.declaredTrue("minecraft:allow_off_hand")) OFF_HAND_REFUSED.add(item);
-        if (definition.declaredTrue("minecraft:liquid_clipped")) LIQUID_CLIPPED.add(item);
-
-        // A worn item spends its own durability on an absorbed hit, so one with none absorbs nothing.
-        if (!definition.absorbedCauses().isEmpty() && definition.durability() > 0) {
-            ABSORBED.put(item, Set.copyOf(definition.absorbedCauses()));
-        }
-    }
-
-    /**
-     * Spends a worn item's durability instead of hurting whoever wears it.
-     *
-     * Bedrock ignores whatever damage is left over once the item has taken what it can, so a hit an
-     * armour slot absorbs never reaches the wearer at all. The item breaks where the hit costs more
-     * than it has left, which is what spends the last of its durability.
-     */
-    public static boolean absorbed(net.minecraft.world.entity.LivingEntity hurt,
-        net.minecraft.world.damagesource.DamageSource source, float amount) {
-        if (ABSORBED.isEmpty()) return false;
-
-        for (EquipmentSlot slot : ARMOUR) {
-            net.minecraft.world.item.ItemStack worn = hurt.getItemBySlot(slot);
-            var causes = ABSORBED.get(worn.getItem());
-            if (causes == null || !worn.isDamageableItem()) continue;
-            if (causes.stream().noneMatch(cause -> cause.matches(source))) continue;
-
-            int spent = worn.getDamageValue() + Math.max(1, (int) Math.ceil(amount));
-            if (spent >= worn.getMaxDamage()) {
-                worn.shrink(1);
-            } else {
-                worn.setDamageValue(spent);
-            }
-            return true;
-        }
-        return false;
-    }
-
-    /** The slots Bedrock takes an absorbing item from, which are the ones armour is worn in. */
-    private static final List<EquipmentSlot> ARMOUR = List.of(EquipmentSlot.HEAD,
-        EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
-
-    /**
-     * Which Java item class this becomes.
-     *
-     * Placing a block, releasing an entity and throwing one each need a class of their own, and
-     * every other component only decorates the plain item at the end.
-     */
     private static Item build(AddonSet set, ItemDefinition definition, Item.Properties properties, Identifier id) {
         Block placed = placedBlock(definition);
         if (placed != null) return Platform.buildBlockItem(placed, properties, id);
@@ -853,12 +616,6 @@ public final class AddonItems {
 
     /** How long a kinetic weapon leaves a target alone after hitting it, in ticks. */
     private static final int SAME_TARGET_PAUSE = 10;
-
-    /** How long one of a kinetic weapon's effects lasts, in ticks, or nothing where it never applies. */
-    private static int maxDuration(ItemDefinition definition, String field) {
-        ItemDefinition.KineticCondition declared = definition.kineticCondition(field);
-        return declared == null ? 0 : declared.durationTicks();
-    }
 
     //? if >=26 {
     /** One `*_conditions` block, absent where the pack declared none and the effect never applies. */

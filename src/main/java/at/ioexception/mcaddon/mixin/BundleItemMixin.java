@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.world.item.BundleItem;
 import net.minecraft.world.item.ItemStack;
@@ -39,40 +39,40 @@ public abstract class BundleItemMixin {
     //?}
     private BundleContents.Mutable mcaddon$sized(BundleContents.Mutable contents,
         @Local(argsOnly = true, ordinal = 0) ItemStack bag) {
-        ((BagCapacity) contents).mcaddon$holdUpTo(AddonItems.bagLimitOf(bag.getItem()));
+        ((BagCapacity) contents).mcaddon$holdUpTo(AddonItem.bagLimitOf(bag.getItem()));
         return contents;
     }
 
     @ModifyReturnValue(method = "getFullnessDisplay", at = @At("RETURN"))
     private static float mcaddon$fullness(float fullness, @Local(argsOnly = true) ItemStack bag) {
-        return fullness * 64 / Math.max(1, AddonItems.bagLimitOf(bag.getItem()));
+        return fullness * 64 / Math.max(1, AddonItem.bagLimitOf(bag.getItem()));
     }
 
     @ModifyArg(method = "getBarWidth",
         at = @At(value = "INVOKE",
             target = "Lnet/minecraft/util/Mth;mulAndTruncate(Lorg/apache/commons/lang3/math/Fraction;I)I"))
     private Fraction mcaddon$barShare(Fraction weight, @Local(argsOnly = true) ItemStack bag) {
-        return weight.multiplyBy(Fraction.getFraction(64, Math.max(1, AddonItems.bagLimitOf(bag.getItem()))));
+        return weight.multiplyBy(Fraction.getFraction(64, Math.max(1, AddonItem.bagLimitOf(bag.getItem()))));
     }
     //?} else {
     /*@ModifyConstant(method = "overrideStackedOnOther", constant = @Constant(intValue = 64))
     private int mcaddon$takeLimit(int whole, @Local(argsOnly = true, ordinal = 0) ItemStack bag) {
-        return AddonItems.bagLimitOf(bag.getItem());
+        return AddonItem.bagLimitOf(bag.getItem());
     }
 
     @ModifyConstant(method = "add", constant = @Constant(intValue = 64))
     private static int mcaddon$addLimit(int whole, @Local(argsOnly = true, ordinal = 0) ItemStack bag) {
-        return AddonItems.bagLimitOf(bag.getItem());
+        return AddonItem.bagLimitOf(bag.getItem());
     }
 
     @ModifyConstant(method = "getBarWidth", constant = @Constant(intValue = 64))
     private int mcaddon$barLimit(int whole, @Local(argsOnly = true) ItemStack bag) {
-        return Math.max(1, AddonItems.bagLimitOf(bag.getItem()));
+        return Math.max(1, AddonItem.bagLimitOf(bag.getItem()));
     }
 
     @ModifyConstant(method = "getFullnessDisplay", constant = @Constant(floatValue = 64.0f))
     private static float mcaddon$fullnessLimit(float whole, @Local(argsOnly = true) ItemStack bag) {
-        return Math.max(1, AddonItems.bagLimitOf(bag.getItem()));
+        return Math.max(1, AddonItem.bagLimitOf(bag.getItem()));
     }
     *///?}
 }
