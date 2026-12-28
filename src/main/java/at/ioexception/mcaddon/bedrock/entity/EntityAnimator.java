@@ -18,6 +18,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,6 +49,9 @@ public final class EntityAnimator {
 
     private record Direct(String clip, PlayedAnimation request) {
     }
+
+    /** Each controller state's own clips, worked out once, since the pack's files do not change. */
+    private final Map<AnimationController.State, Set<String>> ownClips = new IdentityHashMap<>();
 
     private boolean initialised;
 
@@ -243,9 +247,7 @@ public final class EntityAnimator {
 
         // Whether the clips have finished is asked of the state's own clips rather than of every
         // clip the entity runs, so a looping idle beside them cannot hold a state forever.
-        player.scopeFinishedTo(state.animations().stream()
-            .map(entry -> definition.resolveAnimation(entry.animation()))
-            .filter(name -> assets.animationController(name) == null).toList());
+        player.scopeFinishedTo(ownClips.computeIfAbsent(state, this::ownClipsOf));
         for (AnimationController.Transition transition : firstRun ? List.<AnimationController.Transition>of()
             : state.transitions()) {
             if (!transition.condition().evaluate(environment).truthy()) continue;
@@ -276,6 +278,12 @@ public final class EntityAnimator {
             playState(current.leaving, deltaSeconds, weight * leaving, shortestPath, wanted);
         }
         playState(state, deltaSeconds, weight * (1f - leaving), shortestPath, wanted);
+    }
+
+    private Set<String> ownClipsOf(AnimationController.State state) {
+        return Set.copyOf(state.animations().stream()
+            .map(entry -> definition.resolveAnimation(entry.animation()))
+            .filter(name -> assets.animationController(name) == null).toList());
     }
 
     /** The clips one controller state asks for, each at its own blend value times the state's weight. */

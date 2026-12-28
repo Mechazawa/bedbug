@@ -27,7 +27,7 @@ public final class ScriptClock {
 
     public static ScriptClock of(AddonEntity entity) {
         AddonClientAssets.Binding binding = AddonClientAssets.of(AddonEntityRenderer.identifierOf(entity));
-        Animators.Entry entry = Animators.Entry.of(entity, binding, false, 0f);
+        Animators.Entry entry = Animators.Entry.of(entity, binding, false, 0);
         entry.animator().setEffects(AnimationPlayer.EffectSink.NONE);
         return new ScriptClock(binding, entry);
     }

@@ -168,7 +168,7 @@ public class AddonEntityRenderer extends EntityRenderer<AddonEntity, AddonEntity
         AddonClientAssets.Binding binding = AddonClientAssets.of(identifier);
         state.animator = binding == null
             ? null
-            : Animators.of(entity, identifier, partialTick, entity.tickCount + partialTick);
+            : Animators.of(entity, identifier, partialTick);
         state.drawing = Drawing.NOTHING;
         state.heldModels = new ArrayList<>();
         if (state.animator == null || !visible(entity)) return;
@@ -234,7 +234,7 @@ public class AddonEntityRenderer extends EntityRenderer<AddonEntity, AddonEntity
         AddonClientAssets.Binding binding = AddonClientAssets.of(identifier);
         if (binding == null || !visible(entity)) return;
 
-        EntityAnimator animator = Animators.of(entity, identifier, partialTick, entity.tickCount + partialTick);
+        EntityAnimator animator = Animators.of(entity, identifier, partialTick);
         if (animator == null) return;
 
         Drawing drawing = drawn(entity, binding, animator, partialTick);
