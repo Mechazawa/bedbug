@@ -127,7 +127,7 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
                 + "mote.");
             Assert.that(east.overflow() < OVERFLOWED * east.tiles(), () -> "looking east under water, "
                 + east.overflow() + " of " + east.tiles() + " tiles held more motes than their list.");
-            Assert.that(near.both() >= NEAR_COVERS * near.tiles() * MOTE_TILE * MOTE_TILE,
+            Assert.that(near.both() >= NEAR_COVERS * near.pixels(),
                 () -> "with the eye by a mote, only " + near.both() + " pixels met it.");
             Assert.that(under >= UNDER_WATER, () -> "looking level through a pool from under water, " + under
                 + " pixels of the middle of the frame changed as the motes drifted, where at least "
@@ -171,7 +171,7 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
     }
 
     /** What {@link VibrantDebug#MOTES} drew over a frame, seen from `view`. */
-    private record MoteCheck(String view, int tiles, int both, int disagree, int edge, int overflow) {
+    private record MoteCheck(String view, int pixels, int tiles, int both, int disagree, int edge, int overflow) {
     }
 
     private static MoteCheck checked(ClientGameTestContext context) {
@@ -190,7 +190,10 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
         int both = 0;
         int disagree = 0;
         int edge = 0;
-        int overflow = 0;
+        // The tiles counted from the frame's bottom left, as composite.csh counts them from gl_FragCoord.
+        int tilesAcross = Math.ceilDiv(frame.width(), MOTE_TILE);
+        int tilesUp = Math.ceilDiv(frame.height(), MOTE_TILE);
+        boolean[] overflowed = new boolean[tilesAcross * tilesUp];
         int walkedOnly = 0;
         for (int down = 0; down < frame.height(); down++) {
             for (int across = 0; across < frame.width(); across++) {
@@ -203,16 +206,22 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
                 }
                 if (drawn[1] > 0.5f || drawn[2] > 0.6f) disagree++;
                 if (drawn[2] > 0.6f) walkedOnly++;
-                if (drawn[2] > 0.1f && drawn[2] < 0.6f) overflow++;
+                if (drawn[2] > 0.1f && drawn[2] < 0.6f) {
+                    overflowed[(frame.height() - 1 - down) / MOTE_TILE * tilesAcross + across / MOTE_TILE] = true;
+                }
             }
         }
-        int tiles = (frame.width() / MOTE_TILE) * (frame.height() / MOTE_TILE);
+        int overflow = 0;
+        for (boolean tile : overflowed) {
+            if (tile) overflow++;
+        }
+        int tiles = tilesAcross * tilesUp;
         UngradedFrame.Frame read = frame;
         System.out.println("Mote check " + view + ": " + read.width() + "x" + read.height() + ", " + both
             + " pixels met a mote, " + edge + " of them in the outer tiles, " + disagree + " disagreed (" + walkedOnly
             + " met one through the walk alone), "
-            + overflow / (MOTE_TILE * MOTE_TILE) + " tiles overflowed.");
-        return new MoteCheck(view, tiles, both, disagree, edge, overflow / (MOTE_TILE * MOTE_TILE));
+            + overflow + " of " + tiles + " tiles overflowed.");
+        return new MoteCheck(view, read.width() * read.height(), tiles, both, disagree, edge, overflow);
     }
 
     /**
