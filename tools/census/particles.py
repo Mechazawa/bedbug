@@ -88,13 +88,15 @@ def mod_fields():
 def mod_variables(published):
     """The Molang variables the emitter and the particle answer.
 
-    Most are set under their own name. The four random ones are set in a loop from a prefix, which
-    is the literal the call site passes, so a published name starting with such a prefix counts too.
+    Most are set under their own name. The random ones are numbered in a loop, from a prefix either
+    passed to `randomise` or joined to the number inside `setVariable`, so a published name starting
+    with such a prefix counts too.
     """
     bodies = [text(path) for directory in (PARTICLE, RENDER) for path in directory.rglob("*.java")]
     named = {name for body in bodies for name in re.findall(r'setVariable\(\s*"([^"]+)"', body)}
     prefixes = {name for body in bodies
-                for name in re.findall(r'randomise\([^,]+,\s*"([^"]+)"', body)}
+                for name in re.findall(r'randomise\([^,]+,\s*"([^"]+)"', body)
+                + re.findall(r'setVariable\(\s*"([^"]+_)"\s*\+', body)}
     return named | {name for name in published
                     if any(name.startswith(prefix) for prefix in prefixes)}
 
