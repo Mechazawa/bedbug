@@ -100,6 +100,8 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
             "Use Bedbug Vibrant stands above the mode it acts on: " + labels);
         press(context, "Paper Doll: Off");
         Assert.that(PaperDoll.OPTION.get(), "Pressing the Paper Doll button left the option off.");
+        Assert.that(labels(context).contains("Paper Doll: On"),
+            "A switch turned on does not read On: " + labels(context));
 
         VibrantOptions.rows().forEach(row -> {
             String label = context.computeOnClient(client -> I18n.get(row.key()));

@@ -22,30 +22,50 @@ import java.util.Map;
  */
 public final class Animators {
     /** One animator, the queries it answers through and the moment it was last advanced to. */
-    record Entry(EntityAnimator animator, EntityQueries queries, float[] lastTime) {
-        static Entry of(Entity entity, AddonClientAssets.Binding binding, boolean attached, float ageInTicks) {
+    static final class Entry {
+        private final EntityAnimator animator;
+        private final EntityQueries queries;
+        private float lastTime;
+        /** Whether a frame advanced the animator since the last client tick. */
+        private boolean drawn;
+
+        private Entry(EntityAnimator animator, EntityQueries queries, float lastTime) {
+            this.animator = animator;
+            this.queries = queries;
+            this.lastTime = lastTime;
+        }
+
+        static Entry of(Entity entity, AddonClientAssets.Binding binding, boolean attached, int tickCount) {
             EntityAnimator animator = new EntityAnimator(binding.models().assets(), entity, binding.definition());
             EntityQueries queries = new EntityQueries(entity, animator.player(),
                 new DrawnModel(animator, binding.models(), entity.getId(), attached),
                 () -> EntityProperties.of(entity.getId()), attached);
             animator.environment().setQueries(queries);
             animator.setEffects(AddonEffects.of(entity, animator, binding.models()));
-            return new Entry(animator, queries, new float[] {ageInTicks});
+            return new Entry(animator, queries, tickCount);
+        }
+
+        EntityAnimator animator() {
+            return animator;
+        }
+
+        EntityQueries queries() {
+            return queries;
         }
 
         /**
-         * Moves the animator on by however far the entity's clock has gone since the furthest it
-         * was moved to.
+         * Moves the animator on to the entity's clock, `tickCount + partialTick`, by however far that
+         * has gone since the furthest it was moved to.
          *
          * A frame may ask for the entity at an earlier moment than the last one did, at a partial
          * tick of nothing where the previous frame was most of the way through. Such a call poses
          * the entity at its own moment and leaves the clock where it was, because winding the clock
          * back would have the next call play the same stretch of every clip a second time.
          */
-        void advance(float partialTick, float ageInTicks, String itemSlot) {
-            float now = ageInTicks + partialTick;
-            float delta = Math.max(0, now - lastTime[0]) / 20f;
-            lastTime[0] = Math.max(lastTime[0], now);
+        void advance(float partialTick, int tickCount, String itemSlot) {
+            float now = tickCount + partialTick;
+            float delta = Math.max(0, now - lastTime) / 20f;
+            lastTime = Math.max(lastTime, now);
             queries.setPartialTick(partialTick);
             queries.setItemSlot(itemSlot);
             animator.tick(delta, now / 20f);
@@ -59,8 +79,8 @@ public final class Animators {
     }
 
     /** Null when the entity's pack never described how it looks. */
-    public static EntityAnimator of(Entity entity, String identifier, float partialTick, float ageInTicks) {
-        return of(entity, AddonClientAssets.of(identifier), identifier, null, partialTick, ageInTicks);
+    public static EntityAnimator of(Entity entity, String identifier, float partialTick) {
+        return of(entity, AddonClientAssets.of(identifier), identifier, null, partialTick);
     }
 
     /**
@@ -72,11 +92,12 @@ public final class Animators {
      * `query.is_attached`, `query.owner_identifier` and `context.item_slot` from.
      */
     public static EntityAnimator of(Entity entity, AddonClientAssets.Binding binding, String key,
-        String itemSlot, float partialTick, float ageInTicks) {
+        String itemSlot, float partialTick) {
         if (binding == null) return null;
 
-        Entry entry = entry(entity, binding, key, itemSlot, ageInTicks);
-        entry.advance(partialTick, ageInTicks, itemSlot == null ? "" : itemSlot);
+        Entry entry = entry(entity, binding, key, itemSlot);
+        entry.advance(partialTick, entity.tickCount, itemSlot == null ? "" : itemSlot);
+        entry.drawn = true;
         return entry.animator();
     }
 
@@ -87,17 +108,16 @@ public final class Animators {
      * an attachable that is not drawn does not run its clips.
      */
     public static EntityAnimator standing(Entity entity, AddonClientAssets.Binding binding, String key,
-        String itemSlot, float partialTick, float ageInTicks) {
-        Entry entry = entry(entity, binding, key, itemSlot, ageInTicks);
+        String itemSlot, float partialTick) {
+        Entry entry = entry(entity, binding, key, itemSlot);
         entry.queries().setPartialTick(partialTick);
         entry.queries().setItemSlot(itemSlot);
         return entry.animator();
     }
 
-    private static Entry entry(Entity entity, AddonClientAssets.Binding binding, String key, String itemSlot,
-        float ageInTicks) {
+    private static Entry entry(Entity entity, AddonClientAssets.Binding binding, String key, String itemSlot) {
         return ANIMATORS.computeIfAbsent(entity.getId(), id -> new LinkedHashMap<>())
-            .computeIfAbsent(key, drawn -> Entry.of(entity, binding, itemSlot != null, ageInTicks));
+            .computeIfAbsent(key, drawn -> Entry.of(entity, binding, itemSlot != null, entity.tickCount));
     }
 
     /**
@@ -108,8 +128,8 @@ public final class Animators {
      * either offscreen field in its scripts block is saying that is the wrong answer for this
      * entity, which anything with a trail, an aura or a clock of its own depends on.
      *
-     * An entity in view is advanced by whichever of the two runs first in a frame, because the
-     * animator takes its step from how far the clock has moved since it last ran.
+     * An entity a frame drew since the last client tick is left to the frames, which move its
+     * clock just as far and run its script as often as Bedrock does, once a frame.
      */
     public static void tickOffscreen(ClientLevel level) {
         for (Entity entity : level.entitiesForRendering()) {
@@ -119,7 +139,12 @@ public final class Animators {
             AddonClientAssets.Binding binding = AddonClientAssets.of(identifier);
             if (binding == null || !binding.definition().runsOffscreen()) continue;
 
-            of(addon, binding, identifier, null, 0f, addon.tickCount);
+            Entry entry = entry(addon, binding, identifier, null);
+            if (entry.drawn) {
+                entry.drawn = false;
+            } else {
+                entry.advance(0f, addon.tickCount, "");
+            }
         }
     }
 

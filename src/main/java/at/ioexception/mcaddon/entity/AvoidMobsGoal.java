@@ -54,6 +54,8 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
     private final Goals.Span soundGap;
     private final JsonObject onEscape;
     private final int[] readyAt;
+    private final double searchHeight;
+    private final int lowestPriority;
     private Entry fleeing;
     private int nextSoundAt;
     private int lastSeenAt;
@@ -68,6 +70,8 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
         this.mob = mob;
         this.entries = entries;
         this.readyAt = new int[entries.size()];
+        this.searchHeight = Math.max(VERTICAL_REACH, entries.stream().mapToDouble(Entry::height).max().orElse(0));
+        this.lowestPriority = entries.stream().mapToInt(Entry::priority).min().orElse(0);
         this.sprintWithin = Json.number(goal, "sprint_distance", 7);
         this.fleeHorizontal = (int) Json.number(goal, "avoid_target_xz", 16);
         this.fleeVertical = (int) Json.number(goal, "avoid_target_y", 7);
@@ -80,34 +84,45 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
 
     /**
      * The nearest candidate some entry frightens the entity with, the entry with the lowest
-     * `priority` winning between two candidates.
+     * `priority` winning between two candidates and the first candidate found between two equal ones.
+     *
+     * Once a candidate is held under the lowest priority any entry states, one no nearer cannot win,
+     * so its filters are not asked.
      */
     @Override
     public boolean canUse() {
-        double height = Math.max(VERTICAL_REACH, entries.stream().mapToDouble(Entry::height).max().orElse(0));
-        record Found(LivingEntity candidate, Entry entry) {
-        }
-        Found found = mob.level().getEntitiesOfClass(LivingEntity.class,
-                mob.getBoundingBox().inflate(maxDist, height, maxDist),
-                candidate -> candidate != mob && !candidate.isSpectator())
-            .stream()
-            .map(candidate -> new Found(candidate, entryFor(candidate)))
-            .filter(pair -> pair.entry() != null)
-            .min(java.util.Comparator.<Found>comparingInt(pair -> pair.entry().priority())
-                .thenComparingDouble(pair -> mob.distanceToSqr(pair.candidate())))
-            .orElse(null);
-        if (found == null || !feared(found.candidate())) return false;
+        List<LivingEntity> near = mob.level().getEntitiesOfClass(LivingEntity.class,
+            mob.getBoundingBox().inflate(maxDist, searchHeight, maxDist),
+            candidate -> candidate != mob && !candidate.isSpectator());
+        LivingEntity nearest = null;
+        Entry chosen = null;
+        double nearestDistance = 0;
+        for (LivingEntity candidate : near) {
+            double distance = mob.distanceToSqr(candidate);
+            if (chosen != null && chosen.priority() == lowestPriority && distance >= nearestDistance) continue;
 
-        toAvoid = found.candidate();
-        fleeing = found.entry();
+            Entry entry = entryFor(candidate);
+            if (entry == null) continue;
+            if (chosen == null || entry.priority() < chosen.priority()
+                || entry.priority() == chosen.priority() && distance < nearestDistance) {
+                nearest = candidate;
+                chosen = entry;
+                nearestDistance = distance;
+            }
+        }
+        if (nearest == null || !feared(nearest)) return false;
+
+        toAvoid = nearest;
+        fleeing = chosen;
         return plan();
     }
 
     /** The first entry the candidate answers, or none. */
     private Entry entryFor(LivingEntity candidate) {
-        return entries.stream()
-            .filter(entry -> mob.tickCount >= readyAt[entry.index()] && entry.frightens(mob, candidate))
-            .findFirst().orElse(null);
+        for (Entry entry : entries) {
+            if (mob.tickCount >= readyAt[entry.index()] && entry.frightens(mob, candidate)) return entry;
+        }
+        return null;
     }
 
     private boolean feared(LivingEntity candidate) {

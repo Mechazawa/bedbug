@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.report;
 
 import at.ioexception.mcaddon.util.LangText;
+import com.google.gson.annotations.SerializedName;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -19,7 +20,11 @@ public record Verdict(Level level, LangText sentence, LangText brief, int differ
 
     public enum Level {
         WORKS(ChatFormatting.GREEN, 0xFF55FF55),
-        /** Works, made for a Bedrock newer than this mod follows. */
+        /**
+         * Works, made for a Bedrock newer than this mod follows. The report crosses the network as JSON,
+         * and builds of one protocol send this level under the name NOTES.
+         */
+        @SerializedName("NOTES")
         CAUTION(ChatFormatting.YELLOW, 0xFFFFFF55),
         MOSTLY(ChatFormatting.GOLD, 0xFFFFAA00),
         BROKEN(ChatFormatting.RED, 0xFFFF5555),

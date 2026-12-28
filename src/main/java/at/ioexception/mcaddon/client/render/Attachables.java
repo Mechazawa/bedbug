@@ -167,8 +167,7 @@ public final class Attachables {
             .orElse(null);
         if (picked == null) return null;
 
-        EntityAnimator animator = Animators.of(entity, picked, keyOf(item, picked), itemSlot, partialTick,
-            entity.tickCount + partialTick);
+        EntityAnimator animator = Animators.of(entity, picked, keyOf(item, picked), itemSlot, partialTick);
         animator.environment().setContext("owning_entity", MolangValue.of(new EntityReference(entity)));
         return new Chosen(picked, animator);
     }
@@ -178,8 +177,7 @@ public final class Attachables {
         MolangExpression condition = binding.definition().items().get(item);
         if (condition == null) return false;
 
-        EntityAnimator standing = Animators.standing(entity, binding, keyOf(item, binding), itemSlot, partialTick,
-            entity.tickCount + partialTick);
+        EntityAnimator standing = Animators.standing(entity, binding, keyOf(item, binding), itemSlot, partialTick);
         standing.environment().setContext("owning_entity", MolangValue.of(new EntityReference(entity)));
         return condition.evaluate(standing.environment()).truthy();
     }

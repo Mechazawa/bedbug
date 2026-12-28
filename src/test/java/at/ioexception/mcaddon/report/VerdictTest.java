@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The worst fact about an add-on decides its verdict, and the verdict names that fact alone. */
 class VerdictTest {
@@ -72,5 +73,13 @@ class VerdictTest {
     @Test
     void anAddOnTurnedOffSaysSoWhateverElseIsKnown() {
         assertEquals(Verdict.Level.OFF, judge(false, 5, "SyntaxError", 4, false, true).level());
+    }
+
+    @Test
+    void aVerdictForANewerBedrockCrossesTheNetworkUnderTheNameEveryBuildOfTheProtocolReads() {
+        Compatibility sent = new Compatibility("Newer 1.0.0", judge(true, 0, null, 0, true, true), List.of(),
+            List.of(), List.of(), new Compatibility.Contents(0, 0, 0, 0, false));
+        assertTrue(sent.encode().contains("\"level\":\"NOTES\""), sent.encode());
+        assertEquals(Verdict.Level.CAUTION, Compatibility.decode(sent.encode()).verdict().level());
     }
 }

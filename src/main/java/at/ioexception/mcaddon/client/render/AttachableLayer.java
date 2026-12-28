@@ -66,8 +66,7 @@ public class AttachableLayer<S extends LivingEntityRenderState, M extends Entity
     private static boolean intoModelSpace(PoseStack poseStack, LivingEntity entity, float partialTick) {
         if (!(entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon)) return false;
 
-        EntityAnimator animator = Animators.of(addon, AddonEntityRenderer.identifierOf(addon),
-            partialTick, addon.tickCount + partialTick);
+        EntityAnimator animator = Animators.of(addon, AddonEntityRenderer.identifierOf(addon), partialTick);
         poseStack.pushPose();
         AddonEntityRenderer.applyModelSpace(poseStack,
             net.minecraft.util.Mth.rotLerp(partialTick, addon.yBodyRotO, addon.yBodyRot),

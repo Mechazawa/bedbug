@@ -86,7 +86,7 @@ Bedbug downloads nothing until you agree. A screen shows the progress, and you c
 2. We recommend [Iris](https://modrinth.com/mod/iris). Vibrant Visuals uses it for fog, shadows, block lights, water, PBR and reflections.
 3. Start the game.
 4. Drag your add-on onto the game window on the title screen, and press **Install**.
-5. To play the add-on in a new world, open **Create World**, then the **More** tab, then **Add-Ons**. The add-on is on by default.
+5. To play the add-on in a new world, open **Create World**, then the **More** tab, then **Add-Ons**. The add-on is on by default. The two add-ons that come with Bedbug are off by default. Turn them on in the same place.
 6. To play it in a saved world, open the world. Bedbug asks which new add-ons the world uses. Choose them, then press **Open World**.
 
 ![The install screen with a card for the dropped Bedbug Showcase add-on](https://raw.githubusercontent.com/Mechazawa/bedbug/master/docs/images/install-card.jpg)
@@ -155,10 +155,10 @@ Bedbug follows what Mojang publishes. Where Mojang publishes nothing, the behavi
 
 ## Verifying a download
 
-Each jar is signed by the GitHub workflow that built it, from 1.8.10 on. With the GitHub CLI (`gh`) installed, check the jar you downloaded:
+Each jar is signed by the GitHub workflow that built it, from 1.8.10 on. With the GitHub CLI (`gh`) installed, check the jar you downloaded. The example uses Bedbug 1.13.0 for Minecraft 26.2: write the file name of your download in its place.
 
 ```bash
-gh attestation verify bedbug-<version>+26.2.jar --repo Mechazawa/bedbug --signer-workflow Mechazawa/bedbug/.github/workflows/release.yml
+gh attestation verify bedbug-1.13.0+26.2.jar --repo Mechazawa/bedbug --signer-workflow Mechazawa/bedbug/.github/workflows/release.yml
 ```
 
 Each [GitHub release](https://github.com/Mechazawa/bedbug/releases) also carries `SHA256SUMS` over its files and a CycloneDX software bill of materials for each jar. Check a file against the sums with `sha256sum -c --ignore-missing SHA256SUMS`, and the sums file itself with `gh attestation verify SHA256SUMS --repo Mechazawa/bedbug`.

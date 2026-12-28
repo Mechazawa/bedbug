@@ -33,7 +33,7 @@ public final class AddonReportScreen extends ColumnScreen {
     private boolean details;
 
     AddonReportScreen(Screen parent, AddonEntry addon) {
-        this(parent, addon.report(), onServer());
+        this(parent, addon.report(), addon.active() && onServer());
     }
 
     public AddonReportScreen(Screen parent, Compatibility report) {

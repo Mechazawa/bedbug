@@ -1,12 +1,15 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.animation.BonePose;
+import at.ioexception.mcaddon.client.render.AddonEntityRenderer;
+import at.ioexception.mcaddon.client.render.Animators;
 import at.ioexception.mcaddon.client.render.ScriptClock;
 import at.ioexception.mcaddon.client.render.Submitted;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -91,7 +94,34 @@ public final class AnimationClientGameTest implements FabricClientGameTest {
             orientation(context, world);
             stride(context, world);
             stateEffects(context, world);
+            frameClock(context, world);
         }
+    }
+
+    /**
+     * Two frames inside one tick, at a quarter and three quarters of the way through it. The
+     * animator's clock is the entity's age plus the frame's partial tick, so it stands at a quarter
+     * past the age after the first and moves on by half a tick, a fortieth of a second, to the second.
+     *
+     * The gaze is summoned behind the player, so no frame of the game's own draws it first.
+     */
+    private static void frameClock(ClientGameTestContext context, TestSingleplayerContext world) {
+        Entities.discardAll(context, world.getServer(), "tp:gaze");
+        world.getServer().runCommand("execute as @p at @s rotated ~ 0 run summon tp:gaze ^ ^ ^-6");
+        AddonEntity gaze = Entities.waitForClient(context, "tp:gaze");
+        float[] read = context.computeOnClient(client -> {
+            AddonEntityRenderer renderer = (AddonEntityRenderer) Minecraft.getInstance()
+                .getEntityRenderDispatcher().getRenderer(gaze);
+            renderer.extractRenderState(gaze, renderer.createRenderState(), 0.25f);
+            float early = Animators.rootOf(gaze.getId()).posedAt();
+            renderer.extractRenderState(gaze, renderer.createRenderState(), 0.75f);
+            float late = Animators.rootOf(gaze.getId()).posedAt();
+            return new float[] {early * 20 - gaze.tickCount, (late - early) * 20};
+        });
+        Assert.near(read[0], 0.25f, TOLERANCE, "the gaze's animation clock after a frame a quarter of the way"
+            + " through its tick, in ticks past its age");
+        Assert.near(read[1], 0.5f, TOLERANCE, "how far a frame three quarters of the way through the tick moves"
+            + " the gaze's animation clock past one a quarter of the way through, in ticks");
     }
 
     /**

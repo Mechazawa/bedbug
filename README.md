@@ -112,6 +112,8 @@ Visuals uses it for fog, shadows, lights, water, PBR and reflections.
    screen. Bedbug shows what each file does, then installs on **Install**, with no restart. See
    [Installing by dropping files](docs/packs.md#installing-by-dropping-files).
 4. To play the add-on in a new world, open **Create World**, then the **More** tab, then **Add-Ons**. The add-on is on by default.
+   The two add-ons that come with Bedbug, the Bedbug Showcase and the Vibrant Visuals Tour, are off
+   by default. Turn them on in the same place.
 5. To play it in a saved world, open the world. Bedbug asks which new add-ons the world uses. Choose them, then press **Open World**.
 
 Sodium and Mod Menu are optional. Bedbug's settings are in **Options > Video Settings**.
@@ -355,10 +357,11 @@ commands on the server console) print the whole text. Run the censuses for curre
 Every file on a GitHub release from 1.8.10 on is signed by the release workflow that built it, through
 [GitHub artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations).
 A jar from Modrinth or CurseForge is the same file, so the same check works on it. With the
-[GitHub CLI](https://cli.github.com/):
+[GitHub CLI](https://cli.github.com/), run the commands below. The examples use Bedbug 1.13.0 for
+Minecraft 26.2. Write the version and the file name of your download in their place.
 
 ```bash
-gh attestation verify bedbug-<version>+26.2.jar --repo Mechazawa/bedbug \
+gh attestation verify bedbug-1.13.0+26.2.jar --repo Mechazawa/bedbug \
   --signer-workflow Mechazawa/bedbug/.github/workflows/release.yml
 ```
 
@@ -374,7 +377,7 @@ gh attestation verify SHA256SUMS --repo Mechazawa/bedbug
 To check that a jar's SBOM was attested for that jar:
 
 ```bash
-gh attestation verify bedbug-<version>+26.2.jar --repo Mechazawa/bedbug \
+gh attestation verify bedbug-1.13.0+26.2.jar --repo Mechazawa/bedbug \
   --predicate-type https://cyclonedx.org/bom
 ```
 
@@ -383,14 +386,15 @@ gh attestation verify bedbug-<version>+26.2.jar --repo Mechazawa/bedbug \
 A release jar can be built again from its tag, byte for byte, on any Linux or macOS machine. You
 need git, Python 3 and a JDK 25 or newer (the release workflow uses Eclipse Temurin 25; a local
 build with OpenJDK 27 gives the same bytes). Gradle downloads everything else, and checks each
-download against `gradle/verification-metadata.xml`.
+download against `gradle/verification-metadata.xml`. The example rebuilds 1.13.0. Write the version
+you want in its place.
 
 ```bash
 git clone https://github.com/Mechazawa/bedbug.git && cd bedbug
-git checkout v<version>
-./gradlew -Pmod.version=<version> :26.1.2:assemble :26.2:assemble :26.3:assemble :26.4:assemble
+git checkout v1.13.0
+./gradlew -Pmod.version=1.13.0 :26.1.2:assemble :26.2:assemble :26.3:assemble :26.4:assemble
 cp versions/*/build/libs/*.jar .
-gh release download v<version> --repo Mechazawa/bedbug --pattern SHA256SUMS
+gh release download v1.13.0 --repo Mechazawa/bedbug --pattern SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
 ```
 

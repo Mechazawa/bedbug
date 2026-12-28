@@ -78,6 +78,20 @@ public final class VibrantOptions {
     private static final Set<OptionInstance<?>> WIDE = Set.of(GraphicsMode.OPTION, ShadowTexels.OVERRIDE,
         MojangDownload.VISUALS.option, MojangDownload.MATERIALS.option);
 
+    /** What the last list was built with besides the options. */
+    private static Extras extras = new Extras(false, false, null);
+
+    /**
+     * What the list shows besides the options: Use Bedbug Vibrant, Retry Downloads, and the line over
+     * the quality settings saying what greys them out, or null for none.
+     */
+    private record Extras(boolean usePack, boolean retry, Component missing) {
+        static Extras now() {
+            return new Extras(VibrantPack.irisLoaded() && !VibrantPack.chosen(), MojangDownload.anyFailed(),
+                PackNeed.VIBRANT_PACK.missingForGroup());
+        }
+    }
+
     private VibrantOptions() {
     }
 
@@ -100,12 +114,10 @@ public final class VibrantOptions {
      */
     public static void addTo(OptionsList list) {
         list.addHeader(Component.translatable(TITLE));
+        extras = Extras.now();
         for (Group group : GROUPS) {
             if (group != GROUPS.getFirst()) list.addHeader(Component.translatable(group.key()));
-            if (group == GROUPS.get(1)) {
-                Component missing = PackNeed.VIBRANT_PACK.missingForGroup();
-                if (missing != null) list.addHeader(missing);
-            }
+            if (group == GROUPS.get(1) && extras.missing() != null) list.addHeader(extras.missing());
             OptionInstance<?> waiting = null;
             for (Row<?> row : group.rows()) {
                 if (WIDE.contains(row.option())) {
@@ -120,14 +132,14 @@ public final class VibrantOptions {
                 }
             }
             if (waiting != null) list.addBig(waiting);
-            if (group == GROUPS.getFirst() && VibrantPack.irisLoaded() && !VibrantPack.chosen()) {
+            if (group == GROUPS.getFirst() && extras.usePack()) {
                 list.addSmall(List.of(Button.builder(Component.translatable(USE_PACK), button -> {
                     IrisPackSwitch.use();
                     button.active = !VibrantPack.chosen();
                 }).build()));
             }
         }
-        if (MojangDownload.anyFailed()) {
+        if (extras.retry()) {
             list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS),
                 button -> DownloadProgressScreen.retryFailed(Platform.currentScreen())).build()));
         }
@@ -135,7 +147,9 @@ public final class VibrantOptions {
 
     /**
      * Shows on the options screen open the values now chosen, after a preset set the qualities or a
-     * quality made the preset Custom, and which options can show anything now.
+     * quality made the preset Custom, and which options can show anything now. Where Use Bedbug
+     * Vibrant, Retry Downloads or the line over the quality settings should come or go, the screen is
+     * built again.
      */
     public static void refreshScreen() {
         if (!(Platform.currentScreen() instanceof OptionsSubScreen screen)) return;
@@ -148,5 +162,13 @@ public final class VibrantOptions {
             widget.active = row.need().met();
             widget.setTooltip(Tooltip.create(row.tooltip()));
         });
+        if (!Extras.now().equals(extras) && rows().anyMatch(row -> list.findOption(row.option()) != null)) {
+            // Built again after the click or the download that changed them has finished with the old list.
+            Platform.schedule(() -> {
+                if (Platform.currentScreen() == screen && !Extras.now().equals(extras)) {
+                    ((at.ioexception.mcaddon.mixin.ScreenAccessor) screen).mcaddon$rebuildWidgets();
+                }
+            });
+        }
     }
 }

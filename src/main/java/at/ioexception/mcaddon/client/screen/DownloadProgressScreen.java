@@ -19,7 +19,7 @@ import java.util.List;
  * it stands. While one runs, Play While It Downloads leaves them to the toasts and Cancel stops them.
  * Once all are done, Done puts what they fetched to use. While Graphics Mode is Classic, a button beside
  * it turns Vibrant Visuals on too, or without Iris a line says Vibrant Visuals needs it. After a failure,
- * Retry starts the failed ones again. Escape is the same as leaving them to run.
+ * Retry starts the failed ones again. Escape leaves running ones to run and puts finished ones to use.
  */
 public final class DownloadProgressScreen extends Screen {
     public static final String PLAY = "mcaddon.download.play";
@@ -177,6 +177,7 @@ public final class DownloadProgressScreen extends Screen {
 
     private void cancel() {
         shown.forEach(MojangDownload::decline);
+        Minecraft.getInstance().options.save();
         Platform.setScreen(parent);
     }
 
@@ -192,8 +193,13 @@ public final class DownloadProgressScreen extends Screen {
         shown.forEach(download -> download.apply(Minecraft.getInstance()));
     }
 
+    /** Escape leaves running downloads to run, and puts finished ones to use as Done does. */
     @Override
     public void onClose() {
-        Platform.setScreen(parent);
+        if (stage == Stage.DONE) {
+            finish();
+        } else {
+            Platform.setScreen(parent);
+        }
     }
 }

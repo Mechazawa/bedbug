@@ -592,7 +592,11 @@ These are the checks it runs, and what each one catches:
   `Submitted` extracts at a partial tick of nothing, which is earlier than the frame before it
   drew. An animator therefore never winds its clock back to a moment it has already passed: a clock
   wound back replays a stretch of every clip on the next frame, so each probe would make the clips
-  run faster than the world and a test of anything timed would see it happen early.
+  run faster than the world and a test of anything timed would see it happen early. A frame moves
+  an animator to `tickCount + partialTick`: `Animators.of` takes the partial tick and reads the age
+  off the entity itself, so no caller can add the partial tick a second time.
+  `AnimationClientGameTest.frameClock` draws a frame at a quarter and at three quarters of one
+  tick and reads the clock half a tick apart.
   - `clientgametest/Born` and `clientgametest/Heard` write down every pack particle the client adds
     and every sound it is asked to play, through the test mod's own mixins in
     `mcaddon-gametest.mixins.json`. A particle is kept with its velocity and lifetime as it was
@@ -2697,6 +2701,12 @@ some 150 components that read none of them.
   `values()`, whose constants are written `NAME("field", ...)`, counts as read, which is how
   `PlayerDefinition.Action` names the `minecraft:exhaustion_values` prices.
 
+  **A table of factories keyed by component name counts as a switch.** Each `entry("minecraft:...",
+  ...)` of a `Map<String, ...Factory> NAME = Map.ofEntries(...)` is read as an arm, a method
+  reference in it (`SleepGoal::new`, `StrollGoal::walking`) as the call it stands for, and what the
+  method looking a name up (`NAME.get(`) reads before the lookup counts for every entry, as the text
+  before a switch's first arm does. `GoalFactories.GOALS` and `TARGETS` are read this way.
+
   With no `scratchpad/bedrock/bedrock-samples` checkout it reports that there is nothing to measure
   and passes, the way the rest of the harness does with no add-on present.
 - **`tools/molang/MolangCheck.java`** parses every expression a real pack contains and checks the
@@ -2755,9 +2765,10 @@ some 150 components that read none of them.
   namespace and the query surface leaves them out.
 
   The mod's side is read out of the source: the `IMPLEMENTED` declarations in `AddonEntities`,
-  `AddonItems` and `AddonBlocks`, and the `case "..."` labels in `AddonEntity.addGoals`,
-  `EntityEvents.applyComponent`, `Filter.evaluate`, `EntityQueries.query` and `MolangMath.call`. A
-  name added to one of those switches counts the moment it is added. `EntityQueries.query` hands
+  `AddonItems` and `AddonBlocks`, the `entry("...")` keys of the goal tables in `GoalFactories`, and
+  the `case "..."` labels in `EntityEvents.applyComponent`, `Filter.evaluate`, `EntityQueries.query`
+  and `MolangMath.call`. A name added to one of those tables or switches counts the moment it is
+  added. `EntityQueries.query` hands
   the names it does not know on to `queryMotionAndState` and `queryEquipmentAndTimers`, which the
   census reads too: the JVM never compiles a method past 8000 bytes of bytecode, so one switch over
   every query ran in the interpreter. Keep each of the three under that size (`javap -c`).
@@ -2891,7 +2902,9 @@ Seven fields are read outside the renderer itself, which is where to look for th
 - **`should_update_effects_offscreen` and `should_update_bones_and_effects_offscreen`** keep an
   entity's animation script running while nobody can see it, which `Animators.tickOffscreen` does off
   the client tick. One pass advances the clips, fires their effects and poses the bones, so an entity
-  asking only for its effects has its bones posed as well.
+  asking only for its effects has its bones posed as well. An entity a frame drew since the last
+  client tick is passed over there, since the frames already move its clock, so its script runs
+  once a frame as Bedrock runs it, and not once more each tick.
 
 `texture_meshes` is baked beside a bone's cubes, in `GeometryBaker.bakeTextureMesh`: a voxel per
 texel the texture draws, both broad faces of each and a side wherever the texel beside it is clear,
@@ -4538,11 +4551,11 @@ Vulkan on 26.3.
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
-**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. Use Bedbug Vibrant stands under Graphics Mode and Preferences, since it acts on the mode chosen there, and Retry Downloads ends the Advanced group. On Java's screens a grey line over the Quality heading (`PackNeed.missingForGroup`) says what greys the quality settings out while Graphics Mode is Vibrant Visuals and the pack does not draw: Iris, or the pack and the button above. Sodium's page has no place for such a line, so there the tooltips say it. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open". Retry Downloads is an external button there, since it opens the download screen, and it stays at the end of Advanced, greyed out while nothing has failed.
+**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. Use Bedbug Vibrant stands under Graphics Mode and Preferences, since it acts on the mode chosen there, and Retry Downloads ends the Advanced group. On Java's screens a grey line over the Quality heading (`PackNeed.missingForGroup`) says what greys the quality settings out while Graphics Mode is Vibrant Visuals and the pack does not draw: Iris, or the pack and the button above. `VibrantOptions.refreshScreen` builds the screen again when that line, Use Bedbug Vibrant or Retry Downloads should come or go. Sodium's page has no place for such a line, so there the tooltips say it. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open". Retry Downloads is an external button there, since it opens the download screen, and it stays at the end of Advanced, greyed out while nothing has failed.
 
 **Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Use Bedbug Vibrant, Keep My Pack). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
 
-**Old `options.txt` files** held one switch per part (`mcaddon.sunShadows`, `mcaddon.volumetricFog`, `mcaddon.pointLights`, and `mcaddon.reflections` as `screen_space`). `LegacyVibrantOptions.migrate`, at the return of `Options.dataFix`, turns them into today's settings: a part that was on chooses Vibrant Visuals, Sun Shadows, Volumetric Fog and Screen space become Ultra (what they drew at), and a file that turned no part on stays Classic with its four advanced parts back at their default of on.
+**Old `options.txt` files** held one switch per part (`mcaddon.sunShadows`, `mcaddon.volumetricFog`, `mcaddon.pointLights`, and `mcaddon.reflections` as `screen_space`). `LegacyVibrantOptions.migrate`, at the return of `Options.dataFix`, turns them into today's settings: a part that was on chooses Vibrant Visuals, Sun Shadows, Volumetric Fog and Screen space become Ultra (what they drew at), and a file that turned no part on stays Classic and keeps none of its old Vibrant Visuals settings, so every quality takes today's default.
 
 **The client game tests start in Vibrant Visuals with every part off**, from the `options.txt` `prepareClientRun` writes, because choosing the mode in game switches Iris to the pack. A test turns one part on through `VibrantParts.set`, which sets the quality options to Ultra. `SettingsClientGameTest` presses the Mod Menu screen's buttons, reads which are greyed out, and asks Sodium's `ConfigManager.CONFIG` for every option and its enabled state; it fails when either `fabric.mod.json` key is missing.
 
@@ -4699,7 +4712,8 @@ world's set is active and the resources reloaded before `recreateWorldData` load
 `createFromExisting` then takes `ActiveAddons.world()`, the list that load just opened, as the
 pending choice. Re-Create asks nothing about add-ons the source list does not name and writes nothing
 into the source world: those stay off, and Create World's Add-Ons screen turns them on. Only a
-source world with no list at all is asked about first, as opening it would be. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
+source world with no list at all is asked about first, as opening it would be, and the list chosen there
+is written into it. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
 `AddonsScreen.forWorld`: the world's list with every installed add-on it does not name added as off
 (`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated, which
 a yellow line over the rows says, since Edit World's own Cancel does not undo a switch. A
@@ -4826,8 +4840,23 @@ Traps met building it:
   Villager News installed this showed in one full client run of three. The test source set's
   `ConnectionCloseMixin` holds the network thread a second in that window while
   `SlowClose.during` runs, which `AddonSyncRefusalClientGameTest` does around its refused join.
-- **A configuration that changes nothing must not reload.** A join whose set equals the active one
-  answers at once.
+- **A configuration that changes nothing must not reload.** A join whose active entries are the
+  active set and whose other entries this client registered already, by archive digest, answers at
+  once, with no conversion. A join that only registers dormant add-ons and leaves the active set as
+  it is registers them and reloads nothing, and its leave reloads nothing either.
+- **A server hands out every add-on it registered, the ones its world turns off included.**
+  Fabric's registry sync names every entry the server registered, so a client lacking one is turned
+  away, and the inactive entries are how a client gets those entries to keep dormant. A release
+  server registers the Showcase and the Tour it carries, so its manifest always lists them, and
+  `CarriedAddonsJoinClientGameTest` holds that such a join activates nothing. Decided here against
+  leaving them unregistered on a dedicated server: the registries are built before the world's list
+  is read, and a client carrying them already registers nothing for them.
+- **A client without this mod is always refused**, with `mcaddon.join.needs_mod`, also by a server
+  with no add-ons. `mcaddon:border_block` is registered in every process, so Fabric's registry sync
+  of the 26 releases turns such a client away whatever the server holds, and would otherwise say
+  only that Fabric API is missing.
+- **A megabyte is a million bytes** on every screen: the join's sizes and limits (`AddonManifest`,
+  256 MB an archive, 1000 MB a join, 512 MB kept free) and the downloads' (`DownloadProgress`).
 - **The server's minute without a message counts only while archives are on their way.** A client
   holding every archive it asked for converts, activates and reloads, which sends nothing for as
   long as a large set takes. `Outgoing` waits on it then, the ten minute limit still holds, and a
@@ -4881,7 +4910,11 @@ already taken, or a file of one kind of pack that the other kind links to throug
 dependencies and that nothing staying depends on. It drops an update waiting for one of them, and the
 confirm screen names the other add-ons that go. The row then says it is removed at the next start and
 offers **Keep** in Remove's place, which takes the markers of the same entries away again
-(`PendingUpdates.keep`); a dropped update stays dropped. A marker that cannot be written or taken
+(`PendingUpdates.keep`); a dropped update stays dropped. Each marker holds a JSON array of the
+entries it was queued with, since `removal` is not symmetric (a file holding both kinds of pack takes
+a separate half with it, and that half does not take the file), so Keep takes back the entries its
+marker names and every entry whose marker names it. A marker holding nothing takes back what
+`removal` gives now. A marker that cannot be written or taken
 away is a toast. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
 entries to `.mcaddon/replaced/`. The entry is not moved while the game runs, because a pack folder is
 read where it is and `ServedArchives` copies an installed archive from `addons/` for a joining client.
@@ -4988,8 +5021,9 @@ pause menu throws away what the player asked for and buys nothing.
 - **Verdicts.** `NEW` installs. `AFTER_RESTART` is a new add-on `AddonRegistry.conflict` finds
   redefining a registered object, copied into `addons/` only. `.mcworld`, `.mctemplate`, a file of
   any other kind and an archive with no pack are refused. A script module this mod lacks and a pack
-  dependency neither installed nor dropped are warnings, because startup loads such a pack from
-  `addons/` with the same problems reported.
+  dependency neither installed, waiting nor among the drop's add-ons that install are warnings,
+  because startup loads such a pack from `addons/` with the same problems reported. A refused add-on
+  installs nothing, so its packs answer no dependency (`DroppedAddon.warned`).
 - **What a drop is compared with is the files.** `pack/HeldAddons` reads every entry of `addons/`
   and every update waiting in `.mcaddon/pending/`, by their manifests, so an add-on copied in during
   this run counts at once (one installed in an open world, or one waiting for a restart). An entry
@@ -5006,20 +5040,31 @@ pause menu throws away what the player asked for and buys nothing.
   beside it, startup's `newestCopies` ignores the whole older entry. An add-on installed as two
   `.mcpack` files and updated by one `.mcaddon` loses both files.
 - **Of two copies of one add-on in a drop the newer is read**, the first of two of one version, and
-  the other is refused as dropped twice, whatever order the files came in. A copy refused for a
+  the other is refused as dropped twice, whatever order the files came in. Each add-on is weighed
+  whole against the copies kept before it that share a pack with it (`DroppedAddon.twice`): it takes
+  their place when it holds a higher version of a shared pack and a lower one of none, and is refused
+  otherwise, so a copy higher in one pack and lower in another leaves the first kept. A copy refused for a
   reason of its own (older, partial) leaves the question, so the verdicts are worked out again until
   none changes: a whole update dropped beside a newer partial one installs.
 - **An update never swaps live.** A block is never rebound, spawn and feature rules are Fabric biome
   modifications that would be added twice, and scripts keep the old copy. `pack/PendingUpdates`
-  stages the new entry in a numbered folder of `.mcaddon/pending/` beside a `.replaces` note, a JSON
-  array naming the entries it replaces, so two updates of one file name never meet, and
+  stages the updates of one drop together: each in a numbered folder beside a `.replaces` note, a JSON
+  array naming the entries it replaces, so two updates of one file name never meet, all in one
+  numbered folder of `.mcaddon/pending/`, and
   `PackDiscovery.scan` puts them in place, oldest first, before reading `addons/`, keeping the old
   entries in `.mcaddon/replaced/`. An entry an earlier update of the same start put in place is never
   retired by a later one. An update lying in `pending/` itself with a `<name>.replaces` note beside it,
-  holding one name, is read too. Staging an update supersedes a waiting one holding a pack of the same
-  add-on, so the later of two drops goes in alone and replaces the entries both named; the waiting
-  one is forgotten only once the new copy is whole.
-- **Install.** `AddonInstall.install` copies each add-on (`DroppedAddon.install`), reads the new ones
+  holding one name, is read too, and so is a numbered folder holding one update and its note. Staging
+  supersedes every waiting update holding a pack of the same add-on, so the later of two drops goes
+  in alone and each of its updates sharing a pack with a superseded one replaces that one's entries
+  too. The staging is built in `.mcaddon/staging/` with a `.supersedes` note naming the updates it
+  supersedes, and moved into `pending/` in one atomic move. Until that move every earlier update
+  waits whole and none of the new ones does; from it on the superseded ones no longer count, and they
+  and the note are deleted after it, or by the next `PendingUpdates.apply` where the game stopped in
+  between. So a drop splitting one waiting update into two files is all queued or not at all. `apply`
+  clears `staging/` and, once every update is in place, whatever else `pending/` holds.
+- **Install.** `AddonInstall.install` stages the drop's updates in one `PendingUpdates.stage`, copies
+  each other add-on (`DroppedAddon.install`), reads the new ones
   again from their copies and converts them with `AddonPacks.convertBeside`, whose function names
   cover the installed add-ons as well, sorted by `PackOrder` among the installed packs. A conversion
   that throws removes the copies. The packs are then handed to `AddonSession.install`.
@@ -5126,7 +5171,8 @@ Such an add-on is registered and dormant for as long as nothing plays it, so fro
 dormant block's states, which every resource reload would log otherwise.
 
 On a join, a server's world list has them off, so it serves them as inactive and the client keeps
-its own copies dormant.
+its own copies dormant, with no activation and no reload (see "A configuration that changes nothing
+must not reload").
 
 `BundledAddonsTest` runs the install logic across simulated starts: the first start, a deleted copy,
 a newer or a rebuilt copy, an older copy and a copy the player installed. `WorldAddonListTest`
@@ -6491,7 +6537,8 @@ worst fact, and the sentence names that fact alone:
   function still runs.
 - **Works.** with nothing counted. A pack whose `min_engine_version` is newer than
   `PackManifest.KNOWN_ENGINE` (1.26.70, the newest bedrock-samples this mod follows; a hotfix such
-  as 1.26.71 is not newer) adds a problem line and turns a green "Works." yellow (`Level.CAUTION`),
+  as 1.26.71 is not newer) adds a problem line and turns a green "Works." yellow (`Level.CAUTION`, sent over the network as
+  `NOTES`, the name every build of protocol 1 reads),
   never worse.
 
 A script's facts reach `ScriptCoverage` from `ScriptHost.load` (`didNotStart`), from `enter`'s catch
@@ -7391,13 +7438,20 @@ player agrees (`client.download`):
   offers Turn On Vibrant Visuals, which does what Done does and chooses the mode; without Iris a line
   says Vibrant Visuals needs it for most effects. A failure is named in red, with Retry
   and Not now, and a grey line over the buttons says that Not now keeps the download on and the next
-  start tries again (`MojangDownload.start` at `CLIENT_STARTED`). Cancel turns the options off; a file is written whole or not at all. Asking again while
+  start tries again (`MojangDownload.start` at `CLIENT_STARTED`). Cancel turns the options off and saves `options.txt`; a file is written whole or not at
+  all. Escape on a finished download does what Done does. Turning a download off interrupts its
+  thread, and turning it on again starts a new one at once: a thread that `running` no longer names
+  stops at its next check and changes nothing. Turning one download on always asks, also while the
+  other runs. The toast at the end says whether what was fetched is in use yet: the visual files only
+  in Vibrant Visuals, the block materials once the resources reload. Asking again while
   a download runs, from the settings or the title screen, opens that screen. Toasts show the same
   line only while the screen is not open, and the option's tooltip shows it too. **Retry Downloads**
   in the Vibrant Visuals options appears after a failure; on Sodium's page it is a button that is
   greyed out while nothing has failed. A failure reaches the player as a sentence
   (`resource.DownloadFailure.describe`: connection, HTTP status, checksum, disk, archive, else "see
-  the log") and the log as a `WARN` with the exception. Success is one `INFO` line. The
+  the log"), naming GitHub for its hosts and any other source by its host, and the log as a `WARN`
+  with the exception. An open options screen is built again when Use Bedbug Vibrant or Retry
+  Downloads should come or go (`VibrantOptions.refreshScreen`). Success is one `INFO` line. The
   User-Agent is `Bedbug/<version>` and nothing else of the player is sent.
 - **The default visuals.** `src/main/resources/mcaddon/default_visuals.tsv` names the commit and, per
   file, its path, SHA-256 and size. `python3 tools/mojang/default_visuals.py` writes it from
@@ -7411,8 +7465,11 @@ player agrees (`client.download`):
   170 MB, read as a stream: only the entries `block_materials.tsv` lists are hashed and written, the
   rest is never stored. They are converted into labPBR `_n` and `_s` maps under Java's block texture
   names (`resource.BlockMaterials`), and offered as the lowest resource pack, under every add-on
-  (`AddonPacks.lowestResources`). A newly converted pack enters with a resource reload made only on
-  the title screen with nothing loading; in a world it enters with the next reload the game makes.
+  (`AddonPacks.lowestResources`), which records the pack it last offered. While the resources hold
+  another pack than the option asks for (a new one, or one turned off), a resource reload is made on
+  the title screen with nothing loading; in a world the change enters with the next reload the game
+  makes or with Done on the progress screen. Turning the option off reloads at once wherever the
+  player is, so "Off" means not used.
 - **When.** At `CLIENT_STARTED`, for each option that is on. A dedicated server never downloads:
   nothing on a server reads these files.
 - **Tests.** A development run reads `-Dmcaddon.downloadSource=<url>` in place of GitHub, serving files

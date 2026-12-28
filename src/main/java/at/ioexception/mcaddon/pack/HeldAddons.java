@@ -84,6 +84,13 @@ public final class HeldAddons {
         return new Held(path, entry, waiting, packs);
     }
 
+    /** The header uuids of every pack an entry of `addons/` or a waiting update holds. */
+    public Set<UUID> packs() {
+        Set<UUID> packs = new HashSet<>();
+        held.forEach(one -> packs.addAll(one.packs().keySet()));
+        return packs;
+    }
+
     /**
      * How the add-on at `source`, holding `packs`, meets what is held. `alongside` are the header uuids
      * of the other add-ons of the same drop that install with it, which may hold the rest of an entry

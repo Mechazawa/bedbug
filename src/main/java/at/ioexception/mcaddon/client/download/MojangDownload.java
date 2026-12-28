@@ -72,6 +72,12 @@ public enum MojangDownload {
             at.ioexception.mcaddon.client.render.VibrantSettings.refresh();
         }
 
+        @Override
+        Component finished() {
+            return Component.translatable(at.ioexception.mcaddon.client.render.GraphicsMode.vibrant()
+                ? "mcaddon.download.done" : "mcaddon.download.doneClassic");
+        }
+
         /** The folder Bedrock's resource pack was fetched into, or null while it is not there to use. */
         @Override
         public Path held() {
@@ -80,7 +86,8 @@ public enum MojangDownload {
     },
     MATERIALS("blockMaterials") {
         private final BlockMaterials listed = BlockMaterials.listed();
-        private volatile boolean reloadWanted;
+        /** The converted pack the resources were last offered, or null for none. */
+        private volatile Path offered;
 
         @Override
         public long size() {
@@ -101,11 +108,10 @@ public enum MojangDownload {
                 }
                 downloaded();
             }
+            if (stopped()) return;
             progress = DownloadProgress.of(Phase.CONVERTING);
             changed();
-            boolean fresh = listed.converted(folder) == null;
             listed.convert(folder, MojangDownload::javaTexture, MojangDownload::javaParticle);
-            reloadWanted = fresh;
         }
 
         @Override
@@ -113,18 +119,35 @@ public enum MojangDownload {
         }
 
         @Override
+        Component finished() {
+            return Component.translatable(waiting() ? "mcaddon.download.doneReload" : "mcaddon.download.done");
+        }
+
+        @Override
         public Path held() {
             return option.get() ? listed.converted(listed.folder(McAddonPaths.cache())) : null;
         }
 
+        @Override
+        Path offer() {
+            offered = held();
+            return offered;
+        }
+
+        /** Whether the resources hold another pack than the one to use, or one where none is to be used. */
+        private boolean waiting() {
+            return !java.util.Objects.equals(held(), offered);
+        }
+
         /**
-         * Reloads the resources once a new pack is converted and the title screen is up with nothing
-         * loading, so the reload breaks into no screen the player uses and no world that is loading. In a
-         * world the pack enters with the next reload the game makes.
+         * Reloads the resources once they hold another pack than the one to use and the title screen is
+         * up with nothing loading, so the reload breaks into no screen the player uses and no world that
+         * is loading. In a world the pack enters with the next reload the game makes, or when the player
+         * presses Done on the download screen.
          */
         @Override
         void tick(Minecraft client) {
-            if (!reloadWanted || client.level != null || Platform.overlay(client) != null
+            if (!waiting() || client.level != null || Platform.overlay(client) != null
                 || !(Platform.currentScreen() instanceof TitleScreen)) {
                 return;
             }
@@ -133,9 +156,13 @@ public enum MojangDownload {
 
         @Override
         public void apply(Minecraft client) {
-            if (!reloadWanted) return;
-            reloadWanted = false;
-            client.reloadResourcePacks();
+            if (waiting()) client.reloadResourcePacks();
+        }
+
+        /** Turned off, the materials leave the resources at once, wherever the player is. */
+        @Override
+        void stoppedUsing() {
+            Minecraft.getInstance().execute(() -> apply(Minecraft.getInstance()));
         }
     };
 
@@ -149,9 +176,14 @@ public enum MojangDownload {
     public final OptionInstance<Boolean> option;
     private final SystemToast.SystemToastId toast = new SystemToast.SystemToastId(5000L);
     volatile DownloadProgress progress = DownloadProgress.of(Phase.OFF);
-    private Thread running;
-    private volatile boolean stopped;
+    /** The download thread each thread works for. */
+    private static final InheritableThreadLocal<Thread> RUN = new InheritableThreadLocal<>();
+
+    /** The thread fetching for the option now, or null while none does. A thread it no longer names stops. */
+    private volatile Thread running;
     private boolean agreeing;
+    /** Whether the running thread fetched anything, which is when the player is told it finished. */
+    private volatile boolean fetched;
     private long toastAt;
 
     MojangDownload(String optionName) {
@@ -176,6 +208,18 @@ public enum MojangDownload {
     /** What this download put in place, or null while there is nothing to use. */
     public abstract Path held();
 
+    /** The toast's line once the download finished, saying whether what it fetched is used yet. */
+    abstract Component finished();
+
+    /** What is handed to the resources as they reload. */
+    Path offer() {
+        return held();
+    }
+
+    /** What a download does once the player turned it off. */
+    void stoppedUsing() {
+    }
+
     public String key() {
         return "options.mcaddon." + optionName;
     }
@@ -188,7 +232,7 @@ public enum MojangDownload {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> Arrays.stream(values()).forEach(MojangDownload::start));
         ClientTickEvents.END_CLIENT_TICK.register(client -> Arrays.stream(values())
             .forEach(download -> download.tick(client)));
-        AddonPacks.lowestResources(MATERIALS::held);
+        AddonPacks.lowestResources(MATERIALS::offer);
     }
 
     /** Turns the option on and starts, the player having agreed. */
@@ -268,11 +312,19 @@ public enum MojangDownload {
             return;
         }
         if (running != null && running.isAlive()) return;
-        stopped = false;
         progress = DownloadProgress.of(Phase.CHECKING);
-        running = new Thread(this::work, "Bedbug download " + optionName);
-        running.setDaemon(true);
-        running.start();
+        Thread thread = new Thread(this::work, "Bedbug download " + optionName);
+        thread.setDaemon(true);
+        running = thread;
+        thread.start();
+    }
+
+    /**
+     * Whether the run the asking thread works for is no longer the one fetching for the option. The
+     * threads a fetch starts to read several files at once inherit the run they work for.
+     */
+    boolean stopped() {
+        return RUN.get() != running;
     }
 
     public boolean failed() {
@@ -283,11 +335,14 @@ public enum MojangDownload {
         return option.get() && progress.phase() == Phase.DONE;
     }
 
-    private void chosen(boolean on) {
+    private synchronized void chosen(boolean on) {
         if (!on) {
-            stopped = true;
+            // A thread waiting on the network is woken, and stops on its own once it sees it is not running.
+            if (running != null) running.interrupt();
+            running = null;
             progress = DownloadProgress.of(Phase.OFF);
             changed();
+            stoppedUsing();
             return;
         }
         if (!agreeing) DownloadConsent.askFor(this);
@@ -296,13 +351,18 @@ public enum MojangDownload {
     private void work() {
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(TIMEOUT)
             .followRedirects(HttpClient.Redirect.NORMAL).build()) {
+            RUN.set(Thread.currentThread());
+            fetched = false;
             fetch(client);
-            if (stopped) return;
+            if (stopped()) return;
             progress = DownloadProgress.of(Phase.DONE);
             changed();
-            Minecraft.getInstance().execute(this::use);
+            Minecraft.getInstance().execute(() -> {
+                use();
+                if (fetched) toast(finished(), true);
+            });
         } catch (IOException | RuntimeException failure) {
-            if (stopped) return;
+            if (stopped()) return;
             McAddon.LOGGER.warn("Could not download {}.", optionName, failure);
             Component reason = DownloadFailure.describe(failure);
             progress = DownloadProgress.failed(reason);
@@ -312,13 +372,14 @@ public enum MojangDownload {
     }
 
     void started(long held) {
+        if (stopped()) return;
         progress = DownloadProgress.started(held, size(), System.nanoTime());
         changed();
         toast(state(), true);
     }
 
     void advanced(long held) {
-        if (stopped) throw new java.io.UncheckedIOException(new IOException("stopped"));
+        if (stopped()) throw new java.io.UncheckedIOException(new IOException("stopped"));
         progress = progress.advanced(held, System.nanoTime());
         toast(state(), false);
     }
@@ -326,12 +387,12 @@ public enum MojangDownload {
     void downloaded() {
         McAddon.LOGGER.info("Downloaded {} ({} MB) from Mojang's bedrock-samples.", optionName,
             DownloadProgress.megabytes(progress.held()));
-        toast(Component.translatable("mcaddon.download.done"), true);
+        fetched = true;
     }
 
     /** A request for one address, with a User-Agent naming Bedbug and nothing of the player. */
     InputStream open(HttpClient client, URI address) throws IOException {
-        if (stopped) throw new IOException("stopped");
+        if (stopped()) throw new IOException("stopped");
         HttpRequest request = HttpRequest.newBuilder(address).timeout(TIMEOUT)
             .header("User-Agent", "Bedbug/" + McAddon.VERSION).GET().build();
         String host = address.getHost();
@@ -344,7 +405,7 @@ public enum MojangDownload {
             return new FilterInputStream(response.body()) {
                 @Override
                 public int read(byte[] into, int offset, int length) throws IOException {
-                    if (stopped) throw new IOException("stopped");
+                    if (stopped()) throw new IOException("stopped");
                     try {
                         return super.read(into, offset, length);
                     } catch (IOException broken) {

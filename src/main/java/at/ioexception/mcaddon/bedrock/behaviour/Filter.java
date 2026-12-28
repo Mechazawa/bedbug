@@ -97,21 +97,30 @@ public sealed interface Filter {
     record All(List<Filter> parts) implements Filter {
         @Override
         public boolean matches(Context context) {
-            return parts.stream().allMatch(part -> part.matches(context));
+            for (Filter part : parts) {
+                if (!part.matches(context)) return false;
+            }
+            return true;
         }
     }
 
     record Any(List<Filter> parts) implements Filter {
         @Override
         public boolean matches(Context context) {
-            return parts.stream().anyMatch(part -> part.matches(context));
+            for (Filter part : parts) {
+                if (part.matches(context)) return true;
+            }
+            return false;
         }
     }
 
     record None(List<Filter> parts) implements Filter {
         @Override
         public boolean matches(Context context) {
-            return parts.stream().noneMatch(part -> part.matches(context));
+            for (Filter part : parts) {
+                if (part.matches(context)) return false;
+            }
+            return true;
         }
     }
 
@@ -167,25 +176,29 @@ public sealed interface Filter {
             };
         }
 
+        /** Built only for the tests that read it, since most read the entity alone. */
+        private static EntityFacts facts(Entity entity, Context context) {
+            AddonState state = context.state();
+            return new EntityFacts(entity, state == null ? Map.of() : state.properties(entity.getUUID()));
+        }
+
         /** Null when the test is not implemented, which is different from a test that came out false. */
         private Boolean evaluate(Entity entity, Context context) {
-            EntityFacts facts = new EntityFacts(entity,
-                context.state() == null ? Map.of() : context.state().properties(entity.getUUID()));
             return switch (name) {
                 case "is_family" -> family(entity, text());
                 case "has_tag" -> Platform.tagsOf(entity).contains(text());
-                case "has_target" -> flag(facts.hasTarget());
-                case "is_baby" -> flag(facts.isBaby());
+                case "has_target" -> flag(facts(entity, context).hasTarget());
+                case "is_baby" -> flag(facts(entity, context).isBaby());
                 // Java reads one key for both the sneak input and the pose it puts an entity in.
                 case "is_sneaking", "is_sneak_held" -> flag(entity.isShiftKeyDown());
-                case "is_sleeping" -> flag(facts.isSleeping());
+                case "is_sleeping" -> flag(facts(entity, context).isSleeping());
                 // The three conditions the panic goal itself runs away from. The attacker a mob
                 // remembers is cleared for it after a hundred ticks, so this stops on its own.
                 case "is_panicking" -> flag(entity.isOnFire() || entity.isFullyFrozen()
                     || (entity instanceof LivingEntity hurt && hurt.getLastHurtByMob() != null));
                 case "is_riding" -> flag(entity.isPassenger());
                 case "is_leashed" -> flag(entity instanceof Mob mob && mob.isLeashed());
-                case "is_moving" -> flag(facts.isMoving());
+                case "is_moving" -> flag(facts(entity, context).isMoving());
                 case "on_ground" -> flag(entity.onGround());
                 case "in_water" -> flag(entity.isInWater());
                 case "in_lava" -> flag(entity.isInLava());
@@ -250,7 +263,7 @@ public sealed interface Filter {
                 case "is_raider" -> flag(entity instanceof Raider);
                 // Fleeing and walking in line are both states Java writes nowhere, so the goal doing
                 // them keeps the answer where a filter can read it back.
-                case "is_avoiding_mobs", "in_caravan" -> flag(facts.flag(name));
+                case "is_avoiding_mobs", "in_caravan" -> flag(facts(entity, context).flag(name));
                 // Java counts the same unattended time in ticks and despawns a mob on it.
                 case "inactivity_timer" -> entity instanceof LivingEntity idle
                     ? reached(idle.getNoActionTime() / 20d) : null;
@@ -262,7 +275,7 @@ public sealed interface Filter {
                     && player.containerMenu != player.inventoryMenu);
                 // An add-on entity is a plain Java mob, so only a mob Java itself tames answers here.
                 case "is_tamed" -> entity instanceof TamableAnimal animal ? flag(animal.isTame()) : null;
-                case "is_sitting" -> flag(facts.isSitting());
+                case "is_sitting" -> flag(facts(entity, context).isSitting());
 
                 case "rider_count" -> compare(entity.getPassengers().size());
                 case "is_riding_self" -> flag(entity.getVehicle() != null

@@ -139,7 +139,7 @@ class BundledAddonsTest {
     void anUpdateThePlayerDroppedIsNotTakenOverByAnOlderJar() throws IOException {
         start(carried("1.0.0", "first"));
         Path dropped = archive(directory.resolve("dropped.mcaddon"), "1.3.0", "player");
-        PendingUpdates.stage(cache(), dropped, List.of(NAME));
+        stage(cache(), dropped, List.of(NAME));
 
         start(carried("1.2.0", "second"));
         assertEquals(List.of("dropped.mcaddon"), names(addons()));
@@ -213,5 +213,9 @@ class BundledAddonsTest {
             zip.write(content.getBytes(StandardCharsets.UTF_8));
         }
         return file;
+    }
+
+    private static void stage(Path cache, Path source, List<String> replaces) throws IOException {
+        PendingUpdates.stage(cache, List.of(new PendingUpdates.Update(source, replaces)));
     }
 }
