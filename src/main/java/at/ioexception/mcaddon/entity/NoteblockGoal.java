@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -148,7 +147,7 @@ public final class NoteblockGoal extends Goal {
             towards.y * throwForce + throwForce * throwRise, towards.z * throwForce);
         level.addFreshEntity(thrown);
         mob.makeNoise(throwSound);
-        onThrow.forEach(event -> EntityEvents.trigger(mob, event, null, ServerHooks.state()));
+        onThrow.forEach(event -> EntityEvents.trigger(mob, event, null));
     }
 
     /** The nearest note block in range, or null where there is none. */

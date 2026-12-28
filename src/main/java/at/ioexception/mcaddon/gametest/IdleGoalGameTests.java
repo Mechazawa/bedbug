@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -225,7 +224,7 @@ public final class IdleGoalGameTests {
             return;
         }
 
-        EntityEvents.trigger(kin, "tp:idler_make_holding", null, ServerHooks.state());
+        EntityEvents.trigger(kin, "tp:idler_make_holding", null);
         Mob pig = pigAt(helper, STAND.east(3));
         holder.setTarget(pig);
         helper.runAtTickTime(10, () -> {
@@ -274,7 +273,7 @@ public final class IdleGoalGameTests {
         }
 
         for (AddonEntity entity : new AddonEntity[] {middling, large}) {
-            EntityEvents.trigger(entity, "tp:idler_make_playing_dead", null, ServerHooks.state());
+            EntityEvents.trigger(entity, "tp:idler_make_playing_dead", null);
             entity.setNoAi(false);
         }
         helper.runAtTickTime(6, () -> {
@@ -564,7 +563,7 @@ public final class IdleGoalGameTests {
         if (idler == null) return null;
 
         idler.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
-        EntityEvents.trigger(idler, event, null, ServerHooks.state());
+        EntityEvents.trigger(idler, event, null);
         idler.setNoAi(false);
         return idler;
     }

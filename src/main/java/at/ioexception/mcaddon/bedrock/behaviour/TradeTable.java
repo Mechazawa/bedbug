@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonItems;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -161,7 +160,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
          * the boat of its own biome and a cartographer in the nether sells no map.
          */
         public boolean offeredBy(Entity trader) {
-            return filters.matches(new Filter.Context(trader, trader, null, ServerHooks.state()));
+            return filters.matches(new Filter.Context(trader, trader, null));
         }
 
         /** The stack this describes, with every function it names run over it. */

@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -49,7 +48,7 @@ final class OfferFlowerGoal extends Goal {
     @Override
     public boolean canUse() {
         if (mob.getRandom().nextDouble() >= chance) return false;
-        if (!filters.matches(new Filter.Context(mob, null, null, ServerHooks.state()))) return false;
+        if (!filters.matches(new Filter.Context(mob, null, null))) return false;
 
         villager = mob.level().getEntitiesOfClass(Villager.class,
                 mob.getBoundingBox().inflate(searchArea.x, searchArea.y, searchArea.z))

@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -137,6 +136,6 @@ final class SwimWithEntityGoal extends Goal {
     private boolean accepts(LivingEntity other) {
         if (followable == null) return other instanceof Player;
 
-        return followable.matches(new Filter.Context(mob, other, other, ServerHooks.state()));
+        return followable.matches(new Filter.Context(mob, other, other));
     }
 }

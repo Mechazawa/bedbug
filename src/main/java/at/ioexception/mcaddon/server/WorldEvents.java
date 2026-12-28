@@ -91,17 +91,6 @@ public final class WorldEvents {
     WorldEvents() {
     }
 
-    /**
-     * Whether a script is running that any of this could be told to.
-     *
-     * Every event here asks it as well, so a caller only needs it where gathering what the event
-     * carries costs something. A pressure plate and a tripwire each count what is standing on them,
-     * which is an entity query the game is already paying for once.
-     */
-    public static boolean listening() {
-        return ServerHooks.scripts() != null;
-    }
-
     public static void register() {
         PlayerBlockBreakEvents.BEFORE.register((level, player, position, state, blockEntity) -> {
             if (!(player instanceof ServerPlayer breaker)) return true;
@@ -139,7 +128,7 @@ public final class WorldEvents {
         pollPlayers(server);
         pollWeather(server);
         pollGameRules(server);
-        endUseOn();
+        endUseOn(server);
         ServerSession.of(server).standings.endTick(server);
     }
 
@@ -151,7 +140,7 @@ public final class WorldEvents {
      * a rule this version of Java has no form of answers with nothing and is skipped.
      */
     private void pollGameRules(MinecraftServer server) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(server).scripts();
         if (scripts == null) {
             rules.clear();
             return;
@@ -185,8 +174,8 @@ public final class WorldEvents {
      * The client sends a use-on packet for as long as the button is down, so a run of them is one
      * use and the first tick without one is where it stopped.
      */
-    private void endUseOn() {
-        ScriptHost scripts = ServerHooks.scripts();
+    private void endUseOn(MinecraftServer server) {
+        ScriptHost scripts = ServerSession.of(server).scripts();
         if (scripts == null) {
             usingOn.clear();
             usedOnThisTick.clear();
@@ -212,7 +201,7 @@ public final class WorldEvents {
      * honoured by putting the old weather back, so what a player sees is weather that did not change.
      */
     private void pollWeather(MinecraftServer server) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(server).scripts();
         if (scripts == null) {
             weather.clear();
             return;
@@ -246,7 +235,7 @@ public final class WorldEvents {
 
     /** An item entity coming into the world with an owner is what somebody threw. */
     public static void spawned(Entity entity) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(entity.level());
         if (scripts == null || !(entity instanceof ItemEntity item) || item.getOwner() == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -263,7 +252,7 @@ public final class WorldEvents {
      */
     public static boolean effectRefused(net.minecraft.world.entity.LivingEntity entity,
         net.minecraft.world.effect.MobEffectInstance effect) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(entity.level());
         if (scripts == null) return false;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -274,7 +263,7 @@ public final class WorldEvents {
 
     public static void effectAdded(net.minecraft.world.entity.LivingEntity entity,
         net.minecraft.world.effect.MobEffectInstance effect) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(entity.level());
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -299,7 +288,7 @@ public final class WorldEvents {
      * leaves the item on the ground and runs no pickup.
      */
     public static boolean pickUp(Entity taker, ItemEntity item, java.util.function.BooleanSupplier take) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(taker.level());
         if (scripts == null) return take.getAsBoolean();
 
         Map<String, Object> before = new LinkedHashMap<>();
@@ -327,7 +316,7 @@ public final class WorldEvents {
      */
     public static void projectileHit(Entity projectile, Entity shooter,
         net.minecraft.world.phys.HitResult hit) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(projectile.level());
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -356,7 +345,7 @@ public final class WorldEvents {
 
     /** A button going down, which Bedrock reports with whoever pushed it. */
     public static void buttonPushed(Level level, BlockPos position, Player player) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -375,7 +364,7 @@ public final class WorldEvents {
      * a list nobody asked for.
      */
     public static boolean explosionRefused(Level level, Entity source, List<BlockPos> impacted) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null || !listensToExplosion(scripts)) return false;
 
         if (scripts.raiseCancellable("explosion", explosion(level, source, impacted))) return true;
@@ -411,7 +400,7 @@ public final class WorldEvents {
 
     /** A piston starting to move, which Bedrock reports with the way it is going. */
     public static void pistonMoved(Level level, BlockPos position, boolean expanding) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -431,7 +420,7 @@ public final class WorldEvents {
     public static void plateSignalChanged(Level level, BlockPos position, Entity source, int before,
         int now) {
 
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null || before == now) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -452,7 +441,7 @@ public final class WorldEvents {
     public static void tripWireTripped(Level level, BlockPos position, boolean powered,
         List<Entity> sources) {
 
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null) return;
 
         List<Object> standing = new ArrayList<>();
@@ -475,7 +464,7 @@ public final class WorldEvents {
     public static void targetBlockHit(Level level, BlockPos position, Entity source, int before,
         int now) {
 
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -490,7 +479,7 @@ public final class WorldEvents {
 
     /** Somebody starting to break a block, which is the hold rather than the break that may follow. */
     public void startedBreaking(ServerPlayer player, BlockPos position, Direction face) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(player).scripts();
         if (scripts == null) return;
 
         breakingBlocks.put(player.getUUID(), new Breaking(position, face, player.tickCount));
@@ -500,7 +489,7 @@ public final class WorldEvents {
     /** Somebody letting go part way through, reported with how far the block had got. */
     public void cancelledBreaking(ServerPlayer player) {
         Breaking started = breakingBlocks.remove(player.getUUID());
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(player).scripts();
         if (scripts == null || started == null) return;
 
         Map<String, Object> fields = breaking(player, started.position(), started.face());
@@ -538,7 +527,7 @@ public final class WorldEvents {
      * mining swing and every other swing is reported with no source named.
      */
     public void swung(ServerPlayer player) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(player).scripts();
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -555,7 +544,7 @@ public final class WorldEvents {
      * only a mode that differs from the one they carry is offered as a change.
      */
     public static boolean gameModeRefused(ServerPlayer player, GameType wanted) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(player).scripts();
         GameType current = Platform.gameMode(player);
         if (scripts == null || current == wanted) return false;
 
@@ -614,7 +603,7 @@ public final class WorldEvents {
     private static void raiseContainer(String event, String sourceField, ServerPlayer player,
         Map<String, Object> fields) {
 
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(player).scripts();
         if (scripts == null) return;
 
         Map<String, Object> carried = new LinkedHashMap<>(fields);
@@ -624,7 +613,7 @@ public final class WorldEvents {
 
     /** A lever going over, reported with the side it lands on and whoever put it there. */
     public static void leverPulled(Level level, BlockPos position, Player player) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -639,7 +628,7 @@ public final class WorldEvents {
     private static InteractionResult attackedBlock(Player player, Level level, InteractionHand hand,
         BlockPos position, Direction face) {
 
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null || !(player instanceof ServerPlayer) || hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.PASS;
         }
@@ -662,14 +651,14 @@ public final class WorldEvents {
      */
     public static boolean tamingRefused(net.minecraft.world.entity.Entity tamed,
         net.minecraft.world.entity.player.Player by) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(tamed.level());
         return scripts != null && !tamed.level().isClientSide()
             && scripts.raiseCancellable("entityTamed", taming(tamed, by));
     }
 
     public static void tamed(net.minecraft.world.entity.Entity tamed,
         net.minecraft.world.entity.player.Player by) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(tamed.level());
         if (scripts != null && !tamed.level().isClientSide()) {
             scripts.raiseWorldEvent("entityTamed", taming(tamed, by));
         }
@@ -702,9 +691,8 @@ public final class WorldEvents {
 
     /** The scripts, when this entity's server is running this thread, else null. */
     private static ScriptHost onServerThread(net.minecraft.world.entity.LivingEntity entity) {
-        ScriptHost scripts = ServerHooks.scripts();
         net.minecraft.server.MinecraftServer server = entity.level().getServer();
-        return scripts != null && server != null && server.isSameThread() ? scripts : null;
+        return server != null && server.isSameThread() ? ServerSession.of(server).scripts() : null;
     }
 
     private static Map<String, Object> heal(net.minecraft.world.entity.LivingEntity entity, float amount) {
@@ -717,7 +705,7 @@ public final class WorldEvents {
 
     /** Health moving for any reason at all, which is what Bedrock reports here. */
     public static void healthChanged(net.minecraft.world.entity.LivingEntity entity, float before) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(entity.level());
         if (scripts == null || before == entity.getHealth()) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -739,7 +727,7 @@ public final class WorldEvents {
     }
 
     private boolean breakRefused(Level level, Player player, BlockPos position) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null || !(player instanceof ServerPlayer)) return false;
 
         ItemStack held = player.getMainHandItem();
@@ -752,7 +740,7 @@ public final class WorldEvents {
     }
 
     private void broke(Level level, Player player, BlockPos position, BlockState state, ItemStack before) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null || !(player instanceof ServerPlayer)) return;
 
         // A creative break and one a tool finishes inside a tick destroy the block from the packet
@@ -771,7 +759,7 @@ public final class WorldEvents {
 
     private InteractionResult usedBlock(Player player, Level level, InteractionHand hand,
         BlockHitResult hit) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null || !(player instanceof ServerPlayer) || hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.PASS;
         }
@@ -816,7 +804,7 @@ public final class WorldEvents {
 
     private static InteractionResult usedEntity(Player player, Level level, InteractionHand hand,
         Entity target, EntityHitResult hit) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null || !(player instanceof ServerPlayer) || hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.PASS;
         }
@@ -834,7 +822,7 @@ public final class WorldEvents {
 
     private static InteractionResult attacked(Player player, Level level, InteractionHand hand,
         Entity target, EntityHitResult hit) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(level);
         if (scripts == null || !(player instanceof ServerPlayer)) return InteractionResult.PASS;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -845,7 +833,7 @@ public final class WorldEvents {
     }
 
     private static boolean usedItem(Player player, InteractionHand hand) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.scriptsOf(player.level());
         if (scripts == null || !(player instanceof ServerPlayer) || hand != InteractionHand.MAIN_HAND) {
             return false;
         }
@@ -884,7 +872,7 @@ public final class WorldEvents {
 
         List<Placement> clicks = List.copyOf(placements);
         placements.clear();
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(server).scripts();
         if (scripts == null) return;
 
         for (Placement click : clicks) {
@@ -913,7 +901,7 @@ public final class WorldEvents {
     }
 
     private void pollPlayers(MinecraftServer server) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(server).scripts();
         if (scripts == null) {
             watched.clear();
             return;

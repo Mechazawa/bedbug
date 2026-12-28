@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
@@ -63,7 +62,7 @@ public final class PlayDeadGoal extends Goal {
         }
         if (!startsOn(health, damage)) return false;
 
-        return conditions.matches(new Filter.Context(mob, mob, mob.getTarget(), ServerHooks.state()));
+        return conditions.matches(new Filter.Context(mob, mob, mob.getTarget()));
     }
 
     /**

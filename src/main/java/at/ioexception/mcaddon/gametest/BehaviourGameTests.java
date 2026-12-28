@@ -9,7 +9,7 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.Rides;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -99,7 +99,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(owner.getUUID().equals(pet.ownerUuid()),
             ENTITY + " was tamed and did not remember by whom.");
         helper.assertTrue(owner.getStringUUID().equals(
-            ServerHooks.state().property(pet.getUUID(), "owner")),
+            ServerSession.stateOf(pet).property(pet.getUUID(), "owner")),
             "The owner never reached the state a restart reads back.");
         helper.succeed();
     }
@@ -236,7 +236,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(rolled(helper, table, ember).contains("minecraft:white_wool"),
             ENTITY + " carries no colour and its table handed out no white wool.");
 
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         helper.assertTrue(rolled(helper, table, ember).contains("minecraft:blue_wool"),
             ENTITY + " was given colour " + GROUPED_DYE + " and its table handed out other wool.");
         helper.succeed();
@@ -527,11 +527,11 @@ public final class BehaviourGameTests {
         helper.assertTrue(!Boolean.TRUE.equals(ember.value("is_saddled")),
             ENTITY + " reads as saddled before its saddled group is on.");
 
-        EntityEvents.trigger(ember, "tp:ember_saddle", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_saddle", null);
         helper.assertTrue(Boolean.TRUE.equals(ember.value("is_saddled")),
             ENTITY + " gained minecraft:is_saddled from a group and reads as unsaddled.");
 
-        EntityEvents.trigger(ember, "tp:ember_unsaddle", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unsaddle", null);
         helper.assertTrue(Boolean.FALSE.equals(ember.value("is_saddled")),
             ENTITY + " lost the group carrying minecraft:is_saddled and still reads as saddled.");
         helper.succeed();
@@ -562,12 +562,12 @@ public final class BehaviourGameTests {
         helper.assertTrue(spawned instanceof AddonEntity, ENTITY + " is not an add-on entity.");
         AddonEntity ember = (AddonEntity) spawned;
 
-        EntityEvents.trigger(ember, "tp:ember_look_for_saddle", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_look_for_saddle", null);
         helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:saddle_seen")),
             ENTITY + " passed a has_component filter for a component no group of its had brought in.");
 
-        EntityEvents.trigger(ember, "tp:ember_saddle", null, ServerHooks.state());
-        EntityEvents.trigger(ember, "tp:ember_look_for_saddle", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_saddle", null);
+        EntityEvents.trigger(ember, "tp:ember_look_for_saddle", null);
         helper.assertTrue(Boolean.TRUE.equals(ember.value("tp:saddle_seen")),
             ENTITY + " failed a has_component filter for a component its live group carries.");
         helper.succeed();
@@ -598,7 +598,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(spawned instanceof AddonEntity, ENTITY + " is not an add-on entity.");
         AddonEntity ember = (AddonEntity) spawned;
 
-        EntityEvents.trigger(ember, "tp:ember_saddle", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_saddle", null);
         // What a chunk load leaves behind: the stored properties, and an entity with no group on.
         AddonEntity loaded = (AddonEntity) Platform.createMob(type, level);
         loaded.setUUID(ember.getUUID());
@@ -635,17 +635,17 @@ public final class BehaviourGameTests {
             .toList();
         AddonEntity gone = embers.get(0);
         AddonEntity unloaded = embers.get(1);
-        helper.assertFalse(ServerHooks.state().properties(gone.getUUID()).isEmpty(),
+        helper.assertFalse(ServerSession.stateOf(gone).properties(gone.getUUID()).isEmpty(),
             ENTITY + " stored no properties as it arrived.");
 
         gone.discard();
         unloaded.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-        helper.assertFalse(ServerHooks.state().properties(gone.getUUID()).isEmpty(),
+        helper.assertFalse(ServerSession.stateOf(gone).properties(gone.getUUID()).isEmpty(),
             ENTITY + "'s store was forgotten inside the tick it was removed in.");
         helper.runAfterDelay(1, () -> {
-            helper.assertTrue(ServerHooks.state().properties(gone.getUUID()).isEmpty(),
+            helper.assertTrue(ServerSession.stateOf(gone).properties(gone.getUUID()).isEmpty(),
                 ENTITY + " was discarded and its properties are still stored.");
-            helper.assertFalse(ServerHooks.state().properties(unloaded.getUUID()).isEmpty(),
+            helper.assertFalse(ServerSession.stateOf(unloaded).properties(unloaded.getUUID()).isEmpty(),
                 ENTITY + " only left with its chunk and its properties were forgotten.");
             helper.succeed();
         });
@@ -677,7 +677,7 @@ public final class BehaviourGameTests {
 
         helper.assertTrue(!ember.isBaby(), ENTITY + " reads as young before any group says it is.");
 
-        EntityEvents.trigger(ember, "tp:ember_grow_young", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_grow_young", null);
         helper.assertTrue(ember.isBaby(),
             ENTITY + " gained minecraft:ageable from a group and still reads as grown.");
         // The component groups stay on the server, so this property is the client's only way of
@@ -696,7 +696,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_hatch", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_hatch", null);
         helper.succeedWhen(() -> {
             helper.assertFalse(ember.isBaby(), ENTITY + " has not grown up yet.");
             helper.assertTrue(!helper.getLevel().getEntitiesOfClass(ItemEntity.class,
@@ -808,7 +808,7 @@ public final class BehaviourGameTests {
         }
 
         NapperGameTests.bed(helper, STAND.west().south(1));
-        EntityEvents.trigger(idler, "tp:idler_make_sleeping", null, ServerHooks.state());
+        EntityEvents.trigger(idler, "tp:idler_make_sleeping", null);
         idler.setNoAi(false);
         net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set 18000");
@@ -829,8 +829,7 @@ public final class BehaviourGameTests {
         test.addProperty("test", "weather_at_position");
         test.addProperty("value", weather);
         return at.ioexception.mcaddon.bedrock.behaviour.Filter.parse(test).matches(
-            new at.ioexception.mcaddon.bedrock.behaviour.Filter.Context(entity, entity, entity,
-                ServerHooks.state()));
+            new at.ioexception.mcaddon.bedrock.behaviour.Filter.Context(entity, entity, entity));
     }
 
     /**
@@ -845,7 +844,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_make_picky", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_make_picky", null);
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         try {
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -989,10 +988,10 @@ public final class BehaviourGameTests {
         }
 
         helper.assertTrue(Boolean.TRUE.equals(
-                ServerHooks.state().property(spawned.getUUID(), "tp:kindled")),
+                ServerSession.stateOf(spawned).property(spawned.getUUID(), "tp:kindled")),
             ENTITY + " never ran the event its controller raises as a state is entered.");
         helper.assertTrue(Boolean.TRUE.equals(
-                ServerHooks.state().property(spawned.getUUID(), "tp:glowing")),
+                ServerSession.stateOf(spawned).property(spawned.getUUID(), "tp:glowing")),
             ENTITY + " never ran the event on its clip's own timeline.");
         helper.assertTrue(Platform.tagsOf(spawned).contains("tp_kindled"),
             ENTITY + " never ran the command its controller state names.");
@@ -1040,11 +1039,11 @@ public final class BehaviourGameTests {
         }
 
         float grown = ember.getBbWidth();
-        EntityEvents.trigger(ember, "tp:ember_shrink", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_shrink", null);
         helper.assertTrue(ember.getBbWidth() < grown * SHRUNK_BELOW,
             ENTITY + " gained minecraft:scale from a group and is still its grown size.");
 
-        EntityEvents.trigger(ember, "tp:ember_unshrink", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unshrink", null);
         helper.assertTrue(ember.getBbWidth() >= grown,
             ENTITY + " lost the group carrying minecraft:scale and stayed small.");
         helper.succeed();
@@ -1074,7 +1073,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(!ember.isPersistenceRequired(),
             ENTITY + " refuses to despawn before any group said it should.");
 
-        EntityEvents.trigger(ember, "tp:ember_enrage", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_enrage", null);
         helper.assertTrue(ember.getAttributeValue(Attributes.ATTACK_DAMAGE) > calm,
             ENTITY + " gained minecraft:attack from a group and hits no harder.");
         helper.assertTrue(ember.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) > 0,
@@ -1082,7 +1081,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(ember.isPersistenceRequired(),
             ENTITY + " gained minecraft:persistent from a group and can still despawn.");
 
-        EntityEvents.trigger(ember, "tp:ember_soothe", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_soothe", null);
         helper.assertTrue(ember.getAttributeValue(Attributes.ATTACK_DAMAGE) == calm,
             ENTITY + " lost the group carrying minecraft:attack and kept hitting that hard.");
         helper.assertTrue(ember.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == 0,
@@ -1104,12 +1103,12 @@ public final class BehaviourGameTests {
         helper.assertTrue(!helper.getLevel().getBlockState(under).is(trail),
             "The trail left a block before its group was on.");
 
-        EntityEvents.trigger(trailer, "tp:trail_on", null, ServerHooks.state());
+        EntityEvents.trigger(trailer, "tp:trail_on", null);
         helper.runAfterDelay(TRAIL_TICKS, () -> {
             helper.assertTrue(helper.getLevel().getBlockState(under).is(trail),
                 "tp:trailer left no block under it with the trail group on.");
             helper.getLevel().setBlockAndUpdate(under, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-            EntityEvents.trigger(trailer, "tp:trail_off", null, ServerHooks.state());
+            EntityEvents.trigger(trailer, "tp:trail_off", null);
         });
         helper.runAfterDelay(2 * TRAIL_TICKS, () -> {
             helper.assertTrue(!helper.getLevel().getBlockState(under).is(trail),
@@ -1136,7 +1135,7 @@ public final class BehaviourGameTests {
         BlockPos unturned = feet.offset(2, -1, 1);
         net.minecraft.world.level.block.Block trail = net.minecraft.world.level.block.Blocks.COBBLESTONE;
 
-        EntityEvents.trigger(trailer, "tp:trail_aside_on", null, ServerHooks.state());
+        EntityEvents.trigger(trailer, "tp:trail_aside_on", null);
         helper.runAfterDelay(TRAIL_TICKS, () -> {
             helper.assertTrue(helper.getLevel().getBlockState(aside).is(trail),
                 "tp:trailer left no block at its offset turned with its body.");
@@ -1172,12 +1171,12 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_state", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_state", null);
         helper.assertTrue(ember.getMaxHealth() == 30 && ember.getHealth() == 25,
             ENTITY + " took the group stating health 25 of 30 and has " + ember.getHealth() + " of "
                 + ember.getMaxHealth() + ".");
 
-        EntityEvents.trigger(ember, "tp:ember_unstate", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unstate", null);
         helper.assertTrue(ember.getMaxHealth() == 4 && ember.getHealth() == 4,
             ENTITY + " lost the group stating its health and has " + ember.getHealth() + " of "
                 + ember.getMaxHealth() + " where the top level states 4.");
@@ -1224,10 +1223,10 @@ public final class BehaviourGameTests {
 
         helper.assertTrue(Math.abs(ember.getAttributeValue(attribute) - top) < 1e-6,
             ENTITY + " starts at " + ember.getAttributeValue(attribute) + " where it should be " + top + ".");
-        EntityEvents.trigger(ember, "tp:ember_state", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_state", null);
         helper.assertTrue(Math.abs(ember.getAttributeValue(attribute) - stated) < 1e-6,
             ENTITY + " took the group stating " + stated + " and holds " + ember.getAttributeValue(attribute) + ".");
-        EntityEvents.trigger(ember, "tp:ember_unstate", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unstate", null);
         helper.assertTrue(Math.abs(ember.getAttributeValue(attribute) - top) < 1e-6,
             ENTITY + " lost the group and holds " + ember.getAttributeValue(attribute) + " where it should be "
                 + top + ".");
@@ -1249,7 +1248,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_mature", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_mature", null);
         Player killer = Platform.mockPlayer(helper);
         Platform.placeAt(killer, ember.getX(), ember.getY(), ember.getZ(), 0f, 0f);
         Platform.hurt(ember, helper.getLevel(),
@@ -1280,7 +1279,7 @@ public final class BehaviourGameTests {
         }
 
         helper.assertTrue(!ember.isAngry(), ENTITY + " reads as angry before anything provoked it.");
-        EntityEvents.trigger(ember, "tp:ember_provoke", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_provoke", null);
         helper.assertTrue(ember.isAngry(),
             ENTITY + " gained minecraft:angry from a group and still reads as calm.");
         helper.assertTrue(Boolean.TRUE.equals(ember.value("is_angry")),
@@ -1316,7 +1315,7 @@ public final class BehaviourGameTests {
             helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:timed")),
                 ENTITY + " ran a timer no group of its had brought in.");
 
-            EntityEvents.trigger(ember, "tp:ember_alert_on", null, ServerHooks.state());
+            EntityEvents.trigger(ember, "tp:ember_alert_on", null);
             helper.runAfterDelay(SENSOR_TICKS, () -> {
                 helper.assertTrue(Boolean.TRUE.equals(ember.value("tp:sensed")),
                     ENTITY + " never ran the environment sensor its live group carries.");
@@ -1342,15 +1341,15 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_alert_on", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_alert_on", null);
         helper.runAfterDelay(PART_WAY, () -> {
             helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:timed")),
                 ENTITY + " ran its timer before the wait the pack asked for was up.");
-            EntityEvents.trigger(ember, "tp:ember_alert_off", null, ServerHooks.state());
+            EntityEvents.trigger(ember, "tp:ember_alert_off", null);
 
             // Long enough for the deadline the first wait set to go by with the group away.
             helper.runAfterDelay(SENSOR_TICKS, () -> {
-                EntityEvents.trigger(ember, "tp:ember_alert_on", null, ServerHooks.state());
+                EntityEvents.trigger(ember, "tp:ember_alert_on", null);
                 helper.runAfterDelay(PART_WAY, () -> {
                     helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:timed")),
                         ENTITY + " armed a timer again and it fired on the deadline before it.");
@@ -1376,7 +1375,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_alert_on", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_alert_on", null);
         helper.runAfterDelay(PART_WAY, () -> {
             helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:timed")),
                 ENTITY + " ran its timer before the wait the pack asked for was up.");
@@ -1413,13 +1412,13 @@ public final class BehaviourGameTests {
         }
 
         float born = ember.getBbWidth();
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         helper.assertTrue(ember.getBbWidth() > born,
             ENTITY + " gained a wider minecraft:collision_box from a group and did not widen.");
         helper.assertTrue(ember.getBbHeight() < ember.getBbWidth(),
             ENTITY + " gained a box wider than it is tall and is still as tall as it is wide.");
 
-        EntityEvents.trigger(ember, "tp:ember_unload", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unload", null);
         helper.assertTrue(ember.getBbWidth() == born,
             ENTITY + " lost the group carrying minecraft:collision_box and kept the box it brought.");
         helper.succeed();
@@ -1440,7 +1439,7 @@ public final class BehaviourGameTests {
         }
 
         int silent = ember.getAmbientSoundInterval();
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         int gap = ember.getAmbientSoundInterval();
         helper.assertTrue(gap >= GROUPED_SOUND_GAP && gap <= GROUPED_SOUND_GAP + GROUPED_SOUND_RANGE,
             ENTITY + " gained minecraft:ambient_sound_interval from a group and waits " + gap
@@ -1465,7 +1464,7 @@ public final class BehaviourGameTests {
         Player player = besideOf(helper, ember);
         helper.assertFalse(Platform.acceptsLead(ember, player),
             ENTITY + " carries no minecraft:leashable and accepts a lead.");
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         helper.assertTrue(Platform.acceptsLead(ember, player),
             ENTITY + " gained minecraft:leashable from a group and refuses a lead.");
         helper.succeed();
@@ -1489,7 +1488,7 @@ public final class BehaviourGameTests {
         }
 
         Player player = besideOf(helper, ember);
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         Platform.leashTo(ember, post);
         Platform.leashTo(wisp, post);
         helper.assertFalse(Platform.acceptsLead(ember, player),
@@ -1519,13 +1518,13 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         Platform.leashTo(ember, post);
         Platform.leashTo(tied, ember);
         helper.assertTrue(Platform.leashHolder(ember) == post, ENTITY + " could not be tied to a post.");
         helper.assertTrue(Platform.leashHolder(tied) == ember, "Nothing could be tied to " + ENTITY + ".");
 
-        EntityEvents.trigger(ember, "tp:ember_unload", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unload", null);
         helper.assertTrue(Platform.leashHolder(ember) == null,
             ENTITY + " lost the group carrying minecraft:leashable and is still tied.");
         helper.assertTrue(Platform.leashHolder(tied) == null,
@@ -1549,7 +1548,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(wintry, "tp:ember_winter", null, ServerHooks.state());
+        EntityEvents.trigger(wintry, "tp:ember_winter", null);
         // Before 26 an entity finds out what it stands in only by moving, which a mob without its
         // goals never does, so both are given their goals back and no speed to stroll off with.
         for (AddonEntity ember : List.of(plain, wintry)) {
@@ -1579,7 +1578,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(thawing, "tp:ember_thaw", null, ServerHooks.state());
+        EntityEvents.trigger(thawing, "tp:ember_thaw", null);
         ServerLevel level = helper.getLevel();
         Platform.hurt(plain, level, level.damageSources().freeze(), CHILL);
         Platform.hurt(thawing, level, level.damageSources().freeze(), CHILL);
@@ -1608,7 +1607,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(wintry, "tp:ember_winter", null, ServerHooks.state());
+        EntityEvents.trigger(wintry, "tp:ember_winter", null);
         BlockPos snow = helper.absolutePos(ON_FLOOR);
         net.minecraft.world.level.block.state.BlockState state = helper.getLevel().getBlockState(snow);
         helper.assertTrue(state.getCollisionShape(helper.getLevel(), snow,
@@ -1635,7 +1634,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(wintry, "tp:ember_winter", null, ServerHooks.state());
+        EntityEvents.trigger(wintry, "tp:ember_winter", null);
         net.minecraft.world.level.block.state.BlockState web =
             net.minecraft.world.level.block.Blocks.COBWEB.defaultBlockState();
         net.minecraft.world.phys.Vec3 step = new net.minecraft.world.phys.Vec3(0, 0, 1);
@@ -1668,13 +1667,13 @@ public final class BehaviourGameTests {
         ember.setOnGround(false);
         helper.assertTrue(idle(ember).equals("tp:ember.idle"),
             ENTITY + " makes " + idle(ember) + " off the ground before anything asks it to.");
-        EntityEvents.trigger(ember, "tp:ember_chatter", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_chatter", null);
         helper.assertTrue(idle(ember).equals("tp:ember.idle_aloft"),
             ENTITY + " makes " + idle(ember) + " off the ground.");
         ember.setOnGround(true);
         helper.assertTrue(idle(ember).equals("tp:ember.idle"),
             ENTITY + " makes " + idle(ember) + " standing on the ground.");
-        EntityEvents.trigger(ember, "tp:ember_grow_young", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_grow_young", null);
         helper.assertTrue(idle(ember).equals("tp:ember.idle_young"),
             ENTITY + " makes " + idle(ember) + " while young.");
 
@@ -1703,10 +1702,10 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_murmur", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_murmur", null);
         helper.assertTrue(idle(ember).equals("tp:ember.idle_aloft"),
             ENTITY + " was given the aloft moment by name and makes " + idle(ember) + ".");
-        EntityEvents.trigger(ember, "tp:ember_grow_young", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_grow_young", null);
         helper.assertTrue(idle(ember).equals("tp:ember.idle_young"),
             ENTITY + " is young, which the first condition asks about, and makes " + idle(ember) + ".");
         helper.succeed();
@@ -1806,7 +1805,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(scoopable, "tp:ember_make_scoopable", null, ServerHooks.state());
+        EntityEvents.trigger(scoopable, "tp:ember_make_scoopable", null);
         ServerLevel level = helper.getLevel();
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         try {
@@ -1836,8 +1835,8 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(scoopable, "tp:ember_make_scoopable", null, ServerHooks.state());
-        EntityEvents.trigger(scoopable, "tp:ember_make_unsteerable", null, ServerHooks.state());
+        EntityEvents.trigger(scoopable, "tp:ember_make_scoopable", null);
+        EntityEvents.trigger(scoopable, "tp:ember_make_unsteerable", null);
         helper.assertTrue(Boolean.TRUE.equals(scoopable.value("out_of_control")),
             ENTITY + " in its unsteerable group does not publish out_of_control.");
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
@@ -1924,14 +1923,14 @@ public final class BehaviourGameTests {
         helper.assertFalse(Boolean.TRUE.equals(ember.value("can_power_jump")),
             ENTITY + " reads as able to power jump before any group said it could.");
 
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         helper.assertTrue(Boolean.TRUE.equals(ember.value("can_power_jump")),
             ENTITY + " gained minecraft:can_power_jump from a group and never told the clients.");
         helper.assertTrue(ember.value("color") instanceof Number dye
                 && dye.intValue() == GROUPED_DYE,
             ENTITY + " gained minecraft:color from a group and published " + ember.value("color") + ".");
 
-        EntityEvents.trigger(ember, "tp:ember_unload", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unload", null);
         helper.assertFalse(Boolean.TRUE.equals(ember.value("can_power_jump")),
             ENTITY + " lost the group carrying minecraft:can_power_jump and still reads as able.");
         helper.succeed();
@@ -1955,11 +1954,11 @@ public final class BehaviourGameTests {
         helper.assertFalse(Platform.hasHome(ember),
             ENTITY + " is held somewhere before any group said it belonged there.");
 
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         helper.assertTrue(Platform.hasHome(ember),
             ENTITY + " gained minecraft:dweller from a group and wanders as freely as before.");
 
-        EntityEvents.trigger(ember, "tp:ember_unload", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unload", null);
         helper.assertFalse(Platform.hasHome(ember),
             ENTITY + " lost the group carrying minecraft:dweller and is still held to the place.");
         helper.succeed();
@@ -1988,7 +1987,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(ember.getControllingPassenger() != rider,
             ENTITY + " is steered by its rider before any group said it could be.");
 
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         helper.assertTrue(ember.getControllingPassenger() == rider,
             ENTITY + " gained minecraft:input_ground_controlled from a group and steers itself.");
         helper.succeed();
@@ -2141,7 +2140,7 @@ public final class BehaviourGameTests {
             helper.succeed();
             return;
         }
-        EntityEvents.trigger(settled, "tp:settle", null, ServerHooks.state());
+        EntityEvents.trigger(settled, "tp:settle", null);
         // The scope is the herald's script, which its first tick builds.
         helper.runAfterDelay(2, () -> {
             herald.scope().setVariable("wisps", MolangValue.of(List.of(
@@ -2240,7 +2239,7 @@ public final class BehaviourGameTests {
         helper.assertFalse(ember.getPose() == net.minecraft.world.entity.Pose.SITTING,
             ENTITY + " sat down before any group said it was sittable.");
 
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         ember.mobInteract(owner, InteractionHand.MAIN_HAND);
         helper.assertTrue(ember.getPose() == net.minecraft.world.entity.Pose.SITTING,
             ENTITY + " gained minecraft:sittable from a group and stayed on its feet.");
@@ -2265,7 +2264,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_ward_on", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_ward_on", null);
         float whole = ember.getHealth();
         Platform.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), SCRATCH);
 
@@ -2293,7 +2292,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_sense_on", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_sense_on", null);
         var sources = helper.getLevel().damageSources();
         Map<String, DamageSource> blows = new LinkedHashMap<>();
         blows.put("fall", sources.fall());
@@ -2333,7 +2332,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_mortal_on", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_mortal_on", null);
         float whole = ember.getHealth();
         Platform.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), SCRATCH);
         helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:spared")),
@@ -2363,7 +2362,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_mortal_on", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_mortal_on", null);
         ember.setHealth(3.5f);
         Platform.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), 3.9f);
         helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:spared")),
@@ -2393,7 +2392,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(ember.value("fuse_time") == null,
             ENTITY + " names a fuse before any group primed it.");
 
-        EntityEvents.trigger(ember, "tp:ember_prime", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_prime", null);
         helper.assertTrue(ember.value("fuse_time") instanceof Number fuse
                 && fuse.doubleValue() == PRIMED_FUSE,
             ENTITY + " was primed by a group and names the fuse " + ember.value("fuse_time") + ".");
@@ -2422,7 +2421,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         ItemEntity wanted = drop(helper, ember, net.minecraft.world.item.Items.GOLD_INGOT);
         ItemEntity refused = drop(helper, ember, net.minecraft.world.item.Items.IRON_INGOT);
         // Picking up is a behaviour like any other, so the entity has to be thinking to do it.
@@ -2460,13 +2459,13 @@ public final class BehaviourGameTests {
         helper.assertTrue(!(ember.getMoveControl() instanceof FlyingMoveControl),
             ENTITY + " hovers before any group put it in the air.");
 
-        EntityEvents.trigger(ember, "tp:ember_take_off", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_take_off", null);
         helper.assertTrue(ember.getNavigation() instanceof FlyingPathNavigation,
             ENTITY + " gained minecraft:navigation.float from a group and still paths along the ground.");
         helper.assertTrue(ember.getMoveControl() instanceof FlyingMoveControl,
             ENTITY + " gained minecraft:movement.hover from a group and is still pulled to the ground.");
 
-        EntityEvents.trigger(ember, "tp:ember_land", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_land", null);
         helper.assertTrue(!(ember.getNavigation() instanceof FlyingPathNavigation),
             ENTITY + " lost the group that put it in the air and kept the flying navigator.");
         helper.assertTrue(!(ember.getMoveControl() instanceof FlyingMoveControl),
@@ -2621,13 +2620,13 @@ public final class BehaviourGameTests {
         helper.assertTrue(Boolean.FALSE.equals(ember.value("can_climb")),
             ENTITY + " reads as a climber before any group said it was one.");
 
-        EntityEvents.trigger(ember, "tp:ember_cling", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_cling", null);
         helper.assertTrue(ember.getNavigation() instanceof WallClimberNavigation,
             ENTITY + " gained minecraft:can_climb from a group and still paths along the ground.");
         helper.assertTrue(Boolean.TRUE.equals(ember.value("can_climb")),
             ENTITY + " gained minecraft:can_climb from a group and reads as no climber.");
 
-        EntityEvents.trigger(ember, "tp:ember_let_go", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_let_go", null);
         helper.assertTrue(!(ember.getNavigation() instanceof WallClimberNavigation),
             ENTITY + " lost the group carrying minecraft:can_climb and goes on climbing.");
         helper.succeed();
@@ -2651,7 +2650,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(ember.isPushable(),
             ENTITY + " stands its ground before any group said nothing could push it.");
 
-        EntityEvents.trigger(ember, "tp:ember_fade", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_fade", null);
         helper.assertTrue(!ember.isPushable(),
             ENTITY + " gained minecraft:is_collidable from a group and is still pushed about.");
         helper.succeed();
@@ -2673,11 +2672,11 @@ public final class BehaviourGameTests {
         }
 
         float born = Platform.stepHeight(ember);
-        EntityEvents.trigger(ember, "tp:ember_shoe", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_shoe", null);
         helper.assertTrue(Platform.stepHeight(ember) > born,
             ENTITY + " gained minecraft:variable_max_auto_step from a group and steps no higher.");
 
-        EntityEvents.trigger(ember, "tp:ember_unshoe", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unshoe", null);
         helper.assertTrue(Platform.stepHeight(ember) == born,
             ENTITY + " lost the group raising its step and kept the taller one.");
         helper.succeed();
@@ -2701,11 +2700,11 @@ public final class BehaviourGameTests {
         helper.assertTrue(Platform.waterMalus(ember) == 0,
             ENTITY + " avoids water before any group said it kept to a path.");
 
-        EntityEvents.trigger(ember, "tp:ember_shoe", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_shoe", null);
         helper.assertTrue(Platform.waterMalus(ember) > 0,
             ENTITY + " gained minecraft:preferred_path from a group and wades as freely as before.");
 
-        EntityEvents.trigger(ember, "tp:ember_unshoe", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_unshoe", null);
         helper.assertTrue(Platform.waterMalus(ember) == 0,
             ENTITY + " lost the group carrying minecraft:preferred_path and still avoids water.");
         helper.succeed();
@@ -2723,7 +2722,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_shoe", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_shoe", null);
         helper.assertTrue(ember.getMaxFallDistance() == SHOD_FALL,
             ENTITY + " may drop seven blocks on its way and plans drops of " + ember.getMaxFallDistance() + ".");
         helper.succeed();
@@ -2751,7 +2750,7 @@ public final class BehaviourGameTests {
             ENTITY + " refused poison before any group said it was immune.");
         Platform.removeEffect(ember, poison);
 
-        EntityEvents.trigger(ember, "tp:ember_shoe", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_shoe", null);
         helper.assertTrue(!Platform.addEffect(ember, poison, IMMUNITY_TICKS, 0, false, false),
             ENTITY + " gained minecraft:mob_effect_immunity from a group and took the effect anyway.");
         helper.succeed();
@@ -2830,7 +2829,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(ember.getOffers().size() > RESTOCKED_OFFERS,
             ENTITY + " offers nothing out of the table written at the top level.");
 
-        EntityEvents.trigger(ember, "tp:ember_stock", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_stock", null);
         helper.assertTrue(ember.getOffers().size() == RESTOCKED_OFFERS,
             ENTITY + " gained a minecraft:trade_table from a group and kept the offers it was born with.");
         helper.succeed();
@@ -2854,11 +2853,11 @@ public final class BehaviourGameTests {
         helper.assertTrue(!sprite.fireImmune(),
             YOUNG_ENTITY + " shrugs off fire before any group said it should.");
 
-        EntityEvents.trigger(sprite, "tp:temper", null, ServerHooks.state());
+        EntityEvents.trigger(sprite, "tp:temper", null);
         helper.assertTrue(sprite.fireImmune(),
             YOUNG_ENTITY + " gained minecraft:fire_immune from a group and still burns.");
 
-        EntityEvents.trigger(sprite, "tp:cool", null, ServerHooks.state());
+        EntityEvents.trigger(sprite, "tp:cool", null);
         helper.assertTrue(!sprite.fireImmune(),
             YOUNG_ENTITY + " lost the group carrying minecraft:fire_immune and stayed safe.");
         helper.succeed();
@@ -2888,7 +2887,7 @@ public final class BehaviourGameTests {
         }
 
         above.setItem(0, new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT));
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         helper.runAfterDelay(PICKED_UP_BY, () -> {
             helper.assertTrue(above.getItem(0).isEmpty(),
                 ENTITY + " gained minecraft:item_hopper from a group and drew nothing from overhead.");
@@ -2928,7 +2927,7 @@ public final class BehaviourGameTests {
             helper.getLevel().registryAccess(), "mason", 1));
         List<String> javas = sold(mason.getOffers()).stream().sorted().toList();
 
-        EntityEvents.trigger(hawker, "tp:hawker_mason", null, ServerHooks.state());
+        EntityEvents.trigger(hawker, "tp:hawker_mason", null);
         List<String> novice = sold(hawker.getOffers());
         helper.assertTrue(!novice.isEmpty() && novice.stream().sorted().toList().equals(javas),
             "tp:hawker names stone_mason_trades.json and sells " + novice + " where a novice mason sells "
@@ -2997,7 +2996,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        EntityEvents.trigger(ember, "tp:ember_load", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_load", null);
         net.minecraft.world.item.trading.MerchantOffer first = ember.getOffers().get(0);
         ember.notifyTrade(first);
         ember.notifyTrade(first);
@@ -3033,7 +3032,7 @@ public final class BehaviourGameTests {
         spawn.addProperty("should_leash", true);
         long before = helper.getLevel().getEntitiesOfClass(AddonEntity.class,
             trader.getBoundingBox().inflate(4)).size();
-        trader.sensors().produce(helper.getLevel(), spawn, ServerHooks.state());
+        trader.sensors().produce(helper.getLevel(), spawn);
 
         var held = helper.getLevel().getEntitiesOfClass(AddonEntity.class, trader.getBoundingBox().inflate(4));
         helper.assertTrue(held.size() == before + 1

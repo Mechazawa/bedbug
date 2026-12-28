@@ -12,7 +12,7 @@ import at.ioexception.mcaddon.resource.AddonPacks;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -58,7 +58,7 @@ public final class AddonGameTests {
      */
     @GameTest()
     public void scriptFailureKeepsTheServerTicking(GameTestHelper helper) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(helper.getLevel().getServer()).scripts();
         if (scripts != null) {
             scripts.runCommand(-1, "gametest", "");
             scripts.raiseWorldEvent("gameTestRaisesNoSuchEvent", Map.of());
@@ -183,7 +183,7 @@ public final class AddonGameTests {
         helper.assertTrue(!names(secondGaps, "block trait minecraft:connection"),
             "The test pack's gap is counted against the second add-on: " + secondGaps);
 
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(helper.getLevel().getServer()).scripts();
         helper.assertTrue(scripts != null, "No pack script is running.");
         String member = "MolangVariableMap.setVector3";
         helper.assertTrue(second.packs().stream().anyMatch(pack -> names(scripts.coverage().report(pack), member)),
@@ -254,12 +254,12 @@ public final class AddonGameTests {
     public void entityEventDeliveryEndsInOneTick(GameTestHelper helper) {
         Entity plain = place(helper, vanilla("armor_stand"));
         helper.assertTrue(plain != null, "minecraft:armor_stand could not be created.");
-        helper.assertFalse(EntityEvents.trigger(plain, "minecraft:entity_spawned", null, ServerHooks.state()),
+        helper.assertFalse(EntityEvents.trigger(plain, "minecraft:entity_spawned", null),
             "An entity with no add-on definition ran an event.");
 
-        if (ServerHooks.scripts() != null) {
-            ServerHooks.scripts().tick(0);
-            ServerHooks.scripts().tick(1);
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() != null) {
+            ServerSession.of(helper.getLevel().getServer()).scripts().tick(0);
+            ServerSession.of(helper.getLevel().getServer()).scripts().tick(1);
         }
         helper.runAfterDelay(2, helper::succeed);
     }

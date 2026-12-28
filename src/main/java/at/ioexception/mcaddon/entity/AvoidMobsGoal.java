@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -197,12 +196,11 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
     private void escape(LivingEntity fled) {
         String event = Goals.event(onEscape, "event");
         if (event == null || !Goals.filter(onEscape, "filters")
-            .matches(new Filter.Context(mob, fled, fled, ServerHooks.state()))) {
+            .matches(new Filter.Context(mob, fled, fled))) {
             return;
         }
         String target = Json.text(onEscape, "target", "self");
-        EntityEvents.trigger("self".equals(target) ? mob : fled, event, "self".equals(target) ? fled : mob,
-            ServerHooks.state());
+        EntityEvents.trigger("self".equals(target) ? mob : fled, event, "self".equals(target) ? fled : mob);
     }
 
     /**
@@ -252,7 +250,7 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
         }
 
         boolean answers(AddonEntity mob, LivingEntity candidate) {
-            return filter.matches(new Filter.Context(mob, candidate, candidate, ServerHooks.state()));
+            return filter.matches(new Filter.Context(mob, candidate, candidate));
         }
 
         /**

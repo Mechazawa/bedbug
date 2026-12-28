@@ -13,7 +13,8 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.registry.AddonSpawns;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
+import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -197,7 +198,7 @@ public sealed class AddonEntity extends PathfinderMob
      * that.
      */
     public void restoreGroups() {
-        if (isClientSide() || definition == null || ServerHooks.state() == null) return;
+        if (isClientSide() || definition == null || ServerSession.stateOf(this) == null) return;
 
         components().replace(group -> Boolean.TRUE.equals(value(GROUP + group)));
         // The attributes were saved with the entity, inherited and rolled values included.
@@ -273,7 +274,7 @@ public sealed class AddonEntity extends PathfinderMob
         setAirSupply(getMaxAirSupply());
 
         String table = components().text("minecraft:loot", "table");
-        if (table != null) lootTable = AddonEntities.lootTable(getType(), table);
+        if (table != null) lootTable = AddonEntities.lootTable(getType(), table, level().getServer());
 
         wearWhatThePackRolled();
         lookTheDefaultWay(components().live("minecraft:default_look_angle"));
@@ -733,8 +734,9 @@ public sealed class AddonEntity extends PathfinderMob
     private int experience(com.google.gson.JsonElement written, boolean lastHitByPlayer) {
         if (written == null) return 0;
 
+        AddonState state = ServerSession.stateOf(this);
         java.util.Map<String, Object> properties = new java.util.HashMap<>(
-            ServerHooks.state() == null ? java.util.Map.of() : ServerHooks.state().properties(getUUID()));
+            state == null ? java.util.Map.of() : state.properties(getUUID()));
         properties.put("last_hit_by_player", lastHitByPlayer);
         at.ioexception.mcaddon.bedrock.molang.MolangEnvironment scope =
             at.ioexception.mcaddon.bedrock.entity.EntityReference.questions(this, () -> properties);
@@ -981,7 +983,7 @@ public sealed class AddonEntity extends PathfinderMob
         refreshStep();
 
         String event = Goals.event(components().live("minecraft:rideable"), "on_rider_enter_event");
-        if (event != null) EntityEvents.trigger(this, event, passenger, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(this, event, passenger);
     }
 
     /** `on_rider_exit_event` runs on this entity, with the rider as the other, as somebody gets off. */
@@ -993,7 +995,7 @@ public sealed class AddonEntity extends PathfinderMob
         refreshStep();
 
         String event = Goals.event(components().live("minecraft:rideable"), "on_rider_exit_event");
-        if (event != null) EntityEvents.trigger(this, event, passenger, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(this, event, passenger);
     }
 
     /**
@@ -1350,7 +1352,7 @@ public sealed class AddonEntity extends PathfinderMob
 
         Despawn rules = Despawn.from(body);
         if (rules.filtered()) {
-            if (rules.filters().matches(new Filter.Context(this, null, null, ServerHooks.state()))) {
+            if (rules.filters().matches(new Filter.Context(this, null, null))) {
                 discard();
             }
             return;
@@ -1492,10 +1494,11 @@ public sealed class AddonEntity extends PathfinderMob
      * render controllers, filters and Molang ask about, which is where Bedrock keeps it too.
      */
     public void setValue(String name, Object value) {
-        if (isClientSide() || ServerHooks.state() == null) return;
+        AddonState state = ServerSession.stateOf(this);
+        if (state == null) return;
 
-        ServerHooks.state().setProperty(getUUID(), name, value);
-        at.ioexception.mcaddon.server.EntityPropertySync.broadcast(this, ServerHooks.state());
+        state.setProperty(getUUID(), name, value);
+        at.ioexception.mcaddon.server.EntityPropertySync.broadcast(this, state);
     }
 
     /**
@@ -1508,15 +1511,14 @@ public sealed class AddonEntity extends PathfinderMob
      * property sync instead, so here the write is simply left out.
      */
     private void setInitialValue(String name, Object value) {
-        if (isClientSide() || ServerHooks.state() == null) return;
-
-        ServerHooks.state().setProperty(getUUID(), name, value);
+        AddonState state = ServerSession.stateOf(this);
+        if (state != null) state.setProperty(getUUID(), name, value);
     }
 
     /** One of those values as it stands, or null when nothing has set it. */
     public Object value(String name) {
-        return isClientSide() || ServerHooks.state() == null
-            ? null : ServerHooks.state().property(getUUID(), name);
+        AddonState state = ServerSession.stateOf(this);
+        return state == null ? null : state.property(getUUID(), name);
     }
 
     /** The container `minecraft:behavior.transport_items` is taking from or leaving at, or null. */
@@ -1588,17 +1590,18 @@ public sealed class AddonEntity extends PathfinderMob
     public void setOwner(Player player) {
         owner = player.getUUID();
         ownerRead = true;
-        ServerHooks.state().setProperty(getUUID(), "owner", player.getStringUUID());
+        ServerSession.stateOf(this).setProperty(getUUID(), "owner", player.getStringUUID());
     }
 
     /** Belongs to whoever the entity it was before belonged to. */
     public void keepOwnerOf(AddonEntity before) {
         java.util.UUID id = before.ownerUuid();
-        if (id == null || ServerHooks.state() == null) return;
+        AddonState state = ServerSession.stateOf(this);
+        if (id == null || state == null) return;
 
         owner = id;
         ownerRead = true;
-        ServerHooks.state().setProperty(getUUID(), "owner", id.toString());
+        state.setProperty(getUUID(), "owner", id.toString());
     }
 
     /** Makes one of the noises the entity's `sounds.json` names, by Bedrock's name for the moment. */
@@ -1636,7 +1639,7 @@ public sealed class AddonEntity extends PathfinderMob
         net.minecraft.world.entity.Entity cause = transformedBy == null
             || !(level() instanceof net.minecraft.server.level.ServerLevel level)
             ? null : level.getEntity(transformedBy);
-        EntityEvents.transform(this, body, cause, ServerHooks.state());
+        EntityEvents.transform(this, body, cause, ServerSession.stateOf(this));
     }
 
     /**
@@ -1653,10 +1656,12 @@ public sealed class AddonEntity extends PathfinderMob
 
     /** The owner's id, or null while nobody owns this entity. */
     public java.util.UUID ownerUuid() {
-        if (ownerRead || isClientSide() || ServerHooks.state() == null) return owner;
+        if (ownerRead) return owner;
+        AddonState state = ServerSession.stateOf(this);
+        if (state == null) return owner;
 
         ownerRead = true;
-        Object stored = ServerHooks.state().property(getUUID(), "owner");
+        Object stored = state.property(getUUID(), "owner");
         if (stored instanceof String text) {
             try {
                 owner = java.util.UUID.fromString(text);
@@ -1742,7 +1747,7 @@ public sealed class AddonEntity extends PathfinderMob
         String event = leashed
             ? ServerEntityDefinition.event(body, "on_leash")
             : ServerEntityDefinition.event(body, "on_unleash");
-        if (event != null) EntityEvents.trigger(this, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(this, event, null);
     }
 
     private boolean wasLeashed;
@@ -1779,7 +1784,7 @@ public sealed class AddonEntity extends PathfinderMob
             com.google.gson.JsonObject preset = entry.getAsJsonObject();
             if (holder == null && preset.has("filter")) continue;
             if (holder == null || Goals.filter(preset, "filter")
-                .matches(new Filter.Context(this, holder, holder, ServerHooks.state()))) {
+                .matches(new Filter.Context(this, holder, holder))) {
                 return preset;
             }
         }
@@ -1881,7 +1886,7 @@ public sealed class AddonEntity extends PathfinderMob
         long given = level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                 getBoundingBox().inflate(range),
                 nearby -> nearby != this
-                    && filter.matches(new Filter.Context(this, nearby, nearby, ServerHooks.state())))
+                    && filter.matches(new Filter.Context(this, nearby, nearby)))
             .stream()
             .filter(nearby -> Platform.addEffect(nearby, id, seconds * 20, 0, ambient, true))
             .count();
@@ -1909,7 +1914,7 @@ public sealed class AddonEntity extends PathfinderMob
         java.util.List<net.minecraft.world.entity.LivingEntity> struck = level.getEntitiesOfClass(
                 net.minecraft.world.entity.LivingEntity.class, getBoundingBox().inflate(range),
                 nearby -> nearby != this
-                    && filter.matches(new Filter.Context(this, nearby, nearby, ServerHooks.state())));
+                    && filter.matches(new Filter.Context(this, nearby, nearby)));
         // Mojang's documentation names `none` for a cause that is missing or not Bedrock's. Whether the
         // blow names the entity is `use_self_as_damage_source`'s to say, whatever the cause.
         at.ioexception.mcaddon.bedrock.behaviour.DamageCause cause =
@@ -1946,7 +1951,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (trail == null) return;
 
         if (!Filter.parse(live.get("spawn_filter"))
-            .matches(new Filter.Context(this, this, null, ServerHooks.state()))) {
+            .matches(new Filter.Context(this, this, null))) {
             return;
         }
 
@@ -2071,7 +2076,7 @@ public sealed class AddonEntity extends PathfinderMob
 
     /** Runs one of a component's named events, and does nothing when the pack named none. */
     private void fire(String event) {
-        if (event != null) EntityEvents.trigger(this, event, null, ServerHooks.state());
+        if (event != null) EntityEvents.trigger(this, event, null);
     }
 
     /**
@@ -2194,7 +2199,7 @@ public sealed class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject shooter = components().live("minecraft:shooter");
         // A magic shot waits out a drink, as Java's witch throws nothing while it drinks.
         if (Goals.flag(shooter, "magic", false) && isUsingItem()) return;
-        Filter.Context context = new Filter.Context(this, target, target, ServerHooks.state());
+        Filter.Context context = new Filter.Context(this, target, target);
         com.google.gson.JsonObject chosen = at.ioexception.mcaddon.util.Json.list(shooter, "projectiles").stream()
             .filter(com.google.gson.JsonElement::isJsonObject)
             .map(com.google.gson.JsonElement::getAsJsonObject)
@@ -2872,7 +2877,7 @@ public sealed class AddonEntity extends PathfinderMob
             if (persistent) mob.setPersistenceRequired();
         }
         if (level.addFreshEntity(spawned) && event != null) {
-            EntityEvents.trigger(spawned, event, null, ServerHooks.state());
+            EntityEvents.trigger(spawned, event, null);
         }
     }
 
@@ -2887,7 +2892,7 @@ public sealed class AddonEntity extends PathfinderMob
         String table = components().text("minecraft:equipment", "table");
         if (table == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        Identifier named = AddonEntities.lootTable(getType(), table);
+        Identifier named = AddonEntities.lootTable(getType(), table, level().getServer());
         if (named == null) return;
 
         for (net.minecraft.world.item.ItemStack rolled : Platform.rollLoot(level, named, this)) {
@@ -2978,7 +2983,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (spawnRuleEvent != null) {
             String event = spawnRuleEvent;
             spawnRuleEvent = null;
-            EntityEvents.trigger(this, event, null, ServerHooks.state());
+            EntityEvents.trigger(this, event, null);
         }
         teleporting.tick();
         sensors.everyTick();
@@ -3102,7 +3107,7 @@ public sealed class AddonEntity extends PathfinderMob
                 getBoundingBox().inflate(radius)).stream()
             .filter(nearby -> nearby != this)
             .filter(nearby -> counted.matches(
-                new Filter.Context(this, nearby, nearby, ServerHooks.state())))
+                new Filter.Context(this, nearby, nearby)))
             .count();
         setValue("group_size", (double) kin);
     }
@@ -3521,10 +3526,10 @@ public sealed class AddonEntity extends PathfinderMob
         if (hunt == null || quarry == this) return false;
 
         Filter celebrated = Filter.parse(hunt.get("celebration_targets"));
-        if (!celebrated.matches(new Filter.Context(this, quarry, quarry, ServerHooks.state()))) return false;
+        if (!celebrated.matches(new Filter.Context(this, quarry, quarry))) return false;
 
         celebrateUntilTick = tickCount + Goals.ticks(hunt, "duration", 4);
-        ServerHooks.state().setProperty(getUUID(), "is_celebrating", true);
+        ServerSession.stateOf(this).setProperty(getUUID(), "is_celebrating", true);
         return true;
     }
 
@@ -3534,7 +3539,7 @@ public sealed class AddonEntity extends PathfinderMob
 
         if (tickCount >= celebrateUntilTick) {
             celebrateUntilTick = -1;
-            ServerHooks.state().setProperty(getUUID(), "is_celebrating", false);
+            ServerSession.stateOf(this).setProperty(getUUID(), "is_celebrating", false);
             return;
         }
         if (tickCount % Goals.TICKS_PER_SECOND != 0) return;
@@ -4057,7 +4062,7 @@ public sealed class AddonEntity extends PathfinderMob
         Platform.placeAt(rider, getX(), getY(), getZ(), getYRot(), 0f);
         level.addFreshEntity(rider);
         rider.startRiding(this);
-        if (spawnEvent != null) EntityEvents.trigger(rider, spawnEvent, this, ServerHooks.state());
+        if (spawnEvent != null) EntityEvents.trigger(rider, spawnEvent, this);
     }
 
     private boolean carriesRider;
@@ -4092,7 +4097,7 @@ public sealed class AddonEntity extends PathfinderMob
         boolean forced = components().number("minecraft:healable", "force_use", 0) != 0;
         if (held.isEmpty() || (!forced && getHealth() >= getMaxHealth())) return false;
         if (!Filter.parse(components().live("minecraft:healable").get("filters"))
-            .matches(Filter.Context.ofInteraction(this, player, hand, ServerHooks.state()))) {
+            .matches(Filter.Context.ofInteraction(this, player, hand))) {
             return false;
         }
 
@@ -4217,7 +4222,7 @@ public sealed class AddonEntity extends PathfinderMob
     /** One of `minecraft:ageable`'s own feed items, which brings growing up forward. */
     private boolean grownByHand(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        if (age == null || !age.fed(held, new Filter.Context(this, player, player, ServerHooks.state()))) {
+        if (age == null || !age.fed(held, new Filter.Context(this, player, player))) {
             return false;
         }
 
@@ -4325,7 +4330,7 @@ public sealed class AddonEntity extends PathfinderMob
         annoy(getLastHurtByMob());
         angry.hurtBy(getLastHurtByMob());
         Filter.Context context = new Filter.Context(this, getLastHurtByMob(), getLastHurtByMob(),
-            ServerHooks.state(), getLastDamageSource(), lost);
+            getLastDamageSource(), lost);
         raise("minecraft:on_hurt", context);
         if (getLastHurtByMob() instanceof Player) raise("minecraft:on_hurt_by_player", context);
     }
@@ -4372,7 +4377,7 @@ public sealed class AddonEntity extends PathfinderMob
      */
     void annoy(net.minecraft.world.entity.Entity nuisance) {
         if (anger == null || nuisance == null) return;
-        if (!anger.annoyedBy(new Filter.Context(this, nuisance, nuisance, ServerHooks.state()))) {
+        if (!anger.annoyedBy(new Filter.Context(this, nuisance, nuisance))) {
             return;
         }
 
@@ -4388,7 +4393,7 @@ public sealed class AddonEntity extends PathfinderMob
         String event = trigger == null ? null : at.ioexception.mcaddon.util.Json.text(trigger, "event", null);
         if (event == null || !Filter.parse(trigger.get("filters")).matches(context)) return;
 
-        EntityEvents.trigger(this, event, context.other(), ServerHooks.state());
+        EntityEvents.trigger(this, event, context.other());
     }
 
     /**
@@ -4446,7 +4451,7 @@ public sealed class AddonEntity extends PathfinderMob
         }
 
         String event = components().text("minecraft:on_death", "event");
-        if (event != null) EntityEvents.trigger(this, event, source.getEntity(), ServerHooks.state());
+        if (event != null) EntityEvents.trigger(this, event, source.getEntity());
         angry.killedBy(source.getEntity());
 
         stock.dropOnDeath();
@@ -4463,7 +4468,7 @@ public sealed class AddonEntity extends PathfinderMob
         net.minecraft.world.damagesource.DamageSource source) {
         com.google.gson.JsonObject spawning = components().live("minecraft:spawn_on_death");
         if (spawning == null || !Filter.parse(spawning.get("filters")).matches(
-            new Filter.Context(this, source.getEntity(), source.getEntity(), ServerHooks.state()))) {
+            new Filter.Context(this, source.getEntity(), source.getEntity()))) {
             return;
         }
 
@@ -4533,7 +4538,7 @@ public sealed class AddonEntity extends PathfinderMob
             ? components().text("minecraft:on_target_acquired", "event")
             : components().text("minecraft:on_target_escape", "event");
         if (event != null) {
-            EntityEvents.trigger(this, event, target == null ? had : target, ServerHooks.state());
+            EntityEvents.trigger(this, event, target == null ? had : target);
         }
     }
 
@@ -4808,8 +4813,9 @@ public sealed class AddonEntity extends PathfinderMob
 
     private at.ioexception.mcaddon.bedrock.molang.MolangEnvironment questions() {
         if (questions == null) {
+            AddonState state = ServerSession.stateOf(this);
             questions = at.ioexception.mcaddon.bedrock.entity.EntityReference.questions(this,
-                () -> ServerHooks.state() == null ? java.util.Map.of() : ServerHooks.state().properties(getUUID()));
+                () -> state == null ? java.util.Map.of() : state.properties(getUUID()));
         }
         questions.setLifeTime(
             tickCount / (float) at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.TICKS_PER_SECOND);
@@ -4939,7 +4945,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (angry.spares(target)) return false;
         if (components().has("minecraft:ignore_cannot_be_attacked")
             && Filter.parse(components().live("minecraft:ignore_cannot_be_attacked").get("filters"))
-                .matches(new Filter.Context(this, target, target, ServerHooks.state()))) {
+                .matches(new Filter.Context(this, target, target))) {
             return true;
         }
         return super.canAttack(target);
@@ -5204,7 +5210,7 @@ public sealed class AddonEntity extends PathfinderMob
             at.ioexception.mcaddon.util.Json.list(component, "presets");
         if (presets.isEmpty()) return null;
 
-        Filter.Context context = new Filter.Context(this, other, other, ServerHooks.state());
+        Filter.Context context = new Filter.Context(this, other, other);
         return presets.stream()
             .filter(com.google.gson.JsonElement::isJsonObject)
             .map(com.google.gson.JsonElement::getAsJsonObject)
@@ -5282,7 +5288,7 @@ public sealed class AddonEntity extends PathfinderMob
 
             com.google.gson.JsonObject onInteract = interaction.getAsJsonObject("on_interact");
             Filter filter = Filter.parse(onInteract == null ? null : onInteract.get("filters"));
-            if (!filter.matches(Filter.Context.ofInteraction(this, player, hand, ServerHooks.state()))) continue;
+            if (!filter.matches(Filter.Context.ofInteraction(this, player, hand))) continue;
 
             GapReport.current().unsupportedFields("minecraft:interact", interaction, INTERACT_UNREAD);
             ItemStack held = player.getItemInHand(hand);
@@ -5300,13 +5306,13 @@ public sealed class AddonEntity extends PathfinderMob
                 }
             }
             String table = tableOf(interaction.get("spawn_items"));
-            Identifier named = table == null ? null : AddonEntities.lootTable(getType(), table);
+            Identifier named = table == null ? null : AddonEntities.lootTable(getType(), table, level().getServer());
             if (named != null) {
                 Platform.rollLoot(level, named, this).forEach(stack -> level.addFreshEntity(
                     new net.minecraft.world.entity.item.ItemEntity(level, getX(), getY(0.5), getZ(), stack)));
             }
             String event = onInteract == null ? null : at.ioexception.mcaddon.util.Json.text(onInteract, "event", null);
-            if (event != null) EntityEvents.trigger(this, event, player, ServerHooks.state());
+            if (event != null) EntityEvents.trigger(this, event, player);
             return true;
         }
         return false;
@@ -5487,18 +5493,19 @@ public sealed class AddonEntity extends PathfinderMob
      * sensors keep and the stock it carries. Nothing is filed while it has none of them.
      */
     public void saveTrading() {
-        if (isClientSide() || ServerHooks.state() == null) return;
+        AddonState state = ServerSession.stateOf(this);
+        if (state == null) return;
 
         var ops = level().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
         com.google.gson.JsonObject saved = java.util.Objects.requireNonNullElseGet(trader.saved(ops),
             com.google.gson.JsonObject::new);
         sensors.writeTo(saved);
         stock.writeTo(saved, ops);
-        if (!saved.isEmpty()) ServerHooks.state().setTrading(getUUID(), saved);
+        if (!saved.isEmpty()) state.setTrading(getUUID(), saved);
     }
 
     private void restoreTrading() {
-        com.google.gson.JsonObject saved = ServerHooks.state().trading(getUUID());
+        com.google.gson.JsonObject saved = ServerSession.stateOf(this).trading(getUUID());
         if (saved == null) return;
 
         var ops = level().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);

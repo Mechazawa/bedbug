@@ -93,11 +93,14 @@ public final class TickingAreas {
     TickingAreas() {
     }
 
+    private AddonState state;
+
     /**
      * Reads the areas this world was left with and holds their chunks again. An area saved before
      * the areas held tickets forced its chunks, which are let go of first.
      */
     void load(AddonState state, MinecraftServer server) {
+        this.state = state;
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved == null || !saved.isJsonArray()) return;
         saved.getAsJsonArray().forEach(element -> {
@@ -301,7 +304,6 @@ public final class TickingAreas {
     }
 
     private void save() {
-        AddonState state = ServerHooks.state();
         if (state == null) return;
         JsonArray saved = new JsonArray();
         areas.forEach(area -> saved.add(area.encode()));

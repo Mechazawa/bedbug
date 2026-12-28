@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -81,7 +80,7 @@ final class Teleporting {
         if (teleport == null || !Goals.flag(teleport, "teleports_on_projectile_hit", false)) return false;
         if (!source.is(DamageTypeTags.IS_PROJECTILE)) return false;
         if (!Goals.filter(teleport, "projectile_filter").matches(new Filter.Context(owner,
-            source.getDirectEntity(), source.getDirectEntity(), ServerHooks.state()))) {
+            source.getDirectEntity(), source.getDirectEntity()))) {
             return false;
         }
 
