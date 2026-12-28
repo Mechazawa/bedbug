@@ -148,15 +148,6 @@ public final class VibrantOptions {
         if (!(Platform.currentScreen() instanceof OptionsSubScreen screen)) return;
         OptionsList list = ((OptionsSubScreenAccessor) screen).mcaddon$list();
         if (list == null) return;
-        if (!Buttons.now().equals(buttons) && rows().anyMatch(row -> list.findOption(row.option()) != null)) {
-            // Built again after the click or the download that changed them has finished with the old list.
-            Platform.schedule(() -> {
-                if (Platform.currentScreen() == screen && !Buttons.now().equals(buttons)) {
-                    ((at.ioexception.mcaddon.mixin.ScreenAccessor) screen).mcaddon$rebuildWidgets();
-                }
-            });
-            return;
-        }
         rows().forEach(row -> {
             list.resetOption(row.option());
             AbstractWidget widget = list.findOption(row.option());
@@ -164,5 +155,13 @@ public final class VibrantOptions {
             widget.active = row.need().met();
             widget.setTooltip(Tooltip.create(row.tooltip()));
         });
+        if (!Buttons.now().equals(buttons) && rows().anyMatch(row -> list.findOption(row.option()) != null)) {
+            // Built again after the click or the download that changed them has finished with the old list.
+            Platform.schedule(() -> {
+                if (Platform.currentScreen() == screen && !Buttons.now().equals(buttons)) {
+                    ((at.ioexception.mcaddon.mixin.ScreenAccessor) screen).mcaddon$rebuildWidgets();
+                }
+            });
+        }
     }
 }
