@@ -2426,7 +2426,8 @@ read the easing as 0.99 to the power of a whole number of frames.
   with a subsurface share its face, 1 down, 2 up, 3 west, 4 east, 5 north, 6 south), `ambient`,
   `direct` (the sun on a white texel, the subsurface light included), `specular`, `albedo`,
   `subsurface` (how much sun the shadows let through, how much comes through from behind, the share),
-  `probe` and `split` (`F0 A + B`, `A`, `B`). Every other pixel reads nothing. The term is `StateSlot.DEBUG_TERM` of
+  `probe` and `split` (`F0 A + B`, `A`, `B`). Every other pixel reads nothing. `motes` is no lighting term
+  and the capture takes no picture of it (see the motes under Bedbug Vibrant). The term is `StateSlot.DEBUG_TERM` of
   the pack's state; a development run starts with `-Dmcaddon.debugTerm=<term>`, and no other run
   draws one. `LeafDuskClientGameTest` reads the terms off a leaf's underside at 12400.
 
@@ -9405,13 +9406,19 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
     against Bedrock's 0.065 to 0.126 (`MoteDriftTest`). Three octaves per axis, as Bedrock names
     them, ran from 0.03 to 0.20, standing still now and then.
   - A layer's field is cut into five cells a side of six blocks and 92 of the 125 hold a mote each, at
-    a place hashed from the cell, so a pixel's ray tests a few motes a layer. Bedrock's places are
-    random in the whole field. `composite.csh` works out once a frame the box of screen each mote's
-    quad may cover (its copy in the cube, from its place to its seen length along its heading, widened
-    by its width and two pixels) and lists in `moteTiles` the motes over each tile of 8 by 8 pixels, up
-    to seven; a pixel tests those (`moteAlongListed`), and walks every layer's cells where its tile
-    holds more. A mote whose copy in the cube lies within its quad's reach of a face is boxed and
-    tested with its copy past that face too (`moteOtherCopy`), whose quad may reach into the cube.
+    a place hashed from the cell at least a quad's reach (`MOTE_REACH`) from the cell's faces, so a
+    pixel's ray tests a few motes a layer and meets a mote only inside its cell. Bedrock's places are
+    random in the whole field. Every layer's walk through the cells along the ray (`moteAlong`) is the
+    reference. `composite.csh` lists in `moteTiles` the motes whose box of screen may hold a pixel whose
+    ray meets them, up to seven a tile of 8 by 8 pixels; a pixel tests those (`moteAlongListed`), and
+    walks every layer where its tile holds more. The box is conservative: where the box round the quad
+    lies a hundredth of a block or more in front of the eye, its projected corners; elsewhere the cube
+    a quad's reach round the mote's place, clipped there, or the whole screen where its part nearer the
+    eye than that comes within reach of the eye's axis (`moteBoxAt`). A mote is boxed and tested as
+    every copy that may meet a ray inside the cube: its copy in the cube and, for each face, edge or
+    corner that copy lies within a quad's reach of, its copy past it (`moteCopy`). Each copy's place is
+    worked out one way (`moteBase` and `moteShifted`), so the list and the walk meet a mote at the same
+    distance to the last bit. `VibrantDebug.MOTES` draws where the two disagree.
   - The block light at a mote is the water's block light there, as `surface_block_light` gives it.
     Bedrock reads it from its occlusion map, whose block light was nothing in every capture.
   - Bedrock keeps them in the water by its occlusion height map turned over (medium confidence). Here
@@ -9421,7 +9428,10 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   `WaterMotesClientGameTest` reads the middle of a frame through a pool from under water twice, a
   second of game ticks apart with the pack's clock held, and counts the pixels the drifting motes
   changed; the same view from the air changes nowhere. It then follows the layers for ten seconds,
-  which take them about a block, and for five seconds paused, which take them nowhere.
+  which take them about a block, and for five seconds paused, which take them nowhere. Through
+  `VibrantDebug.MOTES` it finds the list and the walk meeting the same motes on every pixel of the view
+  east, of the paused view with the eye three hundredths of a block behind a mote (which fills the
+  screen), and of two views with a mote four tenths of a block off near the bottom of the frame.
 
 **Rain and snow are lit as Bedrock's weather pass lights them** (`gbuffers_weather`, `weatherLight` in
 `bedrock_light.glsl`, FINDINGS-RE section 63.7, read from the Bedrock client 1.26.65.1), while the

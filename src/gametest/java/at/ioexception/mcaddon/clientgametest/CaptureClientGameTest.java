@@ -522,7 +522,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
                 VibrantDebug before = context.computeOnClient(client -> VibrantDebug.drawn());
                 try {
                     for (VibrantDebug term : VibrantDebug.values()) {
-                        if (term == VibrantDebug.OFF) continue;
+                        if (term == VibrantDebug.OFF || term == VibrantDebug.MOTES) continue;
                         context.runOnClient(client -> VibrantDebug.draw(term));
                         context.waitTicks(10);
                         shot(context, out.resolve(base + "-debug-" + term.name().toLowerCase(Locale.ROOT) + ".png"));
