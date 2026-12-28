@@ -1,10 +1,11 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
+import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
-import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.Camera;
@@ -15,6 +16,7 @@ import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.biome.Biome;
 import org.joml.Vector3f;
 
+import java.nio.FloatBuffer;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -177,5 +179,43 @@ public final class WaterMedia {
         WaterSettings settings = VibrantSettings.active().water().of(biome);
         if (settings != null) return settings.optics();
         return PlayerFog.volumetric(biome, "water") == null ? null : WaterSettings.PURE.optics();
+    }
+
+
+    /**
+     * The water around the camera, where a pack states one, and while the Water part draws, the images
+     * of the water around the camera ({@link WaterBiomes}, {@link WaterLight}) and its light and fog.
+     */
+    static void writeState(FloatBuffer state, StateRows.Tick tick) {
+        ClientLevel level = tick.level();
+        Camera camera = tick.camera();
+        float reach = PlayerFog.renderDistanceBlocks();
+        Seen water = around(level, camera, 1, reach);
+        if (water != null) {
+            WaterFrame frame = water.frame();
+            WaterSettings.Waves waves = water.waves();
+            StateSlot.WATER_STATED.put(state, 1);
+            StateSlot.WATER_EXTINCTION.put(state, frame.extinction());
+            StateSlot.WATER_ALBEDO.put(state, frame.albedo());
+            StateSlot.WATER_VOLUME_EXTINCTION.put(state, frame.volumeExtinction());
+            StateSlot.WATER_REACH.put(state, reach);
+            StateSlot.WAVES.put(state, waves.enabled() ? 1 : 0, waves.depth(), waves.frequency(),
+                waves.frequencyScaling(), waves.mix(), waves.octaves(), waves.pull(), waves.shape(), waves.speed(),
+                waves.speedScaling());
+        }
+        if (!VibrantVisuals.WATER.on() || !VibrantPack.shaderPackInUse()) return;
+
+        BlockPos block = camera.blockPosition();
+        WaterBiomes.around(level, camera.position().x, camera.position().z);
+        int[] origin = WaterBiomes.origin();
+        StateSlot.WATER_BIOMES_ORIGIN.put(state, origin[0] * WaterOptics.CELL, origin[1] * WaterOptics.CELL);
+        WaterLight.around(level, block);
+        BlockPos corner = WaterLight.corner();
+        StateSlot.WATER_LIGHT_CORNER.put(state, corner.getX(), corner.getY(), corner.getZ());
+        WaterFrame.Light light = light(level, camera, 1);
+        StateSlot.WATER_PHASE_G.put(state, light.g());
+        StateSlot.WATER_AMBIENT.put(state, light.ambient());
+        FogDefinition.Medium fog = PlayerFog.shownWater(level, block);
+        if (fog != null) StateSlot.WATER_FOG.put(state, fog.start(), fog.end());
     }
 }

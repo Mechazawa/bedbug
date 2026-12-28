@@ -12,6 +12,7 @@ import net.minecraft.world.attribute.EnvironmentAttributes;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.FloatBuffer;
 import java.util.Optional;
 
 /**
@@ -39,11 +40,13 @@ public final class ProbeSky {
     }
 
     /**
-     * Makes sure the moon tile stands for tonight's phase and the resources loaded now, and answers the
+     * Makes sure the moon tile stands for tonight's phase and the resources loaded now, and writes the
      * state slots the two images go with: the angle Java turns its stars by in radians, the stars' mean
      * light ({@link StarMap#meanLight}) and the moon tile's mean texel.
      */
-    static float[] slots(Minecraft client, Camera camera) {
+    static void writeState(FloatBuffer state, StateRows.Tick tick) {
+        Minecraft client = tick.client();
+        Camera camera = tick.camera();
         String phase = camera.attributeProbe().getValue(EnvironmentAttributes.MOON_PHASE, 1f).getSerializedName();
         if (!phase.equals(moonPhase) || ++moonLookedAt >= MOON_LOOK) {
             moonLookedAt = 0;
@@ -51,7 +54,7 @@ public final class ProbeSky {
         }
         float starAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.STAR_ANGLE,
             client.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
-        return new float[] {starAngle, STAR_MEAN, moonMean[0], moonMean[1], moonMean[2]};
+        StateSlot.PROBE_SKY.put(state, starAngle, STAR_MEAN, moonMean[0], moonMean[1], moonMean[2]);
     }
 
     /**

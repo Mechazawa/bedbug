@@ -83,7 +83,7 @@ public enum StateSlot {
     END_SKY(1),
     STARS_COLOUR(1),
     END_FLASH_LIGHT(1),
-    /** {@link ProbeSky#slots}: the star angle, the stars' mean light and the moon tile's mean texel. */
+    /** {@link ProbeSky#writeState}: the star angle, the stars' mean light and the moon tile's mean texel. */
     PROBE_SKY(5),
     CLOUDS_DRAWN(1),
     CLOUD_REACH(1),
