@@ -84,7 +84,7 @@ class ShaderLayoutTest {
         new Shared(PACK, "lib/common.glsl", "int POINT_LIGHT_COLOURS", PointLightBlocks.COLOURS,
             "PointLightBlocks.COLOURS"),
         new Shared(PACK, "lib/cloud_cells.glsl", "float CLOUD_CELL", CloudGrid.CELL, "CloudGrid.CELL"),
-        new Shared(PACK, "composite.fsh", "float MOTE_PERIOD", MoteDrift.PERIOD, "MoteDrift.PERIOD"));
+        new Shared(PACK, "lib/motes.glsl", "float MOTE_PERIOD", MoteDrift.PERIOD, "MoteDrift.PERIOD"));
 
     private static final Pattern NUMBERED_READ = Pattern.compile("\\bstate(Vec3)?\\s*\\(\\s*\\d");
     private static final Pattern SLOT_NAME = Pattern.compile("\\bSLOT_[A-Z0-9_]+");
