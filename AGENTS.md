@@ -7087,6 +7087,13 @@ the way back starts from a `BlockState`: a lit furnace reports itself as `minecr
 command line is translated through `BedrockBlockNames.Resolved.command`, which writes only the
 properties the pack named, because a test for a block asks about those and no others.
 
+**Every name map reads `x` and `minecraft:x` alike, and leaves another namespace alone.** The maps
+are `convert/NameMap` (`EFFECTS` and `BIOMES`, a table each way), and `BedrockEntityNames`,
+`BedrockItemNames`, `BedrockBlockNames`, `BedrockSoundNames` and `BedrockParticles` where a name
+needs rules or a registry lookup past a table. Each takes the bare path through `Names.vanilla`, so
+no caller strips a namespace before asking. A split Bedrock identifier becomes a registry id through
+`Names.Identifier.registryId`.
+
 ## Attribute ceilings
 
 `max` on `minecraft:movement`, `minecraft:follow_range` and `minecraft:knockback_resistance` is the
