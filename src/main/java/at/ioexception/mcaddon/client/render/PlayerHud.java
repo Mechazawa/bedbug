@@ -10,21 +10,14 @@ import java.util.Set;
  * `HudMixin` leaves undrawn. Everything else is drawn as the player's own settings say.
  */
 public final class PlayerHud {
-    private static Set<HudElement> hidden = Set.of();
+    private Set<HudElement> hidden = Set.of();
 
-    private PlayerHud() {
-    }
-
-    public static void accept(int bits) {
+    public void accept(int bits) {
         hidden = HudElement.fromBits(bits);
     }
 
-    public static void clear() {
-        hidden = Set.of();
-    }
-
     /** Whether the server hid the piece, or the active packs' `hud_screen.json` hides it. */
-    public static boolean hides(HudElement element) {
+    public boolean hides(HudElement element) {
         HudPiece piece = HudPiece.of(element);
         return hidden.contains(element) || piece != null && PackHudText.hides(piece);
     }

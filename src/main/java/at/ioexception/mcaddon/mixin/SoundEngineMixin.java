@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.PlayerSounds;
-import at.ioexception.mcaddon.client.render.PlayerCamera;
 import at.ioexception.mcaddon.registry.AddonSounds;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -33,7 +33,7 @@ import java.util.function.Consumer;
 public abstract class SoundEngineMixin {
     @ModifyVariable(method = "updateSource", at = @At("HEAD"), argsOnly = true)
     private Camera mcaddon$hearFromThePreset(Camera camera) {
-        return PlayerCamera.listener(camera);
+        return ClientSession.current().camera.listener(camera);
     }
 
     /** Runs on the sound thread after Java's linear attenuation has set the source's greatest distance. */

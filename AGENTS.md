@@ -1765,7 +1765,7 @@ These are the checks it runs, and what each one catches:
   clear air, less under water, a few blocks in lava or powder snow and 5 under blindness.
   `FogRendererMixin` hands the end of each frame's fog, painted or Java's own, to
   `PlayerFog.drawnTo`; before 26 nothing reports it and R is the render distance held to 72.
-  `PlayerCamera.drawsFromAfar` answers for `EntityRenderDistanceMixin` and
+  `ClientSession.current().camera.drawsFromAfar` answers for `EntityRenderDistanceMixin` and
   `SodiumEntityCullingMixin`; the frustum still decides. Bedrock keeps such a player only past
   `R - 10` blocks, because its own gather already takes every actor within R of the camera. Decided
   here, as Java's own distance rule stands in for that gather and leaves a pig undrawn past about 58
@@ -4300,7 +4300,7 @@ not visible or of an alpha of nothing (bindings included, so a title can hide it
 Decided here: a piece Bedrock reaches by several entries (the two horse heart and air bubble
 renderers, the full and empty experience bar) is hidden only when all of them are, because Java
 draws it as one thing; the touch and pocket layouts are not followed. `PackHudText.hides` caches the
-answer per title state; `PlayerHud.hides` asks it beside `/hud`, and `HudMixin` asks it for the boss
+answer per title state; the session's `PlayerHud.hides` asks it beside `/hud`, and `HudMixin` asks it for the boss
 bars, the sidebar, the vignette and the chat, which stays drawn while the chat screen is open because
 Bedrock's chat screen is a screen of its own. `PlayerRules` leaves out the coordinates and the day
 count a pack hides. Any other change to a piece's own definition (a texture, a shadow, an offset) is
@@ -4781,11 +4781,12 @@ Traps met building it:
   a flag the client's own tick takes instead, and an enter takes any leave still owed first. The
   tick takes it only once the client holds no connection: a leave taken between the network
   thread's event and `Minecraft.disconnect` starts a resource reload whose stages are dropped with
-  the other tasks, and that reload never finishes. The client's per-connection state
-  (`McAddonClient.forgetConnection`: the camera, the fog, the heads-up display, the input, the aim
-  assist, the music and the rest) is cleared from the same event and its task can be dropped the
-  same way, so every new connection clears it again as it joins. `ConnectionStateClientGameTest`
-  holds both.
+  the other tasks, and that reload never finishes. What a server set for the client's player lives
+  in the `ClientSession` the play connection carries (see "Per-connection state on the client"), so a
+  closed connection takes it along, and `ClientSession.follow` gives back the player's own camera on
+  the next tick or join, whichever comes first. The owners not yet moved there are cleared by
+  `McAddonClient.forgetConnection` from the same event and again as each connection joins.
+  `ConnectionStateClientGameTest` holds all of it.
 - **Every client game test joining a dedicated server is handed the served add-on.** The server and
   the client share one process, so the add-on is registered from the first such test on, and a test
   cannot ask whether it was registered before the join; it asks whether the server installed it.
@@ -6495,9 +6496,44 @@ Decided against, with the reason:
   the list of what a server holds, readable in one place, and the `server` package already names
   every owner.
 
-The client's counterpart is not built. Its per-connection state (`PlayerCamera`, `PlayerFog`,
-`PackHudText` and the rest `McAddonClient.forgetConnection` clears) belongs in one object the play
-connection carries the same way, so that a connection that ended holds none of it.
+## Per-connection state on the client
+
+**What one server told the client about its player is a field of `client.ClientSession`.** The play
+connection (`ClientPacketListener`) carries its session (`ClientPacketListenerSessionMixin`), so a
+new connection starts with none of what the last one set, and no `clear()` can leave a field
+behind. It follows `ServerSession`'s shape: the owners are instances, the fields of the session
+list them, and a caller names the session (`ClientSession.current().camera.apply(...)`).
+
+- **`ClientSession.current()` is never null.** With no connection open it answers a session no
+  connection carries, which holds the defaults: the title screen hides no piece of the display and
+  hears from the camera it was handed. An instruction is handed only to a session a connection
+  carries (`connected()`), so one arriving after its connection closed changes nothing.
+- **Owners in one session reach each other through their constructors**: the camera holds its
+  session's `PlayerControl` and the control its `PlayerFov`. The steering is handed the camera's
+  placement by `KeyboardInputMixin`.
+- **What a connection changed outside its session is given back by `ClientSession.follow`**, which
+  ends the last session once the open connection is another or none. Today that is the player's own
+  camera type, which a camera order replaces in `options`. It runs on the client's own thread as a
+  connection joins and on every client tick, because the task a close queues on the network thread
+  can be dropped and the client game tests do not tick between connections.
+- **What outlives a connection on purpose is not in the session**: the trusted server keys
+  (`TrustedServers`'s file), the player's own pack settings (`PlayerPackSettings`'s file and
+  `PackSettings.CHOSEN`), and `WebSocketLink`, since Bedrock's WebSocket is the game's and outlives
+  the world (it sends its subscriptions again to each server joined).
+- **Render state that follows the frame or the level stays static**: the followed fog, the eased air
+  and the water's clock of `PlayerFog` start afresh with a new `ClientLevel`, which a new connection
+  always brings.
+
+In the session: the camera (`PlayerCamera`), the control scheme (`PlayerControl`), the field of view
+(`PlayerFov`), the fade (`PlayerFade`), the hidden display pieces (`PlayerHud`), the input taken away
+(`PlayerInput`), the Bedrock rules the client draws by (`PlayerRules`) and the pushed fog. Still
+static, cleared by `McAddonClient.forgetConnection` and to move next: `Animators`, `JavaModelPoses`,
+`EntityProperties`, `PlayerAimAssist`, `PlayerMusic`, `PlayerSounds`, `PackHudText`, `PlayerShapes`,
+`AddonEmitters`, the connection half of `TrustedServers` (the key a server presented) and of
+`PlayerPackSettings` (`PackSettings.TOLD` and whether the player may change the world's values).
+`PlayerMusic` stops its track as it is cleared, which a session's end then has to do. The level-keyed
+caches `CameraSkyLight`, `WeatherWeights`, `UnderwaterLight`, `WaterBiomes`, `WaterLight`, `ProbeSky`
+and `SkyScattering`'s cache are to be checked for keying on the `ClientLevel` instance.
 
 ## Conventions
 
@@ -6624,7 +6660,7 @@ the camera allows it, else the preset's own, else the locked one, which is Java'
 works it out again, and the client is sent it as an instruction whenever it changes.
 `client.PlayerControl` acts on it from `KeyboardInputMixin`, which hands it each tick's movement, and
 `MouseHandlerMixin`, which hands it each mouse turn; under the schemes that turn the camera the
-camera keeps a turn of its own, which `PlayerCamera.apply` puts in place of the player's. Mojang's
+camera keeps a turn of its own, which the session's `PlayerCamera.apply` puts in place of the player's. Mojang's
 table of the schemes each camera allows leaves out `minecraft:control_scheme_camera`, which allows
 all five here, and publishes no rate for the side keys' turn under `player_relative`, which is half
 a circle a second here. A script, an entity event, a timeline, a dialogue scene and a block hand their lines to

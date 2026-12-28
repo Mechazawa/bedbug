@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
-import at.ioexception.mcaddon.client.PlayerInput;
+import at.ioexception.mcaddon.client.ClientSession;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -36,13 +36,15 @@ public final class InputPermissionClientGameTest implements FabricClientGameTest
 
     private static void walking(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("bedrock inputpermission set @a lateral_movement disabled");
-        Worlds.waitForClient(context, client -> !PlayerInput.allows(InputPermission.MOVE_FORWARD), PATIENCE,
+        Worlds.waitForClient(context, client -> !ClientSession.current().input.allows(InputPermission.MOVE_FORWARD),
+            PATIENCE,
             () -> "Expected the lateral movement taken away to reach the client.");
         Assert.that(walked(context) < 0.01, "Expected the player to stay put holding the forward key with lateral"
             + " movement taken away.");
 
         world.getServer().runCommand("bedrock inputpermission set @a lateral_movement enabled");
-        Worlds.waitForClient(context, client -> PlayerInput.allows(InputPermission.MOVE_FORWARD), PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().input.allows(InputPermission.MOVE_FORWARD),
+            PATIENCE,
             () -> "Expected the lateral movement given back to reach the client.");
         Assert.that(walked(context) > 0.5, "Expected the player to walk holding the forward key once lateral"
             + " movement was given back.");
@@ -50,13 +52,13 @@ public final class InputPermissionClientGameTest implements FabricClientGameTest
 
     private static void looking(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("bedrock inputpermission set @a camera disabled");
-        Worlds.waitForClient(context, client -> !PlayerInput.allows(InputPermission.CAMERA), PATIENCE,
+        Worlds.waitForClient(context, client -> !ClientSession.current().input.allows(InputPermission.CAMERA), PATIENCE,
             () -> "Expected the camera taken away to reach the client.");
         Assert.that(Math.abs(turned(context)) < 0.01, "Expected the player to face the same way while the mouse"
             + " moved with the camera taken away.");
 
         world.getServer().runCommand("bedrock inputpermission set @a camera enabled");
-        Worlds.waitForClient(context, client -> PlayerInput.allows(InputPermission.CAMERA), PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().input.allows(InputPermission.CAMERA), PATIENCE,
             () -> "Expected the camera given back to reach the client.");
         Assert.that(Math.abs(turned(context)) > 1, "Expected the player to turn with the mouse once the camera"
             + " was given back.");

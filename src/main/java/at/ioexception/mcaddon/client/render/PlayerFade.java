@@ -17,19 +17,16 @@ public final class PlayerFade {
     private static final float SHORTEST = 0.5f;
     private static final float MILLIS = 1000f;
 
-    private static boolean running;
-    private static long start;
-    private static float from;
-    private static long fadedIn;
-    private static long fadingOut;
-    private static long gone;
-    private static int colour;
-
-    private PlayerFade() {
-    }
+    private boolean running;
+    private long start;
+    private float from;
+    private long fadedIn;
+    private long fadingOut;
+    private long gone;
+    private int colour;
 
     /** One fade from the server: its three times in seconds and its colour. */
-    public static void accept(String body) {
+    public void accept(String body) {
         JsonObject fade = Json.parse(body).getAsJsonObject();
         float in = fade.get("in").getAsFloat();
         float out = fade.get("out").getAsFloat();
@@ -57,26 +54,22 @@ public final class PlayerFade {
     }
 
     /** How opaque the fade is now, from nothing to the whole screen. */
-    public static float opacity() {
+    public float opacity() {
         return opacity(System.currentTimeMillis());
     }
 
     /** The fade's colour as red, green and blue, which is black unless the line named another. */
-    public static int colour() {
+    public int colour() {
         return colour;
     }
 
-    public static void draw(Platform.Painter painter) {
+    public void draw(Platform.Painter painter) {
         float opacity = opacity();
         if (opacity <= 0f) return;
         painter.fill(0, 0, painter.width(), painter.height(), Math.round(opacity * 255) << 24 | colour);
     }
 
-    public static void clear() {
-        running = false;
-    }
-
-    private static float opacity(long now) {
+    private float opacity(long now) {
         if (!running || now >= gone) return 0f;
         if (now < fadedIn) return Mth.lerp((float) (now - start) / (fadedIn - start), from, 1f);
         if (now < fadingOut) return 1f;

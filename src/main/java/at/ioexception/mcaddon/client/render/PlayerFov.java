@@ -15,18 +15,15 @@ import net.minecraft.util.Mth;
 public final class PlayerFov {
     private static final float MILLIS = 1000f;
 
-    private static Float from;
-    private static Float to;
-    private static boolean set;
-    private static long start;
-    private static float seconds;
-    private static Easing easing = Easing.LINEAR;
-
-    private PlayerFov() {
-    }
+    private Float from;
+    private Float to;
+    private boolean set;
+    private long start;
+    private float seconds;
+    private Easing easing = Easing.LINEAR;
 
     /** One instruction from the server: the field of view, or none for the player's own, and its ease. */
-    public static void accept(String body, float own) {
+    public void accept(String body, float own) {
         JsonObject asked = Json.parse(body).getAsJsonObject();
         float now = base(own);
         from = now;
@@ -39,7 +36,7 @@ public final class PlayerFov {
     }
 
     /** The base field of view in degrees where the player's own setting is `own`. */
-    public static float base(float own) {
+    public float base(float own) {
         if (!set) return own;
 
         float wanted = to == null ? own : to;
@@ -49,9 +46,5 @@ public final class PlayerFov {
             return wanted;
         }
         return Mth.lerp(easing.at(progress), from, wanted);
-    }
-
-    public static void clear() {
-        set = false;
     }
 }
