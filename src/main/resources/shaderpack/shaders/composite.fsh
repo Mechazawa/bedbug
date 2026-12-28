@@ -253,13 +253,13 @@ float moteAlongListed(vec3 direction, float limit) {
     for (int slot = 1; slot <= count; slot++) {
         int mote = int(imageLoad(moteTiles, moteTileTexel(tile, slot)).r);
         int layer = mote / MOTE_CELLS;
-        vec4 place = moteInCube(layer, mote % MOTE_CELLS);
+        vec3 base = moteBase(layer, moteCellAt(mote % MOTE_CELLS)).xyz;
         vec3 heading = moteHeading(layer);
-        float along = moteMet(place.xyz, direction, heading, nearest > 0.0 ? nearest : reach);
-        if (along > 0.0) nearest = along;
-        vec3 shift = moteOtherCopy(place.xyz);
-        if (any(notEqual(shift, vec3(0.0)))) {
-            along = moteMet(place.xyz + shift, direction, heading, nearest > 0.0 ? nearest : reach);
+        for (int copy = 0; copy < MOTE_COPIES; copy++) {
+            vec4 periods = moteCopy(base, copy);
+            if (periods.w < 0.0) continue;
+            float along = moteMet(moteShifted(base, periods.xyz), direction, heading,
+                nearest > 0.0 ? nearest : reach);
             if (along > 0.0) nearest = along;
         }
     }
@@ -693,7 +693,28 @@ void debugShade(int term) {
     colour.rgb = shownOfLux(light / SURFACE_PER_LUX);
 }
 
+// VibrantDebug.MOTES: the motes the pixel's tile lists against every layer's walk, under water.
+void debugMotes() {
+    colour = vec4(shownOfLux(vec3(0.0)), 1.0);
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+    if (isEyeInWater != 1 || !cameraWaterDrawn()) return;
+    vec3 direction = normalize(playerPositionOf(viewPositionAt(texcoord, 0.5)));
+    float listed = moteAlongListed(direction, MOTE_PERIOD * 2.0);
+    float walked = moteAlong(direction, MOTE_PERIOD * 2.0);
+    bool agree = listed > 0.0 && walked > 0.0 && abs(listed - walked) <= 1e-3;
+    bool overflows = int(imageLoad(moteTiles, moteTileTexel(ivec2(gl_FragCoord.xy) / MOTE_TILE, 0)).r)
+        >= MOTE_TILE_SLOTS;
+    vec3 shown = vec3(agree ? 1.0 : 0.0, listed > 0.0 && !agree ? 1.0 : 0.0,
+        walked > 0.0 && listed <= 0.0 ? 1.0 : overflows ? 0.25 : 0.0);
+    colour.rgb = shownOfLux(shown);
+#endif
+}
+
 void main() {
+    if (debugTerm() == DEBUG_MOTES) {
+        debugMotes();
+        return;
+    }
     if (debugTerm() > 0) {
         debugShade(debugTerm());
         return;

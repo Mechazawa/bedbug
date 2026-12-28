@@ -292,7 +292,8 @@ bool endFlashLight() {
     return state(SLOT_END_FLASH_LIGHT) > 0.5;
 }
 
-// The lighting term VibrantDebug draws in place of every lit pixel, its ordinal; nothing draws none.
+// The lighting term VibrantDebug draws in place of every lit pixel, or its check of the motes, its
+// ordinal; nothing draws none.
 const int DEBUG_SKY = 1;
 const int DEBUG_AMBIENT = 2;
 const int DEBUG_DIRECT = 3;
@@ -301,6 +302,7 @@ const int DEBUG_ALBEDO = 5;
 const int DEBUG_SUBSURFACE = 6;
 const int DEBUG_PROBE = 7;
 const int DEBUG_SPLIT = 8;
+const int DEBUG_MOTES = 9;
 
 int debugTerm() {
     return int(state(SLOT_DEBUG_TERM));

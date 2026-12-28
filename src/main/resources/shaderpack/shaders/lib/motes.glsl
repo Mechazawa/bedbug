@@ -8,7 +8,8 @@
 // in it. A mote is a quad facing the eye MOTE_WIDTH blocks wide, from its place 0.05 blocks along the
 // way its layer drifts (MoteDrift, which moves the layers once a game tick), showing one blue weather
 // texel at 134/255 alpha. Decided here, so a ray tests a few motes a layer: a layer's field is cut into
-// MOTE_CELLS_ACROSS cells a side and 92 of them hold a mote each, at a place hashed from the cell.
+// MOTE_CELLS_ACROSS cells a side and 92 of them hold a mote each, at a place hashed from the cell and
+// at least MOTE_REACH from its faces, so every point a ray meets a mote at lies in the mote's cell.
 const float MOTE_PERIOD = 30.0; // MoteDrift.PERIOD
 const int MOTE_CELLS_ACROSS = 5;
 const int MOTE_CELLS = MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS;
@@ -20,6 +21,10 @@ const float MOTE_WIDTH = 0.05 / 1.7783411;
 const float MOTE_LENGTH = 0.05;
 const vec3 MOTE_TEXEL = vec3(70.0, 103.0, 195.0) / 255.0;
 const float MOTE_ALPHA = 134.0 / 255.0;
+// How far a point where a ray meets a mote may lie from the mote's place: its seen length along its
+// heading and half its width.
+const float MOTE_REACH = MOTE_LENGTH + 0.5 * MOTE_WIDTH;
+const float MOTE_MARGIN = MOTE_REACH / MOTE_CELL;
 
 uvec3 moteHash(uvec3 v) {
     v = v * 1664525u + 1013904223u;
@@ -33,14 +38,13 @@ uvec3 moteHash(uvec3 v) {
     return v;
 }
 
-// The mote `cell` of `layer`'s field holds, each axis from nothing to one across the cell, or a negative
+// The mote the cell `wrapped` (0 to MOTE_CELLS_ACROSS - 1 on each axis) of `layer`'s field holds, each axis from nothing to one across the cell, or a negative
 // x where it holds none. 47 is prime to MOTE_CELLS, so each layer's cells are dealt out in an order of
 // their own and exactly MOTES_A_LAYER of them hold one.
-vec3 moteIn(ivec3 cell, int layer) {
-    ivec3 wrapped = ivec3(mod(vec3(cell), float(MOTE_CELLS_ACROSS)));
+vec3 moteIn(ivec3 wrapped, int layer) {
     int index = wrapped.x + MOTE_CELLS_ACROSS * (wrapped.y + MOTE_CELLS_ACROSS * wrapped.z);
     if ((index * 47 + layer * 29) % MOTE_CELLS >= MOTES_A_LAYER) return vec3(-1.0);
-    return vec3(moteHash(uvec3(index, layer, 7919)) >> 8u) / 16777216.0;
+    return MOTE_MARGIN + (1.0 - 2.0 * MOTE_MARGIN) * vec3(moteHash(uvec3(index, layer, 7919)) >> 8u) / 16777216.0;
 }
 
 // How far along the unit world `direction` the ray from the eye meets the mote whose place lies `toMote`
@@ -63,28 +67,42 @@ vec3 moteCubeMiddle() {
     return mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -0.5 * MOTE_PERIOD);
 }
 
-// The place, from the eye, of the copy of the mote `cell` (0 to MOTE_CELLS - 1) of `layer` holds that
-// lies in the cube, or a negative w where the cell holds none.
-vec4 moteInCube(int layer, int cell) {
-    ivec3 at = ivec3(cell % MOTE_CELLS_ACROSS, (cell / MOTE_CELLS_ACROSS) % MOTE_CELLS_ACROSS,
+// The cell of a layer's field the mote `cell` (0 to MOTE_CELLS - 1) names.
+ivec3 moteCellAt(int cell) {
+    return ivec3(cell % MOTE_CELLS_ACROSS, (cell / MOTE_CELLS_ACROSS) % MOTE_CELLS_ACROSS,
         cell / (MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS));
-    vec3 inCell = moteIn(at, layer);
-    if (inCell.x < 0.0) return vec4(0.0, 0.0, 0.0, -1.0);
-    vec3 middle = moteCubeMiddle();
-    vec3 place = motePlace(layer) + (vec3(at) + inCell) * MOTE_CELL - cameraPosition;
-    return vec4(middle + mod(place - middle + 0.5 * MOTE_PERIOD, MOTE_PERIOD) - 0.5 * MOTE_PERIOD, 1.0);
 }
 
-// How far a mote's quad reaches from its place: its seen length along its heading and half its width.
-const float MOTE_REACH = MOTE_LENGTH + 0.5 * MOTE_WIDTH;
+// The place, from the eye, of the mote the cell `wrapped` (0 to MOTE_CELLS_ACROSS - 1 on each axis) of
+// `layer`'s field holds, in the field from the layer's start, or a negative w where it holds none.
+vec4 moteBase(int layer, ivec3 wrapped) {
+    vec3 inCell = moteIn(wrapped, layer);
+    if (inCell.x < 0.0) return vec4(0.0, 0.0, 0.0, -1.0);
+    return vec4(motePlace(layer) + (vec3(wrapped) + inCell) * MOTE_CELL - cameraPosition, 1.0);
+}
 
-// The shift from the copy of a mote at `place` (from the eye, in the cube) to its copy past the faces
-// of the cube `place` lies within MOTE_REACH of, whose quad may reach into the cube; nothing along an
-// axis whose faces it lies near neither of.
-vec3 moteOtherCopy(vec3 place) {
-    vec3 fromMiddle = place - moteCubeMiddle();
-    return mix(vec3(0.0), -sign(fromMiddle) * MOTE_PERIOD,
-        greaterThan(abs(fromMiddle), vec3(0.5 * MOTE_PERIOD - MOTE_REACH)));
+// The place of the mote at `base` moved `periods` fields along. Every copy's place is worked out this
+// way from moteBase, so the tile list and the walk test a mote at the same place to the last bit.
+vec3 moteShifted(vec3 base, vec3 periods) {
+    return base + MOTE_PERIOD * periods;
+}
+
+// The copies of the mote at `base` that may meet a ray inside the cube, as the fields they lie along
+// (moteShifted): copy 0 is the one in the cube, and copies 1 to MOTE_COPIES - 1 lie past the faces along
+// the axes their bits name, x first, each only where the copy in the cube lies within MOTE_REACH of the
+// face it crosses on every axis it names. A negative w where a copy does not count. A mote near an edge
+// or a corner has a copy past each face it lies near and past each pair of them.
+const int MOTE_COPIES = 8;
+
+vec4 moteCopy(vec3 base, int copy) {
+    vec3 middle = moteCubeMiddle();
+    vec3 periods = -floor((base - middle + 0.5 * MOTE_PERIOD) / MOTE_PERIOD);
+    vec3 fromMiddle = moteShifted(base, periods) - middle;
+    vec3 named = vec3(copy & 1, (copy >> 1) & 1, (copy >> 2) & 1);
+    // A thousandth of slack for the rounding of the copy in the cube at a face.
+    vec3 near = vec3(greaterThanEqual(abs(fromMiddle), vec3(0.5 * MOTE_PERIOD - MOTE_REACH - 1e-3)));
+    if (any(greaterThan(named, near))) return vec4(0.0, 0.0, 0.0, -1.0);
+    return vec4(periods - sign(fromMiddle) * named, 1.0);
 }
 
 // How far along the unit world `direction` the ray from the eye meets the mote of `layer` it meets
@@ -100,9 +118,11 @@ float moteAlongLayer(vec3 direction, float reach, int layer) {
     float entered = 0.0;
     float cellReach = reach / MOTE_CELL;
     for (int i = 0; i < 5 * MOTE_CELLS_ACROSS && entered < cellReach; i++) {
-        vec3 inCell = moteIn(cell, layer);
-        if (inCell.x >= 0.0) {
-            float along = moteMet((vec3(cell) + inCell - origin) * MOTE_CELL, direction, heading, reach);
+        ivec3 wrapped = ivec3(mod(vec3(cell), float(MOTE_CELLS_ACROSS)));
+        vec4 base = moteBase(layer, wrapped);
+        if (base.w >= 0.0) {
+            vec3 place = moteShifted(base.xyz, vec3((cell - wrapped) / MOTE_CELLS_ACROSS));
+            float along = moteMet(place, direction, heading, reach);
             if (along > 0.0) return along;
         }
         if (next.x < next.y && next.x < next.z) {

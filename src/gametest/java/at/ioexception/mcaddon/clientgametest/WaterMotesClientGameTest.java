@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.water.MoteDrift;
 import at.ioexception.mcaddon.client.ClientSession;
+import at.ioexception.mcaddon.client.render.VibrantDebug;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -21,6 +22,12 @@ import net.minecraft.world.phys.Vec3;
  * two, and nothing else in that view moves, so the pixels that changed are the motes'. The same view
  * from the air over the pool, toward a black wall above the water, changes nowhere. Then the layers
  * are followed for ten seconds of game ticks, and for five seconds with the game paused.
+ *
+ * Under water, {@link VibrantDebug#MOTES} draws where the motes composite.csh lists for each tile and
+ * the walk through every layer meet each pixel's ray, which have to meet the same motes on every pixel:
+ * in the view east, with the game paused and the eye three hundredths of a block from a mote, looking
+ * back along its drift, and with a mote four tenths of a block off near the bottom of the frame,
+ * drifting toward the eye and across the view.
  */
 public final class WaterMotesClientGameTest implements FabricClientGameTest {
     private static final int FLOOR = Stage.FLOOR;
@@ -39,6 +46,23 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
     private static final float MOVED = 0.1f;
     /** The fewest moved pixels the view under water has to hold. */
     private static final int UNDER_WATER = 20;
+    /** The tiles composite.csh lists motes for, MOTE_TILE pixels a side. */
+    private static final int MOTE_TILE = 8;
+    /** The most of the tiles that may hold more motes than their list in the view east. */
+    private static final double OVERFLOWED = 0.02;
+    /** The least share of the frame the mote by the eye covers. */
+    private static final double NEAR_COVERS = 0.05;
+    /** Where a mote stands from the eye, along the view, to the right and up, in the two views by a mote. */
+    private static final double[] NEAR_EYE = {0.03, 0, 0};
+    private static final double[] NEAR_EDGE = {0.4, 0.02, -0.27};
+    /** The middle of the pool, the motes nearest which the two views are taken by. */
+    private static final Vec3 POOL = new Vec3(45, FLOOR - 6, 0.5);
+    /** The motes' field as motes.glsl lays it out. */
+    private static final int MOTE_CELLS_ACROSS = 5;
+    private static final int MOTE_CELLS = MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS;
+    private static final int MOTES_A_LAYER = 92;
+    private static final double MOTE_CELL = MoteDrift.PERIOD / MOTE_CELLS_ACROSS;
+    private static final double MOTE_MARGIN = (0.05 + 0.5 * 0.05 / 1.7783411) / MOTE_CELL;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -68,6 +92,15 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
             // before this one, and how many motes cross a pixel of the view depends on where they stand.
             context.runOnClient(client -> VibrantPack.restartMotes());
             int under = movedLookingEast(context, world, FLOOR - 7, 59);
+            MoteCheck east = checked(context);
+            double[][] heading = headings(context);
+            context.runOnClient(client -> client.pauseGame(false));
+            context.waitFor(client -> client.isPaused());
+            MoteCheck near = checkedFrom(context, heading, NEAR_EYE, false);
+            MoteCheck edge = checkedFrom(context, heading, NEAR_EDGE, false);
+            MoteCheck side = checkedFrom(context, heading, NEAR_EDGE, true);
+            context.runOnClient(client -> Platform.setScreen(null));
+            context.waitFor(client -> !client.isPaused());
             int above = movedLookingEast(context, world, FLOOR + 8, 61);
 
             double drifted = followed(context, FOLLOWED);
@@ -85,6 +118,17 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
             });
             world.getServer().runCommand("gamerule advance_time true");
 
+            for (MoteCheck check : new MoteCheck[] {east, near, edge, side}) {
+                Assert.that(check.disagree() == 0, () -> check.view() + ", " + check.disagree()
+                    + " pixels' rays met another mote through the tile's list than through every layer's walk.");
+                Assert.that(check.both() > 0, () -> check.view() + ", no pixel met a mote.");
+            }
+            Assert.that(east.edge() > 0, () -> "looking east under water, no pixel of the frame's outer tiles met a "
+                + "mote.");
+            Assert.that(east.overflow() < OVERFLOWED * east.tiles(), () -> "looking east under water, "
+                + east.overflow() + " of " + east.tiles() + " tiles held more motes than their list.");
+            Assert.that(near.both() >= NEAR_COVERS * near.tiles() * MOTE_TILE * MOTE_TILE,
+                () -> "with the eye by a mote, only " + near.both() + " pixels met it.");
             Assert.that(under >= UNDER_WATER, () -> "looking level through a pool from under water, " + under
                 + " pixels of the middle of the frame changed as the motes drifted, where at least "
                 + UNDER_WATER + " should.");
@@ -124,6 +168,146 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
             }
         }
         return moved;
+    }
+
+    /** What {@link VibrantDebug#MOTES} drew over a frame, seen from `view`. */
+    private record MoteCheck(String view, int tiles, int both, int disagree, int edge, int overflow) {
+    }
+
+    private static MoteCheck checked(ClientGameTestContext context) {
+        return checked(context, "looking east under water");
+    }
+
+    private static MoteCheck checked(ClientGameTestContext context, String view) {
+        context.runOnClient(client -> VibrantDebug.draw(VibrantDebug.MOTES));
+        UngradedFrame.Frame frame;
+        try {
+            UngradedFrame.next(context);
+            frame = UngradedFrame.next(context);
+        } finally {
+            context.runOnClient(client -> VibrantDebug.draw(VibrantDebug.OFF));
+        }
+        int both = 0;
+        int disagree = 0;
+        int edge = 0;
+        int overflow = 0;
+        int walkedOnly = 0;
+        for (int down = 0; down < frame.height(); down++) {
+            for (int across = 0; across < frame.width(); across++) {
+                float[] drawn = frame.sceneAt(across, down);
+                boolean outer = across < MOTE_TILE || down < MOTE_TILE || across >= frame.width() - MOTE_TILE
+                    || down >= frame.height() - MOTE_TILE;
+                if (drawn[0] > 0.5f) {
+                    both++;
+                    if (outer) edge++;
+                }
+                if (drawn[1] > 0.5f || drawn[2] > 0.6f) disagree++;
+                if (drawn[2] > 0.6f) walkedOnly++;
+                if (drawn[2] > 0.1f && drawn[2] < 0.6f) overflow++;
+            }
+        }
+        int tiles = (frame.width() / MOTE_TILE) * (frame.height() / MOTE_TILE);
+        UngradedFrame.Frame read = frame;
+        System.out.println("Mote check " + view + ": " + read.width() + "x" + read.height() + ", " + both
+            + " pixels met a mote, " + edge + " of them in the outer tiles, " + disagree + " disagreed (" + walkedOnly
+            + " met one through the walk alone), "
+            + overflow / (MOTE_TILE * MOTE_TILE) + " tiles overflowed.");
+        return new MoteCheck(view, tiles, both, disagree, edge, overflow / (MOTE_TILE * MOTE_TILE));
+    }
+
+    /**
+     * The check seen from the paused game, the eye put where the mote nearest the middle of the pool
+     * stands `offset` from it (along the view, to the right and up), looking back along the way the
+     * mote's layer drifts, or across it.
+     */
+    private static MoteCheck checkedFrom(ClientGameTestContext context, double[][] headings, double[] offset,
+        boolean across) {
+        double[][] places = places(context);
+        double[] mote = null;
+        int moteLayer = 0;
+        double nearest = Double.MAX_VALUE;
+        for (int layer = 0; layer < MoteDrift.LAYERS; layer++) {
+            for (int cell = 0; cell < MOTE_CELLS; cell++) {
+                double[] at = motePlace(places[layer], layer, cell);
+                if (at == null) continue;
+                double distance = POOL.distanceToSqr(at[0], at[1], at[2]);
+                if (distance < nearest) {
+                    nearest = distance;
+                    mote = at;
+                    moteLayer = layer;
+                }
+            }
+        }
+        Vec3 drift = new Vec3(headings[moteLayer][0], headings[moteLayer][1], headings[moteLayer][2]);
+        Vec3 forward = across ? drift.cross(new Vec3(0, 1, 0)).normalize() : drift.scale(-1);
+        Vec3 right = forward.cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 up = right.cross(forward);
+        Vec3 eye = new Vec3(mote[0], mote[1], mote[2]).subtract(forward.scale(offset[0]))
+            .subtract(right.scale(offset[1])).subtract(up.scale(offset[2]));
+        float yaw = (float) Math.toDegrees(Math.atan2(-forward.x, forward.z));
+        float pitch = (float) Math.toDegrees(-Math.asin(forward.y));
+        context.runOnClient(client -> {
+            var player = client.player;
+            double feet = eye.y - player.getEyeHeight();
+            player.setPos(eye.x, feet, eye.z);
+            player.xo = eye.x;
+            player.yo = feet;
+            player.zo = eye.z;
+            player.setYRot(yaw);
+            player.setXRot(pitch);
+            player.yRotO = yaw;
+            player.xRotO = pitch;
+        });
+        return checked(context, "with a mote " + offset[0] + " blocks ahead of the eye, " + offset[1]
+            + " to the right and " + offset[2] + " up, drifting " + (across ? "across the view" : "toward the eye"));
+    }
+
+    /** The unit way each layer moves, from two places a tick apart. */
+    private static double[][] headings(ClientGameTestContext context) {
+        double[][] before = places(context);
+        context.waitTick();
+        double[][] after = places(context);
+        double[][] headings = new double[MoteDrift.LAYERS][3];
+        for (int layer = 0; layer < MoteDrift.LAYERS; layer++) {
+            double length = 0;
+            for (int axis = 0; axis < 3; axis++) {
+                double step = after[layer][axis] - before[layer][axis];
+                headings[layer][axis] = step - MoteDrift.PERIOD * Math.rint(step / MoteDrift.PERIOD);
+                length += headings[layer][axis] * headings[layer][axis];
+            }
+            for (int axis = 0; axis < 3; axis++) headings[layer][axis] /= Math.sqrt(length);
+        }
+        return headings;
+    }
+
+    /** The world place of the copy nearest the pool of the mote `cell` of `layer` holds, or null. */
+    private static double[] motePlace(double[] field, int layer, int cell) {
+        if ((cell * 47 + layer * 29) % MOTE_CELLS >= MOTES_A_LAYER) return null;
+        int[] hashed = moteHash(cell, layer, 7919);
+        int[] at = {cell % MOTE_CELLS_ACROSS, cell / MOTE_CELLS_ACROSS % MOTE_CELLS_ACROSS,
+            cell / (MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS)};
+        double[] pool = {POOL.x, POOL.y, POOL.z};
+        double[] place = new double[3];
+        for (int axis = 0; axis < 3; axis++) {
+            double inCell = MOTE_MARGIN + (1 - 2 * MOTE_MARGIN) * (hashed[axis] >>> 8) / 16777216.0;
+            double world = field[axis] + (at[axis] + inCell) * MOTE_CELL;
+            place[axis] = world + MoteDrift.PERIOD * Math.rint((pool[axis] - world) / MoteDrift.PERIOD);
+        }
+        return place;
+    }
+
+    /** motes.glsl's moteHash, in unsigned 32 bit arithmetic. */
+    private static int[] moteHash(int x, int y, int z) {
+        int[] v = {x * 1664525 + 1013904223, y * 1664525 + 1013904223, z * 1664525 + 1013904223};
+        for (int round = 0; round < 2; round++) {
+            v[0] += v[1] * v[2];
+            v[1] += v[2] * v[0];
+            v[2] += v[0] * v[1];
+            if (round == 0) {
+                for (int axis = 0; axis < 3; axis++) v[axis] ^= v[axis] >>> 16;
+            }
+        }
+        return v;
     }
 
     private static double[][] places(ClientGameTestContext context) {

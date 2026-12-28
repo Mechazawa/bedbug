@@ -67,39 +67,85 @@ layout(r32ui) uniform writeonly uimage2D moteTiles;
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 const int MOTES = MOTE_LAYERS * MOTE_CELLS;
-// The pixels each mote's quad may cover, as the corners of a box: from its place to its seen length
-// along its heading, widened by its width and two pixels. A box whose low corner lies past its high one
-// covers none.
+// The pixels each mote's quad may cover, as the corners of a box. A box whose low corner lies past its
+// high one covers none.
 shared vec4 moteBoxes[MOTES];
 
-vec4 moteBoxAt(vec3 place, vec3 heading) {
-    const vec4 NONE = vec4(1.0, 1.0, 0.0, 0.0);
-    vec4 from = gbufferModelView * vec4(place, 1.0);
-    vec4 to = gbufferModelView * vec4(place + heading * MOTE_LENGTH, 1.0);
-    float near = min(-from.z, -to.z);
-    if (max(-from.z, -to.z) < 0.05) return NONE;
-    vec2 screen = vec2(viewWidth, viewHeight);
-    if (near < 0.05) return vec4(0.0, 0.0, screen);
-    vec4 fromClip = gbufferProjection * from;
-    vec4 toClip = gbufferProjection * to;
-    vec2 fromPixel = (fromClip.xy / fromClip.w * 0.5 + 0.5) * screen;
-    vec2 toPixel = (toClip.xy / toClip.w * 0.5 + 0.5) * screen;
-    float reach = 0.5 * MOTE_WIDTH * max(gbufferProjection[0][0] * screen.x, gbufferProjection[1][1] * screen.y)
-        * 0.5 / near + 2.0;
-    return vec4(min(fromPixel, toPixel) - reach, max(fromPixel, toPixel) + reach);
+const vec4 MOTE_NO_BOX = vec4(1.0, 1.0, 0.0, 0.0);
+// How far in front of the eye a box is projected from; nearer, its pixels are bounded otherwise.
+const float MOTE_NEAR = 0.01;
+
+// The pixel `view` (a view position in front of the eye) projects to.
+vec2 motePixel(vec3 view) {
+    vec4 clip = gbufferProjection * vec4(view, 1.0);
+    return (clip.xy / clip.w * 0.5 + 0.5) * vec2(viewWidth, viewHeight);
 }
 
-// The box of the mote's copy in the cube, and of its copy past a near face (moteOtherCopy) with it.
+// The box of the pixels whose ray meets the mote at `place`, a pixel wider all round for rounding. A ray
+// meets it at a point P where moteMet's terms put P at place + t heading - r - t (heading . direction)
+// direction, t from nothing to MOTE_LENGTH and r at most half its width, so P lies within MOTE_REACH of
+// the place, and P + t (heading . direction) direction, on the same ray, lies in the box round the quad
+// from its place to MOTE_LENGTH along its heading, widened by half its width. Where that box lies
+// wholly MOTE_NEAR or more in front of the eye, its corners' pixels bound every pixel. Elsewhere P lies
+// in front of the eye in the cube MOTE_REACH round the place: its part MOTE_NEAR or more in front is
+// bounded by its corners' pixels, and its part nearer reaches the screen only within twice MOTE_NEAR
+// over the projection's scale of the eye's axis, where the box is the whole screen.
+vec4 moteBoxAt(vec3 place, vec3 heading) {
+    vec3 low = min(place, place + heading * MOTE_LENGTH) - 0.5 * MOTE_WIDTH;
+    vec3 high = max(place, place + heading * MOTE_LENGTH) + 0.5 * MOTE_WIDTH;
+    vec3 corners[8];
+    float nearest = 1e9;
+    for (int corner = 0; corner < 8; corner++) {
+        vec3 at = mix(low, high, vec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1));
+        corners[corner] = (gbufferModelView * vec4(at, 1.0)).xyz;
+        nearest = min(nearest, -corners[corner].z);
+    }
+    vec4 box = MOTE_NO_BOX;
+    if (nearest >= MOTE_NEAR) {
+        box = vec4(1e9, 1e9, -1e9, -1e9);
+        for (int corner = 0; corner < 8; corner++) {
+            vec2 pixel = motePixel(corners[corner]);
+            box = vec4(min(box.xy, pixel), max(box.zw, pixel));
+        }
+        return box + vec4(-1.0, -1.0, 1.0, 1.0);
+    }
+    vec3 viewLow = vec3(1e9);
+    vec3 viewHigh = vec3(-1e9);
+    for (int corner = 0; corner < 8; corner++) {
+        vec3 at = place + MOTE_REACH * (vec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1) * 2.0 - 1.0);
+        vec3 view = (gbufferModelView * vec4(at, 1.0)).xyz;
+        viewLow = min(viewLow, view);
+        viewHigh = max(viewHigh, view);
+    }
+    if (-viewLow.z <= 0.0) return MOTE_NO_BOX;
+    vec2 nearAxis = 2.0 * MOTE_NEAR / vec2(gbufferProjection[0][0], gbufferProjection[1][1]);
+    if (-viewHigh.z < MOTE_NEAR && all(lessThanEqual(viewLow.xy, nearAxis))
+        && all(greaterThanEqual(viewHigh.xy, -nearAxis))) {
+        return vec4(0.0, 0.0, viewWidth, viewHeight);
+    }
+    if (-viewLow.z < MOTE_NEAR) return MOTE_NO_BOX;
+    viewHigh.z = min(viewHigh.z, -MOTE_NEAR);
+    box = vec4(1e9, 1e9, -1e9, -1e9);
+    for (int corner = 0; corner < 8; corner++) {
+        vec2 pixel = motePixel(mix(viewLow, viewHigh, vec3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1)));
+        box = vec4(min(box.xy, pixel), max(box.zw, pixel));
+    }
+    return box + vec4(-1.0, -1.0, 1.0, 1.0);
+}
+
+// The pixels of every copy of the mote that may meet a ray inside the cube (moteCopy).
 vec4 moteBox(int mote) {
     int layer = mote / MOTE_CELLS;
-    vec4 place = moteInCube(layer, mote % MOTE_CELLS);
-    if (place.w < 0.0) return vec4(1.0, 1.0, 0.0, 0.0);
+    vec4 base = moteBase(layer, moteCellAt(mote % MOTE_CELLS));
+    if (base.w < 0.0) return MOTE_NO_BOX;
     vec3 heading = moteHeading(layer);
-    vec4 box = moteBoxAt(place.xyz, heading);
-    vec3 shift = moteOtherCopy(place.xyz);
-    if (any(notEqual(shift, vec3(0.0)))) {
-        vec4 other = moteBoxAt(place.xyz + shift, heading);
-        box = other.x > other.z ? box : box.x > box.z ? other : vec4(min(box.xy, other.xy), max(box.zw, other.zw));
+    vec4 box = MOTE_NO_BOX;
+    for (int copy = 0; copy < MOTE_COPIES; copy++) {
+        vec4 periods = moteCopy(base.xyz, copy);
+        if (periods.w < 0.0) continue;
+        vec4 other = moteBoxAt(moteShifted(base.xyz, periods.xyz), heading);
+        if (other.x > other.z || other.y > other.w) continue;
+        box = box.x > box.z ? other : vec4(min(box.xy, other.xy), max(box.zw, other.zw));
     }
     return box;
 }
@@ -116,6 +162,7 @@ void listMotes(ivec2 tile) {
     int count = 0;
     for (int mote = 0; mote < MOTES; mote++) {
         vec4 box = moteBoxes[mote];
+        if (box.x > box.z || box.y > box.w) continue;
         if (box.x > high.x || box.z < low.x || box.y > high.y || box.w < low.y) continue;
         count++;
         if (count < MOTE_TILE_SLOTS) imageStore(moteTiles, moteTileTexel(tile, count), uvec4(mote));
