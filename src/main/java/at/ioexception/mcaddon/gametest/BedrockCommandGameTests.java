@@ -892,7 +892,8 @@ public final class BedrockCommandGameTests {
      */
     @GameTest()
     public void serverIdentitySavesReportsAndDeletesItsKey(GameTestHelper helper) {
-        String running = ServerIdentity.running().publicText();
+        ServerIdentity identity = ServerSession.of(helper.getLevel().getServer()).identity();
+        String running = identity.publicText();
         typed(helper, "serveridentity delete");
         List<String> unsaved = typed(helper, "serveridentity status");
         helper.assertTrue(unsaved.stream().anyMatch(line -> line.startsWith("No saved")),
@@ -913,7 +914,7 @@ public final class BedrockCommandGameTests {
 
         typed(helper, "serveridentity delete");
         helper.assertTrue(!Files.exists(ServerIdentity.savedKey()), "delete left the key file in place.");
-        helper.assertTrue(ServerIdentity.running().publicText().equals(running), "delete changed the running key.");
+        helper.assertTrue(identity.publicText().equals(running), "delete changed the running key.");
         helper.succeed();
     }
 

@@ -166,7 +166,7 @@ public final class ServerHooks {
             ServerSession.of(server).music.joined(handler.player);
             ServerSession.of(server).rules.joined(handler.player);
             WorldPackSettings.tell(handler.player);
-            ServerIdentity.joined(handler.player);
+            ServerSession.of(server).identity().joined(handler.player);
             at.ioexception.mcaddon.bedrock.entity.LevelSeed.joined(handler.player);
             playerJoined(handler.player);
         });

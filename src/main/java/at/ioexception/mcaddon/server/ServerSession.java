@@ -26,6 +26,7 @@ import java.util.Map;
 public final class ServerSession {
     private AddonState state;
     private ScriptHost scripts;
+    private ServerIdentity identity;
     public final PlayerCameras cameras = new PlayerCameras();
     public final PlayerControlSchemes controlSchemes = new PlayerControlSchemes();
     public final PlayerAimAssists aimAssists = new PlayerAimAssists();
@@ -56,6 +57,11 @@ public final class ServerSession {
     /** The add-ons' scripts, while the server runs and an active add-on ships one. */
     public ScriptHost scripts() {
         return scripts;
+    }
+
+    /** The key the server identifies itself with, from the moment it has started. */
+    public ServerIdentity identity() {
+        return identity;
     }
 
     /** The server class answers this through a mixin. */
@@ -107,7 +113,7 @@ public final class ServerSession {
         rules.load(state);
         WorldPackSettings.load(state);
         cheats.start(server);
-        ServerIdentity.start();
+        identity = ServerIdentity.load();
         visitors.load(state);
         scripts = ScriptHost.start(server, ActiveAddons.active().packs().packs(), state);
         if (scripts != null) {
