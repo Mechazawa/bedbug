@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * The Compatibility screen says first whether an add-on works. An add-on with nothing to report shows
  * the verdict and what it adds alone. `/mcaddon report` typed by a player opens the screen the server built, and the
- * raw names wait behind Show details.
+ * raw names wait behind Show details, which scrolls them into the upper half of the screen.
  */
 public final class CompatibilityClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 200;
@@ -72,6 +72,17 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
         Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).stream()
                 .anyMatch(line -> line.contains("block trait minecraft:connection")), PATIENCE,
             () -> "Show details does not list the raw names: " + shown(Platform.currentScreen()));
+        String first = opened.details().getFirst().substring(0, Math.min(20, opened.details().getFirst().length()));
+        int[] place = context.computeOnClient(client -> {
+            Screen screen = Platform.currentScreen();
+            int top = screen.children().stream().filter(AbstractWidget.class::isInstance)
+                .map(AbstractWidget.class::cast)
+                .filter(widget -> widget.getMessage().getString().startsWith(first)).mapToInt(AbstractWidget::getY)
+                .findFirst().orElse(-1);
+            return new int[] {top, screen.height};
+        });
+        Assert.that(place[0] >= 0 && place[0] < place[1] / 2,
+            "Show details left the first detail line out of view, at y " + place[0] + " of " + place[1] + ".");
         context.runOnClient(client -> Platform.currentScreen().onClose());
     }
 
