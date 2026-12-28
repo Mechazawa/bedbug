@@ -154,11 +154,17 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
         return IntStream.of(pixels).mapToDouble(VibrantShaders::luminance).average().orElseThrow();
     }
 
-    /** The view turned toward the hole is brighter than the same view turned the other way. */
+    /**
+     * The view turned toward the hole is brighter than the same view turned the other way. With Sun
+     * Shadows the grade exposes each frame by its own average, which brings two views toward one
+     * brightness, so both are read at the exposure held from before the first.
+     */
     private static void compare(ClientGameTestContext context, TestSingleplayerContext world,
         VibrantShaders shaders, String how) {
+        VibrantShaders.heldExposure = true;
         int lit = centre(context, world, shaders, new Vec3(EYE.x + 2, EYE.y, EYE.z + 3));
         int roofed = centre(context, world, shaders, new Vec3(EYE.x - 2, EYE.y, EYE.z + 3));
+        VibrantShaders.heldExposure = false;
         Assert.that(VibrantShaders.luminance(lit) > VibrantShaders.luminance(roofed) + BRIGHTER,
             () -> how + " the water seen under the hole in the roof is " + Integer.toHexString(lit & 0xFFFFFF)
                 + " and the same view turned under the roof " + Integer.toHexString(roofed & 0xFFFFFF) + ".");
