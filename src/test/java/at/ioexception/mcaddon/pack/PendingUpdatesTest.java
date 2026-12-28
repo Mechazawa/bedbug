@@ -16,6 +16,7 @@ import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -94,6 +95,67 @@ class PendingUpdatesTest {
         PendingUpdates.apply(cache, addons);
 
         assertEquals(List.of("Mobs.mcaddon"), names(addons));
+    }
+
+    @Test
+    void anUpdateFailingToCopyLeavesTheOneWaiting() throws IOException {
+        Path cache = directory.resolve("cache");
+        UUID mobs = UUID.randomUUID();
+        Path dropped = Files.createDirectories(directory.resolve("dropped"));
+        PendingUpdates.stage(cache, addon(dropped.resolve("Mobs 1.1.mcaddon"), mobs), List.of("Mobs.mcaddon"));
+        Path broken = Files.createDirectories(dropped.resolve("Mobs 1.2"));
+        Files.writeString(broken.resolve("manifest.json"), manifest("data", mobs));
+        Files.createSymbolicLink(broken.resolve("gone.png"), broken.resolve("nowhere.png"));
+
+        assertThrows(IOException.class, () -> PendingUpdates.stage(cache, broken, List.of("Mobs.mcaddon")));
+        assertEquals(List.of("Mobs 1.1.mcaddon"), PendingUpdates.waiting(cache).stream()
+            .map(update -> update.entry().getFileName().toString()).toList());
+    }
+
+    @Test
+    void anUpdateTakingTheWaitingOnesPlaceReplacesItsEntriesToo() throws IOException {
+        Path cache = directory.resolve("cache");
+        Path addons = Files.createDirectories(directory.resolve("addons"));
+        UUID mobs = UUID.randomUUID();
+        addon(addons.resolve("Mobs.mcaddon"), mobs);
+        addon(addons.resolve("Mobs copy.mcaddon"), mobs);
+        Path dropped = Files.createDirectories(directory.resolve("dropped"));
+
+        PendingUpdates.stage(cache, addon(dropped.resolve("Mobs 1.1.mcaddon"), mobs),
+            List.of("Mobs.mcaddon", "Mobs copy.mcaddon"));
+        PendingUpdates.stage(cache, addon(dropped.resolve("Mobs 1.2.mcaddon"), mobs), List.of("Mobs.mcaddon"));
+        PendingUpdates.apply(cache, addons);
+
+        assertEquals(List.of("Mobs 1.2.mcaddon"), names(addons));
+    }
+
+    @Test
+    void anEntryAnEarlierUpdatePutInPlaceStays() throws IOException {
+        Path cache = directory.resolve("cache");
+        Path addons = Files.createDirectories(directory.resolve("addons"));
+        UUID left = UUID.randomUUID();
+        UUID right = UUID.randomUUID();
+        addon(addons.resolve("Left.mcaddon"), left);
+        addon(addons.resolve("Right.mcaddon"), right);
+        Path dropped = Files.createDirectories(directory.resolve("dropped"));
+
+        PendingUpdates.stage(cache, addon(dropped.resolve("Left.mcaddon"), right),
+            List.of("Left.mcaddon", "Right.mcaddon"));
+        PendingUpdates.stage(cache, addon(dropped.resolve("Other.mcaddon"), left), List.of("Left.mcaddon"));
+        PendingUpdates.apply(cache, addons);
+
+        assertEquals(List.of("Left.mcaddon", "Other.mcaddon"), names(addons));
+        assertEquals(right, uuidIn(addons.resolve("Left.mcaddon")));
+    }
+
+    @Test
+    void anOlderNoteNamesOneEntryWhateverItHolds() throws IOException {
+        Path cache = directory.resolve("cache");
+        Path pending = Files.createDirectories(cache.resolve("pending"));
+        Files.writeString(pending.resolve("Mobs.mcaddon"), "new");
+        Files.writeString(pending.resolve("Mobs.mcaddon.replaces"), "First\nSecond.mcaddon");
+
+        assertEquals(List.of("First\nSecond.mcaddon"), PendingUpdates.waiting(cache).get(0).replaces());
     }
 
     @Test

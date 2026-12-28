@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.pack;
 
 import at.ioexception.mcaddon.McAddon;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +12,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,10 +33,10 @@ import java.util.stream.Stream;
  */
 public final class PendingUpdates {
     /**
-     * The names of the entries of `addons/` a waiting update replaces, one a line. An update waits in a
-     * numbered folder of `pending/` holding this note and the entry under the name it is installed by,
-     * so two updates of one name never meet. An entry lying in `pending/` itself, with its note beside
-     * it named after it with this suffix, is an update too.
+     * The names of the entries of `addons/` a waiting update replaces, as a JSON array. An update waits
+     * in a numbered folder of `pending/` holding this note and the entry under the name it is installed
+     * by, so two updates of one name never meet. An entry lying in `pending/` itself, with a note
+     * beside it named after it with this suffix and holding the one name it replaces, is an update too.
      */
     private static final String REPLACES = ".replaces";
 
@@ -51,19 +54,31 @@ public final class PendingUpdates {
 
     /**
      * Queues a copy of `source` in `cache` to replace the entries `replaces` of `addons/` at the next
-     * start, in place of any update waiting with a pack of the same add-on, which this one supersedes.
+     * start, in place of any update waiting with a pack of the same add-on, which this one supersedes
+     * and whose entries it replaces as well. A waiting update is forgotten only once the copy is whole.
      */
     public static void stage(Path cache, Path source, List<String> replaces) throws IOException {
         Set<UUID> holds = headerUuids(BundledAddons.manifests(source));
-        for (Waiting earlier : waiting(cache)) {
-            if (!Collections.disjoint(holds, headerUuids(BundledAddons.manifests(earlier.entry())))) earlier.forget();
-        }
+        List<Waiting> superseded = waiting(cache).stream()
+            .filter(earlier -> !Collections.disjoint(holds, headerUuids(BundledAddons.manifests(earlier.entry()))))
+            .toList();
+        Set<String> replacing = new LinkedHashSet<>(replaces);
+        superseded.forEach(earlier -> replacing.addAll(earlier.replaces()));
+
         Path pending = Files.createDirectories(cache.resolve("pending"));
         int number = 1;
         while (Files.exists(pending.resolve(Integer.toString(number)))) number++;
         Path folder = Files.createDirectories(pending.resolve(Integer.toString(number)));
-        Archives.copy(source, folder.resolve(source.getFileName().toString()));
-        Files.writeString(folder.resolve(REPLACES), String.join("\n", replaces), StandardCharsets.UTF_8);
+        try {
+            Archives.copy(source, folder.resolve(source.getFileName().toString()));
+            JsonArray names = new JsonArray();
+            replacing.forEach(names::add);
+            Files.writeString(folder.resolve(REPLACES), names.toString(), StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException failure) {
+            Archives.delete(folder);
+            throw failure;
+        }
+        for (Waiting earlier : superseded) earlier.forget();
     }
 
     /** Every update waiting in `cache`, the oldest first. */
@@ -106,7 +121,16 @@ public final class PendingUpdates {
 
     private static List<String> notes(Path note) throws IOException {
         if (!Files.isRegularFile(note)) return List.of();
-        return Files.readString(note, StandardCharsets.UTF_8).lines().filter(line -> !line.isBlank()).toList();
+        String text = Files.readString(note, StandardCharsets.UTF_8);
+        if (!note.getFileName().toString().equals(REPLACES)) return text.isBlank() ? List.of() : List.of(text);
+        try {
+            List<String> names = new ArrayList<>();
+            JsonParser.parseString(text).getAsJsonArray().forEach(name -> names.add(name.getAsString()));
+            return names;
+        } catch (RuntimeException unreadable) {
+            McAddon.LOGGER.warn("Could not read {}; the update replaces no entry.", note);
+            return List.of();
+        }
     }
 
     /** Queues every entry of {@link #removal} to be removed at the next start and drops its waiting updates. */
@@ -207,12 +231,17 @@ public final class PendingUpdates {
 
     /** Moves every update waiting in `cache` into `addons`, each in place of the entries it replaces. */
     static void apply(Path cache, Path addons) {
+        // An entry an earlier update of this start put in place is that update's, whatever its name.
+        Set<String> placed = new HashSet<>();
         try {
             for (Waiting update : waiting(cache)) {
                 for (String replaces : update.replaces()) {
-                    if (Files.exists(addons.resolve(replaces))) retire(cache, addons, replaces);
+                    if (!placed.contains(replaces) && Files.exists(addons.resolve(replaces))) {
+                        retire(cache, addons, replaces);
+                    }
                 }
                 Path target = McAddonPaths.free(addons, update.entry().getFileName().toString(), Set.of());
+                placed.add(target.getFileName().toString());
                 Files.createDirectories(addons);
                 Files.move(update.entry(), target);
                 update.forget();

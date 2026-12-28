@@ -53,6 +53,11 @@ record AddonEntry(ConvertedPack converted, boolean active) {
             .toList();
     }
 
+    /** Whether the add-on was installed while this world is open and registers once it closes. */
+    boolean waiting() {
+        return AddonSession.waiting().contains(converted);
+    }
+
     boolean hasSettings() {
         return converted.packs().stream().anyMatch(pack -> !pack.manifest().settings().isEmpty());
     }

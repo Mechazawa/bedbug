@@ -134,6 +134,7 @@
   "mcaddon.addons.settings": "Settings",
   "mcaddon.addons.report": "Compatibility",
   "mcaddon.addons.settings.none": "This add-on has no settings.",
+  "mcaddon.addons.settings.waiting": "The settings can be changed once you leave this world and the add-on has loaded.",
   "mcaddon.addons.state.on": "On",
   "mcaddon.addons.state.off": "Off",
   "mcaddon.addons.bedrock_for_vanilla": "Bedrock behaviour for vanilla: %s",

@@ -93,28 +93,31 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
             found.add(new Found(source, name, PackDiscovery.read(source, name, problems), problems));
         }
 
-        Map<UUID, Found> newest = new HashMap<>();
-        found.forEach(one -> one.versions().forEach((uuid, version) -> newest.merge(uuid, one,
-            (kept, other) -> other.versions().get(uuid).compareTo(kept.versions().get(uuid)) > 0 ? other : kept)));
-        Set<Found> twice = found.stream()
-            .filter(one -> one.versions().keySet().stream().anyMatch(uuid -> newest.get(uuid) != one))
-            .collect(Collectors.toSet());
-
-        // An add-on updating part of an entry installs only together with the rest of that entry's packs,
-        // so the verdicts are worked out again while a refusal takes away packs another add-on counted on.
-        Set<UUID> given = installing(found, twice, Map.of());
+        // Two rules depend on each other: of two copies of one add-on the newer is read, and an add-on
+        // updating part of an entry needs the rest of the entry among the add-ons that install. So the
+        // verdicts are worked out again while an add-on is refused for a reason of its own, which takes
+        // it out of both questions.
+        Map<Found, DroppedAddon> settled = new HashMap<>();
         Map<Found, DroppedAddon> read;
-        Set<UUID> before;
+        boolean changed;
         do {
-            Set<UUID> alongside = given;
+            List<Found> candidates = found.stream().filter(one -> !settled.containsKey(one)).toList();
+            Set<Found> twice = twice(candidates);
+            Set<UUID> given = candidates.stream().filter(one -> !twice.contains(one))
+                .flatMap(one -> one.versions().keySet().stream())
+                .collect(Collectors.toSet());
             read = new LinkedHashMap<>();
+            changed = false;
             for (Found one : found) {
-                read.put(one, twice.contains(one) ? refusing(one, Component.translatable("mcaddon.drop.refused.twice"))
-                    : judged(one, held, alongside));
+                DroppedAddon verdict = settled.containsKey(one) ? settled.get(one) : twice.contains(one)
+                    ? refusing(one, Component.translatable("mcaddon.drop.refused.twice")) : judged(one, held, given);
+                if (!settled.containsKey(one) && !twice.contains(one) && verdict.verdict() == Verdict.REFUSED) {
+                    settled.put(one, verdict);
+                    changed = true;
+                }
+                read.put(one, verdict);
             }
-            before = given;
-            given = installing(found, twice, read);
-        } while (!given.equals(before));
+        } while (changed);
 
         Set<UUID> offered = ActiveAddons.installed().packs().packs().stream().map(pack -> pack.manifest().uuid())
             .collect(Collectors.toCollection(HashSet::new));
@@ -122,12 +125,13 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
         return read.values().stream().map(addon -> addon.warnedAbout(offered)).toList();
     }
 
-    /** The header uuids of the dropped add-ons that install: every one not refused so far. */
-    private static Set<UUID> installing(List<Found> found, Set<Found> twice, Map<Found, DroppedAddon> read) {
-        return found.stream()
-            .filter(one -> !twice.contains(one)
-                && (!read.containsKey(one) || read.get(one).verdict() != Verdict.REFUSED))
-            .flatMap(one -> one.versions().keySet().stream())
+    /** The add-ons a newer copy among `candidates`, or the first of two of one version, leaves out. */
+    private static Set<Found> twice(List<Found> candidates) {
+        Map<UUID, Found> newest = new HashMap<>();
+        candidates.forEach(one -> one.versions().forEach((uuid, version) -> newest.merge(uuid, one,
+            (kept, other) -> other.versions().get(uuid).compareTo(kept.versions().get(uuid)) > 0 ? other : kept)));
+        return candidates.stream()
+            .filter(one -> one.versions().keySet().stream().anyMatch(uuid -> newest.get(uuid) != one))
             .collect(Collectors.toSet());
     }
 

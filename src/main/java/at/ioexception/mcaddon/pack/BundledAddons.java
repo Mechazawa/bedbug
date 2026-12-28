@@ -137,7 +137,7 @@ public final class BundledAddons {
                     players = !sha256.equals(recorded.sha256());
                     installed = players ? new Installed(recorded.file(), sha256, newest(manifests(file))) : recorded;
                 }
-                if (replaces(archive, installed, players) && !waitingNewer(archive, cache)) {
+                if (replaces(archive, installed, players) && !held(archive, addons.resolve(installed.file()), cache)) {
                     record.put(archive.name(), staged(archive, installed, cache));
                 } else {
                     // The record keeps what the mod put there, so a player's copy is told apart again next start.
@@ -180,22 +180,30 @@ public final class BundledAddons {
         return !archive.sha256().equals(installed.sha256()) && (players ? newer > 0 : newer >= 0);
     }
 
-    /** Whether the player dropped an update of the add-on that waits to go in and is not older than the jar's. */
-    private static boolean waitingNewer(Carried archive, Path cache) throws IOException {
+    /**
+     * Whether the entry or an update the player dropped keeps the jar's copy out: an entry or a waiting
+     * update of the add-on holding a pack the jar's copy does not, which replacing it would take away,
+     * or a waiting update of the jar's version or higher.
+     */
+    private static boolean held(Carried archive, Path entry, Path cache) throws IOException {
+        if (!archive.uuids().containsAll(manifests(entry).stream().map(PackManifest::uuid).toList())) return true;
         return PendingUpdates.waiting(cache).stream()
             .map(update -> manifests(update.entry()))
-            .filter(held -> held.stream().anyMatch(manifest -> archive.uuids().contains(manifest.uuid())))
-            .anyMatch(held -> newest(held).compareTo(archive.version()) >= 0);
+            .filter(waiting -> waiting.stream().anyMatch(manifest -> archive.uuids().contains(manifest.uuid())))
+            .anyMatch(waiting -> newest(waiting).compareTo(archive.version()) >= 0
+                || !archive.uuids().containsAll(waiting.stream().map(PackManifest::uuid).toList()));
     }
 
     /** Stages the jar's copy to replace the entry, and what the record then says of it. */
     private static Installed staged(Carried archive, Installed installed, Path cache) throws IOException {
-        Path named = cache.resolve("bundled-update").resolve(installed.file());
+        // A folder the player installed is replaced by the archive, which needs its extension to be read.
+        String file = Archives.isArchive(Path.of(installed.file())) ? installed.file() : installed.file() + ".mcaddon";
+        Path named = cache.resolve("bundled-update").resolve(file);
         Files.createDirectories(named.getParent());
         Files.copy(archive.file(), named, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         PendingUpdates.stage(cache, named, List.of(installed.file()));
         Files.delete(named);
-        return new Installed(installed.file(), archive.sha256(), archive.version());
+        return new Installed(file, archive.sha256(), archive.version());
     }
 
     /** The header uuids each entry of `addons/` carries, read from its manifests without unpacking it. */

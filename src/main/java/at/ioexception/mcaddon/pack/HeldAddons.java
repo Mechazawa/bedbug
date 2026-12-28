@@ -48,7 +48,8 @@ public final class HeldAddons {
      *
      * @param from the held version of the pack it was compared on, or null for a new one
      * @param to its own version of that pack, or null for a new one
-     * @param replaces the entries of `addons/` holding one of its packs, which an update takes the place of
+     * @param replaces the entries of `addons/` holding one of its packs, which an update takes the place of;
+     *     for a partial one, every entry and waiting update it would take away
      */
     public record Match(Kind kind, SemVer from, SemVer to, List<String> replaces) {
     }
@@ -110,11 +111,13 @@ public final class HeldAddons {
         }
 
         Set<UUID> needed = new HashSet<>();
-        sharing.stream().filter(one -> !one.waiting()).forEach(one -> needed.addAll(one.packs().keySet()));
+        // A waiting update it supersedes goes as well, so it has to hold that update's packs too.
+        sharing.forEach(one -> needed.addAll(one.packs().keySet()));
         Set<UUID> given = new HashSet<>(packs.keySet());
         given.addAll(alongside);
         Held first = sharing.stream().sorted(installedFirst).findFirst().orElseThrow();
-        return compared(given.containsAll(needed) ? Kind.UPDATE : Kind.PARTIAL, first, packs, replaces);
+        if (given.containsAll(needed)) return compared(Kind.UPDATE, first, packs, replaces);
+        return compared(Kind.PARTIAL, first, packs, sharing.stream().map(Held::entry).toList());
     }
 
     private static Match compared(Kind kind, Held one, Map<UUID, SemVer> packs, List<String> replaces) {

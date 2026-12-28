@@ -60,6 +60,18 @@ class HeldAddonsTest {
     }
 
     @Test
+    void aPackTakingTheWaitingUpdatesPlaceMustHoldAllOfIt() throws IOException {
+        archive(addons().resolve("A.mcpack"), pack("resources", RESOURCES, "1.0.0"));
+        archive(addons().resolve("B.mcpack"), pack("data", BEHAVIOUR, "1.0.0"));
+        PendingUpdates.stage(cache(), archive(dropped("All.mcaddon"), pack("resources", RESOURCES, "2.0.0"),
+            pack("data", BEHAVIOUR, "2.0.0")), List.of("A.mcpack", "B.mcpack"));
+        Path part = archive(dropped("Part.mcpack"), pack("resources", RESOURCES, "3.0.0"));
+
+        assertEquals(HeldAddons.Kind.PARTIAL, match(part, Set.of(RESOURCES)).kind());
+        assertEquals(HeldAddons.Kind.UPDATE, match(part, Set.of(RESOURCES, BEHAVIOUR)).kind());
+    }
+
+    @Test
     void anAddOnHeldInTwoFilesIsUpdatedInBoth() throws IOException {
         archive(addons().resolve("Mobs BP.mcpack"), pack("data", BEHAVIOUR, "1.0.0"));
         archive(addons().resolve("Mobs RP.mcpack"), pack("resources", RESOURCES, "1.0.0"));
