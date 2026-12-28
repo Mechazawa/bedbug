@@ -2,11 +2,11 @@ package at.ioexception.mcaddon.registry;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BiomeReplacement;
 import at.ioexception.mcaddon.mixin.HolderReferenceAccessor;
-import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 
@@ -49,7 +49,7 @@ public final class BiomeReplacements {
             BiomeReplacement rule = rules.get(index);
             long salt = biome.identifier().toString().hashCode() * 31L + index;
             rule.targets().forEach(target -> DECLARED.computeIfAbsent(
-                ResourceKey.create(Registries.BIOME, Platform.id("minecraft", target)), key -> new ArrayList<>())
+                ResourceKey.create(Registries.BIOME, Identifier.parse(target)), key -> new ArrayList<>())
                 .add(new Declared(biome, rule, salt)));
         }
     }

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.convert.BedrockBiomeNames;
+import at.ioexception.mcaddon.convert.NameMap;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
@@ -138,8 +138,7 @@ public record ClientBiomeDefinition(int water, int sky, int grass, int foliage, 
                 if (biome == null || collection == null) continue;
 
                 Names.Identifier id = Names.split(biome, biome.indexOf(':') > 0 ? namespace : "minecraft");
-                String path = id.namespace().equals("minecraft") ? BedrockBiomeNames.toJava(id.path()) : id.path();
-                names.put(id.namespace() + ":" + path, collection);
+                names.put(NameMap.BIOMES.java(id.namespace() + ":" + id.path()), collection);
             } catch (IOException | RuntimeException error) {
                 McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             }

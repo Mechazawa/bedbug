@@ -3887,7 +3887,7 @@ Decided where Mojang publishes nothing:
   wiki says.
 - **A replacement is two dimensional.** It takes every height of the column where the target was
   chosen, so a cave biome under a replaced plains stays a cave biome.
-- **Targets are Bedrock's names** (`BedrockBiomeNames`), with a namespace stripped. An overworld entry
+- **Targets are Bedrock's names** (`NameMap.BIOMES`), with a namespace stripped. An overworld entry
   ignores Bedrock's five nether biomes and a nether entry takes only those. A name Java does not
   generate, such as a `_hills` variant, replaces nothing, as Bedrock no longer generates those either.
 - **The pack biome is found through its target's registry** (`HolderReferenceAccessor` reads the
@@ -5935,7 +5935,7 @@ the gain, the pitch, the state and the offset of its OpenAL source after each co
 - `weather_at_position` reads `Level.precipitationAt`, which needs sky above the entity. A game test places its entity above the test box, whose ceiling shelters everything inside it.
 - A sound definition's `min_distance` is the OpenAL reference distance of the source it plays on. Java's channel sets the linear distance model with a reference distance of 0 and the attenuation distance as the greatest, so `SoundEngineMixin` sets the reference after Java's setup: full volume within `min_distance`, a linear fade to the greatest distance, which is the Bedrock wiki's reading ("the distance from the sound source after which sound volume is attenuated", default 0). Mojang publishes nothing on a `min_distance` at or past the greatest distance; the wiki says such a sound stays at full volume as far as it carries, so the reference is held 1/16 block inside it, because the unclamped linear model turns the fade round past that point. `AddonSounds.readRanges` reads the values from the active packs' `sound_definitions.json` as a set activates. `SoundRangeClientGameTest` reads the source back.
 - A `sounds.json` moment states its own `volume` and `pitch` (`EntitySounds.momentVolume`, `momentPitch`). An empty `sound` silences the moment for add-on entities too.
-- Bedrock effect ids differ from Java's in `BedrockEffectNames`; `Platform.addEffect`, `hasEffect` and `removeEffect` translate, and a script sees Bedrock's id.
+- Bedrock effect ids differ from Java's in `NameMap.EFFECTS`; `Platform.addEffect`, `hasEffect` and `removeEffect` translate, and a script sees Bedrock's id.
 - A script's `playSound` resolves a name through `BedrockSoundNames.played`: the id as written, then the pack's own definitions, then Bedrock's name (`mob.x.y` falls back to `entity.x.y`). While several add-ons ship a script the bridge has no namespace, so the pack's own definitions are skipped.
 - The census scripts need `scratchpad/bedrock` in the worktree and run without `python -I`, because they import each other.
 - A script's `addRider` asks only the vehicle (`Rides.hasRoom`) and then seats the rider by force, as `/ride` does. Java's own boarding refuses a rider for three seconds after it last got off, and Villager News takes each new villager off its vehicle, seats it on an entity of its own and puts it back in one tick. `ScriptGameTests.aScriptMovesAPigFromOneMinecartToAnotherAtOnce` holds it.
@@ -7491,7 +7491,7 @@ first, under the add-ons, the way Bedrock stacks its own pack under every pack:
 - The pack is `mojangsOwn`, so the atmospherics and lighting readers read its entries rather than leave
   them to Java as a copy (`MojangCopy`).
 - Mojang's client biomes name the game's biomes by Bedrock's ids; `ClientBiomeDefinition.collectionsNamed`
-  reads a `minecraft:` biome through `BedrockBiomeNames.toJava`, which is also what an add-on naming
+  reads a `minecraft:` biome through `NameMap.BIOMES`, which is also what an add-on naming
   `minecraft:ice_plains_spikes` means.
 - Fogs enter as the biome fog of a biome no add-on gives a fog (`BiomeFogs`, "Bedrock's fog stack and
   its biome layer"). `AddonFogs` and the server are left alone, and Java's distance fog stays while no
