@@ -1225,11 +1225,6 @@ public sealed class AddonEntity extends PathfinderMob
     }
     //?}
 
-    /** Whether the slot Java would wear this item in is empty, a hand for most things. */
-    boolean slotFreeFor(ItemStack stack) {
-        return getItemBySlot(getEquipmentSlotForItem(stack)).isEmpty();
-    }
-
     /** Raises one of the entity's own events, for a goal that names one. */
     void raiseEvent(String event) {
         fire(event);
@@ -1718,25 +1713,6 @@ public sealed class AddonEntity extends PathfinderMob
 
     private boolean bound() {
         return components().has("minecraft:dimension_bound");
-    }
-
-    /**
-     * What a lead may tie this entity to.
-     *
-     * Bedrock lists the kinds in `minecraft:leashable_to`; Java asks nothing, so a pack naming a
-     * list is honoured by refusing anything outside it.
-     */
-    public boolean canBeLeashedTo(net.minecraft.world.entity.Entity holder) {
-        com.google.gson.JsonObject component = components().live("minecraft:leashable_to");
-        com.google.gson.JsonArray kinds = component == null
-            ? null : component.getAsJsonArray("leash_entity_type_filters");
-        if (kinds == null) return true;
-
-        String id = BuiltInRegistries.ENTITY_TYPE.getKey(holder.getType()).toString();
-        for (com.google.gson.JsonElement kind : kinds) {
-            if (kind.isJsonPrimitive() && kind.getAsString().equals(id)) return true;
-        }
-        return false;
     }
 
     /**
