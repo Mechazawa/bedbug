@@ -274,7 +274,7 @@ public sealed class AddonEntity extends PathfinderMob
         setAirSupply(getMaxAirSupply());
 
         String table = components().text("minecraft:loot", "table");
-        if (table != null) lootTable = AddonEntities.lootTable(getType(), table);
+        if (table != null) lootTable = AddonEntities.lootTable(getType(), table, level().getServer());
 
         wearWhatThePackRolled();
         lookTheDefaultWay(components().live("minecraft:default_look_angle"));
@@ -2892,7 +2892,7 @@ public sealed class AddonEntity extends PathfinderMob
         String table = components().text("minecraft:equipment", "table");
         if (table == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        Identifier named = AddonEntities.lootTable(getType(), table);
+        Identifier named = AddonEntities.lootTable(getType(), table, level().getServer());
         if (named == null) return;
 
         for (net.minecraft.world.item.ItemStack rolled : Platform.rollLoot(level, named, this)) {
@@ -5306,7 +5306,7 @@ public sealed class AddonEntity extends PathfinderMob
                 }
             }
             String table = tableOf(interaction.get("spawn_items"));
-            Identifier named = table == null ? null : AddonEntities.lootTable(getType(), table);
+            Identifier named = table == null ? null : AddonEntities.lootTable(getType(), table, level().getServer());
             if (named != null) {
                 Platform.rollLoot(level, named, this).forEach(stack -> level.addFreshEntity(
                     new net.minecraft.world.entity.item.ItemEntity(level, getX(), getY(0.5), getZ(), stack)));

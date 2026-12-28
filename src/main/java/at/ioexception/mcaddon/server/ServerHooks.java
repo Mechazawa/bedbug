@@ -37,29 +37,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Ties the add-ons to one running server.
- *
- * Everything with authority lives here: the state store, the script host, and the events that feed
- * it. A client in multiplayer never runs any of this; it is told what to draw.
+ * Ties the add-ons to every running server: the lifecycle and the events that feed each server's
+ * session, which holds its state store and its script host. A client in multiplayer never runs any of
+ * this; it is told what to draw.
  */
 public final class ServerHooks {
-    private static MinecraftServer running;
-
     private ServerHooks() {
-    }
-
-    public static MinecraftServer server() {
-        return running;
-    }
-
-    public static ScriptHost scripts() {
-        return running == null ? null : ServerSession.of(running).scripts();
     }
 
     public static void register() {
         at.ioexception.mcaddon.registry.RemovedAddons.register();
         at.ioexception.mcaddon.registry.PackSurfaces.register();
-        ServerLifecycleEvents.SERVER_STARTED.register(ServerHooks::start);
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> ServerSession.of(server).start(server));
         ServerLifecycleEvents.SERVER_STARTED.register(at.ioexception.mcaddon.registry.RecipeRules::collect);
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, reloaded) ->
             at.ioexception.mcaddon.registry.RecipeRules.collect(server));
@@ -137,7 +126,6 @@ public final class ServerHooks {
             if (scripts != null) scripts.raiseWorldEvent("entityHurt", fields);
         });
         //?}
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> running = null);
         CommandRegistrationCallback.EVENT.register(ServerHooks::registerCommands);
         Visitors.register();
         WorldEvents.register();
@@ -286,10 +274,6 @@ public final class ServerHooks {
         scripts.raiseWorldEvent("playerLeave", left);
     }
 
-    private static void start(MinecraftServer server) {
-        running = server;
-        ServerSession.of(server).start(server);
-    }
 
     private static void stop(MinecraftServer server) {
         server.getAllLevels().forEach(level -> level.getAllEntities().forEach(entity -> {

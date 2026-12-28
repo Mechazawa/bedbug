@@ -64,7 +64,7 @@ public final class WorldPackSettings {
         if (state != null) state.setSection(SECTION, PackSettings.WORLD.toJson());
         server.getPlayerList().getPlayers().forEach(WorldPackSettings::tell);
 
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(server).scripts();
         if (scripts != null) {
             Map<String, Object> fields = new LinkedHashMap<>();
             fields.put("settingName", name);

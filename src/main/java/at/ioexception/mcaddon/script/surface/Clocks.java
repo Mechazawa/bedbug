@@ -216,9 +216,11 @@ public final class Clocks extends Surface {
      * Every change Java makes outside its own tick goes through one method, so the state before and
      * after it is all that is needed to tell a pause, a resume and a new time apart.
      */
-    public static void javaChanged(net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock> holder,
-        long ticksBefore, boolean pausedBefore) {
-        at.ioexception.mcaddon.script.ScriptHost scripts = at.ioexception.mcaddon.server.ServerHooks.scripts();
+    public static void javaChanged(net.minecraft.server.MinecraftServer server,
+        net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock> holder, long ticksBefore,
+        boolean pausedBefore) {
+        at.ioexception.mcaddon.script.ScriptHost scripts =
+            at.ioexception.mcaddon.server.ServerSession.of(server).scripts();
         if (scripts == null) return;
         Clocks surface = scripts.bridge().clocks;
         surface.clocks.values().stream()

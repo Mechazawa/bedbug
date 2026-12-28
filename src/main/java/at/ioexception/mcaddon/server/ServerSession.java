@@ -10,6 +10,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.util.Map;
@@ -73,16 +74,27 @@ public final class ServerSession {
         return of(player.level().getServer());
     }
 
+    /** The session of the server a level belongs to, or null for a level a client holds. */
+    public static ServerSession of(Level level) {
+        MinecraftServer server = level.getServer();
+        return server == null ? null : of(server);
+    }
+
     /** The session of the server an entity is in, or null for an entity a client holds. */
     public static ServerSession of(Entity entity) {
-        MinecraftServer server = entity.level().getServer();
-        return server == null ? null : of(server);
+        return of(entity.level());
     }
 
     /** The add-on state of the server an entity is in, or null for an entity a client holds. */
     public static AddonState stateOf(Entity entity) {
         ServerSession session = of(entity);
         return session == null ? null : session.state;
+    }
+
+    /** The scripts of the server a level belongs to, or null for a level a client holds. */
+    public static ScriptHost scriptsOf(Level level) {
+        ServerSession session = of(level);
+        return session == null ? null : session.scripts;
     }
 
     void start(MinecraftServer server) {

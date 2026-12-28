@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.block.AddonBlock;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonElement;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -44,7 +44,7 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
     public void namedTicksFireInTheirOrderAfterTheirDelay(GameTestHelper helper) {
         Block totem = block("totem");
-        if (ServerHooks.scripts() == null || totem == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null || totem == null) {
             helper.succeed();
             return;
         }
@@ -69,13 +69,14 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
     public void aBlockCountsEveryPacksNamedTicksAndListsItsOwn(GameTestHelper helper) {
         Block totem = block("totem");
-        if (ServerHooks.scripts() == null || totem == null) {
+        ScriptHost scripts = ServerSession.of(helper.getLevel().getServer()).scripts();
+        if (scripts == null || totem == null) {
             helper.succeed();
             return;
         }
         helper.setBlock(TOTEM, totem);
         BlockPos at = helper.absolutePos(TOTEM);
-        ServerHooks.scripts().bridge().namedTicks.schedule(Platform.idOf(helper.getLevel().dimension()).toString(),
+        scripts.bridge().namedTicks.schedule(Platform.idOf(helper.getLevel().dimension()).toString(),
             at.getX(), at.getY(), at.getZ(), "tp:alien", 4, OTHER_PACK);
         helper.assertTrue(saved(helper, at), "A waiting named tick is not kept beside the world.");
 
@@ -98,7 +99,7 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
     public void aNamedTickIsForgottenOnceItsBlockIsReplaced(GameTestHelper helper) {
         Block totem = block("totem");
-        if (ServerHooks.scripts() == null || totem == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null || totem == null) {
             helper.succeed();
             return;
         }
@@ -135,7 +136,7 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 20)
     public void aNeighbourChangeCarriesEachSideFromItsFirstStateToItsLast(GameTestHelper helper) {
         Block rime = block("rime");
-        if (ServerHooks.scripts() == null || rime == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null || rime == null) {
             helper.succeed();
             return;
         }
@@ -162,7 +163,7 @@ public final class BlockScriptGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty")
     public void aBlocksVibrationPropertiesAreJavasVibrationTags(GameTestHelper helper) {
         Block rime = block("rime");
-        if (ServerHooks.scripts() == null || rime == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null || rime == null) {
             helper.succeed();
             return;
         }
@@ -203,7 +204,7 @@ public final class BlockScriptGameTests {
      */
     @GameTest(structure = "fabric-gametest-api-v1:empty")
     public void aTamedAnimalNamesThePlayerItIsTamedTo(GameTestHelper helper) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }
@@ -265,7 +266,7 @@ public final class BlockScriptGameTests {
      */
     private static void probe(GameTestHelper helper, String id, String message, Consumer<ServerPlayer> check,
         Runnable then) {
-        if (ServerHooks.scripts() == null) {
+        if (ServerSession.of(helper.getLevel().getServer()).scripts() == null) {
             helper.succeed();
             return;
         }

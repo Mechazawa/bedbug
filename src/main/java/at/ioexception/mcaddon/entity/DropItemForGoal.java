@@ -189,7 +189,7 @@ public final class DropItemForGoal extends Goal {
             return List.of(held);
         }
 
-        Identifier table = AddonEntities.lootTable(mob.getType(), lootTable);
+        Identifier table = AddonEntities.lootTable(mob.getType(), lootTable, mob.level().getServer());
         return table == null ? List.of()
             : Platform.rollLoot(level, table, mob).stream().filter(stack -> !stack.isEmpty()).toList();
     }

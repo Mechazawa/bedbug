@@ -12,7 +12,7 @@ import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.PackCommand;
-import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonArray;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -605,7 +605,7 @@ public final class Worlds extends Surface {
      */
     @HostAccess.Export
     public void sendScriptEvent(String id, String message) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(server).scripts();
         if (scripts == null || id == null) return;
         if (eventDepth >= MAX_EVENT_DEPTH) {
             unsupported("System.sendScriptEvent (" + id + ") nested past " + MAX_EVENT_DEPTH);

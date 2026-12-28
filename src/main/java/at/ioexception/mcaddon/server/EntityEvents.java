@@ -84,13 +84,14 @@ public final class EntityEvents {
     }
 
     public static void raiseDataDriven(Entity entity, String name, java.util.List<Map<String, Object>> modifiers) {
-        if (ServerHooks.scripts() == null) return;
+        at.ioexception.mcaddon.script.ScriptHost scripts = ServerSession.scriptsOf(entity.level());
+        if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("entity", new at.ioexception.mcaddon.script.ScriptHost.EntityHandle(entity.getStringUUID()));
         fields.put("eventId", name);
         fields.put("modifiers", new com.google.gson.Gson().toJson(modifiers));
-        ServerHooks.scripts().queueWorldEvent("dataDrivenEntityTrigger", fields);
+        scripts.queueWorldEvent("dataDrivenEntityTrigger", fields);
     }
 
     private static void run(Entity entity, ServerEntityDefinition definition, EntityEvent event,
@@ -210,8 +211,8 @@ public final class EntityEvents {
             case "minecraft:loot" -> {
                 String table = at.ioexception.mcaddon.util.Json.text(values, "table", null);
                 if (entity instanceof AddonEntity addon && table != null) {
-                    addon.setLootTable(
-                        at.ioexception.mcaddon.registry.AddonEntities.lootTable(entity.getType(), table));
+                    addon.setLootTable(at.ioexception.mcaddon.registry.AddonEntities.lootTable(entity.getType(), table,
+                        entity.level().getServer()));
                 }
             }
             // A component this does nothing about at the moment a group brings it in may still be

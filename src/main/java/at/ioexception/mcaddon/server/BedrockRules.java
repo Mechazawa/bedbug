@@ -210,7 +210,7 @@ public final class BedrockRules {
         String rules = clientRules();
         server.getPlayerList().getPlayers().forEach(player -> Channels.sendInstruction(player, KIND, rules));
 
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = ServerSession.of(server).scripts();
         if (scripts != null) {
             Map<String, Object> fields = new LinkedHashMap<>();
             fields.put("rule", rule);

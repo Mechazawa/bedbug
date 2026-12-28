@@ -7,6 +7,8 @@ import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -108,13 +110,13 @@ public final class InteractGameTests {
             return;
         }
 
-        helper.assertTrue(AddonEntities.lootTable(type, "loot_tables/entities/sheep.json")
-            .equals(Platform.id("minecraft", "entities/sheep")), "sheep.json is "
-            + AddonEntities.lootTable(type, "loot_tables/entities/sheep.json"));
-        helper.assertTrue(AddonEntities.lootTable(type, "loot_tables/entities/sheep_shear.json")
-            .equals(Platform.id("minecraft", "shearing/sheep")), "sheep_shear.json is "
-            + AddonEntities.lootTable(type, "loot_tables/entities/sheep_shear.json"));
-        helper.assertTrue(AddonEntities.lootTable(type, "loot_tables/entities/fleece.json").getNamespace().equals("tp"),
+        MinecraftServer server = helper.getLevel().getServer();
+        Identifier sheep = AddonEntities.lootTable(type, "loot_tables/entities/sheep.json", server);
+        helper.assertTrue(sheep.equals(Platform.id("minecraft", "entities/sheep")), "sheep.json is " + sheep);
+        Identifier shorn = AddonEntities.lootTable(type, "loot_tables/entities/sheep_shear.json", server);
+        helper.assertTrue(shorn.equals(Platform.id("minecraft", "shearing/sheep")), "sheep_shear.json is " + shorn);
+        helper.assertTrue(AddonEntities.lootTable(type, "loot_tables/entities/fleece.json", server).getNamespace()
+                .equals("tp"),
             "The pack's own table was replaced.");
         helper.succeed();
     }

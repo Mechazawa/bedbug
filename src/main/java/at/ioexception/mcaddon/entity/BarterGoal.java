@@ -135,7 +135,8 @@ public final class BarterGoal extends Goal {
 
         mob.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         String table = mob.components().text("minecraft:barter", "barter_table");
-        Identifier named = table == null ? null : AddonEntities.lootTable(mob.getType(), table);
+        Identifier named = table == null ? null
+            : AddonEntities.lootTable(mob.getType(), table, mob.level().getServer());
         if (named == null) return;
 
         Vec3 towards = paying.position().subtract(mob.position()).normalize();
