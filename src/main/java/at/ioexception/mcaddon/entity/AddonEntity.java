@@ -2307,20 +2307,6 @@ public sealed class AddonEntity extends PathfinderMob
 
     private final java.util.Set<Integer> goalPriorities = new java.util.LinkedHashSet<>();
 
-    /** What a `minecraft:behavior.tempt` goal says tempts this entity, by item id. */
-    private static java.util.Set<String> tempting(com.google.gson.JsonObject body) {
-        java.util.Set<String> items = new java.util.LinkedHashSet<>();
-        for (com.google.gson.JsonElement item : at.ioexception.mcaddon.util.Json.list(body, "items")) {
-            if (item.isJsonPrimitive()) {
-                items.add(item.getAsString());
-            } else if (item.isJsonObject()) {
-                String named = at.ioexception.mcaddon.util.Json.text(item.getAsJsonObject(), "item", null);
-                if (named != null) items.add(named);
-            }
-        }
-        return items;
-    }
-
     /** Where `minecraft:behavior.trade_with_player` sits among `villager_v2`'s goals, after floating and panic. */
     private static final int UNSTATED_TRADE_PRIORITY = 2;
 
@@ -2532,9 +2518,9 @@ public sealed class AddonEntity extends PathfinderMob
             case "minecraft:memory_behavior.melee_attack" ->
                 goals.add(priority, new MemoryMeleeGoal(this, goal));
 
-            case "minecraft:behavior.tempt" -> goals.add(priority, new TemptedGoal(this, goal, tempting(goal)));
+            case "minecraft:behavior.tempt" -> goals.add(priority, new TemptedGoal(this, goal));
             case "minecraft:behavior.float_tempt" ->
-                goals.add(priority, TemptedGoal.floating(this, goal, tempting(goal)));
+                goals.add(priority, TemptedGoal.floating(this, goal));
             case "minecraft:behavior.open_door", "minecraft:annotation.open_door" ->
                 goals.add(priority,
                     new OpenDoorGoal(this, Goals.flag(goal, "close_door_after", true)));

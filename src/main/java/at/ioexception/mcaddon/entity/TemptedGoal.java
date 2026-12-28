@@ -55,14 +55,14 @@ final class TemptedGoal extends Goal {
     private float seenYaw;
     private int calmUntil;
 
-    TemptedGoal(AddonEntity mob, JsonObject goal, Set<String> items) {
-        this(mob, goal, items, false);
+    TemptedGoal(AddonEntity mob, JsonObject goal) {
+        this(mob, goal, false);
     }
 
-    private TemptedGoal(AddonEntity mob, JsonObject goal, Set<String> items, boolean pointToPoint) {
+    private TemptedGoal(AddonEntity mob, JsonObject goal, boolean pointToPoint) {
         this.mob = mob;
         this.pointToPoint = pointToPoint;
-        this.items = items;
+        this.items = tempting(goal);
         this.speed = Json.number(goal, "speed_multiplier", 1);
         double stated = Json.number(goal, "within_radius", 0);
         this.reach = stated > 0 ? stated : DEFAULT_REACH;
@@ -83,8 +83,22 @@ final class TemptedGoal extends Goal {
      * floating entity. It steers at a random point between itself and the player's eyes, which is
      * how Java's own happy ghast follows a snowball.
      */
-    static TemptedGoal floating(AddonEntity mob, JsonObject goal, Set<String> items) {
-        return new TemptedGoal(mob, goal, items, true);
+    static TemptedGoal floating(AddonEntity mob, JsonObject goal) {
+        return new TemptedGoal(mob, goal, true);
+    }
+
+    /** What the goal says tempts this entity, by item id. */
+    private static Set<String> tempting(JsonObject goal) {
+        Set<String> items = new java.util.LinkedHashSet<>();
+        for (com.google.gson.JsonElement item : Json.list(goal, "items")) {
+            if (item.isJsonPrimitive()) {
+                items.add(item.getAsString());
+            } else if (item.isJsonObject()) {
+                String named = Json.text(item.getAsJsonObject(), "item", null);
+                if (named != null) items.add(named);
+            }
+        }
+        return items;
     }
 
     @Override
