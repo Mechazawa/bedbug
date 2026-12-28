@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client;
 
+import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.client.render.PlayerCamera;
 import at.ioexception.mcaddon.client.render.PlayerHud;
 import net.minecraft.client.Minecraft;
@@ -23,6 +24,8 @@ public final class ClientSession {
     public final PlayerCamera camera = new PlayerCamera(control);
     public final PlayerHud hud = new PlayerHud();
     public final PlayerInput input = new PlayerInput();
+    /** The fog `/fog` left on top of the player's stack, or null while it is empty. */
+    private FogDefinition fog;
 
     /** The play connection class answers this through a mixin. */
     public interface Holder {
@@ -37,6 +40,15 @@ public final class ClientSession {
     public static ClientSession current() {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         return connection == null ? NONE : of(connection);
+    }
+
+    /** Null while the player's stack is empty, which leaves the game's own fog alone. */
+    public FogDefinition fog() {
+        return fog;
+    }
+
+    public void acceptFog(FogDefinition top) {
+        fog = top;
     }
 
     /** Whether a connection carries this session, which is what an instruction may be handed to. */

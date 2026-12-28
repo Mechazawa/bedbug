@@ -10,7 +10,6 @@ import at.ioexception.mcaddon.client.render.AddonParticleProvider;
 import at.ioexception.mcaddon.client.render.Animators;
 import at.ioexception.mcaddon.client.render.JavaModelPoses;
 import at.ioexception.mcaddon.client.render.EntityProperties;
-import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
@@ -71,7 +70,7 @@ public final class McAddonClient implements ClientModInitializer {
             switch (kind) {
                 case PlayerCameras.KIND -> session.camera.accept(CameraInstruction.decode(body));
                 case PlayerCameras.SHAKE -> session.camera.shake(CameraShake.decode(body));
-                case PlayerFogs.KIND -> PlayerFog.accept(FogDefinition.decode(body));
+                case PlayerFogs.KIND -> session.acceptFog(FogDefinition.decode(body));
                 case PlayerHuds.KIND -> session.hud.accept(Integer.parseInt(body));
                 case PlayerInputs.KIND -> session.input.accept(Integer.parseInt(body));
                 case at.ioexception.mcaddon.server.Music.KIND -> PlayerMusic.accept(body);
@@ -167,7 +166,6 @@ public final class McAddonClient implements ClientModInitializer {
         Animators.clear();
         JavaModelPoses.clear();
         EntityProperties.clear();
-        PlayerFog.clear();
         PlayerAimAssist.clear();
         PlayerMusic.clear();
         PlayerSounds.clear();

@@ -1,9 +1,9 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.EntityProperties;
 import at.ioexception.mcaddon.client.render.PackTextures;
-import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.Submitted;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
@@ -160,7 +160,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Bystander bystander) {
         server.runCommand("bedrock fog " + Bystander.NAME + " push tp:dusk theirs");
         waitForSent(context, server, bystander, PlayerFogs.KIND, 1);
-        quiet(context, client -> PlayerFog.active() == null, "a fog pushed for " + Bystander.NAME
+        quiet(context, client -> ClientSession.current().fog() == null, "a fog pushed for " + Bystander.NAME
             + " reached the client");
 
         server.runCommand("bedrock fog " + player + " push tp:dusk mine");
@@ -168,7 +168,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
             () -> "Expected the fog pushed for " + player + " to be tp:dusk on the client and found "
                 + fogShown() + ".");
         server.runCommand("bedrock fog " + player + " pop mine");
-        Worlds.waitForClient(context, client -> PlayerFog.active() == null, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().fog() == null, PATIENCE,
             () -> "Expected /fog pop to leave the client with no fog and found " + fogShown() + ".");
         stillSent(server, bystander, PlayerFogs.KIND, "the fog pushed and popped for " + player);
     }
@@ -239,7 +239,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
     }
 
     private static String fogShown() {
-        FogDefinition fog = PlayerFog.active();
+        FogDefinition fog = ClientSession.current().fog();
         return fog == null ? "no fog" : fog.identifier();
     }
 

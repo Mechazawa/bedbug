@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
@@ -72,7 +73,7 @@ public abstract class FogRendererMixin {
     /*@Inject(method = "setupFog", at = @At("RETURN"))
     private static void mcaddon$paintAddonFog(Camera camera, FogRenderer.FogMode mode,
         float renderDistance, boolean thick, float partialTick, CallbackInfo info) {
-        FogDefinition fog = PlayerFog.active();
+        FogDefinition fog = ClientSession.current().fog();
         if (fog == null || fog.air() == null) return;
 
         FogDefinition.Medium air = fog.air().inBlocks(PlayerFog.renderDistanceBlocks());
@@ -82,7 +83,7 @@ public abstract class FogRendererMixin {
 
     @Inject(method = "levelFogColor", at = @At("RETURN"))
     private static void mcaddon$paintAddonFogColour(CallbackInfo info) {
-        FogDefinition fog = PlayerFog.active();
+        FogDefinition fog = ClientSession.current().fog();
         if (fog == null || fog.air() == null) return;
 
         RenderSystem.setShaderFogColor(fog.air().red(), fog.air().green(), fog.air().blue());

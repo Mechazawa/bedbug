@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantPack;
@@ -92,8 +93,9 @@ public final class FogClientGameTest implements FabricClientGameTest {
         waitForColour(context, DUSK, "tp:fog_glade was popped and the frame's fog never went back to tp:dusk.");
 
         world.getServer().runCommand("bedrock fog @a pop dusk");
-        Worlds.waitForClient(context, client -> PlayerFog.active() == null && !matches(Worlds.fog(client), DUSK),
-            PATIENCE, () -> "the last fog on the stack was popped and the frame kept tp:dusk's colour.");
+        Worlds.waitForClient(context,
+            client -> ClientSession.current().fog() == null && !matches(Worlds.fog(client), DUSK), PATIENCE,
+            () -> "the last fog on the stack was popped and the frame kept tp:dusk's colour.");
     }
 
     private static void biome(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -343,14 +345,14 @@ public final class FogClientGameTest implements FabricClientGameTest {
             + 0.3f * distance + ".");
         context.runOnClient(client -> PlayerFog.easing(true));
         world.getServer().runCommand("bedrock fog @a push tp:dusk ease");
-        Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
             () -> "tp:dusk was pushed and never reached the client.");
         float first = context.computeOnClient(client -> Worlds.fog(client).environmentalStart);
         context.waitTicks(20);
         float later = context.computeOnClient(client -> Worlds.fog(client).environmentalStart);
         context.runOnClient(client -> PlayerFog.easing(false));
         world.getServer().runCommand("bedrock fog @a pop ease");
-        Worlds.waitForClient(context, client -> PlayerFog.active() == null, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().fog() == null, PATIENCE,
             () -> "tp:dusk was popped and the client kept it.");
 
         float firstFrames = framesEased(first, 0.3f * distance, 0.2f * distance);

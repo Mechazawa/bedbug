@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.client.ClientSession;
-import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.registry.AddonFogs;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -41,8 +40,8 @@ public final class ConnectionStateClientGameTest implements FabricClientGameTest
                 server.runCommand("bedrock inputpermission set @a jump disabled");
                 server.runCommand("bedrock fog @a push " + FOG + " test");
                 Worlds.waitForClient(context, client -> ClientSession.current().hud.hides(HudElement.HOTBAR)
-                        && !ClientSession.current().input.allows(InputPermission.JUMP) && PlayerFog.active() != null,
-                    PATIENCE,
+                        && !ClientSession.current().input.allows(InputPermission.JUMP)
+                        && ClientSession.current().fog() != null, PATIENCE,
                     () -> "Expected the hotbar hidden, the jump taken away and a fog pushed on the client.");
                 closed = context.computeOnClient(client -> ClientSession.current());
 
@@ -56,7 +55,7 @@ public final class ConnectionStateClientGameTest implements FabricClientGameTest
             context.runOnClient(client -> {
                 last.hud.accept(HudElement.bits(List.of(HudElement.HOTBAR)));
                 last.input.accept(InputPermission.bits(List.of(InputPermission.JUMP)));
-                PlayerFog.accept(AddonFogs.definitionOf(FOG));
+                last.acceptFog(AddonFogs.definitionOf(FOG));
             });
             try (var connection = server.connect()) {
                 Worlds.waitForChunks(connection);
@@ -66,7 +65,7 @@ public final class ConnectionStateClientGameTest implements FabricClientGameTest
                 Assert.that(context.computeOnClient(
                         client -> ClientSession.current().input.allows(InputPermission.JUMP)),
                     "The jump taken away on the closed connection is still taken away on the next one.");
-                Assert.that(context.computeOnClient(client -> PlayerFog.active() == null),
+                Assert.that(context.computeOnClient(client -> ClientSession.current().fog() == null),
                     "The fog pushed on the closed connection is still drawn on the next one.");
             }
         }
