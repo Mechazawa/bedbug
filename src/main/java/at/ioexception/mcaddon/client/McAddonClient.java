@@ -12,7 +12,6 @@ import at.ioexception.mcaddon.client.render.JavaModelPoses;
 import at.ioexception.mcaddon.client.render.EntityProperties;
 import at.ioexception.mcaddon.client.render.PlayerCamera;
 import at.ioexception.mcaddon.client.render.PlayerFog;
-import at.ioexception.mcaddon.client.render.PlayerHud;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
@@ -68,11 +67,13 @@ public final class McAddonClient implements ClientModInitializer {
                 new net.minecraft.world.phys.Vec3(x, y, z)));
         Channels.receiveForm(AddonFormScreen::receive);
         Channels.receiveInstructions((kind, body) -> {
+            ClientSession session = ClientSession.current();
+            if (!session.connected()) return;
             switch (kind) {
                 case PlayerCameras.KIND -> PlayerCamera.accept(CameraInstruction.decode(body));
                 case PlayerCameras.SHAKE -> PlayerCamera.shake(CameraShake.decode(body));
                 case PlayerFogs.KIND -> PlayerFog.accept(FogDefinition.decode(body));
-                case PlayerHuds.KIND -> PlayerHud.accept(Integer.parseInt(body));
+                case PlayerHuds.KIND -> session.hud.accept(Integer.parseInt(body));
                 case PlayerInputs.KIND -> PlayerInput.accept(Integer.parseInt(body));
                 case at.ioexception.mcaddon.server.Music.KIND -> PlayerMusic.accept(body);
                 case CameraView.FADE -> at.ioexception.mcaddon.client.render.PlayerFade.accept(body);
@@ -166,7 +167,6 @@ public final class McAddonClient implements ClientModInitializer {
         EntityProperties.clear();
         PlayerCamera.clear();
         PlayerFog.clear();
-        PlayerHud.clear();
         PlayerInput.clear();
         PlayerControl.clear();
         PlayerAimAssist.clear();

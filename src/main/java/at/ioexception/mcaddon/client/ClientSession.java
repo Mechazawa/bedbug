@@ -1,0 +1,39 @@
+package at.ioexception.mcaddon.client;
+
+import at.ioexception.mcaddon.client.render.PlayerHud;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+
+/**
+ * What the server of one connection told this client about its own player.
+ *
+ * The play connection carries it, so it is made with the connection and gone with it: the next
+ * connection starts with nothing the last one set. Each field is the one owner of its state. What
+ * outlives a connection on purpose (the trusted server keys, the player's own pack settings, the
+ * WebSocket a player opened) is not here.
+ */
+public final class ClientSession {
+    /** What is answered while no connection is open. No instruction reaches it, so it holds the defaults. */
+    private static final ClientSession NONE = new ClientSession();
+    public final PlayerHud hud = new PlayerHud();
+
+    /** The play connection class answers this through a mixin. */
+    public interface Holder {
+        ClientSession mcaddon$session();
+    }
+
+    public static ClientSession of(ClientPacketListener connection) {
+        return ((Holder) connection).mcaddon$session();
+    }
+
+    /** The session of the open connection, or one holding only defaults while none is open. */
+    public static ClientSession current() {
+        ClientPacketListener connection = Minecraft.getInstance().getConnection();
+        return connection == null ? NONE : of(connection);
+    }
+
+    /** Whether a connection carries this session, which is what an instruction may be handed to. */
+    public boolean connected() {
+        return this != NONE;
+    }
+}

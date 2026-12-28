@@ -2,9 +2,9 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.PlayerInput;
 import at.ioexception.mcaddon.client.render.PlayerFog;
-import at.ioexception.mcaddon.client.render.PlayerHud;
 import at.ioexception.mcaddon.registry.AddonFogs;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -35,14 +35,16 @@ public final class ConnectionStateClientGameTest implements FabricClientGameTest
     @Override
     public void runTest(ClientGameTestContext context) {
         try (TestDedicatedServerContext server = Worlds.server(context)) {
+            ClientSession closed = null;
             for (int close = 0; close < CLOSES; close++) {
                 Worlds.waitForChunks(server.connect());
                 server.runCommand("bedrock hud @a hide hotbar");
                 server.runCommand("bedrock inputpermission set @a jump disabled");
                 server.runCommand("bedrock fog @a push " + FOG + " test");
-                Worlds.waitForClient(context, client -> PlayerHud.hides(HudElement.HOTBAR)
+                Worlds.waitForClient(context, client -> ClientSession.current().hud.hides(HudElement.HOTBAR)
                         && !PlayerInput.allows(InputPermission.JUMP) && PlayerFog.active() != null, PATIENCE,
                     () -> "Expected the hotbar hidden, the jump taken away and a fog pushed on the client.");
+                closed = context.computeOnClient(client -> ClientSession.current());
 
                 server.runOnServer(minecraft -> List.copyOf(minecraft.getConnection().getConnections())
                     .forEach(connection -> connection.disconnect(Component.literal("Closed by the test."))));
@@ -50,14 +52,15 @@ public final class ConnectionStateClientGameTest implements FabricClientGameTest
                 Served.waitForInstalled(context);
             }
 
+            ClientSession last = closed;
             context.runOnClient(client -> {
-                PlayerHud.accept(HudElement.bits(List.of(HudElement.HOTBAR)));
+                last.hud.accept(HudElement.bits(List.of(HudElement.HOTBAR)));
                 PlayerInput.accept(InputPermission.bits(List.of(InputPermission.JUMP)));
                 PlayerFog.accept(AddonFogs.definitionOf(FOG));
             });
             try (var connection = server.connect()) {
                 Worlds.waitForChunks(connection);
-                Assert.that(context.computeOnClient(client -> !PlayerHud.hides(HudElement.HOTBAR)),
+                Assert.that(context.computeOnClient(client -> !ClientSession.current().hud.hides(HudElement.HOTBAR)),
                     "The hotbar hidden for the closed connection is still hidden on the next one.");
                 Assert.that(context.computeOnClient(client -> PlayerInput.allows(InputPermission.JUMP)),
                     "The jump taken away on the closed connection is still taken away on the next one.");

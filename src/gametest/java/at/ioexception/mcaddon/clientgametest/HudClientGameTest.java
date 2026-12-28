@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.PaperDoll;
-import at.ioexception.mcaddon.client.render.PlayerHud;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.PlayerHuds;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -91,14 +91,15 @@ public final class HudClientGameTest implements FabricClientGameTest {
 
         SPRITES.forEach((element, sprite) -> drawn(context, sprite, element + " with only " + Bystander.NAME
             + "'s display hidden"));
-        Assert.that(context.computeOnClient(client -> Arrays.stream(HudElement.values()).noneMatch(PlayerHud::hides)),
+        Assert.that(context.computeOnClient(client -> Arrays.stream(HudElement.values())
+                .noneMatch(ClientSession.current().hud::hides)),
             "Expected the client to hide nothing while only " + Bystander.NAME + "'s display was hidden.");
     }
 
     private static void oneAtATime(ClientGameTestContext context, TestServerContext server, String player,
         HudElement element) {
         server.runCommand("bedrock hud " + player + " hide " + element.bedrockName());
-        Worlds.waitForClient(context, client -> PlayerHud.hides(element), PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().hud.hides(element), PATIENCE,
             () -> "Expected /hud hide " + element.bedrockName() + " to reach the client.");
         notDrawn(context, element);
         SPRITES.forEach((other, sprite) -> {
@@ -106,7 +107,7 @@ public final class HudClientGameTest implements FabricClientGameTest {
         });
 
         server.runCommand("bedrock hud " + player + " reset " + element.bedrockName());
-        Worlds.waitForClient(context, client -> !PlayerHud.hides(element), PATIENCE,
+        Worlds.waitForClient(context, client -> !ClientSession.current().hud.hides(element), PATIENCE,
             () -> "Expected /hud reset " + element.bedrockName() + " to reach the client.");
         drawn(context, SPRITES.get(element), element + " once it was reset");
     }
@@ -115,13 +116,14 @@ public final class HudClientGameTest implements FabricClientGameTest {
     private static void everything(ClientGameTestContext context, TestServerContext server, String player) {
         server.runCommand("bedrock hud " + player + " hide all");
         Worlds.waitForClient(context, client -> Arrays.stream(HudElement.values())
-                .filter(HudElement::drawnByJava).allMatch(PlayerHud::hides), PATIENCE,
+                .filter(HudElement::drawnByJava).allMatch(ClientSession.current().hud::hides), PATIENCE,
             () -> "Expected /hud hide all to hide every piece a Java client draws.");
         SPRITES.keySet().forEach(element -> undrawn(context, element));
 
         server.runCommand("bedrock hud " + player + " reset");
-        Worlds.waitForClient(context, client -> Arrays.stream(HudElement.values()).noneMatch(PlayerHud::hides),
-            PATIENCE, () -> "Expected /hud reset with no element to draw every piece again.");
+        Worlds.waitForClient(context, client -> Arrays.stream(HudElement.values())
+                .noneMatch(ClientSession.current().hud::hides), PATIENCE,
+            () -> "Expected /hud reset with no element to draw every piece again.");
         SPRITES.forEach((element, sprite) -> drawn(context, sprite, element + " once everything was reset"));
     }
 
@@ -150,7 +152,7 @@ public final class HudClientGameTest implements FabricClientGameTest {
         dollDrawn(context, "while " + player + " rode a boat");
 
         server.runCommand("bedrock hud " + player + " hide paperdoll");
-        Worlds.waitForClient(context, client -> PlayerHud.hides(HudElement.PAPERDOLL), PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().hud.hides(HudElement.PAPERDOLL), PATIENCE,
             () -> "Expected /hud hide paperdoll to reach the client.");
         String hotbar = SPRITES.get(HudElement.HOTBAR);
         long beside = context.computeOnClient(client -> Drawn.times(hotbar));
@@ -159,7 +161,7 @@ public final class HudClientGameTest implements FabricClientGameTest {
             "Expected the hotbar to go on being drawn while the paper doll was hidden.");
 
         server.runCommand("bedrock hud " + player + " reset paperdoll");
-        Worlds.waitForClient(context, client -> !PlayerHud.hides(HudElement.PAPERDOLL), PATIENCE,
+        Worlds.waitForClient(context, client -> !ClientSession.current().hud.hides(HudElement.PAPERDOLL), PATIENCE,
             () -> "Expected /hud reset paperdoll to reach the client.");
         dollDrawn(context, "once /hud reset it");
 
@@ -219,7 +221,7 @@ public final class HudClientGameTest implements FabricClientGameTest {
     /** The script hides the hotbar, reads that back, and resets every piece through the same set. */
     private static void fromTheScript(ClientGameTestContext context, TestServerContext server, String player) {
         server.runCommand("bedrock execute as " + player + " run scriptevent tp:hud_hide");
-        Worlds.waitForClient(context, client -> PlayerHud.hides(HudElement.HOTBAR), PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().hud.hides(HudElement.HOTBAR), PATIENCE,
             () -> "Expected the script's setHudVisibility to hide the client's hotbar.");
         notDrawn(context, HudElement.HOTBAR);
         Worlds.waitForServer(context, server, minecraft -> client(minecraft).entityTags()
@@ -228,7 +230,7 @@ public final class HudClientGameTest implements FabricClientGameTest {
                 + client(minecraft).entityTags() + ".");
 
         server.runCommand("bedrock execute as " + player + " run scriptevent tp:hud_reset");
-        Worlds.waitForClient(context, client -> !PlayerHud.hides(HudElement.HOTBAR), PATIENCE,
+        Worlds.waitForClient(context, client -> !ClientSession.current().hud.hides(HudElement.HOTBAR), PATIENCE,
             () -> "Expected the script's resetHudElementsVisibility to draw the client's hotbar again.");
         drawn(context, SPRITES.get(HudElement.HOTBAR), "the hotbar once the script reset the display");
         Worlds.waitForServer(context, server, minecraft -> client(minecraft).entityTags()
