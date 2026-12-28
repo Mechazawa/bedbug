@@ -2891,7 +2891,9 @@ Seven fields are read outside the renderer itself, which is where to look for th
 - **`should_update_effects_offscreen` and `should_update_bones_and_effects_offscreen`** keep an
   entity's animation script running while nobody can see it, which `Animators.tickOffscreen` does off
   the client tick. One pass advances the clips, fires their effects and poses the bones, so an entity
-  asking only for its effects has its bones posed as well.
+  asking only for its effects has its bones posed as well. An entity a frame drew since the last
+  client tick is passed over there, since the frames already move its clock, so its script runs
+  once a frame as Bedrock runs it, and not once more each tick.
 
 `texture_meshes` is baked beside a bone's cubes, in `GeometryBaker.bakeTextureMesh`: a voxel per
 texel the texture draws, both broad faces of each and a side wherever the texel beside it is clear,

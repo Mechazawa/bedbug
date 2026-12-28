@@ -485,11 +485,12 @@ public final class MolangParser {
             at += 1;
             String member = readName();
             path.append('.').append(member);
-            members.add(member.toLowerCase(Locale.ROOT));
+            members.add(member.toLowerCase(Locale.ROOT).intern());
         }
         String name = path.toString();
-        String insensitive = name.toLowerCase(Locale.ROOT);
-        String root = members.isEmpty() ? insensitive : insensitive.substring(0, insensitive.indexOf('.'));
+        // Interned, so the maps and switches a name is looked up in every frame find it by identity.
+        String insensitive = name.toLowerCase(Locale.ROOT).intern();
+        String root = (members.isEmpty() ? insensitive : insensitive.substring(0, insensitive.indexOf('.'))).intern();
 
         return arrow(switch (head) {
             case "math" -> parseCall(arguments -> MolangMath.call(insensitive, arguments));
@@ -647,20 +648,25 @@ public final class MolangParser {
     /** A `v.` or `t.` variable, and the path of members into the struct it holds. */
     private record Variable(boolean temporary, String name, List<String> members) {
         MolangValue read(MolangEnvironment environment) {
-            if (!(temporary ? environment.hasTemporary(name) : environment.hasVariable(name))) {
-                throw new Missing((temporary ? "t." : "v.") + name);
-            }
-            return (temporary ? environment.temporary(name) : environment.variable(name)).member(members);
+            MolangValue held = held(environment);
+            if (held == null) throw new Missing((temporary ? "t." : "v.") + name);
+            return members.isEmpty() ? held : held.member(members);
         }
 
         boolean isSet(MolangEnvironment environment) {
-            boolean held = temporary ? environment.hasTemporary(name) : environment.hasVariable(name);
-            return held && (temporary ? environment.temporary(name) : environment.variable(name)).hasMember(members);
+            MolangValue held = held(environment);
+            return held != null && held.hasMember(members);
         }
 
         void assign(MolangEnvironment environment, MolangValue value) {
-            if (temporary) environment.setTemporary(name, environment.temporary(name).with(members, value));
-            else environment.setVariable(name, environment.variable(name).with(members, value));
+            MolangValue stored = members.isEmpty() ? value
+                : (temporary ? environment.temporary(name) : environment.variable(name)).with(members, value);
+            if (temporary) environment.setTemporary(name, stored);
+            else environment.setVariable(name, stored);
+        }
+
+        private MolangValue held(MolangEnvironment environment) {
+            return temporary ? environment.heldTemporary(name) : environment.heldVariable(name);
         }
     }
 

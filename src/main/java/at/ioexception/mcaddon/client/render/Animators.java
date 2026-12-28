@@ -22,7 +22,19 @@ import java.util.Map;
  */
 public final class Animators {
     /** One animator, the queries it answers through and the moment it was last advanced to. */
-    record Entry(EntityAnimator animator, EntityQueries queries, float[] lastTime) {
+    static final class Entry {
+        private final EntityAnimator animator;
+        private final EntityQueries queries;
+        private float lastTime;
+        /** Whether a frame advanced the animator since the last client tick. */
+        private boolean drawn;
+
+        private Entry(EntityAnimator animator, EntityQueries queries, float lastTime) {
+            this.animator = animator;
+            this.queries = queries;
+            this.lastTime = lastTime;
+        }
+
         static Entry of(Entity entity, AddonClientAssets.Binding binding, boolean attached, float ageInTicks) {
             EntityAnimator animator = new EntityAnimator(binding.models().assets(), entity, binding.definition());
             EntityQueries queries = new EntityQueries(entity, animator.player(),
@@ -30,7 +42,15 @@ public final class Animators {
                 () -> EntityProperties.of(entity.getId()), attached);
             animator.environment().setQueries(queries);
             animator.setEffects(AddonEffects.of(entity, animator, binding.models()));
-            return new Entry(animator, queries, new float[] {ageInTicks});
+            return new Entry(animator, queries, ageInTicks);
+        }
+
+        EntityAnimator animator() {
+            return animator;
+        }
+
+        EntityQueries queries() {
+            return queries;
         }
 
         /**
@@ -44,8 +64,8 @@ public final class Animators {
          */
         void advance(float partialTick, float ageInTicks, String itemSlot) {
             float now = ageInTicks + partialTick;
-            float delta = Math.max(0, now - lastTime[0]) / 20f;
-            lastTime[0] = Math.max(lastTime[0], now);
+            float delta = Math.max(0, now - lastTime) / 20f;
+            lastTime = Math.max(lastTime, now);
             queries.setPartialTick(partialTick);
             queries.setItemSlot(itemSlot);
             animator.tick(delta, now / 20f);
@@ -77,6 +97,7 @@ public final class Animators {
 
         Entry entry = entry(entity, binding, key, itemSlot, ageInTicks);
         entry.advance(partialTick, ageInTicks, itemSlot == null ? "" : itemSlot);
+        entry.drawn = true;
         return entry.animator();
     }
 
@@ -108,8 +129,8 @@ public final class Animators {
      * either offscreen field in its scripts block is saying that is the wrong answer for this
      * entity, which anything with a trail, an aura or a clock of its own depends on.
      *
-     * An entity in view is advanced by whichever of the two runs first in a frame, because the
-     * animator takes its step from how far the clock has moved since it last ran.
+     * An entity a frame drew since the last client tick is left to the frames, which move its
+     * clock just as far and run its script as often as Bedrock does, once a frame.
      */
     public static void tickOffscreen(ClientLevel level) {
         for (Entity entity : level.entitiesForRendering()) {
@@ -119,7 +140,12 @@ public final class Animators {
             AddonClientAssets.Binding binding = AddonClientAssets.of(identifier);
             if (binding == null || !binding.definition().runsOffscreen()) continue;
 
-            of(addon, binding, identifier, null, 0f, addon.tickCount);
+            Entry entry = entry(addon, binding, identifier, null, addon.tickCount);
+            if (entry.drawn) {
+                entry.drawn = false;
+            } else {
+                entry.advance(0f, addon.tickCount, "");
+            }
         }
     }
 

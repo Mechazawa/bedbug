@@ -51,6 +51,11 @@ public class MolangEnvironment {
         return variables.containsKey(name);
     }
 
+    /** The variable's value, or null where it holds none, which reads it in one lookup. */
+    public MolangValue heldVariable(String name) {
+        return variables.get(name);
+    }
+
     /**
      * `c.name`: what the game set for the place the expression runs in, else the query of that name.
      *
@@ -85,6 +90,11 @@ public class MolangEnvironment {
             }
 
             @Override
+            public MolangValue heldVariable(String name) {
+                return published.contains(name) ? owner.heldVariable(name) : null;
+            }
+
+            @Override
             public void setVariable(String name, MolangValue value) {
                 owner.setVariable(name, value);
             }
@@ -102,6 +112,11 @@ public class MolangEnvironment {
 
     public MolangValue temporary(String name) {
         return temporaries.getOrDefault(name, MolangValue.ZERO);
+    }
+
+    /** The temporary's value, or null where it holds none. */
+    public MolangValue heldTemporary(String name) {
+        return temporaries.get(name);
     }
 
     public void setTemporary(String name, MolangValue value) {
