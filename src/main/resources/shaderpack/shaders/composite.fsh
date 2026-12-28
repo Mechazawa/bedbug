@@ -389,7 +389,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
 #endif
     if (screenShare > 0.0) {
         vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
-            vec2(viewWidth, viewHeight));
+            vec2(viewWidth, viewHeight), isEyeInWater == 1 ? SSR_UNDER_WATER_STRIDE : 1);
         if (hit.z > 0.0) {
             vec3 lit = decodeSrgb(texture(colortex0, hit.xy).rgb);
             environment = mix(environment, fogsUnderWater() ? shownUnderWater(lit, hit.xy) : lit,

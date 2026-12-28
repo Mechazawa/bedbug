@@ -13,6 +13,10 @@ uniform float near;
 uniform mat4 gbufferProjection;
 
 const float SSR_STEP_PIXELS = 1.0;
+// Under water the march strides this many of Bedrock's steps at once, and halves as many times more, so
+// it covers the same stretch of the screen. Everything it finds there is seen through the water fog and
+// the water's volume.
+const int SSR_UNDER_WATER_STRIDE = 4;
 const float SSR_THICKNESS = 0.025;
 const float SSR_ORIGIN_OFFSET = 0.2;
 const float SSR_EDGE_EXPONENT = 3.0;
@@ -35,9 +39,10 @@ vec3 viewToScreen(vec3 view) {
 // last step in view than a share of its own depth, then halved down onto the surface. Bedrock
 // compares against the last step whatever hid it, which loses a ray that crosses a surface while
 // nearer geometry hides it on screen. The confidence is the least of the fades at the screen's edge,
-// over the steps taken, for a hit's back face and by roughness. Answers the hit's place on screen and the confidence, below nothing for a miss.
+// over the steps taken, for a hit's back face and by roughness. `strideSteps` steps of Bedrock's are taken
+// as one. Answers the hit's place on screen and the confidence, below nothing for a miss.
 vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 normal, float roughness,
-    vec2 screen) {
+    vec2 screen, int strideSteps) {
     if (roughness > SSR_ROUGHNESS_CUTOFF) return vec3(0.0, 0.0, -1.0);
     vec3 direction = normalize(reflect(normalize(view), normal));
     vec3 origin = view + normal * SSR_ORIGIN_OFFSET;
@@ -47,12 +52,12 @@ vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 no
     vec3 start = viewToScreen(origin);
     vec3 delta = viewToScreen(end) - start;
     vec2 deltaPixels = delta.xy * screen;
-    vec3 stride = delta / max(max(abs(deltaPixels.x), abs(deltaPixels.y)), 1e-4) * SSR_STEP_PIXELS;
+    vec3 stride = delta / max(max(abs(deltaPixels.x), abs(deltaPixels.y)), 1e-4) * SSR_STEP_PIXELS * float(strideSteps);
     vec3 toLow = abs(start / stride);
     vec3 toHigh = (1.0 - start) / stride;
     vec3 limit = vec3(stride.x < 0.0 ? toLow.x : toHigh.x, stride.y < 0.0 ? toLow.y : toHigh.y,
         stride.z < 0.0 ? toLow.z : toHigh.z);
-    int steps = min(int(min(min(limit.x, limit.y), limit.z)), marchSteps());
+    int steps = min(int(min(min(limit.x, limit.y), limit.z)), marchSteps() / strideSteps);
 
     // The ray's depth at the last step it stood in view. While nearer geometry hides the ray it stays
     // where the ray went out of view, so a surface seen past the edge of what hid it is a hit when the
@@ -79,7 +84,8 @@ vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 no
     if (!hidden) {
         float low = float(hitStep - 1);
         float high = travelled;
-        for (int i = 0; i < marchHalvings(); i++) {
+        int halvings = marchHalvings() + int(log2(float(strideSteps)) + 0.5);
+        for (int i = 0; i < halvings; i++) {
             float middle = (low + high) * 0.5;
             vec3 point = start + stride * middle;
             if (linearDepth01(point.z) > linearDepth01(texture(depths, point.xy).r)) {
