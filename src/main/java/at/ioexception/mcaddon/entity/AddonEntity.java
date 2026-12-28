@@ -438,7 +438,7 @@ public sealed class AddonEntity extends PathfinderMob
     }
 
     private static boolean releases(com.google.gson.JsonObject held) {
-        return held != null && ServerEntityDefinition.flag(held, "unleash_on_removal", true);
+        return held != null && Json.flag(held, "unleash_on_removal", true);
     }
 
     private com.google.gson.JsonObject heldLeashable;
@@ -1321,7 +1321,7 @@ public sealed class AddonEntity extends PathfinderMob
     @Override
     public boolean removeWhenFarAway(double distanceSquared) {
         com.google.gson.JsonObject ticking = components().live("minecraft:tick_world");
-        if (ticking == null || ServerEntityDefinition.flag(ticking, "never_despawn", true)) return false;
+        if (ticking == null || Json.flag(ticking, "never_despawn", true)) return false;
 
         double reach = Math.max(LEAST_DESPAWN_DISTANCE,
             Json.number(ticking, "distance_to_players", LEAST_DESPAWN_DISTANCE));
@@ -4048,7 +4048,7 @@ public sealed class AddonEntity extends PathfinderMob
         int extra = Goals.between(getRandom(), low, high);
         int amount = (int) Json.number(spawning, "spawn_amount", 1) + extra;
         boolean born = "born".equals(at.ioexception.mcaddon.util.Json.text(spawning, "spawn_method", "spawned"));
-        boolean inheritsName = ServerEntityDefinition.flag(spawning, "inherit_parent_name", true) && hasCustomName();
+        boolean inheritsName = Json.flag(spawning, "inherit_parent_name", true) && hasCustomName();
         for (int i = 0; i < amount; i++) {
             net.minecraft.world.entity.Entity child = Platform.createMob(type, level);
             if (child == null) return;
@@ -4938,7 +4938,7 @@ public sealed class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject rideable = definition == null
             ? null : components().live("minecraft:rideable");
         if (rideable != null && player.isCrouching()
-            && ServerEntityDefinition.flag(rideable, "crouching_skip_interact", true)) {
+            && Json.flag(rideable, "crouching_skip_interact", true)) {
             return super.mobInteract(player, hand);
         }
         if (components().has("minecraft:bucketable")) {

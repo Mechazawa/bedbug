@@ -172,7 +172,7 @@ public final class EntityEvents {
                 EntityPropertySync.broadcast(entity, state);
             }
             case "minecraft:instant_despawn" -> {
-                if (ServerEntityDefinition.flag(values, "remove_child_entities", false)) {
+                if (Json.flag(values, "remove_child_entities", false)) {
                     net.minecraft.world.entity.Leashable.leashableLeashedTo(entity)
                         .forEach(child -> ((Entity) child).discard());
                 }
@@ -338,15 +338,15 @@ public final class EntityEvents {
         if (before instanceof AddonEntity was && after instanceof AddonEntity becomes) {
             // `keep_level` is a trader's progress, `keep_owner` whose it is, and `drop_inventory`
             // what it was carrying left on the ground rather than lost with it.
-            if (ServerEntityDefinition.flag(values, "keep_level", false)) becomes.trader().keepLevelOf(was.trader());
-            if (ServerEntityDefinition.flag(values, "keep_owner", false)) becomes.keepOwnerOf(was);
+            if (Json.flag(values, "keep_level", false)) becomes.trader().keepLevelOf(was.trader());
+            if (Json.flag(values, "keep_owner", false)) becomes.keepOwnerOf(was);
         }
-        if (before instanceof AddonEntity was && ServerEntityDefinition.flag(values, "drop_inventory", false)) {
+        if (before instanceof AddonEntity was && Json.flag(values, "drop_inventory", false)) {
             was.stock().dropAll();
         }
 
-        boolean kept = ServerEntityDefinition.flag(values, "preserve_equipment", false);
-        boolean dropped = ServerEntityDefinition.flag(values, "drop_equipment", false);
+        boolean kept = Json.flag(values, "preserve_equipment", false);
+        boolean dropped = Json.flag(values, "drop_equipment", false);
         if (!kept && !dropped) return;
 
         for (net.minecraft.world.entity.EquipmentSlot slot

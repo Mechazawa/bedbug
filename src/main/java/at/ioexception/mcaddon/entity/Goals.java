@@ -55,8 +55,7 @@ final class Goals {
     }
 
     static boolean flag(JsonObject component, String key, boolean fallback) {
-        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
-            .flag(component, key, fallback);
+        return Json.flag(component, key, fallback);
     }
 
     static String text(JsonObject component, String key) {
