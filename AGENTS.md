@@ -9170,7 +9170,7 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   reads the floor at 441 points a fifth of a block apart on 26.2 and 26.3 alike. It measures the dim
   floor by the darkest tenth of the points, since one frame in a loaded run read a single point
   darker.
-- **Motes** float in the water while the eye is under it (`moteAlong` and `withMote` in
+- **Motes** float in the water while the eye is under it (`moteAlongListed` and `withMote` in
   `composite.fsh`), as Bedrock's weather pass draws them there (FINDINGS-RE sections 63 and 75, read
   from the Bedrock client 1.26.65.1): ten layers, each a field of 92 motes repeating every 30 blocks,
   in a cube of 30 blocks a side centred 15 blocks ahead of the eye along the view, so each mote of a
@@ -9195,7 +9195,11 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
     them, ran from 0.03 to 0.20, standing still now and then.
   - A layer's field is cut into five cells a side of six blocks and 92 of the 125 hold a mote each, at
     a place hashed from the cell, so a pixel's ray tests a few motes a layer. Bedrock's places are
-    random in the whole field.
+    random in the whole field. `composite.csh` works out once a frame the box of screen each mote's
+    quad may cover (its copy in the cube, from its place to its seen length along its heading, widened
+    by its width and two pixels) and lists in `moteTiles` the motes over each tile of 8 by 8 pixels, up
+    to seven; a pixel tests those (`moteAlongListed`), and walks every layer's cells where its tile
+    holds more.
   - The block light at a mote is the water's block light there, as `surface_block_light` gives it.
     Bedrock reads it from its occlusion map, whose block light was nothing in every capture.
   - Bedrock keeps them in the water by its occlusion height map turned over (medium confidence). Here
