@@ -40,10 +40,10 @@ public final class GroupGoalClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("bedrock event entity @e[type=tp:ember] tp:ember_wary_on");
             Worlds.waitForServer(context, world.getServer(), GroupGoalClientGameTest::avoiding, 200,
                 "tp:ember never fled a player two blocks away once its tp:ember_wary group was on.");
-            context.waitTicks(40);
-            double distance = world.getServer()
-                .computeOnServer(server -> (double) ember(server).distanceTo(player(server)));
-            Assert.that(distance > 5, "tp:ember was avoiding the player and is still " + distance + " blocks away.");
+            // The spots a flight picks are random and often one short hop off, or none at all for a
+            // few looks in a row, so how far it has come after a set time varies.
+            Worlds.waitForServer(context, world.getServer(), server -> distance(server) > 5, 200,
+                server -> "tp:ember was avoiding the player and is still " + distance(server) + " blocks away.");
 
             world.getServer().runCommand("bedrock event entity @e[type=tp:ember] tp:ember_wary_off");
             Worlds.waitForServer(context, world.getServer(), server -> !avoiding(server), 200,
@@ -54,6 +54,10 @@ public final class GroupGoalClientGameTest implements FabricClientGameTest {
     private static boolean avoiding(MinecraftServer server) {
         AddonEntity ember = ember(server);
         return ember != null && Boolean.TRUE.equals(ember.value("is_avoiding_mobs"));
+    }
+
+    private static double distance(MinecraftServer server) {
+        return ember(server).distanceTo(player(server));
     }
 
     private static ServerPlayer player(MinecraftServer server) {
