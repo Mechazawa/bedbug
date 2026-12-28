@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonDropScreen;
+import at.ioexception.mcaddon.client.screen.AddonRow;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.client.screen.Card;
 import at.ioexception.mcaddon.pack.Archives;
@@ -114,7 +115,9 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 screenshot(context, "outcome-in-world");
                 AddonRows.click(context, "Done");
                 context.waitForScreen(AddonsScreen.class);
-                Assert.that(context.computeOnClient(client -> AddonRows.row(SECOND) != null),
+                Assert.that(context.computeOnClient(client -> Platform.currentScreen().children().stream()
+                        .anyMatch(widget -> widget instanceof AddonRow row
+                            && row.title().startsWith("Second Test Add-On 1.0.0"))),
                     "The world's Add-Ons screen has no row for the add-on waiting for the world to close.");
 
                 context.runOnClient(client -> Platform.currentScreen().onFilesDrop(List.of(second)));
