@@ -74,10 +74,6 @@ public final class SurfaceLight {
      */
     public record Light(Vector3f sky, Vector3f fullSky, float skyLevel, Vector3f block, Vector3f skyColour,
         Vector3f fogColour, float reach, Ambient ambient) {
-        /** Under a full sky with no block light, a sky and fog of `colour` and Mojang's own lighting. */
-        public static Light open(Vector3f fullSky, Vector3f colour) {
-            return new Light(fullSky, fullSky, 1, new Vector3f(), colour, colour, 128, Ambient.VANILLA);
-        }
     }
 
     /**
