@@ -1,8 +1,10 @@
 // What the active add-ons state, written by Bedbug every client tick into one row of texels, each
-// holding a float as its four bytes in memory order. VibrantPack.state names the slots.
+// holding a float as its four bytes in memory order, at the slots StateSlot lays out.
+#include "/lib/slots.glsl"
+
 uniform sampler2D vibrantState;
 
-// The bits of slot 0, in the order VibrantVisuals declares its options.
+// The bits of SLOT_PARTS, in the order VibrantVisuals declares its options.
 const int PART_COLOUR_GRADING = 0;
 const int PART_SKY_SCATTERING = 1;
 const int PART_VOLUMETRIC_FOG = 2;
@@ -21,76 +23,77 @@ vec3 stateVec3(int slot) {
 }
 
 bool partOn(int part) {
-    return (int(state(0)) & (1 << part)) != 0;
+    return (int(state(SLOT_PARTS)) & (1 << part)) != 0;
 }
 
 // The volumetric air: x max density per block, y zero density height, z max density height, w 1
 // where uniform. No air has a max density of nothing.
 vec4 airDensity() {
-    return vec4(state(1), state(2), state(3), state(4));
+    return vec4(state(SLOT_AIR_DENSITY), state(SLOT_AIR_DENSITY + 1), state(SLOT_AIR_DENSITY + 2),
+        state(SLOT_AIR_DENSITY + 3));
 }
 
 vec3 airAlbedo() {
-    return stateVec3(5);
+    return stateVec3(SLOT_AIR_ALBEDO);
 }
 
 float airPhaseG() {
-    return state(8);
+    return state(SLOT_AIR_PHASE_G);
 }
 
 float airExtinction() {
-    return state(9);
+    return state(SLOT_AIR_EXTINCTION);
 }
 
 // The sun's or the moon's radiance, π times Java's sky light colour and factor.
 vec3 directionalLight() {
-    return stateVec3(10);
+    return stateVec3(SLOT_DIRECTIONAL_LIGHT);
 }
 
 // The light the air takes from all around, VolumetricFogPass.ambient in linear light.
 vec3 airAmbient() {
-    return stateVec3(38);
+    return stateVec3(SLOT_AIR_AMBIENT);
 }
 
-// The water of the camera's biome, as WaterFrame holds it; slot 13 is 1 where a pack states any.
+// The water of the camera's biome, as WaterFrame holds it.
 bool waterStated() {
-    return state(13) > 0.5;
+    return state(SLOT_WATER_STATED) > 0.5;
 }
 
 vec3 waterExtinction() {
-    return stateVec3(14);
+    return stateVec3(SLOT_WATER_EXTINCTION);
 }
 
 vec3 waterAlbedo() {
-    return stateVec3(17);
+    return stateVec3(SLOT_WATER_ALBEDO);
 }
 
 float waterVolumeExtinction() {
-    return state(20);
+    return state(SLOT_WATER_VOLUME_EXTINCTION);
 }
 
 float waterReach() {
-    return state(21);
+    return state(SLOT_WATER_REACH);
 }
 
 // The water's Henyey-Greenstein asymmetry.
 float waterPhaseG() {
-    return state(41);
+    return state(SLOT_WATER_PHASE_G);
 }
 
 // The sky's light from all around the water scatters, per channel (WaterFrame.Light).
 vec3 waterAmbient() {
-    return stateVec3(118);
+    return stateVec3(SLOT_WATER_AMBIENT);
 }
 
 // The lowest block WaterLight's image holds, which holds 80 blocks from there in each axis.
 vec3 waterLightCorner() {
-    return stateVec3(123);
+    return stateVec3(SLOT_WATER_LIGHT_CORNER);
 }
 
 // The corner of the lattice WaterBiomes' map is centred on, x and z in blocks.
 vec2 waterBiomesOrigin() {
-    return vec2(state(217), state(218));
+    return vec2(state(SLOT_WATER_BIOMES_ORIGIN), state(SLOT_WATER_BIOMES_ORIGIN + 1));
 }
 
 // Reflections.Mode, by its ordinal.
@@ -100,14 +103,13 @@ const int REFLECTIONS_SCREEN_SPACE = 2;
 const int REFLECTIONS_RAY_TRACED = 3;
 
 int reflections() {
-    return int(state(37) + 0.5);
+    return int(state(SLOT_REFLECTIONS) + 0.5);
 }
 
-// The numbers of the quality settings, from slot 56: the number of shadow cascades (shadow.glsl reads
-// them), the air's depth slices, the block light quality, and the reflections' march steps, halvings
-// and sky probe samples.
+// The numbers of the quality settings: the air's depth slices, the block light quality, and the
+// reflections' march steps, halvings and sky probe samples. shadow.glsl reads the cascades.
 int airSlices() {
-    return int(state(57) + 0.5);
+    return int(state(SLOT_AIR_SLICES) + 0.5);
 }
 
 // BlockLightQuality, by its ordinal.
@@ -117,7 +119,7 @@ const int BLOCK_LIGHT_POINT = 2;
 const int BLOCK_LIGHT_SHADOWED = 3;
 
 int blockLightQuality() {
-    return int(state(58) + 0.5);
+    return int(state(SLOT_BLOCK_LIGHT_QUALITY) + 0.5);
 }
 
 // Whether deferred relights the surfaces with Bedrock's light, a sun of SURFACE_DIRECT of Java's sky
@@ -140,15 +142,15 @@ bool pointLightsWalked() {
 }
 
 int marchSteps() {
-    return int(state(59) + 0.5);
+    return int(state(SLOT_MARCH_STEPS) + 0.5);
 }
 
 int marchHalvings() {
-    return int(state(60) + 0.5);
+    return int(state(SLOT_MARCH_HALVINGS) + 0.5);
 }
 
 int probeSamples() {
-    return int(state(61) + 0.5);
+    return int(state(SLOT_PROBE_SAMPLES) + 0.5);
 }
 
 struct Waves {
@@ -157,8 +159,9 @@ struct Waves {
 };
 
 Waves waves() {
-    return Waves(state(22) > 0.5, state(23), state(24), state(25), state(26), state(27), state(28), state(29),
-        state(30), state(31));
+    const int W = SLOT_WAVES;
+    return Waves(state(W) > 0.5, state(W + 1), state(W + 2), state(W + 3), state(W + 4), state(W + 5),
+        state(W + 6), state(W + 7), state(W + 8), state(W + 9));
 }
 
 struct Caustics {
@@ -169,122 +172,124 @@ struct Caustics {
 // `frames` is the number of square frames in the caustics texture shown, a pack's own or Bedbug's,
 // 0 where none could be read.
 Caustics caustics() {
-    return Caustics(state(32) > 0.5, state(33), state(34), state(35), state(36));
+    const int C = SLOT_CAUSTICS;
+    return Caustics(state(C) > 0.5, state(C + 1), state(C + 2), state(C + 3), state(C + 4));
 }
 
 // `emissive.desaturation` of the lighting around the camera: how far a glowing pixel's light is mixed toward grey.
 float emissiveDesaturation() {
-    return state(43);
+    return state(SLOT_EMISSIVE_DESATURATION);
 }
 
 // The active packs' shadows/global.json: the cells a block is cut into along each side, which a
 // surface is lit at the middle of, and whether a shadow is read with one compare.
 float shadowTexels() {
-    return state(44);
+    return state(SLOT_SHADOW_TEXELS);
 }
 
 bool blockyShadows() {
-    return state(45) > 0.5;
+    return state(SLOT_BLOCKY_SHADOWS) > 0.5;
 }
 
 // Whether `final` hands the frame to the colour grade through encodeFrame (VibrantPack.encodesFrames).
 bool frameEncoded() {
-    return state(46) > 0.5;
+    return state(SLOT_FRAME_ENCODED) > 0.5;
 }
 
-// Bedrock's ambient terms: the sky ambient's colour (slots 111 to 113) and strength in lux, the camera's
+// Bedrock's ambient terms: the sky ambient's colour and strength in lux, the camera's
 // sky light as Bedrock eases it, and the ambient floor's colour (bytes over 255) and lux.
 vec4 skyAmbient() {
-    return vec4(state(111), state(112), state(113), state(47));
+    return vec4(stateVec3(SLOT_SKY_COLOUR), state(SLOT_SKY_STRENGTH));
 }
 
 float cameraSky() {
-    return state(48);
+    return state(SLOT_CAMERA_SKY);
 }
 
 vec4 ambientFloor() {
-    return vec4(stateVec3(49), state(52));
+    return vec4(stateVec3(SLOT_AMBIENT_FLOOR), state(SLOT_AMBIENT_FLOOR + 3));
 }
 
 // Bedrock's directional light in Java's terms, as LightingDefinition.directional gives it: the colour
-// of the sun or the moon, whichever is the light, times slot 62, its lux over 100, where Java's whole
+// of the sun or the moon, whichever is the light, times its lux over 100, where Java's whole
 // sky light at noon is Bedrock's 100 lux sun. `light` is Java's sky light at a level and `full` its
 // whole sky light now, so a place Java's sky light reaches less takes less of it.
 vec3 directionalHue(vec3 light, vec3 full) {
     const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-    vec3 hue = stateVec3(53);
+    vec3 hue = stateVec3(SLOT_DIRECTIONAL_HUE);
     float fullLuminance = max(dot(full, LUMA), 1e-6);
     vec3 tint = dot(hue, LUMA) > 0.0 ? hue : full / fullLuminance;
-    return tint * state(62) * (dot(light, LUMA) / fullLuminance);
+    return tint * state(SLOT_DIRECTIONAL_BRIGHTNESS) * (dot(light, LUMA) / fullLuminance);
 }
 
 // Whether the colour grade reads the frame as the scene light `generic` shows at the reference exposure
 // (AutoExposure.REFERENCE), and that curve (post_chain.glsl's contrast, scale, offset, crosstalk), its
 // cross saturation and the reference exposure.
 bool gradeReadsScene() {
-    return state(104) > 0.5;
+    return state(SLOT_GRADE_READS_SCENE) > 0.5;
 }
 
 vec4 genericCurveNumbers() {
-    return vec4(state(105), state(106), state(107), state(108));
+    return vec4(state(SLOT_GENERIC_CURVE), state(SLOT_GENERIC_CURVE + 1), state(SLOT_GENERIC_CURVE + 2),
+        state(SLOT_GENERIC_CURVE + 3));
 }
 
 float genericCrossSaturation() {
-    return state(109);
+    return state(SLOT_GENERIC_CROSS_SATURATION);
 }
 
 float referenceExposure() {
-    return state(110);
+    return state(SLOT_REFERENCE_EXPOSURE);
 }
 
 // Bedrock's cloud colour at this moment and in this weather (CloudLight.colour).
 vec3 cloudColour() {
-    return stateVec3(114);
+    return stateVec3(SLOT_CLOUD_COLOUR);
 }
 
 // Where the water fog the camera is in starts and ends, in blocks (PlayerFog.water); an end of nothing
 // where no pack states one.
 vec2 waterFogDistances() {
-    return vec2(state(121), state(122));
+    return vec2(state(SLOT_WATER_FOG), state(SLOT_WATER_FOG + 1));
 }
 
 // Where the fog Bedbug painted the frame with starts and ends, in blocks: the air fog blended down the
 // fog stack and mixed toward the weather fog by the weather weight, or the lava or powder snow fog the
 // camera is in. An end of nothing where the frame keeps the game's own fog.
 vec2 paintedFogDistances() {
-    return vec2(state(146), state(147));
+    return vec2(state(SLOT_PAINTED_FOG), state(SLOT_PAINTED_FOG + 1));
 }
 
 // Where Bedrock starts to fog a cloud, as a share past 0.9 of this distance (CloudLight.fogReach).
 float cloudFogReach() {
-    return state(117);
+    return state(SLOT_CLOUD_FOG_REACH);
 }
 
-// The under-water motes' ten layers (MoteDrift.slots): where `layer`'s field starts, each axis from
+// The under-water motes' MOTE_LAYERS layers (MoteDrift.slots): where `layer`'s field starts, each axis from
 // nothing to 30 blocks, and the unit way it drifts, nothing where it stands still.
 vec3 motePlace(int layer) {
-    return stateVec3(157 + 6 * layer);
+    return stateVec3(SLOT_MOTES + MOTE_SLOTS_PER_LAYER * layer);
 }
 
 vec3 moteHeading(int layer) {
-    return stateVec3(160 + 6 * layer);
+    return stateVec3(SLOT_MOTES + MOTE_SLOTS_PER_LAYER * layer + 3);
 }
 
 // Whether the sky rows hold Bedrock's End sky (EndSky).
 bool endSkyDrawn() {
-    return state(219) > 0.5;
+    return state(SLOT_END_SKY) > 0.5;
 }
 
 // Bedrock's StarsColor (StarsColour), 0.5 on a clear night and nothing by day or once the rain
 // level reaches a third.
 float starsColour() {
-    return state(220);
+    return state(SLOT_STARS_COLOUR);
 }
 
 // Whether the directional light is the End flash (VibrantPack). Bedrock cuts no flash where the sky
 // light is nothing (DirectionalLightSkyLightHeuristicToggles is off in the End).
 bool endFlashLight() {
-    return state(221) > 0.5;
+    return state(SLOT_END_FLASH_LIGHT) > 0.5;
 }
 
 // The lighting term VibrantDebug draws in place of every lit pixel, its ordinal; nothing draws none.
@@ -298,10 +303,10 @@ const int DEBUG_PROBE = 7;
 const int DEBUG_SPLIT = 8;
 
 int debugTerm() {
-    return int(state(229));
+    return int(state(SLOT_DEBUG_TERM));
 }
 
 // The sky intensity of the lighting around the camera, which scales the sky probe (skyReflectionWeight).
 float skyIntensity() {
-    return state(230);
+    return state(SLOT_SKY_INTENSITY);
 }

@@ -16,7 +16,7 @@ package at.ioexception.mcaddon.bedrock.grading;
  * arithmetic.
  */
 public final class LocalExposure {
-    static final int SLICES = 32;
+    public static final int SLICES = 32;
     private static final int FILTER_RADIUS = 6;
     private static final int BLUR_RADIUS = 12;
 
