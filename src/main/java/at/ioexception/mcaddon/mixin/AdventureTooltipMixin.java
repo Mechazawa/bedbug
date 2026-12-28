@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.client.render.PlayerRules;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.server.BedrockRules;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -25,7 +25,7 @@ public abstract class AdventureTooltipMixin {
     //? if >=1.21 {
     @Inject(method = "addToTooltip", at = @At("HEAD"), cancellable = true)
     private void mcaddon$whileShown(CallbackInfo info) {
-        if (!PlayerRules.on(BedrockRules.SHOW_TAGS, true)) info.cancel();
+        if (!ClientSession.current().rules.on(BedrockRules.SHOW_TAGS, true)) info.cancel();
     }
     //?} else {
     /*@Inject(method = "shouldShowInTooltip", at = @At("HEAD"), cancellable = true)
@@ -33,7 +33,7 @@ public abstract class AdventureTooltipMixin {
         CallbackInfoReturnable<Boolean> info) {
         if ((part == net.minecraft.world.item.ItemStack.TooltipPart.CAN_DESTROY
             || part == net.minecraft.world.item.ItemStack.TooltipPart.CAN_PLACE)
-            && !PlayerRules.on(BedrockRules.SHOW_TAGS, true)) {
+            && !ClientSession.current().rules.on(BedrockRules.SHOW_TAGS, true)) {
             info.setReturnValue(false);
         }
     }

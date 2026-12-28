@@ -10,9 +10,6 @@ import at.ioexception.mcaddon.client.render.AddonParticleProvider;
 import at.ioexception.mcaddon.client.render.Animators;
 import at.ioexception.mcaddon.client.render.JavaModelPoses;
 import at.ioexception.mcaddon.client.render.EntityProperties;
-import at.ioexception.mcaddon.client.render.PlayerCamera;
-import at.ioexception.mcaddon.client.render.PlayerFog;
-import at.ioexception.mcaddon.client.render.PlayerHud;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
@@ -68,20 +65,21 @@ public final class McAddonClient implements ClientModInitializer {
                 new net.minecraft.world.phys.Vec3(x, y, z)));
         Channels.receiveForm(AddonFormScreen::receive);
         Channels.receiveInstructions((kind, body) -> {
+            ClientSession session = ClientSession.current();
+            if (!session.connected()) return;
             switch (kind) {
-                case PlayerCameras.KIND -> PlayerCamera.accept(CameraInstruction.decode(body));
-                case PlayerCameras.SHAKE -> PlayerCamera.shake(CameraShake.decode(body));
-                case PlayerFogs.KIND -> PlayerFog.accept(FogDefinition.decode(body));
-                case PlayerHuds.KIND -> PlayerHud.accept(Integer.parseInt(body));
-                case PlayerInputs.KIND -> PlayerInput.accept(Integer.parseInt(body));
+                case PlayerCameras.KIND -> session.camera.accept(CameraInstruction.decode(body));
+                case PlayerCameras.SHAKE -> session.camera.shake(CameraShake.decode(body));
+                case PlayerFogs.KIND -> session.acceptFog(FogDefinition.decode(body));
+                case PlayerHuds.KIND -> session.hud.accept(Integer.parseInt(body));
+                case PlayerInputs.KIND -> session.input.accept(Integer.parseInt(body));
                 case at.ioexception.mcaddon.server.Music.KIND -> PlayerMusic.accept(body);
-                case CameraView.FADE -> at.ioexception.mcaddon.client.render.PlayerFade.accept(body);
-                case CameraView.FOV -> at.ioexception.mcaddon.client.render.PlayerFov.accept(body,
+                case CameraView.FADE -> session.fade.accept(body);
+                case CameraView.FOV -> session.fov.accept(body,
                     net.minecraft.client.Minecraft.getInstance().options.fov().get());
-                case at.ioexception.mcaddon.server.PlayerControlSchemes.KIND -> PlayerControl.accept(body);
+                case at.ioexception.mcaddon.server.PlayerControlSchemes.KIND -> session.control.accept(body);
                 case at.ioexception.mcaddon.bedrock.aim.AimAssistTargeting.KIND -> PlayerAimAssist.accept(body);
-                case at.ioexception.mcaddon.server.BedrockRules.KIND ->
-                    at.ioexception.mcaddon.client.render.PlayerRules.accept(body);
+                case at.ioexception.mcaddon.server.BedrockRules.KIND -> session.rules.accept(body);
                 case at.ioexception.mcaddon.server.WebSockets.CONNECT, at.ioexception.mcaddon.server.WebSockets.ANSWER,
                     at.ioexception.mcaddon.server.WebSockets.EVENT -> WebSocketLink.accept(kind, body);
                 case at.ioexception.mcaddon.server.ServerIdentity.KIND -> TrustedServers.presented(body);
@@ -106,11 +104,12 @@ public final class McAddonClient implements ClientModInitializer {
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("paper_doll"),
             at.ioexception.mcaddon.client.render.PaperDoll::draw);
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_rules"),
-            at.ioexception.mcaddon.client.render.PlayerRules::draw);
+            painter -> ClientSession.current().rules.draw(painter));
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("aim_assist"), PlayerAimAssist::draw);
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_screen"),
-            at.ioexception.mcaddon.client.render.PlayerFade::draw);
-        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("control_pointer"), PlayerControl::drawPointer);
+            painter -> ClientSession.current().fade.draw(painter));
+        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("control_pointer"),
+            painter -> ClientSession.current().control.drawPointer(painter));
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("pack_hud"),
             at.ioexception.mcaddon.client.render.PackHudText::draw);
         // A chunk the server sends again is read into the chunk the client already holds.
@@ -128,6 +127,7 @@ public final class McAddonClient implements ClientModInitializer {
             .register(PlayerAimAssist::tick);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
             .register(client -> {
+                ClientSession.follow(ClientSession.current());
                 at.ioexception.mcaddon.client.render.AddonEmitters.tick();
                 at.ioexception.mcaddon.client.render.PaperDoll.tick(client);
                 PlayerMusic.tick();
@@ -154,6 +154,7 @@ public final class McAddonClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register(
             (handler, client) -> client.execute(McAddonClient::forgetConnection));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            ClientSession.follow(ClientSession.of(handler));
             forgetConnection();
             WebSocketLink.joined();
         });
@@ -164,19 +165,11 @@ public final class McAddonClient implements ClientModInitializer {
         Animators.clear();
         JavaModelPoses.clear();
         EntityProperties.clear();
-        PlayerCamera.clear();
-        PlayerFog.clear();
-        PlayerHud.clear();
-        PlayerInput.clear();
-        PlayerControl.clear();
         PlayerAimAssist.clear();
         PlayerMusic.clear();
         PlayerSounds.clear();
         TrustedServers.clear();
         PlayerPackSettings.clear();
-        at.ioexception.mcaddon.client.render.PlayerFade.clear();
-        at.ioexception.mcaddon.client.render.PlayerFov.clear();
-        at.ioexception.mcaddon.client.render.PlayerRules.clear();
         at.ioexception.mcaddon.client.render.PackHudText.clear();
         at.ioexception.mcaddon.client.render.PlayerShapes.clear();
         at.ioexception.mcaddon.client.render.AddonEmitters.clear();

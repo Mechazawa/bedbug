@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -189,7 +188,7 @@ public final class DropItemForGoal extends Goal {
             return List.of(held);
         }
 
-        Identifier table = AddonEntities.lootTable(mob.getType(), lootTable, mob.level().getServer());
+        Identifier table = mob.kind().lootTable(lootTable, mob.level().getServer());
         return table == null ? List.of()
             : Platform.rollLoot(level, table, mob).stream().filter(stack -> !stack.isEmpty()).toList();
     }

@@ -54,7 +54,7 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
             () -> "/mcaddon report tp opened no report, and the screen is " + Platform.currentScreen());
 
         Compatibility expected = context.computeOnClient(client ->
-            Compatibility.of(testPack(), client.getSingleplayerServer()));
+            Compatibility.of(testPack(), ActiveAddons.active(), client.getSingleplayerServer()));
         Compatibility opened = context.computeOnClient(client ->
             ((AddonReportScreen) Platform.currentScreen()).report());
         Assert.that(opened.name().equals("Test Add-On 1.0.0")

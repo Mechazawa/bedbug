@@ -338,10 +338,6 @@ public final class EntityAnimator {
         return locators.get(name);
     }
 
-    public static float secondsPerTick() {
-        return AnimationPlayer.secondsPerTick();
-    }
-
     /**
      * How far the whole model is grown on each axis.
      *

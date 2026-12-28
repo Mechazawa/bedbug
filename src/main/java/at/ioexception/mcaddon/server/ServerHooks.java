@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.PlayerDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SwingSounds;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.script.CustomCommands;
 import at.ioexception.mcaddon.script.ScriptBridge;
@@ -69,7 +69,10 @@ public final class ServerHooks {
                 }
                 arrived = announce(entity, state);
             }
-            at.ioexception.mcaddon.registry.AddonItems.keepDropped(entity);
+            if (entity instanceof net.minecraft.world.entity.item.ItemEntity dropped
+                && AddonItem.tryFrom(dropped.getItem()) instanceof AddonItem own) {
+                own.dropped(dropped);
+            }
             if (entity.tickCount == 0) at.ioexception.mcaddon.script.ScriptBridge.remember(entity);
             // Bedrock raises `entityLoad` for an entity read back from storage and `entitySpawn` for one
             // that comes into existence, never both for the same arrival.
@@ -141,7 +144,7 @@ public final class ServerHooks {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             boolean lands = !(entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon)
                 || addon.sensors().letsDamageLand(source, amount);
-            if (at.ioexception.mcaddon.registry.AddonItems.absorbed(entity, source, amount)) {
+            if (AddonItem.absorbed(entity, source, amount)) {
                 return false;
             }
             return !hurtRefused(entity, source, amount) && lands;
@@ -158,8 +161,9 @@ public final class ServerHooks {
             }
         });
         Channels.receiveSwingMissed(player -> {
-            SwingSounds swings = AddonItems.swingSoundsOf(player.getMainHandItem().getItem());
-            if (swings != null) swings.play(player, SwingSounds.Moment.MISS);
+            if (AddonItem.tryFrom(player.getMainHandItem()) instanceof AddonItem held && held.swings() != null) {
+                held.swings().play(player, SwingSounds.Moment.MISS);
+            }
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             startState(handler.player);

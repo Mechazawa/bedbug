@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -70,7 +71,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                 "the fallback air of the plains, which no fog states");
 
             world.getServer().runCommand("bedrock fog @a push tp:haze haze");
-            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+            Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
                 () -> "the pushed tp:haze never reached the client.");
             context.waitTicks(10);
             float[] hazy = lit(UngradedFrame.middle(context));
@@ -79,7 +80,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
             eases(context, world);
 
             world.getServer().runCommand("bedrock fog @a push tp:haze haze");
-            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+            Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
                 () -> "the pushed tp:haze never reached the client.");
             world.getServer().runCommand("tp @a ~ ~ ~ 0 -60");
             context.waitTicks(10);
@@ -154,7 +155,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
     private static void eases(ClientGameTestContext context, TestSingleplayerContext world) {
         context.runOnClient(client -> PlayerFog.easing(true));
         world.getServer().runCommand("bedrock fog @a pop haze");
-        Worlds.waitForClient(context, client -> PlayerFog.active() == null, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().fog() == null, PATIENCE,
             () -> "tp:haze was popped and the client kept it.");
         float first = context.computeOnClient(client -> PlayerFog.easedAir().density().maxDensity());
         context.waitTicks(20);

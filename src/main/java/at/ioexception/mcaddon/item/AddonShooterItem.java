@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.item;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonItem;
 import at.ioexception.mcaddon.registry.AddonItems;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -126,7 +127,7 @@ public final class AddonShooterItem extends Item {
         if (ammo == null) return false;
         if (level.isClientSide()) return true;
 
-        EntityType<?> type = AddonEntities.typeOf(AddonItems.projectileOf(ammo.getItem()));
+        EntityType<?> type = AddonEntities.typeOf(AddonItem.projectileOf(ammo.getItem()));
         if (type == null) return false;
 
         Entity shot = create(type, level);

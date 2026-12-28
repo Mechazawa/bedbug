@@ -2,9 +2,9 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.ColourGrading;
-import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -185,7 +185,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         double sunAngle = Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
         double beamX = 0.5 + (TOP - eye) * Math.tan(sunAngle);
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
-        Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+        Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
             () -> "the pushed tp:haze never reached the client.");
         Vec3 through = new Vec3(beamX, eye, FAR_WALL);
         Vec3 beside = new Vec3(beamX - 6, eye, FAR_WALL);

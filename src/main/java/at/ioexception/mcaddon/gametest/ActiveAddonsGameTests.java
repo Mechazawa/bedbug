@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.registry.AddonFogs;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -79,7 +80,7 @@ public final class ActiveAddonsGameTests {
             //?}
             fogWhileEmpty = AddonFogs.definitionOf(FOG) != null;
             registeredWhileEmpty = BuiltInRegistries.ITEM.getOptional(BuiltInRegistries.ITEM.getKey(dust)).orElse(null);
-            definedWhileEmpty = AddonEntities.definitionOf(ember);
+            definedWhileEmpty = AddonEntityType.tryFrom(ember).definition();
             dormantWhileEmpty = ActiveAddons.isDormant(Registries.ITEM, dustId)
                 && ActiveAddons.isDormant(Registries.BLOCK, lampId);
             stoneDormantWhileEmpty = ActiveAddons.isDormant(Registries.ITEM, stoneId);

@@ -4,24 +4,24 @@
 // slab is CLOUD_THICKNESS blocks over cloudBottom(). Needs state.glsl first.
 uniform sampler2D cloudCells;
 
-const float CLOUD_CELL = 16.0;
+const float CLOUD_CELL = 16.0; // CloudGrid.CELL
 const float CLOUD_THICKNESS = 4.0;
 
 float cloudDrift() {
-    return state(143);
+    return state(SLOT_CLOUD_DRIFT);
 }
 
 float cloudBottom() {
-    return state(144);
+    return state(SLOT_CLOUD_BOTTOM);
 }
 
 // Whether Java draws clouds, and how far across from the camera they reach in blocks.
 bool cloudsDrawn() {
-    return state(227) > 0.5;
+    return state(SLOT_CLOUDS_DRAWN) > 0.5;
 }
 
 float cloudReach() {
-    return state(228);
+    return state(SLOT_CLOUD_REACH);
 }
 
 float cloudCellAt(ivec2 cell, ivec2 size) {

@@ -116,7 +116,7 @@ public enum ToneMapper {
      * Mojang's own noon sky (a log average of 24). {@link #beyondGeneric} gives a brighter pixel its
      * own colour back.
      */
-    static final float GENERIC_TOP = 0.8f;
+    public static final float GENERIC_TOP = 0.8f;
 
     /**
      * The frame value Bedbug Vibrant hands the top itself on as, when it hands on light past the top:

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.registry.AddonItem;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -36,7 +36,7 @@ public abstract class BundleWeightMixin {
     //? if >=26 {
     @Inject(method = "getWeight", at = @At("HEAD"), cancellable = true)
     private static void mcaddon$statedWeight(ItemInstance stack, CallbackInfoReturnable<DataResult<Fraction>> info) {
-        int weight = AddonItems.bagWeightOf(stack.typeHolder().value());
+        int weight = AddonItem.bagWeightOf(stack.typeHolder().value());
         if (weight < 0) return;
 
         Fraction own = Fraction.getFraction(weight, 64);
@@ -46,7 +46,7 @@ public abstract class BundleWeightMixin {
     //?} else if >=1.21 {
     /*@Inject(method = "getWeight", at = @At("HEAD"), cancellable = true)
     private static void mcaddon$statedWeight(ItemStack stack, CallbackInfoReturnable<Fraction> info) {
-        int weight = AddonItems.bagWeightOf(stack.getItem());
+        int weight = AddonItem.bagWeightOf(stack.getItem());
         if (weight < 0) return;
 
         Fraction own = Fraction.getFraction(weight, 64);
@@ -61,7 +61,7 @@ public abstract class BundleWeightMixin {
 
     @Inject(method = "getWeight", at = @At("HEAD"), cancellable = true)
     private static void mcaddon$statedWeight(ItemStack stack, CallbackInfoReturnable<Integer> info) {
-        int weight = AddonItems.bagWeightOf(stack.getItem());
+        int weight = AddonItem.bagWeightOf(stack.getItem());
         if (weight >= 0) info.setReturnValue(weight + getContentWeight(stack));
     }
     *///?}
