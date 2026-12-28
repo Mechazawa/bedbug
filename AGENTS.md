@@ -6565,6 +6565,25 @@ static, cleared by `McAddonClient.forgetConnection` and to move next: `Animators
 caches `CameraSkyLight`, `WeatherWeights`, `UnderwaterLight`, `WaterBiomes`, `WaterLight`, `ProbeSky`
 and `SkyScattering`'s cache are to be checked for keying on the `ClientLevel` instance.
 
+## What is kept between calls on hot paths
+
+These answers are asked for every frame or every tick by every add-on entity, so each is worked out
+once and kept, keyed by everything it follows:
+
+- **A bound emitter's anchor** (`AddonEffects.BoundAnchor`) is worked out again only once the entity
+  ticked, moved or turned or its animator posed again (`EntityAnimator.poses()`), so the particles of
+  one emitter share one resolve of the entity's render passes and one pose of the locator a tick.
+- **A texture's id** (`AddonModels.identifierOf`) is kept per converted path, one map per pack.
+- **A script's entity query** is parsed once per query text (`ScriptBridge.query`). The bridge lives
+  as long as the server's scripts, and the map is emptied once it holds 256 texts, since a query
+  with a moving point is new text each tick.
+- **The Bedrock identifier of a type of the game's own** is kept per `EntityType`
+  (`AddonEntities.identifierOf`); a type an add-on declares answers from its definition each time.
+- **A villager's and a zombie villager's families** are kept by type and profession
+  (`Families.VILLAGERS`), which is all they follow, so a villager taking a job reads its new job's
+  families at once with nothing to clear. An add-on entity's families stay on its live set
+  (`EntityComponents.families`), which a group change builds again.
+
 ## Conventions
 
 **No add-on content is committed.** No textures, sounds, models or text from any pack. Real packs

@@ -1,12 +1,15 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
 
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The type families an entity belongs to, which is what `is_family` and every `entity_types` list
@@ -151,6 +154,12 @@ public final class Families {
         Map.entry("minecraft:zombie_villager_v2", Set.of(
             "zombie_villager", "zombie", "undead", "monster", "mob")));
 
+    /**
+     * A villager's and a zombie villager's families by its type and profession, which is all they
+     * follow, so a villager taking a job reads the families of its new one.
+     */
+    private static final Map<String, Map<String, Set<String>>> VILLAGERS = new ConcurrentHashMap<>();
+
     private Families() {
     }
 
@@ -163,11 +172,15 @@ public final class Families {
 
         String identifier = AddonEntities.identifierOf(entity.getType());
         Set<String> families = VANILLA.getOrDefault(identifier, Set.of());
-        BedrockVillager villager = BedrockVillager.tryFrom(entity);
-        if (villager == null) return families;
+        if (!(entity instanceof VillagerDataHolder holder)) return families;
 
-        Set<String> all = new HashSet<>(families);
-        all.addAll(villager.families(identifier.startsWith("minecraft:zombie")));
-        return all;
+        String profession = Platform.villagerProfession(holder.getVillagerData());
+        Map<String, Set<String>> byJob = VILLAGERS.computeIfAbsent(identifier, type -> new ConcurrentHashMap<>());
+        return byJob.computeIfAbsent(profession, job -> {
+            Set<String> all = new HashSet<>(families);
+            all.addAll(BedrockVillager.of(holder.getVillagerData(), entity.getUUID())
+                .families(identifier.startsWith("minecraft:zombie")));
+            return java.util.Collections.unmodifiableSet(all);
+        });
     }
 }
