@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -464,7 +465,7 @@ public final class GoalGameTests {
         helper.assertTrue("spawned".equals(brute.value("tp:arrived")),
             BRUTE + " arrived " + brute.value("tp:arrived") + " rather than spawned.");
         brute.setValue("tp:arrived", "later");
-        ServerHooks.announce(brute);
+        ServerHooks.announce(brute, ServerSession.of(brute).state());
         helper.assertTrue("later".equals(brute.value("tp:arrived")),
             BRUTE + " was announced as arriving a second time and holds " + brute.value("tp:arrived") + ".");
         helper.succeed();

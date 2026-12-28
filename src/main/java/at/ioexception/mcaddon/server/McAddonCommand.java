@@ -20,8 +20,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntSupplier;
-import java.util.function.Supplier;
+import java.util.function.Function;
+import java.util.function.ToIntFunction;
 
 /**
  * `/mcaddon`, which says how well each add-on works.
@@ -38,9 +38,10 @@ public final class McAddonCommand {
         dispatcher.register(Commands.literal("mcaddon")
             .requires(Platform.requiring(1))
             .executes(command -> summary(command.getSource()))
-            .then(full("packs", () -> McAddon.packs().report(), () -> 1))
-            .then(full("entities", ServerHooks::entitiesReport, () -> 1))
-            .then(full("scripts", ServerHooks::scriptsReport, () -> ServerHooks.scripts() == null ? 0 : 1))
+            .then(full("packs", source -> McAddon.packs().report(), source -> 1))
+            .then(full("entities", source -> ServerHooks.entitiesReport(), source -> 1))
+            .then(full("scripts", source -> ServerHooks.scriptsReport(source.getServer()),
+                source -> ServerSession.of(source).scripts() == null ? 0 : 1))
             .then(Commands.literal("report")
                 //? if >=26.4 {
                 /*.then(Commands.argument("addon", net.minecraft.commands.arguments.StringArgument.word())
@@ -57,17 +58,18 @@ public final class McAddonCommand {
     }
 
     /** The whole text to the console or with `full`, and the summary to a player. */
-    private static LiteralArgumentBuilder<CommandSourceStack> full(String name, Supplier<List<String>> lines,
-        IntSupplier result) {
+    private static LiteralArgumentBuilder<CommandSourceStack> full(String name,
+        Function<CommandSourceStack, List<String>> lines, ToIntFunction<CommandSourceStack> result) {
         return Commands.literal(name)
             .executes(command -> command.getSource().isPlayer() ? summary(command.getSource())
-                : print(command.getSource(), lines.get(), result))
-            .then(Commands.literal("full").executes(command -> print(command.getSource(), lines.get(), result)));
+                : print(command.getSource(), lines, result))
+            .then(Commands.literal("full").executes(command -> print(command.getSource(), lines, result)));
     }
 
-    private static int print(CommandSourceStack source, List<String> lines, IntSupplier result) {
-        lines.forEach(line -> source.sendSuccess(() -> Component.literal(line), false));
-        return result.getAsInt();
+    private static int print(CommandSourceStack source, Function<CommandSourceStack, List<String>> lines,
+        ToIntFunction<CommandSourceStack> result) {
+        lines.apply(source).forEach(line -> source.sendSuccess(() -> Component.literal(line), false));
+        return result.applyAsInt(source);
     }
 
     private static int summary(CommandSourceStack source) {

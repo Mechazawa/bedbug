@@ -31,7 +31,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.storage.LevelResource;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,9 +43,7 @@ import java.util.Map;
  * it. A client in multiplayer never runs any of this; it is told what to draw.
  */
 public final class ServerHooks {
-    private static AddonState state;
     private static MinecraftServer running;
-    private static ScriptHost scripts;
 
     private ServerHooks() {
     }
@@ -56,11 +53,11 @@ public final class ServerHooks {
     }
 
     public static AddonState state() {
-        return state;
+        return running == null ? null : ServerSession.of(running).state();
     }
 
     public static ScriptHost scripts() {
-        return scripts;
+        return running == null ? null : ServerSession.of(running).scripts();
     }
 
     public static void register() {
@@ -77,6 +74,7 @@ public final class ServerHooks {
         ServerTickEvents.END_SERVER_TICK.register(ServerHooks::tick);
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             boolean arrived = entity.tickCount == 0;
+            AddonState state = ServerSession.of(level.getServer()).state();
             if (state != null) {
                 EntityPropertySync.seed(entity, state);
                 // Which component groups are on is state a pack changed rather than state it
@@ -84,30 +82,35 @@ public final class ServerHooks {
                 if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon) {
                     addon.restoreGroups();
                 }
-                arrived = announce(entity);
+                arrived = announce(entity, state);
             }
             at.ioexception.mcaddon.registry.AddonItems.keepDropped(entity);
             if (entity.tickCount == 0) at.ioexception.mcaddon.script.ScriptBridge.remember(entity);
             // Bedrock raises `entityLoad` for an entity read back from storage and `entitySpawn` for one
             // that comes into existence, never both for the same arrival.
+            ScriptHost scripts = ServerSession.of(level.getServer()).scripts();
             if (arrived) {
-                raiseEntityEvent("entitySpawn", entity);
+                raiseEntityEvent(scripts, "entitySpawn", entity);
                 WorldEvents.spawned(entity);
             } else {
-                raiseEntityEvent("entityLoad", entity);
+                raiseEntityEvent(scripts, "entityLoad", entity);
             }
         });
         EntityTrackingEvents.START_TRACKING.register((entity, player) -> {
+            AddonState state = ServerSession.of(player).state();
             if (state != null) EntityPropertySync.sendTo(player, entity, state);
             if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity mount) mount.seats().sendTo(player);
         });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
+            ScriptHost scripts = ServerSession.of(level.getServer()).scripts();
             if (scripts != null) scripts.bridge().pois.forgetChunk(level, chunk.getPos());
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity trader) trader.saveTrading();
-            entityRemoved(entity);
+            ServerSession session = ServerSession.of(level.getServer());
+            entityRemoved(session.scripts(), entity);
             // A player is taken out of the world and put back in as a new object when it respawns.
+            AddonState state = session.state();
             if (state != null && !(entity instanceof Player) && entity.getRemovalReason() != null
                 && entity.getRemovalReason().shouldDestroy()) {
                 state.left(entity.getUUID());
@@ -123,6 +126,7 @@ public final class ServerHooks {
             Map<String, Object> fields = new LinkedHashMap<>();
             fields.put("deadEntity", ScriptHost.EntityHandle.of(entity));
             fields.put("damageSource", DamageSources.describe(source));
+            ScriptHost scripts = ServerSession.of(entity).scripts();
             if (scripts != null) scripts.raiseWorldEvent("entityDie", fields);
         });
         // Fabric gained an after-damage event in 1.21; before that a pack learns of damage only
@@ -133,13 +137,11 @@ public final class ServerHooks {
             fields.put("hurtEntity", ScriptHost.EntityHandle.of(entity));
             fields.put("damage", (double) taken);
             fields.put("damageSource", DamageSources.describe(source));
+            ScriptHost scripts = ServerSession.of(entity).scripts();
             if (scripts != null) scripts.raiseWorldEvent("entityHurt", fields);
         });
         //?}
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            state = null;
-            running = null;
-        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> running = null);
         CommandRegistrationCallback.EVENT.register(ServerHooks::registerCommands);
         Visitors.register();
         WorldEvents.register();
@@ -167,8 +169,8 @@ public final class ServerHooks {
         Channels.receiveFormResponse((player, formId, answer) -> {
             if (Dialogues.answers(formId)) {
                 ServerSession.of(player).dialogues.respond(player, formId, answer);
-            } else if (scripts != null) {
-                scripts.formResponse(player, formId, answer);
+            } else if (ServerSession.of(player).scripts() != null) {
+                ServerSession.of(player).scripts().formResponse(player, formId, answer);
             }
         });
         Channels.receiveSwingMissed(player -> {
@@ -212,6 +214,7 @@ public final class ServerHooks {
      */
     private static void startState(ServerPlayer player) {
         PlayerDefinition declared = PlayerDefinition.declared();
+        AddonState state = ServerSession.of(player).state();
         if (declared == null || state == null) return;
         if (state.property(player.getUUID(), "player_start") != null) return;
 
@@ -222,6 +225,7 @@ public final class ServerHooks {
     /** A block a pack gave a store of its own takes that store with it when it is broken. */
     private static void forgetBlockStore(net.minecraft.world.level.Level level,
         net.minecraft.core.BlockPos position, net.minecraft.world.level.block.state.BlockState was) {
+        AddonState state = ServerSession.of(level.getServer()).state();
         if (state == null) return;
         if (!(was.getBlock() instanceof at.ioexception.mcaddon.block.AddonBlock block)) return;
         if (!block.holdsState()) return;
@@ -234,6 +238,7 @@ public final class ServerHooks {
     /** A pack may refuse damage outright, which is what Bedrock's before event is for. */
     private static boolean hurtRefused(net.minecraft.world.entity.LivingEntity entity,
         net.minecraft.world.damagesource.DamageSource source, float amount) {
+        ScriptHost scripts = ServerSession.of(entity).scripts();
         if (scripts == null) return false;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -248,6 +253,7 @@ public final class ServerHooks {
      * player, so the script is handed the player through `remember` until they do.
      */
     private static void playerJoined(ServerPlayer player) {
+        ScriptHost scripts = ServerSession.of(player).scripts();
         if (scripts == null) return;
 
         at.ioexception.mcaddon.script.ScriptBridge.remember(player);
@@ -260,6 +266,7 @@ public final class ServerHooks {
     }
 
     private static void playerSpawned(ServerPlayer player, boolean initial) {
+        ScriptHost scripts = ServerSession.of(player).scripts();
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -270,6 +277,7 @@ public final class ServerHooks {
 
     /** The after event names a player who is already gone, so it carries names and not a handle. */
     private static void playerLeft(ServerPlayer player) {
+        ScriptHost scripts = ServerSession.of(player).scripts();
         if (scripts == null) return;
 
         Map<String, Object> leaving = new LinkedHashMap<>();
@@ -284,22 +292,7 @@ public final class ServerHooks {
 
     private static void start(MinecraftServer server) {
         running = server;
-        state = AddonState.load(server.getWorldPath(LevelResource.ROOT).resolve("data/mcaddon-state.json"));
-        state.forgetPropertiesMadeOf(at.ioexception.mcaddon.entity.AddonEntity::republishes);
-        ServerSession session = ServerSession.of(server);
-        session.tickingAreas.load(state, server);
-        session.areaSchedules.load(state);
-        session.mobEvents.load(state, server);
-        session.rules.load(state);
-        WorldPackSettings.load(state);
-        Cheats.start(server);
-        ServerIdentity.start();
-        session.visitors.load(state);
-        scripts = ScriptHost.start(server, ActiveAddons.active().packs().packs(), state);
-        if (scripts != null) {
-            CustomCommands.install(server, scripts);
-            scripts.raiseWorldEvent("worldLoad", Map.of());
-        }
+        ServerSession.of(server).start(server);
     }
 
     private static void stop(MinecraftServer server) {
@@ -309,35 +302,31 @@ public final class ServerHooks {
         ScriptDebugger.closeCurrent();
         ScriptProfiler.stop();
         ScriptDiagnostics.stopCapture();
-        if (scripts != null) {
-            scripts.raiseSystemBeforeEvent("shutdown", Map.of());
-            // A test area started and never cleared is holding its chunks, and a chunk held by a
-            // server that is going away is held by nobody.
-            scripts.bridge().gametests.clearAll();
-            scripts.stop();
-            scripts = null;
-            CustomCommands.forget();
-        }
+        ServerSession session = ServerSession.of(server);
+        session.stopScripts();
         WorldPackSettings.forget();
-        if (state != null) {
-            forgetLeft(server);
-            state.save();
+        if (session.state() != null) {
+            forgetLeft(server, session.state());
+            session.state().save();
         }
     }
 
     /** Saving on a schedule as well as on shutdown, so a crash costs at most a minute of pack state. */
     private static void tick(MinecraftServer server) {
+        ServerSession session = ServerSession.of(server);
+        ScriptHost scripts = session.scripts();
         if (scripts != null) scripts.tick(server.getTickCount());
-        ServerSession.of(server).worldEvents.endTick(server);
-        ServerSession.of(server).unfoldings.tick();
-        ServerSession.of(server).areaSchedules.tick(server);
+        session.worldEvents.endTick(server);
+        session.unfoldings.tick();
+        session.areaSchedules.tick(server);
         SelectorTags.finishAll();
-        if (state != null) forgetLeft(server);
+        AddonState state = session.state();
+        if (state != null) forgetLeft(server, state);
         if (state != null && server.getTickCount() % 1200 == 0) state.save();
         ScriptDiagnostics.endTick(server, scripts);
     }
 
-    private static void forgetLeft(MinecraftServer server) {
+    private static void forgetLeft(MinecraftServer server, AddonState state) {
         state.forgetLeft(entity -> java.util.stream.StreamSupport.stream(server.getAllLevels().spliterator(), false)
             .anyMatch(level -> level.getEntity(entity) != null));
     }
@@ -357,14 +346,14 @@ public final class ServerHooks {
      * usually set from it. A chunk loading the entity again does not raise it. A bred one is born
      * rather than spawned. The answer is whether this was the arrival.
      */
-    public static boolean announce(Entity entity) {
-        if (state == null || !state.firstAnnouncement(entity.getUUID())) return false;
+    public static boolean announce(Entity entity, AddonState state) {
+        if (!state.firstAnnouncement(entity.getUUID())) return false;
 
         EntityEvents.trigger(entity, born(entity) ? "minecraft:entity_born" : "minecraft:entity_spawned", null, state);
         return true;
     }
 
-    private static void raiseEntityEvent(String event, Entity entity) {
+    private static void raiseEntityEvent(ScriptHost scripts, String event, Entity entity) {
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -374,7 +363,7 @@ public final class ServerHooks {
     }
 
     /** The after event names an entity that no longer exists, so it carries its id and its type. */
-    private static void entityRemoved(Entity entity) {
+    private static void entityRemoved(ScriptHost scripts, Entity entity) {
         if (scripts == null) return;
 
         Map<String, Object> leaving = new LinkedHashMap<>();
@@ -420,7 +409,8 @@ public final class ServerHooks {
     }
 
     /** What `/mcaddon scripts` prints, for the scripts running in this process. */
-    public static List<String> scriptsReport() {
+    public static List<String> scriptsReport(MinecraftServer server) {
+        ScriptHost scripts = ServerSession.of(server).scripts();
         return scripts == null ? List.of("No pack scripts are running.") : scripts.coverage().report();
     }
 
@@ -429,6 +419,7 @@ public final class ServerHooks {
      * events, animation timelines and functions. Without it, half of a pack's logic never runs.
      */
     static int scriptEvent(CommandSourceStack source, String id, String message) {
+        ScriptHost scripts = ServerSession.of(source).scripts();
         if (scripts == null) return 0;
 
         Map<String, Object> fields = new LinkedHashMap<>();
