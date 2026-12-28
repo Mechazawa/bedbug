@@ -65,8 +65,10 @@ public final class AddonDropScreen extends ColumnScreen {
             .sorted(Comparator.comparing(result -> result.became() == DroppedAddon.Verdict.REFUSED))
             .forEach(result -> {
                 List<Card.Line> lines = described(result.addon());
-                lines.add(new Card.Line(result.outcome(), result.became().colour()));
                 boolean turnsOn = outcome.world() != null && result.playable();
+                lines.add(new Card.Line(turnsOn && turnedOn.contains(result.addon().uuid())
+                    ? Component.translatable("mcaddon.drop.done.new_in_world.on") : result.outcome(),
+                    result.became().colour()));
                 card(icons.of(result.addon().icon()), lines, result.became() == DroppedAddon.Verdict.REFUSED,
                     turnsOn ? List.of(turnOnButton(result.addon().uuid())) : List.of());
             });

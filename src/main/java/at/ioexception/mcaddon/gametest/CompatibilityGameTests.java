@@ -32,7 +32,7 @@ public final class CompatibilityGameTests {
             helper.succeed();
             return;
         }
-        Compatibility report = Compatibility.of(test);
+        Compatibility report = Compatibility.of(test, ActiveAddons.active());
         String expected = report.name() + ": " + report.verdict().brief().english() + " [Details]";
 
         List<Component> summary = McAddonCommand.summary();
@@ -75,12 +75,12 @@ public final class CompatibilityGameTests {
         String thrown = "the second add-on throws on purpose";
         BedrockLines.run(helper, "scriptevent tq:throw now");
         helper.succeedWhen(() -> {
-            Compatibility report = Compatibility.of(second);
+            Compatibility report = Compatibility.of(second, ActiveAddons.active());
             helper.assertTrue(report.verdict().level() == Verdict.Level.MOSTLY,
                 "The second add-on reads \"" + report.verdict().sentence().english() + "\" after its script threw.");
             helper.assertTrue(report.problems().stream().anyMatch(problem -> problem.english().contains(thrown)),
                 "The second add-on's report does not name the error: " + report.problems());
-            helper.assertTrue(Compatibility.of(test).problems().stream()
+            helper.assertTrue(Compatibility.of(test, ActiveAddons.active()).problems().stream()
                     .noneMatch(one -> one.english().contains(thrown)),
                 "The second add-on's error is counted against the test pack.");
         });

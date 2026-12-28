@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackManifest;
-import at.ioexception.mcaddon.registry.ActiveAddons;
+import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.server.ServerHooks;
@@ -78,9 +78,12 @@ public record Compatibility(String name, Verdict verdict, List<LangText> problem
         }
     }
 
-    /** The report of an installed or visiting add-on, as this process sees it now. */
-    public static Compatibility of(ConvertedPack addon) {
-        boolean active = ActiveAddons.active().converted().stream().anyMatch(one -> one.root().equals(addon.root()));
+    /**
+     * The report of an installed or visiting add-on, as this process sees it now. `world` is the set
+     * the world open in this process plays, or null with no world open, where no add-on is off.
+     */
+    public static Compatibility of(ConvertedPack addon, AddonSet world) {
+        boolean active = world == null || world.converted().stream().anyMatch(one -> one.root().equals(addon.root()));
         ScriptHost host = ServerHooks.scripts();
         List<BedrockPack> scripted = addon.behaviours().stream()
             .filter(pack -> pack.manifest().scriptEntry() != null)

@@ -4618,8 +4618,8 @@ created all call before their data packs load. It takes `WorldAddonList.open`: t
 else `client.WorldAddons.takePending()` (the list Create World chose), else
 `WorldAddonList.defaults` of a fallback (every add-on on as `ConvertedPack.onInNewWorlds` says),
 the fallback being the installed set for a world that has `level.dat` and the active set for one
-being created. The list is written back once it names an add-on, so a game with none installed
-writes no file into its worlds, and `ActiveAddons.open` activates `list.resolve(installed)`
+being created. The list is written back once it names an add-on or turns Bedrock behaviour for
+vanilla on, so a game with none installed writes no file into a world nobody chose anything for, and `ActiveAddons.open` activates `list.resolve(installed)`
 when it differs from the active set, and keeps the list as `ActiveAddons.world()`. Only a dedicated
 server (or a client path that skips `openWorld`) reaches the defaults fallback for a saved world,
 because nobody there can answer a question: a client asks first, as the next paragraph says.
@@ -4630,7 +4630,9 @@ is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installe
 it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
 has not used them, and returns true so the open waits. Open World writes the list and runs
 the open again, which then finds every add-on named and goes on as below. Cancel and Escape write
-nothing and go back to the world list. Create World keeps its
+nothing and go back to the world list. **Turn All On** turns on the add-ons that are on in new
+worlds and leaves the ones Bedbug carries off, and a row the world's saved list does not name carries
+no dimension warning, since the world never had that dimension. Create World keeps its
 own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
 deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and
 reads the world and the file back, then opens it again through the test API, which would wait
@@ -4640,7 +4642,9 @@ A client has to reload its resources before a saved world loads, so `WorldOpenFl
 `WorldOpenFlows.openWorld` while the world's set is not the active one, or while `AddonSession`'s
 `settled` chain is still busy, and `AddonSession.holdOpen` activates the set on that chain, reloads
 and calls `openWorld` again. A join's activation and a world's never overlap that way, and the
-hook then finds the set active and changes nothing. `holdOpen` sets `visiting`, so the play
+hook then finds the set active and changes nothing. A world opened right after one is left (Reopen
+World) activates its own set and reloads once: the leave the disconnect noted is dropped in favour of
+the world's set, as `holdOpen` plays a set either way. `holdOpen` sets `visiting`, so the play
 connection's disconnect, which Fabric raises for a single player world too, puts the installed set
 back through the same `leave`. `ServedArchives` hands an installed add-on the active set leaves out
 as not active, which is the dormant path, so a LAN host serves its world's set and a dedicated
@@ -4687,9 +4691,12 @@ the same leave when its connection ends. Re-Create goes through `WorldListEntryM
 `recreateWorld` behind `AddonSession.holdOpen` the way a saved world's open is held, so the source
 world's set is active and the resources reloaded before `recreateWorldData` loads its data packs;
 `createFromExisting` then takes `ActiveAddons.world()`, the list that load just opened, as the
-pending choice. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
+pending choice. Re-Create asks nothing about add-ons the source list does not name and writes nothing
+into the source world: those stay off, and Create World's Add-Ons screen turns them on. Only a
+source world with no list at all is asked about first, as opening it would be. `EditWorldScreenMixin` adds an Add-Ons button above Save and Cancel, which opens
 `AddonsScreen.forWorld`: the world's list with every installed add-on it does not name added as off
-(`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated. A
+(`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated, which
+a yellow line over the rows says, since Edit World's own Cancel does not undo a switch. A
 row whose add-on is off there and whose converted pack holds a dimension
 (`ConvertedPack.addsDimension`) carries a warning that the world may not open without it.
 
@@ -4865,7 +4872,10 @@ this mod's own.
 `.mcaddon/removing/`) with every entry of `PendingUpdates.removal`: one holding a pack of an entry
 already taken, or a file of one kind of pack that the other kind links to through its manifest
 dependencies and that nothing staying depends on. It drops an update waiting for one of them, and the
-confirm screen names the other add-ons that go. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
+confirm screen names the other add-ons that go. The row then says it is removed at the next start and
+offers **Keep** in Remove's place, which takes the markers of the same entries away again
+(`PendingUpdates.keep`); a dropped update stays dropped. A marker that cannot be written or taken
+away is a toast. `PackDiscovery.scan` applies the markers before `BundledAddons.install`, moving the
 entries to `.mcaddon/replaced/`. The entry is not moved while the game runs, because a pack folder is
 read where it is and `ServedArchives` copies an installed archive from `addons/` for a joining client.
 
@@ -4880,9 +4890,14 @@ World**, active while the written list differs from the one the world opened wit
 reopens through the existing session machinery and nothing else. `Platform.leaveWorld` saves and
 leaves the world as the pause menu's own button does (`Minecraft.disconnectFromWorld`, which waits
 for the integrated server to stop), and `Platform.openWorld` opens the folder through the world
-list's path, where `WorldOpenFlowsMixin` and `AddonSession.holdOpen` take the leave the disconnect
-noted, activate the list's set on the `settled` chain, reload the resources and open the world. A
-LAN guest is disconnected with the host, as with any leave. `InWorldAddonsClientGameTest` turns the
+list's path, where `WorldOpenFlowsMixin` and `AddonSession.holdOpen` drop the leave the disconnect
+noted, activate the list's set on the `settled` chain, reload the resources once and open the world.
+Java's screens refusing a world (failed data packs, a backup question, an older version) only run the
+`onCancel` `Platform.openWorld` is given, so Reopen World's puts the installed set back and opens the
+world list. A LAN guest is disconnected with the host, as with any leave.
+`ReopenRefusedClientGameTest` reopens a world carrying a data pack whose biome does not decode,
+counts one activation on the way to Java's failure screen, and presses Back onto the world list
+with the installed set active. `InWorldAddonsClientGameTest` turns the
 Vibrant Visuals Tour on from the pause menu of a world that names it off, reads the list written and
 the tour still inactive, turns the test add-on off and on again reading the warning, presses Reopen
 World and finds the tour active and its guide book in the inventory. It saves the screen to
@@ -4931,6 +4946,12 @@ single player host, raises `packSettingChange` and sends every player the values
 may change them. `client/PlayerPackSettings` keeps `CHOSEN` in
 `config/mcaddon-pack-settings.json` and redraws an open `PackSettingsScreen` when the server
 answers; the screen asks again as it opens, so an operator made or unmade since the join is seen.
+The screen reads and sets each value through the add-on's own declaration (`PackSettings.of(Setting)`
+and `set(Setting, value)`), so a player's resource pack settings of an add-on that is not active
+change and are kept for when it plays. Its world settings are greyed out with a line saying so while
+the world does not play it, since the server refuses a setting no active pack declares. A world's
+slider dragged with the pointer asks the server once, as it is let go.
+`AddonListChoicesClientGameTest` changes a resource pack toggle of the Showcase on the title screen.
 
 `PackSettingsClientGameTest` reaches the screen from the pause menu, moves every control with the
 pointer (the wheel first brings it into the column's window), reads the world's values back through
@@ -6407,7 +6428,9 @@ against an add-on; the second is not on its screen at all, since any add-on may 
 **The verdict** (`Verdict.Facts.verdict()`, decided with a Fable agent; `VerdictTest` holds it) is the
 worst fact, and the sentence names that fact alone:
 
-- **Off in this world** while the add-on is not active.
+- **Off in this world** while the add-on is not active in the world this process has open.
+  `Compatibility.of` takes the set that world plays, or null with no world open (the add-on lists on
+  the title screen, Create World and Edit World, and the start's log line), where no add-on is off.
 - **Does not work: its script did not start** when its script did not start and it adds no
   entity, item or block of its own.
 - **Mostly works: its script did not start** when it does add some, and **Mostly works: its script
@@ -6433,7 +6456,9 @@ to the console, a command block or a function, and to anybody with `full`; `veri
 tests read that text. `/mcaddon report` sends a client with this mod the report as the
 `compatibility` instruction, built on the server, where the add-on's script runs, and trimmed under a
 network string's length; any other source is given the report as text. `CompatibilityGameTests` and
-`CompatibilityClientGameTest` hold both halves.
+`CompatibilityClientGameTest` hold both halves. The Add-Ons screen's report on a server the client
+does not host is built in the client, which never ran the script, so for an add-on with a script it
+adds a grey line naming `/mcaddon report` as where the script's state is known.
 
 **What the start logs.** One `Loaded <name> <version>: N entities, N items, N blocks, N sounds, a
 script, N notes; see the Add-Ons screen.` per add-on (`a script` only where it ships one; `verify.py`

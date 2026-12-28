@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.report.Compatibility;
 import at.ioexception.mcaddon.report.Verdict;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -87,7 +86,7 @@ public final class AddonRow extends AbstractWidget {
         this.summary = addon.descriptions().stream().findFirst()
             .map(description -> shortened(description.split("\\r?\\n", 2)[0], textRight - textLeft()))
             .orElse("");
-        Verdict verdict = Compatibility.of(addon.converted()).verdict();
+        Verdict verdict = addon.report().verdict();
         boolean troubled = verdict.level() == Verdict.Level.MOSTLY || verdict.level() == Verdict.Level.BROKEN;
         this.trouble = troubled ? shortened(verdict.sentence().component().getString(), width - textLeft() - PAD) : "";
         this.troubleColour = verdict.level().colour();
