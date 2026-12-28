@@ -2697,6 +2697,12 @@ some 150 components that read none of them.
   `values()`, whose constants are written `NAME("field", ...)`, counts as read, which is how
   `PlayerDefinition.Action` names the `minecraft:exhaustion_values` prices.
 
+  **A table of factories keyed by component name counts as a switch.** Each `entry("minecraft:...",
+  ...)` of a `Map<String, ...Factory> NAME = Map.ofEntries(...)` is read as an arm, a method
+  reference in it (`SleepGoal::new`, `StrollGoal::walking`) as the call it stands for, and what the
+  method looking a name up (`NAME.get(`) reads before the lookup counts for every entry, as the text
+  before a switch's first arm does. `GoalFactories.GOALS` and `TARGETS` are read this way.
+
   With no `scratchpad/bedrock/bedrock-samples` checkout it reports that there is nothing to measure
   and passes, the way the rest of the harness does with no add-on present.
 - **`tools/molang/MolangCheck.java`** parses every expression a real pack contains and checks the
@@ -2755,9 +2761,10 @@ some 150 components that read none of them.
   namespace and the query surface leaves them out.
 
   The mod's side is read out of the source: the `IMPLEMENTED` declarations in `AddonEntities`,
-  `AddonItems` and `AddonBlocks`, and the `case "..."` labels in `AddonEntity.addGoals`,
-  `EntityEvents.applyComponent`, `Filter.evaluate`, `EntityQueries.query` and `MolangMath.call`. A
-  name added to one of those switches counts the moment it is added. `EntityQueries.query` hands
+  `AddonItems` and `AddonBlocks`, the `entry("...")` keys of the goal tables in `GoalFactories`, and
+  the `case "..."` labels in `EntityEvents.applyComponent`, `Filter.evaluate`, `EntityQueries.query`
+  and `MolangMath.call`. A name added to one of those tables or switches counts the moment it is
+  added. `EntityQueries.query` hands
   the names it does not know on to `queryMotionAndState` and `queryEquipmentAndTimers`, which the
   census reads too: the JVM never compiles a method past 8000 bytes of bytecode, so one switch over
   every query ran in the interpreter. Keep each of the three under that size (`javap -c`).

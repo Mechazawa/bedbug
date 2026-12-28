@@ -170,9 +170,14 @@ def case_labels(path, marker):
             for name in re.findall(r'"([^"]*)"', group)}
 
 
+def table_keys(path):
+    """The names an `entry("...", ...)` of a `Map.ofEntries` table in the file is keyed by."""
+    return set(re.findall(r'\bentry\(\s*"([^"]+)"', text(path)))
+
+
 def mod_entity_names():
     declared = literal_set(JAVA / "registry/AddonEntities.java", "IMPLEMENTED = Set.of")
-    goals = case_labels(JAVA / "entity/AddonEntity.java", "void addGoals")
+    goals = table_keys(JAVA / "entity/GoalFactories.java")
     events = case_labels(JAVA / "server/EntityEvents.java", "applyComponent")
     return declared | goals | {name for name in events if name.startswith("minecraft:")}
 
