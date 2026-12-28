@@ -40,8 +40,9 @@ class DownloadProgressTest {
     }
 
     @Test
-    void theShareStaysUnderAHundredUntilTheDownloadIsDone() {
+    void theShareStaysUnderAHundredWhileBytesAreStillComing() {
         assertEquals(99, DownloadProgress.started(1000, 1000, 0).percent());
         assertEquals(100, DownloadProgress.of(DownloadProgress.Phase.DONE).percent());
+        assertEquals(100, DownloadProgress.of(DownloadProgress.Phase.CONVERTING).percent());
     }
 }

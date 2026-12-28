@@ -53,17 +53,9 @@ public final class DownloadConsent {
             : new DownloadConsentScreen(parent));
     }
 
-    /**
-     * Asks about one download the player turned on in the settings, and shows the downloads once agreed
-     * to. While a download runs it shows the downloads at once.
-     */
+    /** Asks about one download the player turned on in the settings, and shows the downloads once agreed to. */
     static void askFor(MojangDownload download) {
         Screen back = Platform.currentScreen();
-        if (MojangDownload.anyRunning()) {
-            download.agree();
-            Platform.setScreen(new DownloadProgressScreen(back));
-            return;
-        }
         Platform.setScreen(new ConfirmScreen(yes -> {
             if (yes) {
                 download.agree();

@@ -46,9 +46,9 @@ public record DownloadProgress(Phase phase, long held, long total, double bytesP
         return new DownloadProgress(phase, bytes, total, smoothed, reason, bytes, now);
     }
 
-    /** The share held, in whole percent, held under 100 until the download is done. */
+    /** The share held, in whole percent, held under 100 until every byte is in and being converted or done. */
     public int percent() {
-        if (phase == Phase.DONE) return 100;
+        if (phase == Phase.DONE || phase == Phase.CONVERTING) return 100;
         return total <= 0 ? 0 : (int) Math.min(99, held * 100 / total);
     }
 

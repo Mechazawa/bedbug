@@ -78,6 +78,16 @@ public final class VibrantOptions {
     private static final Set<OptionInstance<?>> WIDE = Set.of(GraphicsMode.OPTION, ShadowTexels.OVERRIDE,
         MojangDownload.VISUALS.option, MojangDownload.MATERIALS.option);
 
+    /** The buttons over the options the last list was built with. */
+    private static Buttons buttons = new Buttons(false, false);
+
+    /** Which buttons the list shows over the options: Use Bedbug Vibrant, and Retry Downloads. */
+    private record Buttons(boolean usePack, boolean retry) {
+        static Buttons now() {
+            return new Buttons(VibrantPack.irisLoaded() && !VibrantPack.chosen(), MojangDownload.anyFailed());
+        }
+    }
+
     private VibrantOptions() {
     }
 
@@ -99,13 +109,14 @@ public final class VibrantOptions {
      */
     public static void addTo(OptionsList list) {
         list.addHeader(Component.translatable(TITLE));
-        if (VibrantPack.irisLoaded() && !VibrantPack.chosen()) {
+        buttons = Buttons.now();
+        if (buttons.usePack()) {
             list.addSmall(List.of(Button.builder(Component.translatable(USE_PACK), button -> {
                 IrisPackSwitch.use();
                 button.active = !VibrantPack.chosen();
             }).build()));
         }
-        if (MojangDownload.anyFailed()) {
+        if (buttons.retry()) {
             list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS),
                 button -> DownloadProgressScreen.retryFailed(Platform.currentScreen())).build()));
         }
@@ -130,7 +141,8 @@ public final class VibrantOptions {
 
     /**
      * Shows on the options screen open the values now chosen, after a preset set the qualities or a
-     * quality made the preset Custom, and which options can show anything now.
+     * quality made the preset Custom, and which options can show anything now. Where Use Bedbug
+     * Vibrant or Retry Downloads should come or go, the screen is built again.
      */
     public static void refreshScreen() {
         if (!(Platform.currentScreen() instanceof OptionsSubScreen screen)) return;
@@ -143,5 +155,13 @@ public final class VibrantOptions {
             widget.active = row.need().met();
             widget.setTooltip(Tooltip.create(row.tooltip()));
         });
+        if (!Buttons.now().equals(buttons) && rows().anyMatch(row -> list.findOption(row.option()) != null)) {
+            // Built again after the click or the download that changed them has finished with the old list.
+            Platform.schedule(() -> {
+                if (Platform.currentScreen() == screen && !Buttons.now().equals(buttons)) {
+                    ((at.ioexception.mcaddon.mixin.ScreenAccessor) screen).mcaddon$rebuildWidgets();
+                }
+            });
+        }
     }
 }

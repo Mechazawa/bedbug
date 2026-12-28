@@ -21,19 +21,19 @@ public final class DownloadFailure extends IOException {
     }
 
     public static DownloadFailure connection(String host, Throwable cause) {
-        return of("connection", "Could not connect to " + host, cause);
+        return at("connection", host, "Could not connect to " + host, cause);
     }
 
     public static DownloadFailure slow(String host, Throwable cause) {
-        return of("slow", host + " did not answer in time", cause);
+        return at("slow", host, host + " did not answer in time", cause);
     }
 
     public static DownloadFailure lost(String host, Throwable cause) {
-        return of("lost", "The connection to " + host + " broke", cause);
+        return at("lost", host, "The connection to " + host + " broke", cause);
     }
 
     public static DownloadFailure status(String host, int status) {
-        return new DownloadFailure(Component.translatable("mcaddon.download.error.status", status),
+        return new DownloadFailure(Component.translatable("mcaddon.download.error.status", named(host), status),
             host + " answered HTTP " + status, null);
     }
 
@@ -43,6 +43,16 @@ public final class DownloadFailure extends IOException {
 
     public static DownloadFailure archive(String detail) {
         return of("archive", detail, null);
+    }
+
+    private static DownloadFailure at(String key, String host, String detail, Throwable cause) {
+        return new DownloadFailure(Component.translatable("mcaddon.download.error." + key, named(host)), detail, cause);
+    }
+
+    /** GitHub for any of its hosts, else the host as written, such as a development run's own source. */
+    private static String named(String host) {
+        return host != null && (host.equals("github.com") || host.endsWith(".github.com")
+            || host.endsWith(".githubusercontent.com")) ? "GitHub" : String.valueOf(host);
     }
 
     private static DownloadFailure of(String key, String detail, Throwable cause) {
