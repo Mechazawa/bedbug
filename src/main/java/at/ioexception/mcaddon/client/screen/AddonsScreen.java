@@ -341,9 +341,10 @@ public final class AddonsScreen extends ColumnScreen {
         IconButton settings = widgetBelow(new IconButton(Component.translatable("mcaddon.addons.settings"), GEAR,
             GEAR_OFF, () -> Platform.setScreen(new PackSettingsScreen(this, addon))), AddonRow.CONTROLS_TOP);
         settings.setX(left() + row.iconsLeft());
-        settings.active = addon.hasSettings();
-        settings.setTooltip(Tooltip.create(Component.translatable(
-            settings.active ? "mcaddon.addons.settings" : "mcaddon.addons.settings.none")));
+        boolean waiting = addon.waiting();
+        settings.active = addon.hasSettings() && !waiting;
+        settings.setTooltip(Tooltip.create(Component.translatable(settings.active ? "mcaddon.addons.settings"
+            : waiting && addon.hasSettings() ? "mcaddon.addons.settings.waiting" : "mcaddon.addons.settings.none")));
 
         IconButton report = widgetBelow(new IconButton(Component.translatable("mcaddon.addons.report"), INFO, INFO,
             () -> Platform.setScreen(new AddonReportScreen(this, addon))), AddonRow.CONTROLS_TOP);

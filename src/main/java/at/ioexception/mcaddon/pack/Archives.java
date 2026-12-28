@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.McAddon;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -41,6 +42,23 @@ public final class Archives {
         try (InputStream in = Files.newInputStream(file)) {
             byte[] buffer = new byte[1 << 16];
             for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) digest.update(buffer, 0, read);
+        }
+        return HexFormat.of().formatHex(digest.digest());
+    }
+
+    /**
+     * The sha256 of a file, or for a folder of every file in it: each path relative to the folder and
+     * its bytes, in sorted order. Two copies of one folder compare equal wherever they lie.
+     */
+    public static String contentSha256(Path entry) throws IOException {
+        if (!Files.isDirectory(entry)) return sha256(entry);
+        MessageDigest digest = digest();
+        try (var walk = Files.walk(entry)) {
+            for (Path file : walk.filter(Files::isRegularFile).sorted().toList()) {
+                digest.update(entry.relativize(file).toString().getBytes(StandardCharsets.UTF_8));
+                digest.update((byte) 0);
+                digest.update(HexFormat.of().parseHex(sha256(file)));
+            }
         }
         return HexFormat.of().formatHex(digest.digest());
     }

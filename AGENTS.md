@@ -4980,23 +4980,45 @@ pause menu throws away what the player asked for and buys nothing.
 
 - **Read first, then ask.** `resource/DroppedAddon.read` runs on a thread of its own behind Java's
   `ProgressScreen`: each entry is read with `PackDiscovery.read`, under the name it will have in
-  `addons/` (`McAddonPaths.free` adds ` (2)` where another entry holds the name), and given a verdict.
+  `addons/`, and given a verdict. `McAddonPaths.free` adds ` (2)` where an entry, or another file of
+  the same drop, holds the name: before an archive's extension, and after a folder's whole name.
   `AddonDropScreen.confirm` lists each add-on, its packs, the verdict and its warnings, with Install
   and Cancel. Java's own screen asks before it reads; this one reads first so the question can say
   what each file does.
 - **Verdicts.** `NEW` installs. `AFTER_RESTART` is a new add-on `AddonRegistry.conflict` finds
-  redefining a registered object, copied into `addons/` only. A dropped add-on sharing a header uuid
-  with an installed one is refused when its archive digest is the installed one's (installed already)
-  or its version is lower (older), and is an `UPDATE` otherwise, a same version with other bytes
-  included, since authors change packs without raising the version. `.mcworld`, `.mctemplate`, a file
-  of any other kind, an archive with no pack and a second copy within one drop are refused. A script
-  module this mod lacks and a pack dependency neither installed nor dropped are warnings, because
-  startup loads such a pack from `addons/` with the same problems reported.
+  redefining a registered object, copied into `addons/` only. `.mcworld`, `.mctemplate`, a file of
+  any other kind and an archive with no pack are refused. A script module this mod lacks and a pack
+  dependency neither installed nor dropped are warnings, because startup loads such a pack from
+  `addons/` with the same problems reported.
+- **What a drop is compared with is the files.** `pack/HeldAddons` reads every entry of `addons/`
+  and every update waiting in `.mcaddon/pending/`, by their manifests, so an add-on copied in during
+  this run counts at once (one installed in an open world, or one waiting for a restart). An entry
+  queued for removal does not count. A dropped add-on sharing a header uuid with an entry is refused
+  when it holds the same files (`Archives.contentSha256`: an archive's bytes, or a folder's paths and
+  bytes) or a lower version of a shared pack, and checked the same way against a waiting update
+  (`mcaddon.drop.refused.waiting`). Otherwise it is an `UPDATE`, a same version with other bytes
+  included, since authors change packs without raising the version.
+- **An update takes the place of every entry holding one of its packs**, and so it must hold every
+  pack of those entries, and of a waiting update it supersedes, alone or with the other add-ons of
+  the same drop. Decided here: one that
+  does not is refused (`mcaddon.drop.refused.partial`). An entry is a file, so a resource pack
+  `.mcpack` updating an installed `.mcaddon` would otherwise take its behaviour pack away, and placed
+  beside it, startup's `newestCopies` ignores the whole older entry. An add-on installed as two
+  `.mcpack` files and updated by one `.mcaddon` loses both files.
+- **Of two copies of one add-on in a drop the newer is read**, the first of two of one version, and
+  the other is refused as dropped twice, whatever order the files came in. A copy refused for a
+  reason of its own (older, partial) leaves the question, so the verdicts are worked out again until
+  none changes: a whole update dropped beside a newer partial one installs.
 - **An update never swaps live.** A block is never rebound, spawn and feature rules are Fabric biome
   modifications that would be added twice, and scripts keep the old copy. `pack/PendingUpdates`
-  stages the new entry in `.mcaddon/pending/` with the name of the entry it replaces, and
-  `PackDiscovery.scan` puts it in place before reading `addons/`, keeping the old one in
-  `.mcaddon/replaced/`.
+  stages the new entry in a numbered folder of `.mcaddon/pending/` beside a `.replaces` note, a JSON
+  array naming the entries it replaces, so two updates of one file name never meet, and
+  `PackDiscovery.scan` puts them in place, oldest first, before reading `addons/`, keeping the old
+  entries in `.mcaddon/replaced/`. An entry an earlier update of the same start put in place is never
+  retired by a later one. An update lying in `pending/` itself with a `<name>.replaces` note beside it,
+  holding one name, is read too. Staging an update supersedes a waiting one holding a pack of the same
+  add-on, so the later of two drops goes in alone and replaces the entries both named; the waiting
+  one is forgotten only once the new copy is whole.
 - **Install.** `AddonInstall.install` copies each add-on (`DroppedAddon.install`), reads the new ones
   again from their copies and converts them with `AddonPacks.convertBeside`, whose function names
   cover the installed add-ons as well, sorted by `PackOrder` among the installed packs. A conversion
@@ -5010,7 +5032,9 @@ pause menu throws away what the player asked for and buys nothing.
   was played.
 - **Per world.** Outside a world the outcome screen waits for the registration and reload. In a world
   it says the add-on loads once the world is left and offers **Turn on in this world**, which writes
-  the world's list (read only as a world opens). `AddonsScreen.installed` names a new add-on in the
+  the world's list (read only as a world opens). Until it registers, the world's Add-Ons screen lists
+  it (`AddonSession.waiting`) with a switch writing the same list. Its settings are greyed out until
+  it registers, because `PackSettings` declares only the active set's settings. `AddonsScreen.installed` names a new add-on in the
   list being chosen: on in Create World, which plays every installed add-on, off in Edit World and
   the first-open list.
 - **Servers.** A client connected to a server it does not host is refused at the drop
@@ -5059,10 +5083,19 @@ archive, the entry of `addons/` it went to, its digest and its version. The reco
 
 - No record: the archive is copied into `addons/`, unless an entry there already carries one of its
   header uuids (the player installed a release download), which is taken as the installed copy.
-- A record whose entry is gone from `addons/`: the player deleted it. Nothing is done, ever.
 - A record whose entry is there, where the jar's digest differs and its version is the same or
-  higher: the jar's copy is staged with `PendingUpdates.stage` under the entry's own name, and the
-  `apply` right after swaps it, as a dropped update is swapped at the next start.
+  higher: the jar's copy is staged with `PendingUpdates.stage` to replace the entry, and the `apply`
+  right after swaps it, as a dropped update is swapped at the next start.
+- The record holds what the mod put there. An entry whose bytes differ from the record, or another
+  entry holding the add-on where the recorded one is gone, is the player's own copy (a release
+  download, dropped as an update): only a jar of a higher version than that copy replaces it, and
+  the record keeps the mod's digest so the copy is told apart again next start. A waiting update of
+  the add-on the player dropped, of the jar's version or higher, is not replaced either, and neither
+  is an entry or a waiting update holding a pack the jar's copy does not, which replacing would take
+  away. A folder the player installed is replaced by the archive under the folder's name with
+  `.mcaddon` added, which the record then names.
+- A record whose entry is gone with no other entry holding the add-on: the player deleted it.
+  Nothing is done, ever.
 
 A development run installs nothing unless `-Pbundled` (`-Dmcaddon.bundled=true`) asks for it, so
 `verify.py` and the test runs count only the add-ons they put in place. The uuids are read in every

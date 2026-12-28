@@ -20,15 +20,17 @@ public final class McAddonPaths {
     }
 
     /**
-     * `name` inside `directory`, or the same name with ` (2)`, ` (3)` and so on before its extension
-     * where an entry already holds it.
+     * `name` inside `directory`, or the same name with ` (2)`, ` (3)` and so on where an entry already
+     * holds it or `taken` names it. The number goes before an archive's extension and after any other
+     * name, so a folder called `My.Addon` becomes `My.Addon (2)`.
      */
-    public static Path free(Path directory, String name) {
-        int dot = name.lastIndexOf('.');
+    public static Path free(Path directory, String name, java.util.Collection<String> taken) {
+        int dot = Archives.isArchive(Path.of(name)) ? name.lastIndexOf('.') : -1;
         String stem = dot > 0 ? name.substring(0, dot) : name;
         String extension = dot > 0 ? name.substring(dot) : "";
         Path candidate = directory.resolve(name);
-        for (int copy = 2; java.nio.file.Files.exists(candidate); copy++) {
+        for (int copy = 2; java.nio.file.Files.exists(candidate) || taken.contains(candidate.getFileName().toString());
+            copy++) {
             candidate = directory.resolve(stem + " (" + copy + ")" + extension);
         }
         return candidate;
