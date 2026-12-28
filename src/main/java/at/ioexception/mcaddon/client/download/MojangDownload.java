@@ -15,6 +15,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import at.ioexception.mcaddon.client.render.OptionChoice;
 import at.ioexception.mcaddon.client.render.PackNeed;
+import at.ioexception.mcaddon.client.render.VibrantOptions;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -448,7 +449,7 @@ public enum MojangDownload {
     void changed() {
         Minecraft.getInstance().execute(() -> {
             use();
-            DownloadConsent.refreshOptions();
+            VibrantOptions.refreshScreen();
         });
     }
 

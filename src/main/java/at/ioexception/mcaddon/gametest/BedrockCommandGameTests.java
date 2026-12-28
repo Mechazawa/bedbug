@@ -16,7 +16,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
@@ -86,7 +85,7 @@ public final class BedrockCommandGameTests {
         String pig = rider.getStringUUID();
         BedrockLines.run(helper, "ride " + pig + " summon_ride minecart");
         Entity first = rider.getVehicle();
-        helper.assertTrue(first != null && first.getType() == type("minecraft:minecart"),
+        helper.assertTrue(first != null && first.getType() == AddonEntities.typeOf("minecraft:minecart"),
             "summon_ride did not put the pig in a minecart: " + first);
         helper.assertTrue(BedrockLines.run(helper, "ride " + pig + " summon_ride minecart no_ride_change") == 0
                 && BedrockLines.run(helper, "ride " + pig + " summon_ride minecart skip_riders") == 0
@@ -949,13 +948,9 @@ public final class BedrockCommandGameTests {
         throw new IllegalStateException();
     }
 
-    private static EntityType<?> type(String bedrock) {
-        return AddonEntities.typeOf(bedrock);
-    }
-
     private static Entity place(GameTestHelper helper, String bedrock, BlockPos relative) {
         ServerLevel level = helper.getLevel();
-        Entity entity = Platform.createMob(type(bedrock), level);
+        Entity entity = Platform.createMob(AddonEntities.typeOf(bedrock), level);
         helper.assertTrue(entity != null, bedrock + " could not be created.");
 
         BlockPos where = helper.absolutePos(relative);
