@@ -7569,7 +7569,7 @@ transfer, `bedrock.Srgb` in Java, and the 2.2 power, `SurfaceLight.linear`) and 
 pixel's view position from its depth) are drawn with by the mod's passes too. `volume.glsl` (the
 Henyey-Greenstein phase, `Volumetric.henyeyGreenstein`, and the air's depth slices and density ramp),
 `surface.glsl`, `sky_reflection.glsl` and the water includes are read by the Bedbug Vibrant pack
-alone and live here so its Java arithmetic and its shaders share one source. `VibrantPack.SHARED`
+alone and live here so its Java arithmetic and its shaders share one source. `VibrantPackFiles.SHARED`
 copies them into the pack's `lib/`. An include cannot include another in both pipelines' syntax
 (`#moj_import` or `#include <...>` in the mod, `#include "/lib/..."` in Iris), so each shader includes
 what its includes need, first, and a file's header names what it needs.
@@ -8320,10 +8320,12 @@ which Iris loads, and their glowing copy.
 
 ## Vibrant Visuals: Bedbug Vibrant (Iris)
 
-`client/render/VibrantPack` copies the shader pack in `src/main/resources/shaderpack/` into
-`shaderpacks/Bedbug Vibrant/` of the game directory as the client starts, when Iris is installed,
-replacing its `shaders/` folder and leaving Iris's own `Bedbug Vibrant.txt` beside it alone. The
-player picks it in Iris's shader pack screen. Iris is `compileOnly` like Sodium:
+`client/render/VibrantPack` answers whether Iris is installed and draws with the pack, and has Iris
+load the pack again when its block names change. `VibrantPackFiles` copies the shader pack in
+`src/main/resources/shaderpack/` into `shaderpacks/Bedbug Vibrant/` of the game directory as the
+client starts, when Iris is installed, replacing its `shaders/` folder and leaving Iris's own
+`Bedbug Vibrant.txt` beside it alone, and writes its `block.properties` again whenever the active
+add-ons name other blocks. The player picks it in Iris's shader pack screen. Iris is `compileOnly` like Sodium:
 `client/integration/IrisIntegration` is the only class naming Iris, loaded only while Iris is.
 `-PwithoutMods=iris,sodium` leaves companion mods out of a dev run, which is how the suite runs
 without Iris.
@@ -8393,7 +8395,7 @@ as Bedrock's G-buffer albedo carries it. `gbuffers_textured_lit` (the fallback o
 light coordinates in `colortex2`, the normal its texture set maps and the metalness and roughness in
 `colortex3`, and the emissive share in `colortex4`. `deferred` relights a flagged pixel with
 `surface.glsl`'s `surface_direct`, the direct term of `SurfaceLight`, which the install
-copies into `shaders/lib/` with the other shared includes (`VibrantPack.SHARED`) so there is one
+copies into `shaders/lib/` with the other shared includes (`VibrantPackFiles.SHARED`) so there is one
 source, and an ambient term of its own (below).
 `gbuffers_basic` (a lead, the block outline) and `gbuffers_textured` (spider eyes, the beacon beam)
 are not `LIT`: they keep Java's colour, `gbuffers_basic` taking Java's light map as Java's lead does,
@@ -8946,7 +8948,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
   - Which blocks are point lights, which tint their static block light, and their colours, is
-    `client/render/PointLightBlocks`, which `VibrantPack` writes into the pack's `block.properties`
+    `client/render/PointLightBlocks`, which `VibrantPackFiles` writes into the pack's `block.properties`
     (`LIGHT_BLOCK` 11000 plus 100 times the flags `LIGHT_ADDON`, `LIGHT_POINT` and `LIGHT_TINTED` plus
     the colour's index, `lightFlags`, `lightColourIndex` and `isAddonBlock` in `common.glsl`; an add-on
     block no lighting file decides stays `ADDON_BLOCK`) and into the custom texture

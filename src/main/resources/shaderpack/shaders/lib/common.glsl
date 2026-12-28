@@ -2,10 +2,10 @@
 
 // The leaves' id in block.properties.
 const int LEAVES = 10002;
-// Every add-on block's id in block.properties, which VibrantPack writes. Only an add-on block's
+// Every add-on block's id in block.properties, which VibrantPackFiles writes. Only an add-on block's
 // sidecars carry Bedbug's own marks: a labPBR resource pack's `_n` holds ambient occlusion in blue and
 // its `_s` porosity in blue under 65.
-const int ADDON_BLOCK = 10200; // VibrantPack.ADDON_BLOCK
+const int ADDON_BLOCK = 10200; // VibrantPackFiles.ADDON_BLOCK
 // A block a lighting file decides, which VibrantPack names in block.properties as LIGHT_BLOCK, plus
 // 100 times its flags, plus the index of its colour in pointLightColours: LIGHT_ADDON for an add-on
 // block, LIGHT_POINT for a point light and LIGHT_TINTED for one whose static block light takes the colour.

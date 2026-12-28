@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
-import at.ioexception.mcaddon.bedrock.LocalLighting;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.StarsColour;
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
@@ -19,7 +18,6 @@ import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -32,22 +30,18 @@ import net.minecraft.world.level.dimension.DimensionType;
 import org.joml.Vector3f;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
-import java.util.List;
-import java.util.stream.Stream;
 
 /**
  * Bedbug Vibrant, the Iris shader pack that draws what Java's own renderer cannot: the parts of
  * Vibrant Visuals that need a sun shadow map or the terrain shader.
  *
- * The pack ships in the jar and is copied into Iris's `shaderpacks` folder as the client starts, so
- * the player picks it in Iris's own shader pack screen. Its programs never change. What the active
+ * The pack ships in the jar and {@link VibrantPackFiles} copies it into Iris's `shaderpacks` folder as
+ * the client starts, so the player picks it in Iris's own shader pack screen. Its programs never change. What the active
  * add-ons state reaches them through {@link #STATE}, an image of one row whose texels each hold a
  * float as its four bytes, written again every client tick and read by the pack as an Iris custom
  * texture.
@@ -55,15 +49,6 @@ import java.util.stream.Stream;
 public final class VibrantPack {
     public static final String NAME = "Bedbug Vibrant";
     public static final Identifier STATE = McAddon.id("dynamic/vibrant_state");
-    /** The `mc_Entity` of an add-on block, `ADDON_BLOCK` in common.glsl. */
-    static final int ADDON_BLOCK = 10200;
-    private static final java.util.function.Supplier<Path> ROOT =
-        () -> FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(NAME);
-    private static String namedBlocks;
-    /** The point lights' colours by index ({@link PointLightBlocks}), which the pack reads as `pointLightColours`. */
-    public static final Identifier POINT_LIGHT_COLOURS = McAddon.id("dynamic/point_light_colours");
-    private static int[] pointLightColours = new int[PointLightBlocks.COLOURS];
-    private static int[] pointLightColoursShown;
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** Bedrock's split sum table ({@link BrdfTable}), which the pack reads as `brdfTable`. */
@@ -79,9 +64,6 @@ public final class VibrantPack {
     /** Iris before 1.12 has no Vulkan backend and ends the game as it starts on Vulkan. */
     private static final boolean IRIS_ON_VULKAN = !IRIS || VibrantPack.class.getClassLoader()
         .getResource("net/irisshaders/iris/vulkan/VulkanShaderCompiler.class") != null;
-    private static final List<String> SHARED = List.of("transfer.glsl", "volume.glsl", "view_ray.glsl",
-        "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl", "post_chain.glsl",
-        "sky_scattering.glsl", "cloud_light.glsl");
 
     /** The under-water motes, which drift once a game tick and stand still while the game is paused. */
     private static final MoteDrift MOTES = new MoteDrift(0x6D6F746573L);
@@ -95,9 +77,7 @@ public final class VibrantPack {
 
     public static void register() {
         if (!IRIS) return;
-        install(ROOT.get());
-        namedBlocks = null;
-        nameBlocks();
+        VibrantPackFiles.install();
         BlockAtlasMips.register();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level != null && !client.isPaused()) MOTES.tick(client.level.getGameTime());
@@ -200,54 +180,8 @@ public final class VibrantPack {
      * channels.
      */
     public static void follow() {
-        if (IRIS && nameBlocks() && IrisIntegration.chosen(NAME)) {
+        if (IRIS && VibrantPackFiles.nameBlocks() && IrisIntegration.chosen(NAME)) {
             Minecraft.getInstance().execute(IrisIntegration::reload);
-        }
-    }
-
-    /** Writes the blocks' names into the pack's `block.properties`, and answers whether they changed. */
-    private static boolean nameBlocks() {
-        PointLightBlocks blocks = PointLightBlocks.of(LocalLighting.of(ActiveAddons.active().converted()));
-        pointLightColours = blocks.colours();
-        if (blocks.properties().equals(namedBlocks)) return false;
-        var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
-        try {
-            String shipped = Files.readString(mod.findPath("shaderpack/shaders/block.properties").orElseThrow());
-            Files.writeString(ROOT.get().resolve("shaders/block.properties"), shipped + blocks.properties());
-        } catch (IOException failed) {
-            McAddon.LOGGER.warn("Could not name the blocks to the {} shader pack: {}", NAME, failed.toString());
-            return false;
-        }
-        namedBlocks = blocks.properties();
-        return true;
-    }
-
-    /**
-     * Writes the pack, with a copy of each of the {@link #SHARED} includes, which the mod's assets
-     * hold, in its `shaders/lib/`.
-     */
-    private static void install(Path root) {
-        var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
-        Path source = mod.findPath("shaderpack").orElseThrow();
-        try {
-            if (Files.exists(root.resolve("shaders"))) {
-                try (Stream<Path> old = Files.walk(root.resolve("shaders"))) {
-                    for (Path path : old.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
-                }
-            }
-            try (Stream<Path> files = Files.walk(source)) {
-                for (Path path : files.filter(Files::isRegularFile).toList()) {
-                    Path target = root.resolve(source.relativize(path).toString());
-                    Files.createDirectories(target.getParent());
-                    Files.copy(path, target);
-                }
-            }
-            for (String shared : SHARED) {
-                Files.copy(mod.findPath("assets/mcaddon/shaders/include/" + shared).orElseThrow(),
-                    root.resolve("shaders/lib/" + shared));
-            }
-        } catch (IOException failed) {
-            throw new UncheckedIOException("Could not write the " + NAME + " shader pack to " + root, failed);
         }
     }
 
@@ -463,24 +397,7 @@ public final class VibrantPack {
         WeatherColumns.image();
         if (MadeImages.pixels(BRDF_TABLE) == null) MadeImages.register(BRDF_TABLE, brdfTable());
         ProbeSky.placeholders();
-        showPointLightColours();
-    }
-
-    /** Hands the point lights' colours to the pack, once each time they change. */
-    private static void showPointLightColours() {
-        int[] colours = pointLightColours;
-        if (colours == pointLightColoursShown) return;
-        pointLightColoursShown = colours;
-        NativeImage image = MadeImages.pixels(POINT_LIGHT_COLOURS);
-        if (image == null) {
-            image = new NativeImage(NativeImage.Format.RGBA, PointLightBlocks.COLOURS, 1, false);
-            MadeImages.register(POINT_LIGHT_COLOURS, image);
-        }
-        for (int i = 0; i < colours.length; i++) {
-            int rgb = colours[i];
-            image.setPixelABGR(i, 0, 0xFF000000 | (rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16 & 0xFF);
-        }
-        MadeImages.upload(POINT_LIGHT_COLOURS);
+        VibrantPackFiles.showPointLightColours();
     }
 
     private static NativeImage brdfTable() {
