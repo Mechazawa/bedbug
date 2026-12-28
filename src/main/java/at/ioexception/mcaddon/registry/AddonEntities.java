@@ -30,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * An entity type per entity a behaviour pack declares.
@@ -40,6 +41,8 @@ import java.util.Map;
  */
 public final class AddonEntities {
     private static final Map<EntityType<?>, ServerEntityDefinition> DEFINITIONS = new LinkedHashMap<>();
+    /** The Bedrock identifier of each of the game's own types, worked out once, as scripts ask every tick. */
+    private static final Map<EntityType<?>, String> GAME_IDENTIFIERS = new ConcurrentHashMap<>();
     private static final Map<String, EntityType<?>> BY_IDENTIFIER = new LinkedHashMap<>();
     /** Per type, every trade table any of its declarations names, kept under the path it was read from. */
     private static final Map<EntityType<?>, Map<String, TradeTable>> TRADES = new LinkedHashMap<>();
@@ -133,8 +136,8 @@ public final class AddonEntities {
     public static String identifierOf(EntityType<?> type) {
         ServerEntityDefinition own = DEFINITIONS.get(type);
         return own != null ? own.identifier()
-            : at.ioexception.mcaddon.convert.BedrockEntityNames.bedrock(
-                BuiltInRegistries.ENTITY_TYPE.getKey(type).toString());
+            : GAME_IDENTIFIERS.computeIfAbsent(type, game -> at.ioexception.mcaddon.convert.BedrockEntityNames
+                .bedrock(BuiltInRegistries.ENTITY_TYPE.getKey(game).toString()));
     }
 
     /**

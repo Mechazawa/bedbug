@@ -730,6 +730,24 @@ public final class ScriptGameTests {
     }
 
     /**
+     * A villager's families follow its job from the moment it changes, also on one whose families
+     * were asked for under its old job.
+     */
+    @GameTest()
+    public void aVillagerTakingAJobTakesItsFamiliesAtOnce(GameTestHelper helper) {
+        Villager villager = villager(helper, "villager", new BlockPos(3, 2, 1));
+        helper.runAfterDelay(1, () -> {
+            helper.assertTrue(at.ioexception.mcaddon.bedrock.behaviour.Families.of(villager).contains("unskilled"),
+                "A jobless villager is not unskilled.");
+            villager.setVillagerData(withProfession(villager, helper.getLevel(), VillagerProfession.FARMER));
+            java.util.Set<String> farmer = at.ioexception.mcaddon.bedrock.behaviour.Families.of(villager);
+            helper.assertTrue(farmer.contains("farmer") && !farmer.contains("unskilled"),
+                "A villager that became a farmer reads as " + farmer + ".");
+            helper.succeed();
+        });
+    }
+
+    /**
      * A cured zombie villager keeps its job, as Bedrock's `villager_v2` takes the zombie's profession
      * group in `minecraft:entity_transformed`, and a cured nitwit is jobless, which that event names no
      * group for. Both keep the zombie's biome. Neither has traded or holds a job site, which Java alone

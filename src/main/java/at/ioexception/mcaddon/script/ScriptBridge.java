@@ -59,6 +59,7 @@ import org.graalvm.polyglot.HostAccess;
 import org.graalvm.polyglot.Value;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -92,6 +93,14 @@ public final class ScriptBridge {
     private static final long JOB_SLICE_NANOS = 5_000_000L;
     private long jobDeadline;
     private final Map<Integer, String> openForms = new java.util.LinkedHashMap<>();
+
+    /**
+     * Each query a script sends, parsed once. A pack asks the same few queries every tick, and one
+     * carrying a moving point is a new text each time, so the map is emptied once it holds
+     * `QUERIES_KEPT` of them.
+     */
+    private final Map<String, EntityQuery> queries = new HashMap<>();
+    private static final int QUERIES_KEPT = 256;
 
     @HostAccess.Export
     public final Blocks blocks;
@@ -321,7 +330,7 @@ public final class ScriptBridge {
     /** The online players the query keeps, in whichever dimension each of them is in. */
     @HostAccess.Export
     public String[] matchingPlayers(String queryJson) {
-        EntityQuery query = EntityQuery.parse(queryJson, state, scoreboards::score);
+        EntityQuery query = query(queryJson);
         List<Entity> found = server.getPlayerList().getPlayers().stream()
             .<Entity>map(player -> player)
             .filter(query::matches)
@@ -603,7 +612,7 @@ public final class ScriptBridge {
     @HostAccess.Export
     public boolean entityMatches(String id, String queryJson) {
         Entity entity = entity(id);
-        return entity != null && EntityQuery.parse(queryJson, state, scoreboards::score).matches(entity);
+        return entity != null && query(queryJson).matches(entity);
     }
 
     @HostAccess.Export
@@ -934,7 +943,7 @@ public final class ScriptBridge {
         ServerLevel level = level(dimension);
         if (level == null) return new String[0];
 
-        EntityQuery query = EntityQuery.parse(queryJson, state, scoreboards::score);
+        EntityQuery query = query(queryJson);
         List<Entity> found = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
             if (query.matches(entity)) found.add(entity);
@@ -1113,6 +1122,16 @@ public final class ScriptBridge {
             server.overworld().getLevelData().getYSpawn(),
             server.overworld().getLevelData().getZSpawn());
         *///?}
+    }
+
+    private EntityQuery query(String json) {
+        EntityQuery known = queries.get(json);
+        if (known != null) return known;
+
+        if (queries.size() >= QUERIES_KEPT) queries.clear();
+        EntityQuery parsed = EntityQuery.parse(json, state, scoreboards::score);
+        queries.put(json, parsed);
+        return parsed;
     }
 
     private ServerLevel level(String dimension) {
