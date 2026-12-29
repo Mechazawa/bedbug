@@ -222,7 +222,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
     private static void showWhy(ClientGameTestContext context) {
         Assert.that(!problemsCardWhole(context), "The card of files that could not load is in view before "
             + "the red line at the top is clicked, so the window is too tall to test the line.");
-        AddonRows.click(context, "Bedbug could not load 2 files. Show why");
+        AddonRows.click(context, "The addons folder has 2 problems. Show why");
         Assert.that(problemsCardWhole(context), "Clicking the red line at the top of the list did not bring "
             + "the card of files that could not load into view.");
     }

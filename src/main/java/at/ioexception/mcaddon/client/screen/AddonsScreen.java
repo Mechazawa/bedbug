@@ -523,11 +523,16 @@ public final class AddonsScreen extends ColumnScreen {
             Component.translatable("mcaddon.addons.reopen_world"), CommonComponents.GUI_CANCEL));
     }
 
-    /** The names of the add-ons the switches turned `on` (or off), joined, or empty where there are none. */
+    /**
+     * The names of the add-ons the switches turned `on` (or off), joined, or empty where there are none.
+     * A name comes from the loaded add-on, since the list names an add-on written by an install with none.
+     */
     private Optional<String> changed(boolean on) {
+        List<AddonEntry> loaded = AddonEntry.loaded();
         List<String> names = chosen.addons().stream()
             .filter(entry -> entry.on() == on && initial.plays(entry.uuid()) != on)
-            .map(WorldAddonList.Entry::name)
+            .map(entry -> loaded.stream().filter(addon -> addon.uuid().equals(entry.uuid())).findFirst()
+                .map(addon -> addon.converted().displayName()).orElse(entry.name()))
             .toList();
         return names.isEmpty() ? Optional.empty() : Optional.of(String.join(", ", names));
     }

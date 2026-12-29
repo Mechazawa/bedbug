@@ -32,6 +32,8 @@ abstract class ColumnScreen extends Screen {
     private static final int CARD_GAP = 6;
     /** The room above the column's first line, inside the dark band behind it. */
     private static final int TOP_PAD = 4;
+    /** The most spaces a wrapped line is indented by, which keeps the room left for its text wide. */
+    private static final int MAX_INDENT = 16;
     /** How far the dark band behind the column reaches past it on each side, the scroll bar included. */
     private static final int BACKING_PAD = 12;
     /** Dark enough that grey, red and yellow text read over a bright sky in the world behind the screen. */
@@ -108,7 +110,7 @@ abstract class ColumnScreen extends Screen {
      * entry of a list: a line of it wrapped onto the next starts two spaces further in than the first.
      */
     void text(String text, int colour) {
-        int leading = text.length() - text.stripLeading().length();
+        int leading = Math.min(text.length() - text.stripLeading().length(), MAX_INDENT);
         String indent = leading == 0 ? "" : " ".repeat(leading + 2);
         List<String> lines = wrap(font, text, WIDTH - TEXT_PADDING - font.width(indent));
         for (int i = 0; i < lines.size(); i++) {
