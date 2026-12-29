@@ -49,7 +49,7 @@ public final class TickingAreas {
 
     private final List<Area> areas = new ArrayList<>();
 
-    private static final Platform.ChunkHold HELD = new Platform.ChunkHold("mcaddon_command_ticking_area");
+    private static final ChunkHold HELD = new ChunkHold("mcaddon_command_ticking_area");
 
     /**
      * One area: the chunks it holds in one dimension, the corners or the circle it was added as, which

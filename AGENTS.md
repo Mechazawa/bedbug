@@ -372,7 +372,7 @@ These are the checks it runs, and what each one catches:
   anything letting go of a forced chunk that is not its own leaves the test beside it waiting for
   good while the server ticks on. `/tickingarea` once released its chunks that way, which stopped a
   CI run in a batch with 50 tests left. The areas now hold a ticket of their own
-  (`Platform.ChunkHold`), and nothing in this mod may call `setChunkForced(..., false)` on a chunk
+  (`ChunkHold`), and nothing in this mod may call `setChunkForced(..., false)` on a chunk
   it did not force.
 
   **Hunting a flaky game test.** The whole suite takes about forty seconds, so repeat it. A single

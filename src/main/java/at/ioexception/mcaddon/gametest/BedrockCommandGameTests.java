@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.server.ChunkHold;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformLoot;
@@ -293,13 +294,13 @@ public final class BedrockCommandGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos here = helper.absolutePos(BlockPos.ZERO);
         ChunkPos chunk = new ChunkPos(here.getX() >> 4, here.getZ() >> 4);
-        Platform.HELD.hold(level, chunk);
-        Platform.HELD.hold(level, chunk);
-        Platform.HELD.release(level, chunk);
-        boolean heldByOne = Platform.HELD.holds(level, chunk);
-        Platform.HELD.release(level, chunk);
+        ChunkHold.HELD.hold(level, chunk);
+        ChunkHold.HELD.hold(level, chunk);
+        ChunkHold.HELD.release(level, chunk);
+        boolean heldByOne = ChunkHold.HELD.holds(level, chunk);
+        ChunkHold.HELD.release(level, chunk);
         helper.assertTrue(heldByOne, "letting go once let go of a chunk held twice.");
-        helper.assertFalse(Platform.HELD.holds(level, chunk), "a chunk both let go of is still held.");
+        helper.assertFalse(ChunkHold.HELD.holds(level, chunk), "a chunk both let go of is still held.");
         helper.succeed();
     }
 

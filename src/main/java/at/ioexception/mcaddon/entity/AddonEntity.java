@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.server.ChunkHold;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.behaviour.Despawn;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
@@ -1062,8 +1063,8 @@ public sealed class AddonEntity extends PathfinderMob
         net.minecraft.world.level.ChunkPos standing = chunkPosition();
         if (standing.equals(held)) return;
 
-        if (held != null) Platform.HELD.release(level, held);
-        Platform.HELD.hold(level, standing);
+        if (held != null) ChunkHold.HELD.release(level, held);
+        ChunkHold.HELD.hold(level, standing);
         held = standing;
     }
 
@@ -1072,7 +1073,7 @@ public sealed class AddonEntity extends PathfinderMob
     private void letGoOfTheWorld() {
         if (held == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        Platform.HELD.release(level, held);
+        ChunkHold.HELD.release(level, held);
         held = null;
     }
 

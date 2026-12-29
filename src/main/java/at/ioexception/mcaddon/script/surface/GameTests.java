@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.script.surface;
 
+import at.ioexception.mcaddon.server.ChunkHold;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.pack.BedrockPack;
@@ -189,7 +190,7 @@ public final class GameTests extends Surface {
         run.held().forEach(chunk -> {
             if (holders.merge(chunk, -1, Integer::sum) <= 0) {
                 holders.remove(chunk);
-                Platform.HELD.release(level, chunk);
+                ChunkHold.HELD.release(level, chunk);
             }
         });
         run.held().clear();
@@ -485,7 +486,7 @@ public final class GameTests extends Surface {
         for (int x = fromX; x <= toX; x++) {
             for (int z = fromZ; z <= toZ; z++) {
                 ChunkPos chunk = new ChunkPos(x, z);
-                if (holders.merge(chunk, 1, Integer::sum) == 1) Platform.HELD.hold(level, chunk);
+                if (holders.merge(chunk, 1, Integer::sum) == 1) ChunkHold.HELD.hold(level, chunk);
                 held.add(chunk);
             }
         }

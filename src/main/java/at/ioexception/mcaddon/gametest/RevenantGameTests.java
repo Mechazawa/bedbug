@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.server.ChunkHold;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.platform.PlatformMobs;
@@ -133,13 +134,13 @@ public final class RevenantGameTests {
             helper.assertFalse(watched.isRemoved(),
                 REVENANT + " despawning past 200 blocks went with its nearest player 150 away.");
             helper.assertFalse(keeping.isRemoved(), REVENANT + " that never despawns went.");
-            helper.assertTrue(Platform.HELD.holds(helper.getLevel(), chunk),
+            helper.assertTrue(ChunkHold.HELD.holds(helper.getLevel(), chunk),
                 REVENANT + " ticking the world holds no chunk.");
             keeping.discard();
             watched.discard();
         });
         helper.runAfterDelay(22, () -> {
-            helper.assertFalse(Platform.HELD.holds(helper.getLevel(), chunk),
+            helper.assertFalse(ChunkHold.HELD.holds(helper.getLevel(), chunk),
                 REVENANT + " ticking the world still holds its chunk once it is gone.");
             helper.succeed();
         });
