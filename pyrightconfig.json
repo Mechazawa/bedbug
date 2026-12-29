@@ -1,3 +1,6 @@
 {
-  "executionEnvironments": [{"root": "tools/capture", "extraPaths": ["tools/census"]}]
+  "executionEnvironments": [
+    {"root": "tools/capture", "extraPaths": ["tools/census"]},
+    {"root": "tools/mojang", "extraPaths": ["tools/census"]}
+  ]
 }

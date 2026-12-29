@@ -58,8 +58,10 @@ import re
 import sys
 from pathlib import Path
 
+from javasource import JAVA, balanced, case_labels, literal_set, literals, text
+from mojang import SAMPLES
+
 ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 FUNCTIONS = JAVA / "convert/Functions.java"
 RULES = JAVA / "server/BedrockRules.java"
 # `CameraView`, `HudElement` and `InputPermission` are here because the preset words `/camera set`
@@ -78,7 +80,6 @@ REGISTRATIONS = (JAVA / "server/BedrockCommands.java", JAVA / "server/Dialogues.
                  JAVA / "server/ServerIdentity.java",
                  JAVA / "bedrock/camera/CameraView.java", JAVA / "bedrock/hud/HudElement.java",
                  JAVA / "bedrock/input/InputPermission.java", JAVA / "bedrock/input/ControlScheme.java")
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
 
 # Beyond this an enum is a vocabulary of blocks, items, entities or biomes rather than grammar.
 KEYWORD_ENUM_LIMIT = 16
@@ -113,35 +114,6 @@ class Surface:
 
 # --- the mod's side: read out of the Java source -------------------------------------------------
 
-def text(path):
-    return path.read_text(encoding="utf-8")
-
-
-def balanced(body, start):
-    """The text between the parenthesis at or after `start` and its match."""
-    open_at = body.index("(", start)
-    depth = 0
-    for i in range(open_at, len(body)):
-        if body[i] == "(":
-            depth += 1
-        elif body[i] == ")":
-            depth -= 1
-            if depth == 0:
-                return body[open_at + 1:i]
-    raise ValueError("unterminated argument list")
-
-
-def literals(path, marker):
-    """The string literals of an `X = Set.of(...)` or `Map.of(...)` declaration, in order."""
-    body = text(path)
-    at = body.index(marker)
-    return re.findall(r'"([^"]+)"', balanced(body, body.index(".of", at)))
-
-
-def literal_set(path, marker):
-    return set(literals(path, marker))
-
-
 def literal_keys(path, marker):
     """The keys of a `Map.of(...)` declaration, which alternate with their values."""
     return set(literals(path, marker)[::2])
@@ -154,22 +126,6 @@ def held_rules():
     at = body.index("DEFAULTS = Map.of")
     arguments = balanced(body, body.index(".of", at))
     return {constants[name] for name in re.findall(r'(\w+), (?:true|false)', arguments)}
-
-
-def case_labels(path, marker):
-    """The `case "..."` labels of the switch that follows `marker`, that switch only."""
-    body = text(path)
-    at = body.index("{", body.index("switch", body.index(marker)))
-    depth = 0
-    for i in range(at, len(body)):
-        if body[i] == "{":
-            depth += 1
-        elif body[i] == "}":
-            depth -= 1
-            if depth == 0:
-                groups = re.findall(r'case\s+((?:"[^"]*"\s*,?\s*)+)->', body[at:i])
-                return {name for group in groups for name in re.findall(r'"([^"]*)"', group)}
-    raise ValueError("unterminated switch")
 
 
 def mod_commands():
@@ -328,7 +284,7 @@ def print_names(title, names):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero when anything is missing without a decision naming it")

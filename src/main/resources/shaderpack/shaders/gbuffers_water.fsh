@@ -91,17 +91,7 @@ vec3 textureNormal(vec3 face) {
     return surface_to_world(tilted, face, playerPosition, uv);
 }
 
-// The light `lit`, linear, at `alpha`: into the translucent layer with the eye out of water, else
-// blended into the frame.
-void layOn(vec3 lit, float alpha) {
-    if (isEyeInWater != 0) {
-        colour = vec4(encodeSrgb(lit), alpha);
-        return;
-    }
-    colour = vec4(0.0);
-    translucent = vec4(lit, alpha);
-    translucentDistance = vec4(length(playerPosition), 0.0, 0.0, alpha);
-}
+#include "/lib/translucent_layer.glsl"
 
 void main() {
     // Worked out before any branch, since it reads how the texture point changes across the screen.
@@ -117,7 +107,8 @@ void main() {
         vec3 face = normalize(worldNormal);
         surfaceOut = vec4(0.0);
         if (!bedrockLight()) {
-            layOn(decodeSrgb(albedo.rgb * texture(lightmap, lightCoord).rgb * javaShade(face)), albedo.a);
+            layOn(decodeSrgb(albedo.rgb * texture(lightmap, lightCoord).rgb * javaShade(face)), albedo.a,
+                length(playerPosition));
             return;
         }
         // Lit as deferred.fsh lights an opaque texel, with its texture set under PBR, then the ambient
@@ -169,7 +160,7 @@ void main() {
             vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), mer.b);
             lit += environment * (mix(vec3(SURFACE_DIELECTRIC), linearAlbedo, mer.r) * scale.x + scale.y);
         }
-        layOn(max(lit, 0.0), albedo.a);
+        layOn(max(lit, 0.0), albedo.a, length(playerPosition));
         return;
     }
 

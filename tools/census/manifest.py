@@ -26,12 +26,12 @@ import sys
 import zipfile
 from pathlib import Path
 
-from components import lenient, lenient_text, literal_set, print_names, text
+from components import print_names
+from javasource import JAVA, literal_set, text
+from mojang import SAMPLES, lenient, lenient_text
 
 ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 MANIFEST_READER = JAVA / "pack/PackManifest.java"
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
 SCHEMAS = "metadata/json_schemas/client_server/packaging"
 INSTALLED = ROOT / "versions"
 ADDONS = "*/run/addons"
@@ -313,7 +313,7 @@ def print_counted(title, names, vanilla, packs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--addons", type=Path, action="append",
                         help="a directory of installed add-ons (default: versions/*/run/addons)")

@@ -16,9 +16,9 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
-ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
+from javasource import JAVA, balanced, case_labels, literal_set, table_keys, text
+from mojang import SAMPLES, lenient
+
 
 GOAL_PREFIXES = ("minecraft:behavior.", "minecraft:annotation.")
 
@@ -77,103 +77,6 @@ class Surface:
 
 
 # --- the mod's side: read out of the Java source -------------------------------------------------
-
-def text(path):
-    return path.read_text(encoding="utf-8")
-
-
-def lenient(path):
-    """One of Mojang's JSON files, whose comments and trailing commas `json` alone refuses.
-
-    Half of the vanilla entity files carry a `//` comment beside a value or a comma before a
-    closing brace. The game reads them, so a census that skipped them would measure a smaller
-    vocabulary than the one Mojang ships.
-    """
-    return lenient_text(text(path))
-
-
-def lenient_text(body, **options):
-    """The same reader, for JSON that arrived as text rather than as a file of its own.
-
-    `options` go to `json.loads`, such as `parse_float` to keep a number as it was written.
-    """
-    out = []
-    index = 0
-    while index < len(body):
-        character = body[index]
-        if character == '"':
-            end = index + 1
-            while end < len(body):
-                if body[end] == "\\":
-                    end += 2
-                    continue
-                if body[end] == '"':
-                    break
-                end += 1
-            out.append(body[index:end + 1])
-            index = end + 1
-        elif body.startswith("//", index):
-            index = body.find("\n", index)
-            if index < 0:
-                break
-        elif body.startswith("/*", index):
-            index = body.find("*/", index) + 2
-        else:
-            out.append(character)
-            index += 1
-
-    return json.loads(re.sub(r",\s*([}\]])", r"\1", "".join(out)), **options)
-
-
-def balanced(body, start):
-    """The text between the parenthesis at or after `start` and its match."""
-    open_at = body.index("(", start)
-    depth = 0
-    for i in range(open_at, len(body)):
-        if body[i] == "(":
-            depth += 1
-        elif body[i] == ")":
-            depth -= 1
-            if depth == 0:
-                return body[open_at + 1:i]
-    raise ValueError("unterminated argument list")
-
-
-def literal_set(path, marker):
-    """The string literals of an `X = Set.of(...)` or `List.of(...)` declaration."""
-    body = text(path)
-    at = body.index(marker)
-    return set(re.findall(r'"([^"]+)"', balanced(body, body.index(".of", at))))
-
-
-def switch_cases(path, marker):
-    """The `case "..."` labels of the switch that follows `marker`, that switch only.
-
-    Depth counting stops at the closing brace of the switch, so a nested switch in a helper
-    below it contributes nothing.
-    """
-    body = text(path)
-    at = body.index("{", body.index("switch", body.index(marker)))
-    depth = 0
-    for i in range(at, len(body)):
-        if body[i] == "{":
-            depth += 1
-        elif body[i] == "}":
-            depth -= 1
-            if depth == 0:
-                return set(re.findall(r'case\s+((?:"[^"]*"\s*,?\s*)+)->', body[at:i]))
-    raise ValueError("unterminated switch")
-
-
-def case_labels(path, marker):
-    return {name for group in switch_cases(path, marker)
-            for name in re.findall(r'"([^"]*)"', group)}
-
-
-def table_keys(path):
-    """The names an `entry("...", ...)` of a `Map.ofEntries` table in the file is keyed by."""
-    return set(re.findall(r'\bentry\(\s*"([^"]+)"', text(path)))
-
 
 def mod_entity_names():
     declared = literal_set(JAVA / "registry/AddonEntities.java", "IMPLEMENTED = Set.of")
@@ -396,7 +299,7 @@ def print_names(title, names):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero when anything is missing without a decision naming it")

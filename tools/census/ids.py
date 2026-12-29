@@ -32,11 +32,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from components import lenient
+from mojang import PACKAGES, SAMPLES, lenient
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
-OLDER_DATA = ROOT / "scratchpad/mcapi"
 WORK = ROOT / "build/census"
 
 # The keys whose value names an item, or holds a list of such names.
@@ -143,7 +141,7 @@ def vanilla_data(samples):
 def older_vanilla_data():
     """The block and item enums of every older `@minecraft/vanilla-data` fetched beside the newest."""
     found = set()
-    for path in sorted(OLDER_DATA.glob("vanilla-data-*.d.ts")):
+    for path in sorted(PACKAGES.glob("vanilla-data-*.d.ts")):
         body = path.read_text(encoding="utf-8")
         for kind, enum in (("block", "MinecraftBlockTypes"), ("item", "MinecraftItemTypes")):
             declared = re.search(r"enum " + enum + r" \{(.*?)\}", body, re.S)
@@ -212,7 +210,7 @@ def print_listed(title, ids, sources):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero while an id resolves to no Java one")

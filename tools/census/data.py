@@ -17,13 +17,12 @@ import re
 import sys
 from pathlib import Path
 
-from components import (Surface, case_labels, lenient, literal_set, print_names, print_table,
-                        text)
+from components import Surface, print_names, print_table
+from javasource import JAVA, case_labels, literal_set, text
+from mojang import SAMPLES, lenient
 
 ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 BEHAVIOUR = JAVA / "bedrock/behaviour"
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
 
 
 # --- reading Bedrock's own JSON ------------------------------------------------------------------
@@ -211,7 +210,7 @@ def unbacked_claims():
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero while anything is missing")

@@ -21,14 +21,14 @@ passed over without a word: such a field is listed apart, and `--strict` fails o
 
 import argparse
 import collections
-import json
 import re
 import sys
 from pathlib import Path
 
+from javasource import JAVA, braced, text
+from mojang import SAMPLES, lenient
+
 ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
 
 GEOMETRY = JAVA / "bedrock/model/GeometryParser.java"
 ASSETS = JAVA / "bedrock/BedrockAssets.java"
@@ -88,20 +88,6 @@ ACCESSORS = (
 )
 
 
-def method_body(source, signature):
-    """The text between the opening brace of the named method and its match."""
-    at = source.index("{", source.index(signature))
-    depth = 0
-    for index in range(at, len(source)):
-        if source[index] == "{":
-            depth += 1
-        elif source[index] == "}":
-            depth -= 1
-            if depth == 0:
-                return source[at:index]
-    raise ValueError(f"unterminated method body for {signature}")
-
-
 def fields(*readers):
     """Every field name the given readers take out of a JSON object.
 
@@ -113,7 +99,8 @@ def fields(*readers):
     found = set()
     for path, signature, *receivers in readers:
         bare = signature.startswith("literals:")
-        body = method_body(path.read_text(encoding="utf-8"), signature.removeprefix("literals:"))
+        source = text(path)
+        body = braced(source, source.index(signature.removeprefix("literals:")))
         if bare:
             found |= set(re.findall(r'"([^"]+)"', body))
             continue
@@ -126,45 +113,10 @@ def fields(*readers):
 
 # --- the published side: the fields Mojang's own resource pack declares ---------------------------
 
-def read(path):
-    """Reads a pack file in the JSON dialect Bedrock allows, with comments and trailing commas."""
-    text = path.read_text(encoding="utf-8-sig")
-    out = []
-    index = 0
-    in_string = False
-    while index < len(text):
-        character = text[index]
-        if in_string:
-            out.append(character)
-            if character == "\\":
-                out.append(text[index + 1])
-                index += 2
-                continue
-            in_string = character != '"'
-            index += 1
-            continue
-        if character == '"':
-            in_string = True
-            out.append(character)
-            index += 1
-            continue
-        if text.startswith("//", index):
-            while index < len(text) and text[index] not in "\r\n":
-                index += 1
-            continue
-        if text.startswith("/*", index):
-            end = text.find("*/", index + 2)
-            index = len(text) if end < 0 else end + 2
-            continue
-        out.append(character)
-        index += 1
-    return json.loads(re.sub(r",(\s*[}\]])", r"\1", "".join(out)))
-
-
 def files(samples, directory):
     for path in sorted((samples / "resource_pack" / directory).rglob("*.json")):
         try:
-            body = read(path)
+            body = lenient(path)
         except (ValueError, OSError) as error:
             print(f"could not read {path.name}: {error}", file=sys.stderr)
             continue
@@ -378,7 +330,7 @@ def print_unpublished(surface):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero when a published field is dropped without a report")

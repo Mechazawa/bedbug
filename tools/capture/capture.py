@@ -59,7 +59,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "tools" / "census"))
 
 import scenes
-from components import lenient, lenient_text
+from mojang import lenient, lenient_text
 
 SAMPLES = ROOT / "scratchpad" / "bedrock" / "bedrock-samples" / "resource_pack"
 REFERENCE_CACHE = ROOT / "scratchpad" / "capture-references"
