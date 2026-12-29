@@ -5,11 +5,11 @@ import at.ioexception.mcaddon.bedrock.behaviour.SpawnRuleDefinition;
 import at.ioexception.mcaddon.bedrock.EntitySounds;
 import at.ioexception.mcaddon.bedrock.behaviour.PlayerDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
-import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.entity.InventoryComponent;
 import at.ioexception.mcaddon.entity.SiphonedEntity;
 import at.ioexception.mcaddon.entity.StatedAttributes;
 import at.ioexception.mcaddon.pack.BedrockPack;
@@ -188,7 +188,8 @@ public final class AddonEntities {
                         .map(group -> group.get("minecraft:inventory"))
                         .filter(body -> body != null && body.isJsonObject())
                         .map(com.google.gson.JsonElement::getAsJsonObject))
-                .anyMatch(inventory -> Json.flag(inventory, "can_be_siphoned_from", false));
+                .map(InventoryComponent::tryFrom)
+                .anyMatch(inventory -> inventory != null && inventory.canBeSiphonedFrom());
         }
 
         /**

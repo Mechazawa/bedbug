@@ -1182,7 +1182,11 @@
       "tp:brute_hunting_alone": {
         "minecraft:celebrate_hunt": {
           "broadcast": false,
-          "duration": 4
+          "duration": 4,
+          "sound_interval": {
+            "range_min": 1.5,
+            "range_max": 2
+          }
         }
       },
       "tp:brute_stomping_near": {

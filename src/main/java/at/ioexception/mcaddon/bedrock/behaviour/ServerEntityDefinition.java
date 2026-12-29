@@ -111,24 +111,6 @@ public record ServerEntityDefinition(
         return components.containsKey(component);
     }
 
-    /** Null when the pack never declared it, at the top level or in one of its component groups. */
-    public JsonObject component(String component) {
-        return components.get(component);
-    }
-
-    public double number(String component, String field, double fallback) {
-        return Json.number(components.get(component), field, fallback);
-    }
-
-    public boolean flag(String component, String field, boolean fallback) {
-        return Json.flag(components.get(component), field, fallback);
-    }
-
-    public String text(String component, String field, String fallback) {
-        JsonObject body = components.get(component);
-        return body == null ? fallback : Json.text(body, field, fallback);
-    }
-
     /**
      * The event a trigger field names.
      *
