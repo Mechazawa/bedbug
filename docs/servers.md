@@ -17,8 +17,10 @@ The server plays the add-ons that its world's list, `data/mcaddon-addons.json` i
 folder named by `level-name` in `server.properties`, turns on. A server world with no list plays
 every installed add-on except the Bedbug Showcase and the Vibrant Visuals Tour, which Bedbug puts in
 `addons/` itself, and the server writes that list. To play one of those two, turn it on in the list.
-An add-on installed after the list was made is off until you turn it on in the file
-(`"on": true`). A single player world asks the player instead.
+An add-on installed after the list was made has no entry in it and stays off. To play it, stop the
+server, delete the list and start the server again: the server writes a new list that plays every
+installed add-on except those two, so turn off again in the new list any add-on you had turned off.
+A single player world asks the player instead.
 See [Add-ons per world](packs.md#add-ons-per-world).
 
 ## What a joining player gets

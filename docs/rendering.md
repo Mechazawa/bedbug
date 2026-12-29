@@ -127,7 +127,8 @@ Each texel has both broad faces and a side where its neighbour is clear. The mes
   direction, stated or taken from velocity above a threshold.
 - `emitter_transform_xy`, `_xz` and `_yz` lay the particle in that plane of its emitter. When the
   emitter's `emitter_local_space` has `position` and the effect is on an entity, the plane turns with
-  the locator it stands at, or with the entity's body when it has no locator.
+  the locator it stands at. With no locator it turns with the entity's body only when
+  `emitter_local_space` also has `rotation`.
 - An effect's own Molang can ask `query.effect_emitter_count` and `query.effect_particle_count`.
   Asked by an entity, they answer zero, as an entity is no effect.
 
@@ -289,7 +290,8 @@ that are active, so nothing in it needs to be set by hand.
   the way Bedrock's point lights do: bright and shiny near the light and dark between lights, in
   Bedrock's colors. An add-on's `local_lighting/local_lighting.json` makes other blocks point lights,
   or these none, and gives them its own colors. A block that the file names also gives its own
-  block light that color, under every Block Light Quality. Other blocks that shed light, such as glowstone, light
+  block light that color while Bedbug Vibrant lights the world with Bedrock's light (Sun Shadows,
+  PBR or any Block Light Quality but Standard). Other blocks that shed light, such as glowstone, light
   the world as Java does. With volumetric fog on too, the fog glows around each light. **Volumetric
   Lights** lets the fog glow around each light and leaves surfaces lit by Java's block light.
   **Standard** draws neither. **Point Lights+** also lets solid blocks cast shadows from each light,
