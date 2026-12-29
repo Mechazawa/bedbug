@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -64,26 +63,23 @@ class McStructureTest {
      */
     @Test
     void readsTheStatesBedrockCountsRatherThanSpells() {
-        List<String> gaps = new ArrayList<>();
-        BlockState[] resolved = McStructure.read(withPalette(
+        McStructure structure = McStructure.read(withPalette(
             entry("minecraft:observer", Map.of("facing_direction", 3)),
             entry("minecraft:oak_stairs", Map.of("weirdo_direction", 1, "upside_down_bit", (byte) 1)),
-            entry("minecraft:oak_slab", Map.of("minecraft:vertical_half", "top"))))
-            .resolvedPalette(gaps::add);
+            entry("minecraft:oak_slab", Map.of("minecraft:vertical_half", "top"))));
+        BlockState[] resolved = structure.resolvedPalette();
 
         assertEquals("south", value(resolved[0], "facing"));
         assertEquals("west", value(resolved[1], "facing"));
         assertEquals("top", value(resolved[1], "half"));
         assertEquals("top", value(resolved[2], "type"));
-        assertEquals(List.of(), gaps);
+        assertEquals(List.of(), structure.gaps());
     }
 
     /** A state a pack wrote that Java has no property for is named rather than dropped. */
     @Test
     void namesAStateJavaHasNoPropertyFor() {
-        List<String> gaps = new ArrayList<>();
-        McStructure.read(withPalette(entry("minecraft:stone", Map.of("no_such_state", 1))))
-            .resolvedPalette(gaps::add);
+        List<String> gaps = McStructure.read(withPalette(entry("minecraft:stone", Map.of("no_such_state", 1)))).gaps();
 
         assertEquals(List.of("Structure block state minecraft:stone[no_such_state]"), gaps);
     }

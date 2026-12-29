@@ -121,7 +121,8 @@ public final class GameTests extends Surface {
             }
             floor(level, origin, width, depth);
         } else {
-            structure.place(level, origin, coverage::unsupported);
+            structure.gaps().forEach(coverage::unsupported);
+            structure.place(level, origin);
         }
 
         int runId = nextRun++;
