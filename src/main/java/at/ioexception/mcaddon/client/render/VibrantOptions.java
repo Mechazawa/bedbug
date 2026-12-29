@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.mixin.OptionsSubScreenAccessor;
@@ -12,6 +13,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.Component;
 
+import java.nio.FloatBuffer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -170,5 +172,37 @@ public final class VibrantOptions {
                 }
             });
         }
+    }
+
+
+    /** What the pack reads of the options, and whether it hands its frame to the grade through `encodeFrame`. */
+    static void writeState(FloatBuffer state, StateRows.Tick tick) {
+        StateSlot.PARTS.put(state, Arrays.stream(VibrantVisuals.values()).filter(VibrantVisuals::on)
+            .mapToInt(part -> 1 << part.ordinal()).reduce(0, (flags, bit) -> flags | bit));
+        Reflections reflections = Reflections.OPTION.get();
+        StateSlot.REFLECTIONS.put(state, reflections.mode.ordinal());
+        ShadowQuality shadowQuality = ShadowQuality.OPTION.get();
+        StateSlot.CASCADE_COUNT.put(state, shadowQuality.cascades.size());
+        StateSlot.AIR_SLICES.put(state, VolumetricFogQuality.OPTION.get().slices);
+        StateSlot.BLOCK_LIGHT_QUALITY.put(state, BlockLightQuality.OPTION.get().ordinal());
+        StateSlot.MARCH_STEPS.put(state, reflections.marchSteps);
+        StateSlot.MARCH_HALVINGS.put(state, reflections.marchHalvings);
+        StateSlot.PROBE_SAMPLES.put(state, reflections.probeSamples);
+        for (int index = 0; index < shadowQuality.cascades.size(); index++) {
+            ShadowQuality.Cascade cascade = shadowQuality.cascades.get(index);
+            float depth = cascade.depthBlocks();
+            StateSlot.CASCADES.putAt(state, 4 * index, cascade.far(), cascade.bias() * depth,
+                cascade.slope() * depth, cascade.taps());
+            StateSlot.CASCADE_BOXES.putAt(state, 2 * index, cascade.middle(), cascade.halfWidth());
+        }
+        ShadowStyle shadows = VibrantSettings.active().shadows();
+        StateSlot.SHADOW_TEXELS.put(state,
+            shadows.texels(ShadowTexels.OPTION.get().texels, ShadowTexels.OVERRIDE.get()));
+        StateSlot.BLOCKY_SHADOWS.put(state, shadows.blocky() ? 1 : 0);
+        //? if >=26.2 {
+        StateSlot.FRAME_ENCODED.put(state,
+            VibrantVisuals.COLOUR_GRADING.on() || VibrantPack.drawsBedrockLight() ? 1 : 0);
+        //?}
+        StateSlot.DEBUG_TERM.put(state, VibrantDebug.drawn().ordinal());
     }
 }

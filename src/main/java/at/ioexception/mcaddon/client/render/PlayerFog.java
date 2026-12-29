@@ -14,6 +14,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FogType;
 import org.joml.Vector3f;
 
+import java.nio.FloatBuffer;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -427,5 +428,22 @@ public final class PlayerFog {
 
     public static float renderDistanceBlocks() {
         return Minecraft.getInstance().options.getEffectiveRenderDistance() * (float) BLOCKS_PER_CHUNK;
+    }
+
+
+    /** The air the camera sees through ({@link #easedAir}) and the fog distances painted ({@link #painted}). */
+    static void writeState(FloatBuffer state, StateRows.Tick tick) {
+        Volumetric.Volume air = easedAir();
+        if (air != null && air.dims()) {
+            Volumetric.Density density = air.density();
+            Vector3f albedo = air.coefficients().albedo();
+            StateSlot.AIR_DENSITY.put(state, density.maxDensity(), density.zeroDensityHeight(),
+                density.maxDensityHeight(), density.uniform() ? 1 : 0);
+            StateSlot.AIR_ALBEDO.put(state, albedo.x, albedo.y, albedo.z);
+            StateSlot.AIR_PHASE_G.put(state, air.henyeyGreensteinG());
+            StateSlot.AIR_EXTINCTION.put(state, air.coefficients().extinction());
+        }
+        FogDefinition.Medium fog = painted();
+        if (fog != null) StateSlot.PAINTED_FOG.put(state, fog.start(), fog.end());
     }
 }

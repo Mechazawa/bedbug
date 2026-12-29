@@ -92,7 +92,7 @@ public record PointLightBlocks(String properties, int[] colours) {
             Integer index = colourOf.containsKey(java) ? indexOf.get(colourOf.get(java)) : null;
             boolean addon = addons.contains(block);
             if (index == null && !addon) return;
-            int id = index == null ? VibrantPack.ADDON_BLOCK
+            int id = index == null ? VibrantPackFiles.ADDON_BLOCK
                 : LIGHT_BLOCK + 100 * (flagsOf.get(java) | (addon ? LIGHT_ADDON : 0)) + index;
             byId.computeIfAbsent(id, ignored -> new ArrayList<>()).add(java);
         });

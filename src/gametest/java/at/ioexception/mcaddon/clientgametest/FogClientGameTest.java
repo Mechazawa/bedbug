@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.StateSlot;
 import at.ioexception.mcaddon.client.render.VibrantPack;
+import at.ioexception.mcaddon.client.render.VibrantState;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -415,7 +416,7 @@ public final class FogClientGameTest implements FabricClientGameTest {
         if (!VibrantPack.irisLoaded()) return;
         context.waitTicks(2);
         float[] sky = context.computeOnClient(client -> {
-            int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
+            int[] state = MadeImages.pixels(VibrantState.STATE).getPixelsABGR();
             int rows = StateSlot.SKY.index();
             int[] slots = {rows, rows + 1, rows + 2, rows + 4, rows + 5, rows + 6, rows + 38};
             float[] values = new float[slots.length];

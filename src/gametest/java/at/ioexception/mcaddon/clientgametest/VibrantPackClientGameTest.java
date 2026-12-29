@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.StateSlot;
 import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantPack;
+import at.ioexception.mcaddon.client.render.VibrantState;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -57,7 +58,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
                 StateSlot.SKY_STRENGTH.index(), StateSlot.CAMERA_SKY.index(), floorAt, floorAt + 1, floorAt + 2,
                 floorAt + 3};
             float[][] slots = context.computeOnClient(client -> {
-                int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
+                int[] state = MadeImages.pixels(VibrantState.STATE).getPixelsABGR();
                 Vector3f air = CameraSkyLight.airAmbient(client.level, Platform.mainCamera(client));
                 SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
                 float[] found = new float[read.length];
@@ -98,7 +99,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
 
     private static float slot(ClientGameTestContext context, int slot) {
         return context.computeOnClient(client ->
-            Float.intBitsToFloat(MadeImages.pixels(VibrantPack.STATE).getPixelsABGR()[slot]));
+            Float.intBitsToFloat(MadeImages.pixels(VibrantState.STATE).getPixelsABGR()[slot]));
     }
 
     private static int centre(ClientGameTestContext context) {

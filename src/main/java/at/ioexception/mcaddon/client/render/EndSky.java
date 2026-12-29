@@ -2,15 +2,19 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.EndFlashState;
 import net.minecraft.core.Holder;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.dimension.DimensionType;
 import org.joml.Vector3f;
+
+import java.nio.FloatBuffer;
 
 /**
  * Bedrock's End sky, which the Bedbug Vibrant pack draws in place of Java's while the sky scattering
@@ -77,5 +81,24 @@ public final class EndSky {
         if (intensity <= 0) return 0;
         float half = (float) (Math.asin(Math.min(intensity, 1)) / Math.PI);
         return state.getIntensity(1) >= state.getIntensity(0) ? half : 1 - half;
+    }
+
+
+    /**
+     * In the End, the flash as the directional light, shadowed and with no sky light cut (FINDINGS-RE
+     * 92.4). Iris turns the shadow map to the flash in the End (endFlashShadows), so
+     * shadowLightPosition is the flash's direction.
+     */
+    static void writeFlash(FloatBuffer state, StateRows.Tick tick) {
+        ClientLevel level = tick.level();
+        if (level.dimension() != Level.END) return;
+
+        LightingDefinition.Orbital flash = flash(level, level.getBiome(tick.camera().blockPosition()), 1);
+        float brightness = flash.intensity() / SurfaceLight.SUN_LUX;
+        StateSlot.DIRECTIONAL_LIGHT.put(state, flash.colour()[0] * brightness * (float) Math.PI,
+            flash.colour()[1] * brightness * (float) Math.PI, flash.colour()[2] * brightness * (float) Math.PI);
+        StateSlot.DIRECTIONAL_HUE.put(state, flash.colour());
+        StateSlot.DIRECTIONAL_BRIGHTNESS.put(state, brightness);
+        StateSlot.END_FLASH_LIGHT.put(state, 1);
     }
 }
