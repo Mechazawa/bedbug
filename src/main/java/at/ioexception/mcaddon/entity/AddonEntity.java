@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.bedrock.behaviour.Despawn;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SpawnRuleDefinition;
-import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -70,6 +69,7 @@ public sealed class AddonEntity extends PathfinderMob
     private final Motion motion = new Motion(this);
     private final Death death = new Death(this);
     private final Surroundings surroundings = new Surroundings(this);
+    private final Interactions interactions = new Interactions(this);
     private final Sensors sensors = new Sensors(this);
     private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
@@ -1114,65 +1114,6 @@ public sealed class AddonEntity extends PathfinderMob
         *///?}
         seats.face(passenger);
     }
-
-    /**
-     * Using this entity's own spawn egg on it, which Bedrock takes as asking for another.
-     *
-     * A pack states the behaviour in `minecraft:spawn_egg_interaction`; what it means is the egg
-     * spawns a young one beside the entity rather than a full grown one somewhere else.
-     */
-    private boolean bredBySpawnEgg(Player player, InteractionHand hand) {
-        if (!components().has("minecraft:spawn_egg_interaction")) return false;
-        if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return false;
-
-        net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
-        String egg = BuiltInRegistries.ITEM.getKey(held.getItem()).getPath();
-        if (!egg.endsWith("_spawn_egg")) return false;
-
-        net.minecraft.world.entity.Entity child = Platform.createMob(getType(), level);
-        if (child == null) return false;
-
-        if (!player.getAbilities().instabuild) held.shrink(1);
-        Platform.placeAt(child, getX(), getY(), getZ(), getYRot(), 0f);
-        if (child instanceof AddonEntity young) {
-            young.beBorn();
-            young.inherit(this, this);
-        }
-        level.addFreshEntity(child);
-        return true;
-    }
-
-    /**
-     * Being handed one of the items `minecraft:bribeable` names, which buys the entity's company.
-     *
-     * Whoever pays becomes the owner a pack's own following behaviours read, which is what makes a
-     * bribed entity swim after the player who fed it. The cooldown the component carries is the
-     * wait before another bribe can be paid, and the bribe itself lasts the minute Bedrock gives it.
-     */
-    private boolean bribed(Player player, InteractionHand hand) {
-        if (!components().has("minecraft:bribeable") || bribeReadyAt > tickCount) return false;
-
-        ItemStack held = player.getItemInHand(hand);
-        if (held.isEmpty()) return false;
-
-        String id = AddonItems.identifierOf(held.getItem());
-        boolean wanted = components().list("minecraft:bribeable", "bribe_items").stream()
-            .anyMatch(item -> item.isJsonPrimitive() && names(item.getAsString(), id));
-        if (!wanted) return false;
-
-        if (!player.getAbilities().instabuild) held.shrink(1);
-        bribedUntilTick = tickCount + BRIBE_TICKS;
-        bribeReadyAt = tickCount + (int) (components().number("minecraft:bribeable",
-            "bribe_cooldown", 2) * Goals.TICKS_PER_SECOND);
-        setOwner(player);
-        return true;
-    }
-
-    /** How long a bribe buys, in ticks of the entity's own age. */
-    private static final int BRIBE_TICKS = 1200;
-
-    private int bribedUntilTick;
-    private int bribeReadyAt;
 
     /**
      * Java's distance rule removes the entity only where `minecraft:tick_world` turns
@@ -2457,7 +2398,7 @@ public sealed class AddonEntity extends PathfinderMob
         rideLiquid();
         motion.tick();
         peek();
-        wearOffBribe();
+        interactions.wearOffBribe();
         beatTheAir();
         motion.faceTheGrid();
         refreshStep();
@@ -2648,7 +2589,7 @@ public sealed class AddonEntity extends PathfinderMob
     }
 
     /** The sound a pack named, or the one the game already plays for this when it named none. */
-    private static net.minecraft.sounds.SoundEvent sound(String named,
+    static net.minecraft.sounds.SoundEvent sound(String named,
         net.minecraft.sounds.SoundEvent fallback) {
         Identifier id = named == null ? null
             : Identifier.tryParse(named.contains(":") ? named : "minecraft:" + named);
@@ -2757,14 +2698,6 @@ public sealed class AddonEntity extends PathfinderMob
     }
 
     private boolean peeking;
-
-    /** A pack's controllers read a paid bribe back as `q.is_bribed`, for as long as it lasts. */
-    private void wearOffBribe() {
-        if (!components().has("minecraft:bribeable")) return;
-
-        boolean bribed = bribedUntilTick > tickCount;
-        if (bribed != Boolean.TRUE.equals(value("is_bribed"))) setValue("is_bribed", bribed);
-    }
 
     /**
      * Beats a wing loudly enough to be heard, which `emit_flap` is the pack asking for.
@@ -2898,39 +2831,8 @@ public sealed class AddonEntity extends PathfinderMob
         fire(age.grownEvent());
     }
 
-    /**
-     * Being handed one of the foods `minecraft:healable` names, which puts the health back.
-     *
-     * `force_use` is what lets a pack have the food eaten even by an entity that is already whole,
-     * which matters when the entry also carries effects.
-     */
-    private boolean healed(Player player, InteractionHand hand) {
-        if (!components().has("minecraft:healable")) return false;
-
-        ItemStack held = player.getItemInHand(hand);
-        boolean forced = components().number("minecraft:healable", "force_use", 0) != 0;
-        if (held.isEmpty() || (!forced && getHealth() >= getMaxHealth())) return false;
-        if (!Filter.parse(components().live("minecraft:healable").get("filters"))
-            .matches(Filter.Context.ofInteraction(this, player, hand))) {
-            return false;
-        }
-
-        String id = AddonItems.identifierOf(held.getItem());
-        for (com.google.gson.JsonElement element
-            : components().list("minecraft:healable", "items")) {
-            if (!element.isJsonObject()) continue;
-            com.google.gson.JsonObject food = element.getAsJsonObject();
-            if (!names(at.ioexception.mcaddon.util.Json.text(food, "item", null), id)) continue;
-
-            heal((float) Json.number(food, "heal_amount", 1));
-            if (!player.getAbilities().instabuild) held.shrink(1);
-            return true;
-        }
-        return false;
-    }
-
     /** The event named under one of a component's own `*_event` objects, or null when it names none. */
-    private String namedEvent(String component, String key) {
+    final String namedEvent(String component, String key) {
         com.google.gson.JsonObject body = components().live(component);
         com.google.gson.JsonObject wrapper = body == null ? null : body.getAsJsonObject(key);
         return wrapper == null ? null : at.ioexception.mcaddon.util.Json.text(wrapper, "event", null);
@@ -2945,98 +2847,6 @@ public sealed class AddonEntity extends PathfinderMob
             .map(AddonItems::named)
             .filter(java.util.Objects::nonNull)
             .anyMatch(item -> getEquipmentSlotForItem(new ItemStack(item)) == slot);
-    }
-
-    /**
-     * Putting an item on the entity, which is what `minecraft:equippable` lets a player do.
-     *
-     * Bedrock lists the slots and what each accepts; what a pack uses this for is a saddle or a
-     * piece of armour on something Java would not otherwise let a player dress.
-     */
-    private boolean equippedBy(Player player, InteractionHand hand) {
-        if (!components().has("minecraft:equippable")) return false;
-
-        ItemStack held = player.getItemInHand(hand);
-        if (held.isEmpty()) return false;
-
-        String id = AddonItems.identifierOf(held.getItem());
-        java.util.List<com.google.gson.JsonElement> slots =
-            components().list("minecraft:equippable", "slots");
-        for (int index = 0; index < slots.size(); index++) {
-            if (!slots.get(index).isJsonObject()) continue;
-            com.google.gson.JsonObject slot = slots.get(index).getAsJsonObject();
-            if (!names(at.ioexception.mcaddon.util.Json.text(slot, "item", null), id)) continue;
-
-            setItemSlot(slotFor(held, index), held.split(1));
-            fire(at.ioexception.mcaddon.util.Json.text(slot, "on_equip", null));
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Where an equippable slot's item goes.
-     *
-     * Java picks the slot off the item itself, which is right for a helmet and for a saddle alike.
-     * Bedrock's second equippable slot has no Java counterpart, and
-     * `minecraft:entity_armor_equipment_slot_mapping` is where a pack says which armour slot it
-     * means; without one the game puts it on the chest, the same as Bedrock's own older worlds.
-     */
-    private net.minecraft.world.entity.EquipmentSlot slotFor(ItemStack held, int index) {
-        if (index != 1 || !components().has("minecraft:entity_armor_equipment_slot_mapping")) {
-            return getEquipmentSlotForItem(held);
-        }
-
-        net.minecraft.world.entity.EquipmentSlot mapped =
-            BedrockSlot.javaOf(components().text("minecraft:entity_armor_equipment_slot_mapping", "slot"),
-                BedrockSlot.Vocabulary.COMMAND);
-        return mapped == null ? net.minecraft.world.entity.EquipmentSlot.CHEST : mapped;
-    }
-
-    /**
-     * Handing the entity something it was waiting for, which raises the pack's own event.
-     *
-     * `minecraft:giveable` is how a pack trades without a trade table: the entity takes the item and
-     * its event decides what that was worth.
-     */
-    private boolean givenTo(Player player, InteractionHand hand) {
-        if (!components().has("minecraft:giveable")) return false;
-
-        ItemStack held = player.getItemInHand(hand);
-        if (held.isEmpty()) return false;
-
-        String id = AddonItems.identifierOf(held.getItem());
-        for (com.google.gson.JsonElement element
-            : components().list("minecraft:giveable", "triggers")) {
-            if (!element.isJsonObject()) continue;
-            com.google.gson.JsonObject trigger = element.getAsJsonObject();
-
-            boolean wanted = at.ioexception.mcaddon.util.Json.list(trigger, "items").stream()
-                .anyMatch(item -> item.isJsonPrimitive() && names(item.getAsString(), id));
-            if (!wanted) continue;
-
-            if (!player.getAbilities().instabuild) held.shrink(1);
-            com.google.gson.JsonObject given = trigger.getAsJsonObject("on_give");
-            fire(given == null ? null : at.ioexception.mcaddon.util.Json.text(given, "event", null));
-            return true;
-        }
-        return false;
-    }
-
-    /** `minecraft:sittable` is an entity a player sits down and stands up again by clicking it. */
-    private boolean satDown(Player player) {
-        if (!components().has("minecraft:sittable")
-            || !player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty()) {
-            return false;
-        }
-
-        boolean sitting = getPose() == net.minecraft.world.entity.Pose.SITTING;
-        setPose(sitting ? net.minecraft.world.entity.Pose.STANDING
-            : net.minecraft.world.entity.Pose.SITTING);
-        if (!sitting) getNavigation().stop();
-
-        fire(namedEvent("minecraft:sittable", sitting ? "stand_event" : "sit_event"));
-        return true;
     }
 
     /** Bedrock writes an item without its namespace as often as with one, and means the same thing. */
@@ -3990,77 +3800,6 @@ public sealed class AddonEntity extends PathfinderMob
         return super.getPistonPushReaction();
     }
 
-    /** The game tick before which `minecraft:interact` answers nobody, which an interaction's `cooldown` sets. */
-    private long interactReadyAt;
-
-    /** What an interaction states that Java has no place for. */
-    private static final java.util.List<String> INTERACT_UNREAD = java.util.List.of("interact_text", "vibration");
-
-    /** True when one of the pack's interactions applied, which is what consumes the click. */
-    private boolean interact(Player player, InteractionHand hand) {
-        com.google.gson.JsonObject component = components().live("minecraft:interact");
-        if (component == null || tickCount < interactReadyAt
-            || !(level() instanceof net.minecraft.server.level.ServerLevel level)) {
-            return false;
-        }
-
-        for (com.google.gson.JsonElement element
-            : at.ioexception.mcaddon.util.Json.list(component, "interactions")) {
-            if (!element.isJsonObject()) continue;
-            com.google.gson.JsonObject interaction = element.getAsJsonObject();
-
-            com.google.gson.JsonObject onInteract = interaction.getAsJsonObject("on_interact");
-            Filter filter = Filter.parse(onInteract == null ? null : onInteract.get("filters"));
-            if (!filter.matches(Filter.Context.ofInteraction(this, player, hand))) continue;
-
-            GapReport.current().unsupportedFields("minecraft:interact", interaction, INTERACT_UNREAD);
-            ItemStack held = player.getItemInHand(hand);
-            double cooldown = Json.number(interaction, "cooldown", 0);
-            if (cooldown > 0) interactReadyAt = tickCount + (long) (cooldown * 20);
-            if (Json.flag(interaction, "swing", false)) Platform.swing(player, hand, false);
-            soundsOf(interaction.get("play_sounds")).forEach(sound -> playSound(sound, 1f, 1f));
-            if (!player.getAbilities().instabuild) {
-                if (Json.flag(interaction, "use_item", false)) held.shrink(1);
-                int damage = (int) Json.number(interaction, "hurt_item", 0);
-                if (damage > 0) {
-                    held.hurtAndBreak(damage, player, hand == InteractionHand.MAIN_HAND
-                        ? net.minecraft.world.entity.EquipmentSlot.MAINHAND
-                        : net.minecraft.world.entity.EquipmentSlot.OFFHAND);
-                }
-            }
-            String table = tableOf(interaction.get("spawn_items"));
-            Identifier named = table == null ? null : kind().lootTable(table, level().getServer());
-            if (named != null) {
-                Platform.rollLoot(level, named, this).forEach(stack -> level.addFreshEntity(
-                    new net.minecraft.world.entity.item.ItemEntity(level, getX(), getY(0.5), getZ(), stack)));
-            }
-            String event = onInteract == null ? null : at.ioexception.mcaddon.util.Json.text(onInteract, "event", null);
-            if (event != null) EntityEvents.trigger(this, event, player);
-            return true;
-        }
-        return false;
-    }
-
-    private static String tableOf(com.google.gson.JsonElement written) {
-        return written != null && written.isJsonObject()
-            ? at.ioexception.mcaddon.util.Json.text(written.getAsJsonObject(), "table", null) : null;
-    }
-
-    /** The sounds a `play_sounds` field names, which Bedrock writes as one name or a list of them. */
-    private java.util.List<SoundEvent> soundsOf(com.google.gson.JsonElement written) {
-        java.util.List<String> names = new java.util.ArrayList<>();
-        if (written != null && written.isJsonPrimitive()) names.add(written.getAsString());
-        if (written != null && written.isJsonArray()) {
-            written.getAsJsonArray().forEach(name -> names.add(name.getAsString()));
-        }
-        return names.stream()
-            .map(at.ioexception.mcaddon.convert.BedrockSoundNames::javaForEvent)
-            .filter(java.util.Objects::nonNull)
-            .map(java -> sound(java, null))
-            .filter(java.util.Objects::nonNull)
-            .toList();
-    }
-
     /**
      * Whether the entity is young, which a pack's render controllers read as `query.is_baby`.
      *
@@ -4105,17 +3844,13 @@ public sealed class AddonEntity extends PathfinderMob
             java.util.Optional<InteractionResult> scooped = Platform.scoop(player, hand, this);
             if (scooped.isPresent()) return scooped.get();
         }
-        if (!isClientSide() && bredBySpawnEgg(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && breeding.feed(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && bribed(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && healed(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && taming.feed(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && grownByHand(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && equippedBy(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && givenTo(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && satDown(player)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && interact(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && trader.table() == null && seats.mountedBy(player)) return InteractionResult.SUCCESS;
+        if (!isClientSide() && (interactions.bredBySpawnEgg(player, hand) || breeding.feed(player, hand)
+            || interactions.bribed(player, hand) || interactions.healed(player, hand)
+            || taming.feed(player, hand) || grownByHand(player, hand) || interactions.equippedBy(player, hand)
+            || interactions.givenTo(player, hand) || interactions.satDown(player)
+            || interactions.interact(player, hand) || trader.table() == null && seats.mountedBy(player))) {
+            return InteractionResult.SUCCESS;
+        }
 
         if (trader.table() == null) return super.mobInteract(player, hand);
         // A trader answers the click on the client as well, as Java's villager does, so the client
