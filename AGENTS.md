@@ -1072,7 +1072,9 @@ These are the checks it runs, and what each one catches:
   `tp:brute_celebrating_survival` celebrate with no raid, and `GoalSoundClientGameTest` hears the
   admiring, cheering and nesting groups' own sound moments. `tp:brute_dressing` puts on a helmet where
   `tp:brute_unarmoured` cannot, and `tp:brute_hunting_alone` celebrates a kill only for the brute
-  that made it. `tp:brute_sharing` shares with whoever its `entity_types` names, written the way
+  that made it, cheering at once and then after each wait its `sound_interval` spans. Mojang documents
+  an interval of nothing where a pack states none, which would cheer every tick, so decided here: an
+  unstated interval waits a second. `tp:brute_sharing` shares with whoever its `entity_types` names, written the way
   older entity files write a filter: an `AND` group over subjects and operators given by number,
   beside a second entry no mob in the test answers, so a list read as all of its entries or a filter
   left wrapped in its entry hands the apple to the nearer cow. `tp:brute_caravanning` forms a

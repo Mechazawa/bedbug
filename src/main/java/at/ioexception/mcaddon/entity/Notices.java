@@ -25,6 +25,7 @@ final class Notices {
     private final AddonEntity mob;
     private String lastBlockInside;
     private int celebrateUntilTick = -1;
+    private int nextCheerAt;
     private final Map<EquipmentSlot, ItemStack> wornLastTick = new EnumMap<>(EquipmentSlot.class);
     private boolean wasAlight;
     private boolean wasOnGround = true;
@@ -78,11 +79,17 @@ final class Notices {
         if (!celebrated.matches(new Filter.Context(mob, quarry, quarry))) return false;
 
         celebrateUntilTick = mob.tickCount + Goals.ticks(hunt, "duration", 4);
+        nextCheerAt = mob.tickCount;
         ServerSession.stateOf(mob).setProperty(mob.getUUID(), "is_celebrating", true);
         return true;
     }
 
-    /** Cheers for as long as the hunt's celebration lasts, and stops cheering when it is over. */
+    /**
+     * Cheers for as long as the hunt's celebration lasts, at once and then again after each wait
+     * `sound_interval` spans, and stops cheering when it is over. Mojang documents an interval of
+     * nothing where the pack states none, which would cheer every tick, so an unstated interval waits
+     * a second.
+     */
     final void celebrateTheKill() {
         if (celebrateUntilTick < 0) return;
 
@@ -91,10 +98,12 @@ final class Notices {
             ServerSession.stateOf(mob).setProperty(mob.getUUID(), "is_celebrating", false);
             return;
         }
-        if (mob.tickCount % Goals.TICKS_PER_SECOND != 0) return;
+        if (mob.tickCount < nextCheerAt) return;
 
-        mob.playSound(AddonEntity.sound(mob.components().text("minecraft:celebrate_hunt", "celebrate_sound"),
-            SoundEvents.VILLAGER_CELEBRATE), mob.getSoundVolume(), mob.getVoicePitch());
+        JsonObject hunt = mob.components().live("minecraft:celebrate_hunt");
+        nextCheerAt = mob.tickCount + Math.max(1, Goals.span(hunt, "sound_interval", 1, 1).roll(mob.getRandom()));
+        mob.playSound(AddonEntity.sound(Json.text(hunt, "celebrate_sound", null), SoundEvents.VILLAGER_CELEBRATE),
+            mob.getSoundVolume(), mob.getVoicePitch());
     }
 
     /** Fires whatever the entity's `minecraft:block_sensor` names for a block broken in its range. */
