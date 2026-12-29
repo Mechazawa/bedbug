@@ -973,7 +973,7 @@ public final class ScriptBridge {
     @HostAccess.Export
     public void setBlockType(String dimension, int x, int y, int z, String type) {
         ServerLevel level = level(dimension);
-        BlockState state = type == null ? null : AddonBlocks.stateOf(type, Map.of(), ignored -> { });
+        BlockState state = type == null ? null : AddonBlocks.stateOf(type, Map.of());
         if (level == null || state == null) return;
         level.setBlockAndUpdate(new BlockPos(x, y, z), state);
     }

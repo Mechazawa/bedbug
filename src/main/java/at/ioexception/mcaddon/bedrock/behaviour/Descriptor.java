@@ -137,7 +137,10 @@ public final class Descriptor {
     }
 
     private BedrockBlockNames.Resolved resolved() {
-        if (resolved == null) resolved = BedrockBlockNames.state(name, states, GapReport.current()::unsupported);
+        if (resolved == null) {
+            resolved = BedrockBlockNames.state(name, states);
+            if (resolved != null) resolved.unread().forEach(GapReport.current()::unsupported);
+        }
         return resolved;
     }
 

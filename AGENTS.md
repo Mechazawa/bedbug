@@ -6463,6 +6463,11 @@ A site that holds its pack writes to `pack.gaps()` directly (`PackFiles`, `Textu
 commands, an animation's commands and a dialogue scene's commands are run with their pack's report as
 the `CommandReport`.
 
+No reader takes a callback to report through. A resolver whose callers name what it could not read
+under labels of their own hands it back instead: `BedrockBlockNames.state` keeps each state no Java
+property answers in `Resolved.unread`, and `McStructure.gaps()` lists what a structure holds that Java
+cannot build. `AddonBlocks.stateOf` names the unread states in `GapReport.current()` unlabelled.
+
 These stay in `SHARED`, because nothing ties them to one add-on: a line typed after `/bedrock` and a
 `bedrock` line in a function file (`BedrockTree` reads it with no namespace), a function a ticking area
 schedule runs, a bone a clip played on one of the game's own mobs names (`JavaModelPoses`), an

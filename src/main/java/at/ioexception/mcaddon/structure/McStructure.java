@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.structure;
 
-import at.ioexception.mcaddon.registry.AddonBlocks;
+import at.ioexception.mcaddon.convert.BedrockBlockNames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
@@ -23,7 +23,7 @@ import java.util.Map;
  * A Bedrock `.mcstructure`, and the world it builds.
  *
  * Bedrock writes its NBT little endian and uncompressed, so Java's own reader cannot open one. The
- * palette carries Bedrock's block names and states, which {@link AddonBlocks#stateOf} turns into
+ * palette carries Bedrock's block names and states, which {@link BedrockBlockNames#state} turns into
  * the Java state they mean, a pack's own blocks included. A name no block answers, or a state no
  * property matches, is named by {@link #gaps} and the rest of the structure is still built.
  *
@@ -205,9 +205,12 @@ public final class McStructure {
         if (carried > 0) gaps.add("Structure block contents");
         if (living > 0) gaps.add("Structure entities");
         palette.forEach(entry -> {
-            BlockState state = AddonBlocks.stateOf(entry.name(), entry.states(),
-                detail -> gaps.add("Structure " + detail));
-            if (state == null) gaps.add("Structure block " + entry.name());
+            BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(entry.name(), entry.states());
+            if (resolved == null) {
+                gaps.add("Structure block " + entry.name());
+            } else {
+                resolved.unread().forEach(detail -> gaps.add("Structure " + detail));
+            }
         });
         return gaps;
     }
@@ -233,8 +236,8 @@ public final class McStructure {
         if (index < 0 || index >= palette.size()) return Blocks.AIR.defaultBlockState();
 
         Palette entry = palette.get(index);
-        BlockState state = AddonBlocks.stateOf(entry.name(), entry.states(), ignored -> { });
-        return state == null ? Blocks.AIR.defaultBlockState() : state;
+        BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(entry.name(), entry.states());
+        return resolved == null ? Blocks.AIR.defaultBlockState() : resolved.state();
     }
 
     /** One block the structure names, under Bedrock's spelling of it. */

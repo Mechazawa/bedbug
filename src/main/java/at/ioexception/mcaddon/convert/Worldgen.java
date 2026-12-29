@@ -1178,12 +1178,12 @@ public final class Worldgen {
             return new BlockReference(BedrockBlockNames.packOwn(name), Map.of());
         }
 
-        BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(name, states,
-            detail -> GapReport.current().unsupported("feature " + detail));
+        BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(name, states);
         if (resolved == null) {
             GapReport.current().unsupported("feature block " + name);
             return null;
         }
+        resolved.unread().forEach(detail -> GapReport.current().unsupported("feature " + detail));
 
         return new BlockReference(resolved.id(),
             resolved.stated().isEmpty() ? Map.of() : resolved.properties());

@@ -1953,7 +1953,7 @@ public sealed class AddonEntity extends PathfinderMob
 
         String named = at.ioexception.mcaddon.util.Json.text(live, "block_type", null);
         net.minecraft.world.level.block.state.BlockState trail = named == null ? null
-            : AddonBlocks.stateOf(named, java.util.Map.of(), GapReport.current()::unsupported);
+            : AddonBlocks.stateOf(named, java.util.Map.of());
         if (trail == null) return;
 
         if (!Filter.parse(live.get("spawn_filter"))
