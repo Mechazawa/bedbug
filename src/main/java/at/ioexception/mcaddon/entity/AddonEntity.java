@@ -69,6 +69,7 @@ public sealed class AddonEntity extends PathfinderMob
     private final Combat combat = new Combat(this);
     private final Motion motion = new Motion(this);
     private final Death death = new Death(this);
+    private final Surroundings surroundings = new Surroundings(this);
     private final Sensors sensors = new Sensors(this);
     private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
@@ -1617,185 +1618,6 @@ public sealed class AddonEntity extends PathfinderMob
     //?}
 
     /**
-     * Breaks the blocks a pack listed as the entity walks into them.
-     *
-     * `minecraft:break_blocks` is how Bedrock describes a mob that leaves a hole behind it. The
-     * entity's own box is what decides which blocks those are, so nothing is searched for.
-     */
-    private void breakBlocks() {
-        if (!components().has("minecraft:break_blocks")) return;
-        if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
-
-        java.util.Set<String> wanted = new java.util.LinkedHashSet<>();
-        for (com.google.gson.JsonElement named
-            : components().list("minecraft:break_blocks", "breakable_blocks")) {
-            if (named.isJsonPrimitive()) wanted.add(AddonBlocks.identifierOf(named.getAsString()));
-        }
-        if (wanted.isEmpty()) return;
-
-        net.minecraft.world.phys.AABB box = getBoundingBox().inflate(0.2);
-        net.minecraft.core.BlockPos.betweenClosedStream(box)
-            .filter(at -> wanted.contains(AddonBlocks.identifierOf(level.getBlockState(at))))
-            .map(net.minecraft.core.BlockPos::immutable)
-            .toList()
-            .forEach(at -> level.destroyBlock(at, true, this));
-    }
-
-    /**
-     * Hands out the effect `minecraft:mob_effect` names to whatever comes close enough.
-     *
-     * Bedrock states the effect, how far it reaches and how long it lasts, and applies it to
-     * everything the component's filters allow. The entity itself is never one of them. Once it has
-     * handed the effect out it waits `cooldown_time` seconds before the next, and under `ambient`
-     * the effect shows the faint particles of a beacon's.
-     */
-    private void giveEffect() {
-        com.google.gson.JsonObject live = components().live("minecraft:mob_effect");
-        if (live == null || tickCount < effectReadyAt) return;
-        if (!(level() instanceof net.minecraft.server.level.ServerLevel)) return;
-
-        String effect = Json.text(live, "mob_effect", null);
-        Identifier id = effect == null ? null : Identifier.tryParse(
-            effect.contains(":") ? effect : "minecraft:" + effect);
-        if (id == null) return;
-
-        double range = Json.number(live, "effect_range", 0.2);
-        int seconds = (int) Json.number(live, "effect_time", 10);
-        Filter filter = Goals.filter(live, "entity_filter");
-        boolean ambient = Json.flag(live, "ambient", false);
-        long given = level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
-                getBoundingBox().inflate(range),
-                nearby -> nearby != this
-                    && filter.matches(new Filter.Context(this, nearby, nearby)))
-            .stream()
-            .filter(nearby -> Platform.addEffect(nearby, id, seconds * 20, 0, ambient, true))
-            .count();
-        if (given > 0) effectReadyAt = tickCount + Goals.ticks(live, "cooldown_time", 0);
-    }
-
-    private int effectReadyAt;
-
-    /**
-     * Hurts whatever is standing against the entity, which is what `minecraft:area_attack` does.
-     *
-     * `damage_per_tick` is the damage of one hit rather than a rate: a large magma cube writes six
-     * and hits for six, the same six Java deals. It runs on the sensor pass, and after a hit waits
-     * `damage_cooldown` seconds before the next; with none, what paces it is the half second a hurt
-     * entity is invulnerable for, which is also the sensor interval.
-     */
-    private void attackAround() {
-        com.google.gson.JsonObject attack = components().live("minecraft:area_attack");
-        if (attack == null || tickCount < areaAttackReadyAt) return;
-        if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
-
-        double range = Json.number(attack, "damage_range", 0.2);
-        float damage = (float) Json.number(attack, "damage_per_tick", 2);
-        Filter filter = Goals.filter(attack, "entity_filter");
-        java.util.List<net.minecraft.world.entity.LivingEntity> struck = level.getEntitiesOfClass(
-                net.minecraft.world.entity.LivingEntity.class, getBoundingBox().inflate(range),
-                nearby -> nearby != this
-                    && filter.matches(new Filter.Context(this, nearby, nearby)));
-        // Mojang's documentation names `none` for a cause that is missing or not Bedrock's. Whether the
-        // blow names the entity is `use_self_as_damage_source`'s to say, whatever the cause.
-        at.ioexception.mcaddon.bedrock.behaviour.DamageCause cause =
-            at.ioexception.mcaddon.bedrock.behaviour.DamageCause.named(
-                at.ioexception.mcaddon.util.Json.text(attack, "cause", "none"));
-        net.minecraft.core.Holder<net.minecraft.world.damagesource.DamageType> type =
-            (cause == null ? at.ioexception.mcaddon.bedrock.behaviour.DamageCause.NONE : cause)
-                .source(level.registryAccess(), null).typeHolder();
-        net.minecraft.world.damagesource.DamageSource dealt = WordedDamageSource.worded(
-            Json.flag(attack, "use_self_as_damage_source", true)
-                ? new net.minecraft.world.damagesource.DamageSource(type, this, this)
-                : new net.minecraft.world.damagesource.DamageSource(type),
-            Json.text(attack, "death_message_override", null));
-        struck.forEach(nearby -> Platform.hurt(nearby, level, dealt, damage));
-        if (!struck.isEmpty()) areaAttackReadyAt = tickCount + Goals.ticks(attack, "damage_cooldown", 0);
-    }
-
-    private int areaAttackReadyAt;
-
-    /**
-     * Leaves a block behind as the entity moves, the way `minecraft:trail` describes.
-     *
-     * Bedrock spawns the block under the entity while its own filters hold, which is how a pack
-     * makes something freeze the water it swims over or scorch the ground it walks on.
-     */
-    private void leaveTrail() {
-        com.google.gson.JsonObject live = components().live("minecraft:trail");
-        if (live == null) return;
-        if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
-
-        String named = at.ioexception.mcaddon.util.Json.text(live, "block_type", null);
-        net.minecraft.world.level.block.state.BlockState trail = named == null ? null
-            : AddonBlocks.stateOf(named, java.util.Map.of());
-        if (trail == null) return;
-
-        if (!Filter.parse(live.get("spawn_filter"))
-            .matches(new Filter.Context(this, this, null))) {
-            return;
-        }
-
-        net.minecraft.core.BlockPos spot = blockPosition().offset(trailOffset(live));
-        if (spot.equals(blockPosition()) && !trail.getCollisionShape(level, spot).isEmpty()) return;
-        if (!level.getBlockState(spot).canBeReplaced()) return;
-
-        level.setBlockAndUpdate(spot, trail);
-    }
-
-    private net.minecraft.core.Vec3i trailOffset(com.google.gson.JsonObject live) {
-        com.google.gson.JsonElement stated = live.get("spawn_offset");
-        if (stated == null || !stated.isJsonArray() || stated.getAsJsonArray().size() < 3) {
-            return net.minecraft.core.Vec3i.ZERO;
-        }
-
-        com.google.gson.JsonArray axes = stated.getAsJsonArray();
-        double right = Math.clamp(Json.number(axes.get(0), 0), -16, 16);
-        int up = (int) Math.clamp(Json.number(axes.get(1), 0), -16, 16);
-        double forward = Math.clamp(Json.number(axes.get(2), 0), -16, 16);
-        double yaw = Math.toRadians(yBodyRot);
-        return new net.minecraft.core.Vec3i(
-            (int) Math.round(-Math.sin(yaw) * forward - Math.cos(yaw) * right),
-            up,
-            (int) Math.round(Math.cos(yaw) * forward - Math.sin(yaw) * right));
-    }
-
-    /**
-     * Ripens the crop the entity is standing on, which is what `minecraft:grows_crop` does.
-     *
-     * `chance` is per tick of the entity and `charges` is how many crops it may ripen before the
-     * component is spent, which is what stops one bee turning a whole field over. Java already knows
-     * what growing means for every block that can be given bone meal, so the block decides rather
-     * than a table of crops.
-     */
-    private void growCrops() {
-        if (!components().has("minecraft:grows_crop")) return;
-        if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
-
-        if (cropCharges < 0) {
-            cropCharges = (int) components().number("minecraft:grows_crop", "charges", 10);
-        }
-        if (cropCharges == 0) return;
-
-        double chance = components().number("minecraft:grows_crop", "chance", 0);
-        if (random.nextDouble()
-            > at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.chanceOverTicks(
-                chance, Sensors.INTERVAL_TICKS)) {
-            return;
-        }
-
-        net.minecraft.core.BlockPos at = blockPosition();
-        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(at);
-        if (!(state.getBlock() instanceof net.minecraft.world.level.block.BonemealableBlock crop)) return;
-        if (!Platform.canBonemeal(crop, level, at, state)) return;
-
-        Platform.bonemeal(crop, level, random, at, state);
-        cropCharges--;
-    }
-
-    /** How many crops the entity may still ripen, counted down from the component's own charges. */
-    private int cropCharges = -1;
-
-    /**
      * Heals the entity back up once nothing has hurt it for a while.
      *
      * `minecraft:combat_regeneration` is Bedrock's name for a mob that recovers between fights.
@@ -2236,12 +2058,8 @@ public sealed class AddonEntity extends PathfinderMob
             expireSummons();
             burnInDaylight();
             hurtOverTime();
-            breakBlocks();
-            giveEffect();
             home.hold();
-            attackAround();
-            leaveTrail();
-            growCrops();
+            surroundings.tick();
             regenerate();
             sensors.dryOut();
             showBossBar();
