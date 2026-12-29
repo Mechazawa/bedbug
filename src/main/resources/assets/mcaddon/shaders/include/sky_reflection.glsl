@@ -5,6 +5,9 @@
 
 const float REFLECT_PI = 3.14159265;
 
+// Schlick's reflectance of water facing the eye.
+const float WATER_REFLECTANCE = 0.02;
+
 // Bedrock draws water with Mojang's `water_still_grey` texture set (blocks.json names it for water). Water
 // whose texture states no `_s` takes that set's mean roughness, 21.7 in 255, and its metalness, 18 in 255.
 const float WATER_ROUGHNESS = 0.085;
@@ -159,9 +162,9 @@ vec2 splitSum(sampler2D table, float facingView, float roughness) {
 // How much of the light from above the surface comes through it, Bedrock's own fit: Schlick's term
 // for water, and under water Snell's window, past which the surface reflects everything.
 float waterTransmittance(float facing, bool fromBelow) {
-    if (!fromBelow) return 0.98 - 0.98 * pow(1.0 - facing, 5.0);
+    if (!fromBelow) return 1.0 - surface_schlick(vec3(WATER_REFLECTANCE), vec3(1.0), facing).x;
     float bent = 1.7689 * (1.0 - facing * facing);
-    return bent > 1.0 ? 0.0 : 0.98 - 0.98 * pow(1.0 - sqrt(1.0 - bent), 5.0);
+    return bent > 1.0 ? 0.0 : 1.0 - surface_schlick(vec3(WATER_REFLECTANCE), vec3(1.0), sqrt(1.0 - bent)).x;
 }
 
 // The sun's or the moon's light the surface reflects toward the eye per unit of its radiance:
@@ -179,6 +182,6 @@ float waterSunSpecular(vec3 normal, vec3 view, vec3 light, float roughness) {
     float distribution = alphaSquared / (REFLECT_PI * denominator * denominator);
     float k = alpha / 2.0;
     float shadowing = facingView / (facingView * (1.0 - k) + k) * facingLight / (facingLight * (1.0 - k) + k);
-    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(view, halfway), 0.0), 5.0);
+    float fresnel = surface_schlick(vec3(WATER_REFLECTANCE), vec3(1.0), max(dot(view, halfway), 0.0)).x;
     return fresnel * distribution * shadowing / (4.0 * facingLight * facingView + 1e-4) * facingLight;
 }

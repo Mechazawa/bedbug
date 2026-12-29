@@ -478,7 +478,7 @@ void shade() {
         vec3 block = surface_block_light(lightLevel(surface.z));
         float skyLevel = lightLevel(surface.w);
         vec3 specular = indirectSpecular(viewPositionAt(texcoord, behindDepth), fromOctahedral(material.xy),
-            mix(vec3(0.04), linearAlbedo, material.z), material.w, skyLevel, block, material.z);
+            mix(vec3(SURFACE_DIELECTRIC), linearAlbedo, material.z), material.w, skyLevel, block, material.z);
         colour.rgb = encodeSrgb(max(decodeSrgb(colour.rgb) + specular, 0.0));
     }
 
@@ -540,7 +540,7 @@ void shade() {
                 // Bedrock's surface shade: the ambient light by the share its sky reflection leaves
                 // (fade^3) and the sun's glints; the reflection
                 // itself is the indirect specular, as on any surface.
-                float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+                float fresnel = surface_schlick(vec3(WATER_REFLECTANCE), vec3(1.0), facing).x;
                 SurfaceAmbient around = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
                 vec3 shade = fresnel * (1.0 - skyReflectionFade(skyLight))
                     * surface_ambient(around, skyLight, block)
@@ -675,7 +675,7 @@ void debugShade(int term) {
         vec3 view = viewPositionAt(texcoord, depth);
         vec3 normal = fromOctahedral(material.xy);
         vec3 toEye = -normalize(view);
-        vec3 reflectance = mix(vec3(0.04), decodeGamma(surfaceAlbedo.rgb), material.z);
+        vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), decodeGamma(surfaceAlbedo.rgb), material.z);
         vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), material.w);
         if (term == DEBUG_SPECULAR) {
             // A frame adds the indirect specular under Sun Shadows or PBR alone, as shade() does.
