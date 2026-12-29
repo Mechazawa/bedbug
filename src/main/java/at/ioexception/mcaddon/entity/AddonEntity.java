@@ -32,7 +32,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -67,6 +66,7 @@ public sealed class AddonEntity extends PathfinderMob
     private final Seats seats = new Seats(this);
     private final Steering steering = new Steering(this);
     private final Leash leash = new Leash(this);
+    private final Combat combat = new Combat(this);
     private final Sensors sensors = new Sensors(this);
     private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
@@ -1857,12 +1857,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (event != null) EntityEvents.trigger(this, event, null);
     }
 
-    /**
-     * Hits the target, and throws it the way `minecraft:apply_knockback_rules` asks.
-     *
-     * Bedrock lists presets and picks the first whose conditions hold, which is how a drowned pushes
-     * a swimmer under rather than back. The question moved onto the level in 26.
-     */
+    // The question moved onto the level in 26.
     //? if >=26 {
     @Override
     public boolean doHurtTarget(net.minecraft.server.level.ServerLevel level,
@@ -1873,149 +1868,16 @@ public sealed class AddonEntity extends PathfinderMob
     public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
         boolean hit = super.doHurtTarget(target);
     *///?}
-        if (hit) knockBack(target);
-        if (hit && target instanceof net.minecraft.world.entity.LivingEntity struck) afflict(struck);
-        blockedBy(target);
+        combat.swungAt(target, hit);
         if (hit && target instanceof net.minecraft.world.entity.LivingEntity struck) angry.struck(struck);
         return hit;
     }
 
-    /**
-     * Gives what the entity hit the ailment `minecraft:attack` names, for `effect_duration` seconds
-     * or for good when the pack writes `infinite`, at `effect_amplifier`.
-     */
-    private void afflict(net.minecraft.world.entity.LivingEntity struck) {
-        com.google.gson.JsonObject attack = components().live("minecraft:attack");
-        net.minecraft.resources.Identifier effect = EntityEvents.effect(Json.text(attack, "effect_name", null));
-        if (effect == null) return;
-
-        int ticks = "infinite".equals(Json.text(attack, "effect_duration", null))
-            ? net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION
-            : Goals.ticks(attack, "effect_duration", 0);
-        if (ticks == 0) return;
-        Platform.addEffect(struck, effect, ticks, (int) Json.number(attack, "effect_amplifier", 0), false, true);
-    }
-
-    /**
-     * What `minecraft:ravager_blocked` does to an entity whose blow a shield turned away.
-     *
-     * Bedrock throws the entity back and picks one of the reactions the pack weighted, which is how
-     * a ravager comes to stand there stunned. Java answers whether the target was blocking and
-     * leaves what follows to whoever swung.
-     */
-    private void blockedBy(net.minecraft.world.entity.Entity target) {
-        if (!components().has("minecraft:ravager_blocked")) return;
-        if (!(target instanceof net.minecraft.world.entity.LivingEntity living) || !living.isBlocking()) {
-            return;
-        }
-
-        com.google.gson.JsonObject body = components().live("minecraft:ravager_blocked");
-        double thrown = Json.number(body, "knockback_strength", 3);
-        net.minecraft.world.phys.Vec3 away = position().subtract(target.position()).normalize();
-        setDeltaMovement(getDeltaMovement().add(away.x * thrown * BLOCKED_KNOCKBACK, 0,
-            away.z * thrown * BLOCKED_KNOCKBACK));
-
-        java.util.List<com.google.gson.JsonElement> choices =
-            at.ioexception.mcaddon.util.Json.list(body, "reaction_choices");
-        double roll = random.nextDouble() * choices.stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .mapToDouble(choice -> Json.number(choice.getAsJsonObject(), "weight", 1)).sum();
-        for (com.google.gson.JsonElement element : choices) {
-            if (!element.isJsonObject()) continue;
-
-            roll -= Json.number(element.getAsJsonObject(), "weight", 1);
-            if (roll > 0) continue;
-
-            fire(Goals.event(element.getAsJsonObject(), "value"));
-            return;
-        }
-    }
-
-    /** What one point of the blocked knockback Bedrock states is worth as a Java velocity. */
-    private static final double BLOCKED_KNOCKBACK = 0.1;
-
-    /** The first knockback preset whose conditions the target meets, applied where Java's would be. */
-    private void knockBack(net.minecraft.world.entity.Entity target) {
-        if (!components().has("minecraft:apply_knockback_rules")) return;
-
-        for (com.google.gson.JsonElement element : components().list("minecraft:apply_knockback_rules", "presets")) {
-            if (!element.isJsonObject()) continue;
-
-            com.google.gson.JsonObject preset = element.getAsJsonObject();
-            boolean needsWater = preset.has("check_if_target_is_immersed_in_water")
-                && preset.get("check_if_target_is_immersed_in_water").getAsBoolean();
-            if (needsWater && !target.isInWater()) continue;
-
-            double flat = Json.number(preset, "horizontal_power", 0.4);
-            double up = Json.number(preset, "vertical_power", 0.4);
-            double ceiling = Json.number(preset, "vertical_velocity_cap", Double.MAX_VALUE);
-
-            net.minecraft.world.phys.Vec3 away =
-                target.position().subtract(position()).normalize();
-            net.minecraft.world.phys.Vec3 thrown = target.getDeltaMovement()
-                .add(away.x * flat, up, away.z * flat);
-            target.setDeltaMovement(thrown.x, Math.min(thrown.y, ceiling), thrown.z);
-            return;
-        }
-    }
-
-    /**
-     * Whatever the pack's shooter component names, thrown at what the entity is hunting.
-     *
-     * `minecraft:shooter` names the projectile by its entity id, which is either one of the game's
-     * own, aimed on Java's arc for a bow, or one the pack declared, which flies on the arc its own
-     * `minecraft:projectile` describes.
-     */
     @Override
     public void performRangedAttack(net.minecraft.world.entity.LivingEntity target, float power) {
-        if (definition == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) {
-            return;
+        if (definition != null && level() instanceof net.minecraft.server.level.ServerLevel level) {
+            combat.shoot(level, target);
         }
-
-        // The first of `projectiles` whose filters hold stands in for the shooter's own `def` and
-        // `aux_val`, and may drop the target once it is thrown, as a witch's healing potion does.
-        com.google.gson.JsonObject shooter = components().live("minecraft:shooter");
-        // A magic shot waits out a drink, as Java's witch throws nothing while it drinks.
-        if (Json.flag(shooter, "magic", false) && isUsingItem()) return;
-        Filter.Context context = new Filter.Context(this, target, target);
-        com.google.gson.JsonObject chosen = at.ioexception.mcaddon.util.Json.list(shooter, "projectiles").stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .map(com.google.gson.JsonElement::getAsJsonObject)
-            .filter(entry -> Goals.filter(entry, "filters").matches(context))
-            .findFirst()
-            .orElse(shooter);
-        if (Json.flag(chosen, "lose_target", false)) setTarget(null);
-        String named = Json.text(chosen, "def", null);
-        net.minecraft.world.entity.EntityType<?> type =
-            AddonEntities.typeOf(named == null ? "minecraft:arrow" : named);
-        net.minecraft.world.entity.Entity shot = type == null ? null : Platform.createMob(type, level);
-        if (shot instanceof AddonEntity own && own.flight != null) {
-            shootOwn(level, own, target);
-            return;
-        }
-        if (!(shot instanceof net.minecraft.world.entity.projectile.Projectile projectile)) return;
-
-        Platform.placeAt(projectile, getX(), getEyeY() - 0.1, getZ(), getYRot(), getXRot());
-        projectile.setOwner(this);
-
-        double toX = target.getX() - getX();
-        double toY = target.getY(0.3333) - projectile.getY();
-        double toZ = target.getZ() - getZ();
-        double flat = Math.sqrt(toX * toX + toZ * toZ);
-        projectile.shoot(toX, toY + flat * 0.2, toZ, 1.6f, 6f);
-        // `aux_val` is Bedrock's potion number plus one, and a tipped arrow carries an eighth of
-        // the potion's time, in both editions.
-        if (projectile instanceof Arrow arrow) {
-            at.ioexception.mcaddon.bedrock.behaviour.BedrockPotions.numbered(
-                    (int) Json.number(chosen, "aux_val", -1) - 1)
-                .ifPresent(potion -> potion.getEffects().forEach(effect -> arrow.addEffect(
-                    new net.minecraft.world.effect.MobEffectInstance(effect.getEffect(),
-                        Math.max(1, effect.getDuration() / 8), effect.getAmplifier(),
-                        effect.isAmbient(), effect.isVisible()))));
-        }
-
-        playSound(SoundEvents.SKELETON_SHOOT, 1f, 1f / (random.nextFloat() * 0.4f + 0.8f));
-        level.addFreshEntity(projectile);
     }
 
     /**
@@ -2046,20 +1908,26 @@ public sealed class AddonEntity extends PathfinderMob
         return true;
     }
 
+    /**
+     * Fires this pack projectile from a shooter at a target, placed at its own anchor and sent along
+     * its own arc. Answers false for an entity whose pack never made it a projectile.
+     */
+    final boolean fireAt(net.minecraft.world.entity.LivingEntity shooter,
+        net.minecraft.world.entity.LivingEntity target) {
+        if (flight == null) return false;
+
+        net.minecraft.world.phys.Vec3 from = flight.muzzle(shooter);
+        Platform.placeAt(this, from.x, from.y, from.z, shooter.getYRot(), shooter.getXRot());
+        net.minecraft.world.phys.Vec3 aim = flight.aimsAtTarget()
+            ? target.getEyePosition().subtract(from) : shooter.getLookAngle();
+        launchAsProjectile(shooter, aim);
+        level().addFreshEntity(this);
+        return true;
+    }
+
     /** Whoever fired this projectile, or null for one nobody fired and for an entity that is none. */
     public net.minecraft.world.entity.LivingEntity firedBy() {
         return flight == null ? null : flight.shooter();
-    }
-
-    /** A projectile the pack declared itself, placed at its own anchor and sent along its own arc. */
-    private void shootOwn(net.minecraft.server.level.ServerLevel level, AddonEntity shot,
-        net.minecraft.world.entity.LivingEntity target) {
-        net.minecraft.world.phys.Vec3 from = shot.flight.muzzle(this);
-        Platform.placeAt(shot, from.x, from.y, from.z, getYRot(), getXRot());
-        net.minecraft.world.phys.Vec3 aim = shot.flight.aimsAtTarget()
-            ? target.getEyePosition().subtract(from) : getLookAngle();
-        shot.launchAsProjectile(this, aim);
-        level.addFreshEntity(shot);
     }
 
     /** The goals running at this moment, by name, so a test can ask how long one ran for. */
