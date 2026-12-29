@@ -454,6 +454,13 @@ These are the checks it runs, and what each one catches:
     one run in three at 1.4999996. A test measuring how far an emitter followed its locator measures
     from where the effect started: the rise is taken over `tp:wake_loose`, which starts in the same
     frame at the same pose and stays there.
+  - **A dropped item on generated land does not stay where it was dropped** (a client game test).
+    `TourGuideClientGameTest` filled the inventory of a player standing where a new world from
+    Create World put them, and counted the guide books the tour leaves at the feet. The seed is new
+    each run, and in one CI run the book left the tour's reach of 8 blocks (a fall, or water carrying
+    it), so the tour gave another, as it should. The test stands the player on `Stage` first and counts
+    books by the tour's own measure, the distance from the feet. A test that counts dropped items
+    stands its player on a floor it built.
   - **A random tick grows a crop under a test.** `aFertilizerUsesItsBlockNoMoreThanItsMostUses` counts
     bone meal by a sweet berry bush's age, and random ticks grew the bush a stage in 8 of 400 copies.
     It runs in `mcaddon:gametest/no_random_ticks`, a test environment setting `random_tick_speed` to
