@@ -6735,6 +6735,15 @@ that does something once, as `minecraft:absorption` and `minecraft:default_look_
 the entity arrives and again in `applyComponent` as a group brings it. `LiveGroupGameTests` holds
 the reads that once saw the top level alone.
 
+**A component more than one reader asks is a record.** `RideableComponent`, `InventoryComponent`,
+`EquippableComponent` and `AngryComponent` hold every field their readers use with its default, from
+`tryFrom(EntityComponents)` (null where the live set carries none) or `tryFrom(JsonObject)` for one
+body, and carry the behaviour that needs only the component, such as `InventoryComponent.slots`.
+`EntityComponents.typed` builds a record once and keeps it until a group goes on or off, so a record
+reads nothing but the live set. A record's `tryFrom` names the component and reads its fields
+directly, which is what the field census credits. A component one class alone reads may stay on `Json`
+in that class, as `minecraft:projectile` does in `Projectiles`.
+
 **`AddonEntity` hands each concern to an object it holds.** Java's overrides and the tick stay on
 the entity and pass the work in one line to the object that owns the concern's state: `Seats` (who
 rides and where), `Steering` and `MountJump` (driving), `Leash`, `Combat` (a blow's follow-up and
