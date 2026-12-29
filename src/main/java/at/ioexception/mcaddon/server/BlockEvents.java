@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.state.AddonState;
@@ -331,7 +332,7 @@ public final class BlockEvents {
         net.minecraft.resources.Identifier table = Platform.id(namespace,
             at.ioexception.mcaddon.bedrock.behaviour.LootTableDefinition.javaPath(response.table()));
         Vec3 at = Vec3.atCenterOf(position);
-        for (net.minecraft.world.item.ItemStack stack : Platform.rollLoot(level, table, about)) {
+        for (net.minecraft.world.item.ItemStack stack : PlatformLoot.rollLoot(level, table, about)) {
             if (stack.isEmpty()) continue;
 
             level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(

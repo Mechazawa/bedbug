@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.entity.Travelled;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonItem;
@@ -330,12 +331,12 @@ public sealed interface Filter {
                 case "has_trade_supply" -> flag(entity instanceof Merchant merchant
                     && merchant.getOffers().stream().anyMatch(offer -> !offer.isOutOfStock()));
                 case "has_silk_touch" -> flag(entity instanceof LivingEntity living
-                    && Platform.enchantmentsOf(living.getMainHandItem()).containsKey("silk_touch"));
+                    && PlatformLoot.enchantmentsOf(living.getMainHandItem()).containsKey("silk_touch"));
                 case "has_item_with_component" -> inDomain(entity, context, domain == null ? "hand" : domain,
                     stack -> AddonItem.tryFrom(stack) instanceof AddonItem own
                         && own.componentNames().contains(text()));
                 case "actor_has_item_with_enchantment_in_slot" -> inDomain(entity, context, domain,
-                    stack -> Platform.enchantmentsOf(stack).containsKey(text()));
+                    stack -> PlatformLoot.enchantmentsOf(stack).containsKey(text()));
                 case "has_ability" -> ability(entity);
                 case "has_damage" -> damageCause(entity, context);
 

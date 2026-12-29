@@ -19,6 +19,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.RecipeDefinition;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -171,7 +172,7 @@ public final class PackConverter {
                 writeSpawnEggs(out, icons, eggs, sprites);
                 writeBuckets(out, bundle.behaviours());
                 JavaRecipes.writeRecipes(out, recipes);
-                if (Platform.brewingFuelAndCompostAreData()) {
+                if (PlatformLoot.brewingFuelAndCompostAreData()) {
                     JavaRecipes.writeBrewing(out, recipes, items);
                     writeFuelAndCompost(out, items);
                 }
@@ -1645,7 +1646,7 @@ public final class PackConverter {
             // A dyeable item joins whichever tag the running version decides dyeing from: up to 1.21
             // one tag answers both the crafting grid and the cauldron, and from 26 the grid reads a
             // recipe instead and the tag is left saying only what a cauldron washes.
-            tags.add(Platform.dyeingIsARecipe()
+            tags.add(PlatformLoot.dyeingIsARecipe()
                 ? "minecraft:cauldron_can_remove_dye" : "minecraft:dyeable");
         }
 

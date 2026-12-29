@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -144,7 +144,7 @@ public final class Trader {
         TradeTable.Stacks stacks = offer.build(owner.level().getRandom(), owner);
         if (stacks == null) return;
 
-        offers.add(Platform.offer(stacks.cost(), stacks.secondCost(), stacks.result(),
+        offers.add(PlatformLoot.offer(stacks.cost(), stacks.secondCost(), stacks.result(),
             offer.maxUses(), offer.rewardExperience() ? offer.experience() : 0,
             offer.priceMultiplier()));
         shown.add(offer);

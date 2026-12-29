@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.Cheats;
@@ -729,11 +730,11 @@ public final class BedrockCommandGameTests {
                 server.createCommandSourceStack().withSuppressedOutput(),
                 "advancement grant @a[tag=t_rules] only minecraft:recipes/" + recipe);
             grant.accept("building_blocks/stone_slab");
-            helper.assertFalse(Platform.knowsRecipe(player, Platform.id("minecraft", "stone_slab")),
+            helper.assertFalse(PlatformLoot.knowsRecipe(player, Platform.id("minecraft", "stone_slab")),
                 "an advancement unlocked a recipe with recipesunlock off.");
             BedrockLines.run(helper, "gamerule recipesunlock true");
             grant.accept("building_blocks/stone_bricks");
-            helper.assertTrue(Platform.knowsRecipe(player, Platform.id("minecraft", "stone_bricks")),
+            helper.assertTrue(PlatformLoot.knowsRecipe(player, Platform.id("minecraft", "stone_bricks")),
                 "an advancement unlocked no recipe with recipesunlock on.");
 
             ServerLevel nether = server.getLevel(net.minecraft.world.level.Level.NETHER);

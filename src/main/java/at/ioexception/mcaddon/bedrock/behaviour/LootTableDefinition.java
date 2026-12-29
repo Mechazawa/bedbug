@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.convert.BedrockItemNames;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -68,7 +68,7 @@ public record LootTableDefinition(String path, JsonObject java) {
      */
     static String mapDestination(String destination) {
         String tag = MAP_DESTINATIONS.get(destination);
-        if (tag == null || (!ALWAYS_MAPPED.contains(destination) && !Platform.everyExplorerMapTag())) {
+        if (tag == null || (!ALWAYS_MAPPED.contains(destination) && !PlatformLoot.everyExplorerMapTag())) {
             GapReport.current().unsupported("exploration map destination " + destination);
             return null;
         }
@@ -217,11 +217,11 @@ public record LootTableDefinition(String path, JsonObject java) {
             case "furnace_smelt" -> function = JavaLoot.function("minecraft:furnace_smelt");
             case "explosion_decay" -> function = JavaLoot.function("minecraft:explosion_decay");
             case "looting_enchant" ->
-                function = Platform.lootingCount(range(bedrock.get("count")), bedrock.get("limit"));
+                function = PlatformLoot.lootingCount(range(bedrock.get("count")), bedrock.get("limit"));
             case "enchant_with_levels" -> {
                 function = JavaLoot.function("minecraft:enchant_with_levels");
                 function.add("levels", range(bedrock.get("levels")));
-                Platform.enchantmentChoice(function, Json.bool(bedrock, "treasure", false));
+                PlatformLoot.enchantmentChoice(function, Json.bool(bedrock, "treasure", false));
             }
             case "set_potion" -> {
                 function = JavaLoot.function("minecraft:set_potion");
@@ -243,7 +243,7 @@ public record LootTableDefinition(String path, JsonObject java) {
                 //?}
             }
             case "set_ominous_bottle_amplifier" -> {
-                if (!Platform.hasOminousBottle()) {
+                if (!PlatformLoot.hasOminousBottle()) {
                     GapReport.current().unsupported("loot function " + name);
                     return null;
                 }
@@ -260,7 +260,7 @@ public record LootTableDefinition(String path, JsonObject java) {
 
                 function = JavaLoot.function("minecraft:enchant_with_levels");
                 function.add("levels", range(levels));
-                Platform.enchantmentChoice(function, false);
+                PlatformLoot.enchantmentChoice(function, false);
 
                 JsonObject chance = new JsonObject();
                 chance.addProperty("condition", "random_regional_difficulty_chance");
@@ -273,12 +273,12 @@ public record LootTableDefinition(String path, JsonObject java) {
             case "set_armor_trim" -> {
                 String material = bare(Json.text(bedrock, "material", ""));
                 String pattern = bare(Json.text(bedrock, "pattern", ""));
-                if (!Platform.shipsTrim(material, pattern)) {
+                if (!PlatformLoot.shipsTrim(material, pattern)) {
                     GapReport.current().unsupported("loot function set_armor_trim "
                         + material + " " + pattern);
                     return null;
                 }
-                function = Platform.armorTrim(material, pattern);
+                function = PlatformLoot.armorTrim(material, pattern);
             }
             case "set_banner_details" -> {
                 // Type 1 is the banner an illager captain carries; type 0 is a plain banner, which
@@ -539,18 +539,18 @@ public record LootTableDefinition(String path, JsonObject java) {
             }
             case "killed_by_player" -> condition = JavaLoot.condition("minecraft:killed_by_player");
             case "random_chance_with_looting" ->
-                condition = Platform.lootingChance(Json.number(bedrock, "chance", 0),
+                condition = PlatformLoot.lootingChance(Json.number(bedrock, "chance", 0),
                     Json.number(bedrock, "looting_multiplier", 0));
             case "is_baby" -> {
                 JsonObject flags = new JsonObject();
                 flags.addProperty("is_baby", true);
                 JsonObject predicate = new JsonObject();
-                predicate.add(Platform.entityPredicateKey("flags"), flags);
+                predicate.add(PlatformLoot.entityPredicateKey("flags"), flags);
                 condition = thisEntity(predicate);
             }
             case "passenger_of_entity" -> {
                 JsonObject predicate = new JsonObject();
-                predicate.add(Platform.entityPredicateKey("vehicle"),
+                predicate.add(PlatformLoot.entityPredicateKey("vehicle"),
                     entityType(Json.text(bedrock, "entity_type", null)));
                 condition = thisEntity(predicate);
             }
@@ -590,7 +590,7 @@ public record LootTableDefinition(String path, JsonObject java) {
     private static JsonObject entityType(String type) {
         JsonObject predicate = new JsonObject();
         String java = type == null ? null : BedrockEntityNames.java(type);
-        predicate.addProperty(Platform.entityPredicateKey("entity_type"),
+        predicate.addProperty(PlatformLoot.entityPredicateKey("entity_type"),
             type == null ? "minecraft:pig" : java == null ? type : java);
         return predicate;
     }

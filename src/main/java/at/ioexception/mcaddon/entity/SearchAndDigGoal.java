@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
@@ -194,7 +195,7 @@ public final class SearchAndDigGoal extends Goal {
 
         Vec3 at = mob.position().add(Vec3.directionFromRotation(0, mob.getYRot()).scale(itemOffset));
         boolean found = false;
-        for (ItemStack stack : Platform.rollLoot(level, table, mob)) {
+        for (ItemStack stack : PlatformLoot.rollLoot(level, table, mob)) {
             if (stack.isEmpty()) continue;
 
             level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, stack));

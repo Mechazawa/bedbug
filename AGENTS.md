@@ -5430,7 +5430,7 @@ What a pack can do, and what each becomes:
 - `JavaRecipes.smithingTrims`: from 26 a Java trim recipe names its pattern. A template
   `minecraft:<pattern>_armor_trim_smithing_template` gives that pattern, and the template tag
   `minecraft:trim_templates` (Mojang's own `smithing_armor_trim` names it) gives one recipe per
-  pattern `Platform.trimPatterns()` ships, `<id>_<pattern>`. Java 26 has no `trim_templates` item tag.
+  pattern `PlatformLoot.trimPatterns()` ships, `<id>_<pattern>`. Java 26 has no `trim_templates` item tag.
 - `writeItemTags` writes a Bedrock tag under the Java name `BedrockItemTags.javaName` gives, so a
   pack item tagged `minecraft:trimmable_armors` is in Java's `trimmable_armor` and takes the game's
   own trim recipes. Every other renamed tag (`minecraft:is_meat`, `minecraft:boat`) follows.

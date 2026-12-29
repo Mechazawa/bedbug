@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
@@ -127,7 +128,7 @@ public final class BedrockCondition implements LootItemCondition {
 
     @Override
     public boolean test(LootContext context) {
-        Entity subject = Platform.lootSubject(context);
+        Entity subject = PlatformLoot.lootSubject(context);
         AddonState state = ServerSession.of(context.getLevel().getServer()).state();
 
         return switch (Json.text(bedrock, "condition", "").replaceFirst("^minecraft:", "")) {
@@ -138,7 +139,7 @@ public final class BedrockCondition implements LootItemCondition {
             case "random_difficulty_chance" -> context.getRandom().nextDouble() < difficultyChance(context);
             case "random_regional_difficulty_chance" -> context.getRandom().nextDouble()
                 < Json.number(bedrock, "max_chance", 1) * regionalDifficulty(context);
-            case "killed_by_player_or_pets" -> killedByPlayerOrPets(Platform.lootKiller(context));
+            case "killed_by_player_or_pets" -> killedByPlayerOrPets(PlatformLoot.lootKiller(context));
             case "biome_has_tag" -> biomeHasTag(context);
             case "entity_killed" -> killed(subject);
             default -> false;
@@ -222,11 +223,11 @@ public final class BedrockCondition implements LootItemCondition {
     }
 
     private double regionalDifficulty(LootContext context) {
-        return context.getLevel().getCurrentDifficultyAt(Platform.lootOrigin(context)).getSpecialMultiplier();
+        return context.getLevel().getCurrentDifficultyAt(PlatformLoot.lootOrigin(context)).getSpecialMultiplier();
     }
 
     private String lootBiome(LootContext context) {
-        return context.getLevel().getBiome(Platform.lootOrigin(context)).unwrapKey()
+        return context.getLevel().getBiome(PlatformLoot.lootOrigin(context)).unwrapKey()
             .map(key -> Platform.idOf(key).toString()).orElse("");
     }
 }

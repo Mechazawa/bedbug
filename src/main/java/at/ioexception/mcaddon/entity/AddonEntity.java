@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SpawnRuleDefinition;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
@@ -134,13 +135,13 @@ public sealed class AddonEntity extends PathfinderMob
             super.dropFromLootTable(level, source, playerKill);
             return;
         }
-        dropFromLootTable(level, source, playerKill, Platform.lootTableKey(lootTable));
+        dropFromLootTable(level, source, playerKill, PlatformLoot.lootTableKey(lootTable));
     }
     //?} else if >=1.21 {
     /*@Override
     protected net.minecraft.resources.ResourceKey<net.minecraft.world.level.storage.loot.LootTable>
         getDefaultLootTable() {
-        return lootTable == null ? super.getDefaultLootTable() : Platform.lootTableKey(lootTable);
+        return lootTable == null ? super.getDefaultLootTable() : PlatformLoot.lootTableKey(lootTable);
     }
     *///?} else {
     /*@Override
@@ -1892,7 +1893,7 @@ public sealed class AddonEntity extends PathfinderMob
         Identifier named = kind().lootTable(table, level().getServer());
         if (named == null) return;
 
-        for (net.minecraft.world.item.ItemStack rolled : Platform.rollLoot(level, named, this)) {
+        for (net.minecraft.world.item.ItemStack rolled : PlatformLoot.rollLoot(level, named, this)) {
             if (rolled.isEmpty()) continue;
             setItemSlot(getEquipmentSlotForItem(rolled), rolled);
         }

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
@@ -98,7 +99,7 @@ public final class EatMobGoal extends Goal {
             : mob.kind().lootTable(lootTable, mob.level().getServer());
         if (table == null) return;
 
-        for (ItemStack stack : Platform.rollLoot(level, table, mob)) {
+        for (ItemStack stack : PlatformLoot.rollLoot(level, table, mob)) {
             if (stack.isEmpty()) continue;
 
             level.addFreshEntity(new ItemEntity(level, mob.getX(), mob.getY(), mob.getZ(), stack));

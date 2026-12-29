@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -190,7 +191,7 @@ public final class DropItemForGoal extends Goal {
 
         Identifier table = mob.kind().lootTable(lootTable, mob.level().getServer());
         return table == null ? List.of()
-            : Platform.rollLoot(level, table, mob).stream().filter(stack -> !stack.isEmpty()).toList();
+            : PlatformLoot.rollLoot(level, table, mob).stream().filter(stack -> !stack.isEmpty()).toList();
     }
 
     /** The target's eyes, held no higher than `max_head_look_at_height` above the entity's feet. */

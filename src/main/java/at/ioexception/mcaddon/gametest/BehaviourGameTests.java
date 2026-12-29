@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -117,7 +118,7 @@ public final class BehaviourGameTests {
      */
     @GameTest()
     public void aLootTableRollsWithoutADeath(GameTestHelper helper) {
-        List<ItemStack> rolled = Platform.rollLoot(helper.getLevel(),
+        List<ItemStack> rolled = PlatformLoot.rollLoot(helper.getLevel(),
             Platform.id("minecraft", "entities/cow"), Platform.mockPlayer(helper));
         helper.assertTrue(rolled.stream().anyMatch(stack -> !stack.isEmpty()),
             "A table every version ships handed out nothing.");
@@ -156,11 +157,11 @@ public final class BehaviourGameTests {
 
         AddonEntity hunter = (AddonEntity) spawned;
         Identifier table = Platform.id("tp", "entities/meal");
-        helper.assertTrue(Platform.rollLoot(level, table, hunter).isEmpty(),
+        helper.assertTrue(PlatformLoot.rollLoot(level, table, hunter).isEmpty(),
             "A table conditioned on a meal dropped something before anything was eaten.");
 
         hunter.setKilled(Platform.createMob(mealType, level));
-        List<ItemStack> rolled = Platform.rollLoot(level, table, hunter);
+        List<ItemStack> rolled = PlatformLoot.rollLoot(level, table, hunter);
         helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.PORKCHOP)),
             "The pool the swallowed " + YOUNG_ENTITY + " unlocks dropped nothing.");
         helper.assertTrue(rolled.stream().noneMatch(stack -> stack.is(Items.SLIME_BALL)),
@@ -177,14 +178,14 @@ public final class BehaviourGameTests {
      */
     @GameTest()
     public void aBedrockLootFunctionEnchantsTheBookItNames(GameTestHelper helper) {
-        List<ItemStack> rolled = Platform.rollLoot(helper.getLevel(),
+        List<ItemStack> rolled = PlatformLoot.rollLoot(helper.getLevel(),
             Platform.id("tp", "entities/tome"), Platform.mockPlayer(helper));
         if (rolled.isEmpty()) {
             helper.succeed();
             return;
         }
 
-        helper.assertTrue(rolled.stream().anyMatch(stack -> Platform.storedEnchantmentCount(stack) > 0),
+        helper.assertTrue(rolled.stream().anyMatch(stack -> PlatformLoot.storedEnchantmentCount(stack) > 0),
             "The pack's book table handed out a book carrying no enchantment.");
         helper.succeed();
     }
@@ -200,7 +201,7 @@ public final class BehaviourGameTests {
     public void aBlastDecaysWhatTheTableHandsOut(GameTestHelper helper) {
         Player rolledFor = Platform.mockPlayer(helper);
         Identifier table = Platform.id("tp", "entities/rubble");
-        int whole = Platform.rollLoot(helper.getLevel(), table, rolledFor).stream()
+        int whole = PlatformLoot.rollLoot(helper.getLevel(), table, rolledFor).stream()
             .mapToInt(ItemStack::getCount).sum();
         if (whole == 0) {
             helper.succeed();
@@ -304,7 +305,7 @@ public final class BehaviourGameTests {
 
     /** What a table handed out, by id, which is what a data value picks between. */
     private static List<String> rolled(GameTestHelper helper, Identifier table, Entity about) {
-        return Platform.rollLoot(helper.getLevel(), table, about).stream()
+        return PlatformLoot.rollLoot(helper.getLevel(), table, about).stream()
             .map(stack -> net.minecraft.core.registries.BuiltInRegistries.ITEM
                 .getKey(stack.getItem()).toString())
             .toList();
@@ -955,7 +956,7 @@ public final class BehaviourGameTests {
             ENTITY + " sells a bed out of the last four colours and handed over " + sold + ".");
 
         helper.assertTrue(!book.isEmpty(), ENTITY + " offers no enchanted book.");
-        helper.assertTrue(Platform.storedEnchantmentCount(book) > 0,
+        helper.assertTrue(PlatformLoot.storedEnchantmentCount(book) > 0,
             "the book " + ENTITY + " sells carries no enchantment.");
         helper.assertTrue(paidForBook >= BOOK_FLOOR,
             "the book " + ENTITY + " sells costs " + paidForBook + ", under the priced floor.");
@@ -3151,6 +3152,6 @@ public final class BehaviourGameTests {
                     .LootContextParams.EXPLOSION_RADIUS, radius)
                 .create(net.minecraft.world.level.storage.loot.parameters
                     .LootContextParamSets.BLOCK);
-        return java.util.List.copyOf(Platform.lootTable(level, table).getRandomItems(asked));
+        return java.util.List.copyOf(PlatformLoot.lootTable(level, table).getRandomItems(asked));
     }
 }

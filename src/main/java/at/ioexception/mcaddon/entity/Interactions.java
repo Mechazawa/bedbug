@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
@@ -261,7 +262,7 @@ final class Interactions {
             String table = tableOf(interaction.get("spawn_items"));
             Identifier named = table == null ? null : mob.kind().lootTable(table, mob.level().getServer());
             if (named != null) {
-                Platform.rollLoot(level, named, mob).forEach(stack -> level.addFreshEntity(
+                PlatformLoot.rollLoot(level, named, mob).forEach(stack -> level.addFreshEntity(
                     new ItemEntity(level, mob.getX(), mob.getY(0.5), mob.getZ(), stack)));
             }
             String event = onInteract == null ? null : Json.text(onInteract, "event", null);

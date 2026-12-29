@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -122,7 +123,7 @@ public final class NamesGameTests {
             return;
         }
 
-        List<ItemStack> rolled = Platform.rollLoot(helper.getLevel(), Platform.id("tp", "variants"),
+        List<ItemStack> rolled = PlatformLoot.rollLoot(helper.getLevel(), Platform.id("tp", "variants"),
             Platform.mockPlayer(helper));
         helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.POTION)
             && stack.get(DataComponents.POTION_CONTENTS).is(Potions.NIGHT_VISION)),
@@ -158,7 +159,7 @@ public final class NamesGameTests {
             return;
         }
 
-        ItemStack made = Platform.crafted(helper.getLevel(), List.of(new ItemStack(Items.STICK),
+        ItemStack made = PlatformLoot.crafted(helper.getLevel(), List.of(new ItemStack(Items.STICK),
             new ItemStack(Items.GLASS_BOTTLE)));
         helper.assertTrue(made.is(Items.POTION)
             && made.get(DataComponents.POTION_CONTENTS).is(Potions.NIGHT_VISION),
@@ -177,10 +178,10 @@ public final class NamesGameTests {
         ItemStack night = potion(Potions.NIGHT_VISION);
         ItemStack water = potion(Potions.WATER);
         ServerLevel level = helper.getLevel();
-        helper.assertTrue(Platform.crafted(level, List.of(night)).is(Items.SOUL_LANTERN),
-            "A night vision potion crafted into " + Platform.crafted(level, List.of(night)));
-        helper.assertTrue(Platform.crafted(level, List.of(water)).isEmpty(),
-            "A water bottle crafted into " + Platform.crafted(level, List.of(water)));
+        helper.assertTrue(PlatformLoot.crafted(level, List.of(night)).is(Items.SOUL_LANTERN),
+            "A night vision potion crafted into " + PlatformLoot.crafted(level, List.of(night)));
+        helper.assertTrue(PlatformLoot.crafted(level, List.of(water)).isEmpty(),
+            "A water bottle crafted into " + PlatformLoot.crafted(level, List.of(water)));
         helper.succeed();
     }
 
@@ -248,7 +249,7 @@ public final class NamesGameTests {
             return;
         }
 
-        List<ItemStack> rolled = Platform.rollLoot(helper.getLevel(), Platform.id("tp", "names"),
+        List<ItemStack> rolled = PlatformLoot.rollLoot(helper.getLevel(), Platform.id("tp", "names"),
             Platform.mockPlayer(helper));
         for (String wanted : List.of("powered_rail", "mutton", "red_wool")) {
             helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(item(wanted))),
@@ -266,7 +267,7 @@ public final class NamesGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        ItemStack made = Platform.crafted(level, List.of(new ItemStack(item("powered_rail"))));
+        ItemStack made = PlatformLoot.crafted(level, List.of(new ItemStack(item("powered_rail"))));
         helper.assertTrue(made.is(item("jack_o_lantern")),
             "A powered rail crafted into " + made + " rather than the jack o'lantern tp:lantern_from_rail names.");
         helper.succeed();
