@@ -204,7 +204,7 @@ def compose(arguments) -> None:
     bedrock = bedrock_pictures(arguments)
     doubles = [Pair(bedrock / f"{scene}.png", OUT / "pairs" / "java" / f"{scene}.png", ("Bedrock", "Java + Bedbug"),
                     picture, crop) for scene, (picture, crop) in PAIRS.items()]
-    doubles.append(Pair(raw / "grading-off.png", raw / "grading-on.png", ("Colour grading off", "Colour grading on"),
+    doubles.append(Pair(raw / "grading-off.png", raw / "grading-on.png", ("Color grading off", "Color grading on"),
                         "colour-grading"))
     doubles.append(Pair(raw / "camera-own.png", raw / "camera-preset.png", ("Your own view", "The add-on's camera"),
                         "camera-preset"))

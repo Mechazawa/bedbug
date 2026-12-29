@@ -127,7 +127,7 @@ Install Bedbug on the server and on every client. Put the add-ons on the server 
 - Add-on packs stay out of Java's Resource Packs and Data Packs screens.
 - Bedbug's own options, such as the **Paper Doll**, are in Video Settings, in Sodium's settings and on the Mod Menu screen.
 
-![The Add-Ons screen with the Bedbug Showcase row open](https://raw.githubusercontent.com/Mechazawa/bedbug/master/docs/images/addons-screen.jpg)
+![The Add-Ons screen in the pause menu of a world, with the Bedbug Showcase and the Vibrant Visuals Tour on](https://raw.githubusercontent.com/Mechazawa/bedbug/master/docs/images/addons-screen.jpg)
 
 ## Versions
 

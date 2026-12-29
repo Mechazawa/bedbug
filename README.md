@@ -206,7 +206,7 @@ administration.
 
 | | |
 | --- | --- |
-| ![The Add-Ons screen with the Bedbug Showcase row open](docs/images/addons-screen.jpg) | ![An NPC dialogue with a bedbug, opened by the showcase](docs/images/dialogue.jpg) |
+| ![The Add-Ons screen in the pause menu of a world, with the Bedbug Showcase and the Vibrant Visuals Tour on](docs/images/addons-screen.jpg) | ![An NPC dialogue with a bedbug, opened by the showcase](docs/images/dialogue.jpg) |
 | ![The settings the Bedbug Showcase declares](docs/images/pack-settings.jpg) | ![The showcase's items in their own creative tab](docs/images/items.jpg) |
 
 ![The player's own view on the left and the showcase's camera preset on the right](docs/images/camera-preset.jpg)
