@@ -124,9 +124,10 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         static Medium decode(JsonObject json) {
             if (json == null) return null;
 
-            return new Medium((float) Json.number(json, "red", 1f), (float) Json.number(json, "green", 1f),
-                (float) Json.number(json, "blue", 1f), (float) Json.number(json, "start", 0f),
-                (float) Json.number(json, "end", 1f),
+            return new Medium((float) Json.numberWithoutReport(json, "red", 1f),
+                (float) Json.numberWithoutReport(json, "green", 1f),
+                (float) Json.numberWithoutReport(json, "blue", 1f), (float) Json.numberWithoutReport(json, "start", 0f),
+                (float) Json.numberWithoutReport(json, "end", 1f),
                 json.has("scaled") && json.get("scaled").getAsBoolean());
         }
 
@@ -189,9 +190,11 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         static Transition decode(JsonObject json) {
             if (json == null) return null;
 
-            return new Transition(Medium.decode(json.getAsJsonObject("initial")), (float) Json.number(json, "min", 0f),
-                (float) Json.number(json, "mid_seconds", 0f), (float) Json.number(json, "mid", 1f),
-                (float) Json.number(json, "max_seconds", 0f));
+            return new Transition(Medium.decode(json.getAsJsonObject("initial")),
+                (float) Json.numberWithoutReport(json, "min", 0f),
+                (float) Json.numberWithoutReport(json, "mid_seconds", 0f),
+                (float) Json.numberWithoutReport(json, "mid", 1f),
+                (float) Json.numberWithoutReport(json, "max_seconds", 0f));
         }
     }
 

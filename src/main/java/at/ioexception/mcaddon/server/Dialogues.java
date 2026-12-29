@@ -249,7 +249,7 @@ public final class Dialogues {
         }
 
         if (body.has("selection") && !Json.bool(body, "canceled", false)) {
-            int chosen = (int) Json.number(body, "selection", -1);
+            int chosen = (int) Json.numberWithoutReport(body, "selection", -1);
             List<DialogueScene.Button> buttons = reading.scene().buttons();
             if (chosen >= 0 && chosen < buttons.size()) {
                 run(reading.scene(), buttons.get(chosen).commands(), reading.npc(), reading.viewer());

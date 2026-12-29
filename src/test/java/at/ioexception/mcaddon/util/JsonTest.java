@@ -54,4 +54,15 @@ class JsonTest {
         });
         assertTrue(report.isEmpty());
     }
+
+    @Test
+    void aNumberNoPackWroteFallsBackUnnamed() {
+        GapReport report = new GapReport();
+        double read = report.during(() ->
+            Json.numberWithoutReport(Json.parse("{\"field\": \"fast\"}").getAsJsonObject(), "field", -1));
+
+        assertEquals(-1, read);
+        assertTrue(report.isEmpty(), report.answers().toString());
+        assertEquals(3, Json.numberWithoutReport(Json.parse("{\"field\": \"3\"}").getAsJsonObject(), "field", -1));
+    }
 }

@@ -154,13 +154,15 @@ public final class Shapes extends Surface {
             JsonObject location = description.getAsJsonObject("location");
             JsonObject rotation = description.getAsJsonObject("rotation");
             return new ShownText(id,
-                new Vec3(Json.number(location, "x", 0), Json.number(location, "y", 0), Json.number(location, "z", 0)),
+                new Vec3(Json.numberWithoutReport(location, "x", 0), Json.numberWithoutReport(location, "y", 0),
+                    Json.numberWithoutReport(location, "z", 0)),
                 entity == null ? -1 : entity.getId(), argb(description.getAsJsonObject("color")),
-                (float) Json.number(rotation, "x", 0), (float) Json.number(rotation, "y", 0),
-                (float) Json.number(rotation, "z", 0), (float) Json.number(description, "scale", 1),
-                Json.number(description, "maximumRenderDistance", -1),
+                (float) Json.numberWithoutReport(rotation, "x", 0), (float) Json.numberWithoutReport(rotation, "y", 0),
+                (float) Json.numberWithoutReport(rotation, "z", 0),
+                (float) Json.numberWithoutReport(description, "scale", 1),
+                Json.numberWithoutReport(description, "maximumRenderDistance", -1),
                 new RawMessage(description.get("text")).to(server, viewer),
-                (float) Json.number(description, "lineGapHeight", 0),
+                (float) Json.numberWithoutReport(description, "lineGapHeight", 0),
                 description.get("background") instanceof JsonObject background ? argb(background)
                     : DEFAULT_BACKGROUND,
                 Json.bool(description, "depthTest", false), Json.bool(description, "backfaceVisible", true),
@@ -180,6 +182,6 @@ public final class Shapes extends Surface {
     }
 
     private static int channel(JsonObject colour, String name) {
-        return (int) Math.round(Math.clamp(Json.number(colour, name, 1), 0, 1) * 255);
+        return (int) Math.round(Math.clamp(Json.numberWithoutReport(colour, name, 1), 0, 1) * 255);
     }
 }

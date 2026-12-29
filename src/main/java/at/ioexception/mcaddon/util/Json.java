@@ -94,6 +94,19 @@ public final class Json {
         return fallback;
     }
 
+    /**
+     * A number read as leniently as {@link #number(JsonObject, String, double)}, falling back
+     * without naming the value against any pack.
+     *
+     * This is for JSON no pack wrote: what this mod saved or encoded itself, and what a script, a
+     * client or the server handed over, where a value that is no number says nothing about a pack.
+     */
+    public static double numberWithoutReport(JsonObject json, String key, double fallback) {
+        JsonElement value = json == null ? null : json.get(key);
+        Double read = value == null || value.isJsonNull() ? null : number(value);
+        return read == null ? fallback : read;
+    }
+
     private static Double number(JsonElement value) {
         if (value.isJsonArray()) {
             return value.getAsJsonArray().isEmpty() ? null : number(value.getAsJsonArray().get(0));

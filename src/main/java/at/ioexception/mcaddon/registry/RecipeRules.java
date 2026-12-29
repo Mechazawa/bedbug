@@ -52,7 +52,7 @@ public final class RecipeRules {
         }
 
         static Rule read(JsonObject json) {
-            return new Rule((int) Json.number(json, "priority", 0), Json.bool(json, "mirrors", true));
+            return new Rule((int) Json.numberWithoutReport(json, "priority", 0), Json.bool(json, "mirrors", true));
         }
     }
 

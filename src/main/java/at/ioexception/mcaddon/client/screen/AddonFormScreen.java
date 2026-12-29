@@ -180,7 +180,7 @@ public final class AddonFormScreen extends Screen {
             Json.list(next, "elements").stream()
                 .filter(JsonElement::isJsonObject)
                 .map(JsonElement::getAsJsonObject)
-                .filter(element -> (int) Json.number(element, "id", -1) == focused)
+                .filter(element -> (int) Json.numberWithoutReport(element, "id", -1) == focused)
                 .forEach(element -> element.addProperty(VALUE, typing.getValue()));
         }
 
@@ -267,7 +267,8 @@ public final class AddonFormScreen extends Screen {
                     List<String> options = new ArrayList<>();
                     for (JsonElement option : Json.list(widget, "options")) options.add(option.getAsString());
                     if (options.isEmpty()) options.add("");
-                    widget.addProperty(VALUE, Math.clamp((int) Json.number(widget, VALUE, 0), 0, options.size() - 1));
+                    widget.addProperty(VALUE,
+                        Math.clamp((int) Json.numberWithoutReport(widget, VALUE, 0), 0, options.size() - 1));
 
                     drawn = Button.builder(Component.literal(text + ": " + options.get(widget.get(VALUE).getAsInt())),
                         button -> {
@@ -279,10 +280,10 @@ public final class AddonFormScreen extends Screen {
                         }).bounds(left, 0, columnWidth, BUTTON_HEIGHT).build();
                 }
                 case "slider" -> {
-                    double minimum = Json.number(widget, "min", 0);
-                    double maximum = Json.number(widget, "max", 1);
+                    double minimum = Json.numberWithoutReport(widget, "min", 0);
+                    double maximum = Json.numberWithoutReport(widget, "max", 1);
                     drawn = new ValueSlider(left, 0, widget, minimum, maximum,
-                        Json.number(widget, VALUE, minimum));
+                        Json.numberWithoutReport(widget, VALUE, minimum));
                 }
                 case "textField" -> {
                     // A text box shows only what is typed in it, so its name stands over it, as in Bedrock.
@@ -322,7 +323,7 @@ public final class AddonFormScreen extends Screen {
             if (over != null) {
                 over.run();
             }
-            widgets.put((int) Json.number(widget, "id", -1), drawn);
+            widgets.put((int) Json.numberWithoutReport(widget, "id", -1), drawn);
             row += ROW_HEIGHT + drawn.getHeight() - BUTTON_HEIGHT;
         }
 
@@ -380,7 +381,8 @@ public final class AddonFormScreen extends Screen {
         painter.fill(boxLeft, boxTop, boxLeft + PORTRAIT_WIDTH, boxBottom, Panels.DARK);
         painter.fill(boxLeft + 1, boxTop + 1, boxLeft + PORTRAIT_WIDTH - 1, boxBottom - 1, PORTRAIT_FILL);
         if (minecraft != null && minecraft.level != null
-            && minecraft.level.getEntity((int) Json.number(description, "npc", -1)) instanceof LivingEntity speaker) {
+            && minecraft.level.getEntity((int) Json.numberWithoutReport(description, "npc", -1))
+                instanceof LivingEntity speaker) {
             drawSpeaker(painter, speaker, boxLeft, boxTop, boxBottom);
         }
     }
@@ -598,7 +600,8 @@ public final class AddonFormScreen extends Screen {
         elements().stream()
             .filter(AddonFormScreen::input)
             .filter(element -> element.has(VALUE))
-            .forEach(element -> values.add(String.valueOf((int) Json.number(element, "id", -1)), element.get(VALUE)));
+            .forEach(element -> values.add(String.valueOf((int) Json.numberWithoutReport(element, "id", -1)),
+                element.get(VALUE)));
         return values;
     }
 
