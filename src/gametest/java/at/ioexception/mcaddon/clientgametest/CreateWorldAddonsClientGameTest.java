@@ -137,6 +137,7 @@ public final class CreateWorldAddonsClientGameTest implements FabricClientGameTe
         context.waitForScreen(AddonsScreen.class);
         Assert.that("On".equals(AddonRows.state(context, NAMESPACE)),
             "Create World does not start the test add-on On.");
+        ScreenPictures.save(context, "create-world");
         AddonRows.turn(context, NAMESPACE);
         Assert.that("Off".equals(AddonRows.state(context, NAMESPACE)), "The switch did not turn the test add-on Off.");
         context.clickScreenButton("gui.done");

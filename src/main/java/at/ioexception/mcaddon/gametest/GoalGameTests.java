@@ -712,6 +712,40 @@ public final class GoalGameTests {
     /** Far more than the pig's one health. */
     private static final float KILLING_BLOW = 20;
 
+    /**
+     * A hunter celebrating cheers at once and then once each wait `sound_interval` spans, which the
+     * test pack's hunter states as 1.5 to 2 seconds.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = GOAL_TICKS)
+    public void aCelebratingHunterCheersOnceEachSoundInterval(GameTestHelper helper) {
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND.west());
+        AddonEntity killer = withGroup(helper, "tp:brute_hunt_alone");
+        if (killer == null) {
+            listener.leave();
+            helper.succeed();
+            return;
+        }
+
+        Mob quarry = pig(helper, MIDDLE, 1);
+        PlatformMobs.hurt(quarry, helper.getLevel(), quarry.damageSources().mobAttack(killer), KILLING_BLOW);
+        helper.runAfterDelay(GOAL_TICKS - 10, () -> {
+            List<Long> heard = listener.heard("minecraft:entity.villager.celebrate", killer);
+            helper.assertTrue(heard.size() >= 2,
+                BRUTE + " celebrated for four seconds and cheered " + heard.size() + " times.");
+            for (int i = 1; i < heard.size(); i++) {
+                long gap = heard.get(i) - heard.get(i - 1);
+                helper.assertTrue(gap >= CHEER_LOW && gap <= CHEER_HIGH,
+                    BRUTE + " cheers every 30 to 40 ticks and left " + gap + " between two.");
+            }
+            listener.leave();
+            helper.succeed();
+        });
+    }
+
+    /** The test pack's hunter's `sound_interval`, 1.5 to 2 seconds, in ticks. */
+    private static final int CHEER_LOW = 30;
+    private static final int CHEER_HIGH = 40;
+
     /** `minecraft:admire_item`'s `duration` is how long the entity turns over what it holds. */
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = ADMIRE_TICKS)
     public void anAdmirerAdmiresForItsDuration(GameTestHelper helper) {

@@ -12,7 +12,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -32,6 +35,8 @@ public final class EntityComponents {
      */
     private volatile Map<String, JsonObject> grouped;
     private volatile Set<String> families;
+    /** The records {@link #typed} built from the set as it stands, dropped with every change. */
+    private volatile Map<Class<?>, Optional<?>> records = new ConcurrentHashMap<>();
 
     /** A definition of null carries nothing, which is what an entity no pack describes answers. */
     public EntityComponents(ServerEntityDefinition definition) {
@@ -73,6 +78,20 @@ public final class EntityComponents {
     /** A list field of a live component, empty where the entity carries none. */
     public List<JsonElement> list(String component, String field) {
         return Json.list(live(component), field);
+    }
+
+    /**
+     * The record `read` builds from the live set, or null where it builds none. A record is a
+     * function of the live set alone, so it is built once and kept until a group goes on or off.
+     */
+    <T> T typed(Class<T> kind, Function<EntityComponents, T> read) {
+        Map<Class<?>, Optional<?>> built = records;
+        Optional<?> held = built.get(kind);
+        if (held == null) {
+            held = Optional.ofNullable(read.apply(this));
+            built.put(kind, held);
+        }
+        return kind.cast(held.orElse(null));
     }
 
     /** The families the live `minecraft:type_family` names, which a group changes as a job does. */
@@ -136,6 +155,7 @@ public final class EntityComponents {
         groups.addAll(next);
         grouped = null;
         families = null;
+        records = new ConcurrentHashMap<>();
         return true;
     }
 
@@ -145,6 +165,7 @@ public final class EntityComponents {
         groups.addAll(added);
         grouped = null;
         families = null;
+        records = new ConcurrentHashMap<>();
         if (definition == null) return List.of();
 
         return added.stream()

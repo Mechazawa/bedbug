@@ -96,6 +96,8 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         clickOnRow(context, "Compatibility");
         context.waitForScreen(AddonReportScreen.class);
         context.clickScreenButton("mcaddon.report.details.show");
+        context.waitTicks(2);
+        ScreenPictures.save(context, "report-details");
         Worlds.waitForClient(context, client -> shown(PlatformClient.currentScreen()).containsAll(List.of(
                 "Behavior pack: " + ADDON + " 1.0.0", "Resource pack: " + ADDON + " 1.0.0", "Module: script 1.0.0"))
                 && shown(PlatformClient.currentScreen()).contains("Textures, models and the controllers drawing them."),
@@ -103,6 +105,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
                 + shown(PlatformClient.currentScreen()));
         context.runOnClient(client -> PlatformClient.currentScreen().onClose());
         context.waitForScreen(AddonsScreen.class);
+        ScreenPictures.save(context, "addons-pause");
 
         clickOnRow(context, "Settings");
         Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof PackSettingsScreen, PATIENCE,
@@ -114,6 +117,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
                 + shown(PlatformClient.currentScreen()));
         Assert.that(shown(context).contains("For this world") && shown(context).contains("For you"),
             "Expected the settings headed by whom they are for, and found " + shown(context));
+        ScreenPictures.save(context, "pack-settings");
     }
 
     private static AddonRow addonRow() {

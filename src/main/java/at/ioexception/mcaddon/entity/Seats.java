@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.animation.AnimationPlayer;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
-import at.ioexception.mcaddon.bedrock.behaviour.Families;
 import at.ioexception.mcaddon.bedrock.entity.EntityQueries;
 import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
@@ -58,9 +57,8 @@ public final class Seats {
      * faces, and its vertical axis points the way Java's does.
      */
     final Vec3 position(Entity rider) {
-        JsonObject seat = of(rider);
-        return seat == null ? null : BedrockUnits.blocks(seat.get("position"), Vec3.ZERO)
-            .yRot((float) Math.toRadians(-mount.getYRot()));
+        RideableComponent.Seat seat = of(rider);
+        return seat == null ? null : seat.offset().yRot((float) Math.toRadians(-mount.getYRot()));
     }
 
     /**
@@ -72,43 +70,25 @@ public final class Seats {
      * entity belongs to somebody; its goal only holds the controls it names while a player rides.
      */
     final boolean admits(Entity passenger) {
-        EntityComponents components = mount.components();
-        if (!components.has("minecraft:rideable")) return false;
+        RideableComponent ride = RideableComponent.tryFrom(mount.components());
+        if (ride == null) return false;
         if (passenger instanceof Player && mount.ownerUuid() == null
-            && components.has("minecraft:behavior.player_ride_tamed")) {
+            && mount.components().has("minecraft:behavior.player_ride_tamed")) {
             return false;
         }
-        if (mount.getPassengers().size() >= (int) components.number("minecraft:rideable", "seat_count", 1)) {
-            return false;
-        }
-        double widest = components.number("minecraft:rideable", "passenger_max_width", 0);
-        if (widest > 0 && passenger.getBbWidth() > widest) return false;
-        return ridableBy(passenger);
-    }
-
-    /** A pack listing `family_types` is naming who may ride; listing none allows anyone. */
-    private boolean ridableBy(Entity passenger) {
-        List<JsonElement> families = mount.components().list("minecraft:rideable", "family_types");
-        if (families.isEmpty()) return true;
-
-        Set<String> carried = Families.of(passenger);
-        return families.stream()
-            .filter(JsonElement::isJsonPrimitive)
-            .map(JsonElement::getAsString)
-            .anyMatch(family -> carried.contains(family)
-                || (family.equals("player") && passenger instanceof Player));
+        return mount.getPassengers().size() < ride.seatCount() && ride.carries(passenger);
     }
 
     /** `on_rider_enter_event` runs on the entity, with the rider as the other, as somebody gets on. */
     final void boarded(Entity rider) {
-        String event = Goals.event(mount.components().live("minecraft:rideable"), "on_rider_enter_event");
-        if (event != null) EntityEvents.trigger(mount, event, rider);
+        RideableComponent ride = RideableComponent.tryFrom(mount.components());
+        if (ride != null && ride.onRiderEnter() != null) EntityEvents.trigger(mount, ride.onRiderEnter(), rider);
     }
 
     /** `on_rider_exit_event` runs on the entity, with the rider as the other, as somebody gets off. */
     final void left(Entity rider) {
-        String event = Goals.event(mount.components().live("minecraft:rideable"), "on_rider_exit_event");
-        if (event != null) EntityEvents.trigger(mount, event, rider);
+        RideableComponent ride = RideableComponent.tryFrom(mount.components());
+        if (ride != null && ride.onRiderExit() != null) EntityEvents.trigger(mount, ride.onRiderExit(), rider);
     }
 
     /**
@@ -116,7 +96,8 @@ public final class Seats {
      * `dismount_mode` set to `on_top_center` puts it on top of the entity's box, in the middle.
      */
     final Vec3 dismountOnTop() {
-        return "on_top_center".equals(mount.components().text("minecraft:rideable", "dismount_mode"))
+        RideableComponent ride = RideableComponent.tryFrom(mount.components());
+        return ride != null && ride.dismountsOnTop()
             ? new Vec3(mount.getX(), mount.getBoundingBox().maxY, mount.getZ()) : null;
     }
 
@@ -126,7 +107,7 @@ public final class Seats {
      * by `family_types`, a full set of seats or `minecraft:behavior.player_ride_tamed`, is not offered.
      */
     final boolean mountedBy(Player player) {
-        return mount.components().has("minecraft:rideable") && !player.isPassenger() && admits(player)
+        return !player.isPassenger() && admits(player)
             && player.startRiding(mount);
     }
 
@@ -135,10 +116,8 @@ public final class Seats {
      * for. Java's boat pulls in the same way: a living thing narrower than the boat, never a player.
      */
     final void pullIn() {
-        if (!mount.components().has("minecraft:rideable")
-            || !mount.components().flag("minecraft:rideable", "pull_in_entities", false)) {
-            return;
-        }
+        RideableComponent ride = RideableComponent.tryFrom(mount.components());
+        if (ride == null || !ride.pullsInEntities()) return;
         mount.level().getEntities(mount, mount.getBoundingBox().inflate(PULL_REACH, 0, PULL_REACH),
                 touching -> touching instanceof LivingEntity
                     && !(touching instanceof Player) && !touching.isPassenger() && !touching.hasPassenger(mount))
@@ -204,17 +183,13 @@ public final class Seats {
      * order the pack lists them, the first aboard the first: Mojang's boat lists one seat for a rider
      * alone and two more for a pair. A seat stating no `max_rider_count` takes any number.
      */
-    private JsonObject of(Entity rider) {
+    private RideableComponent.Seat of(Entity rider) {
         List<Entity> riders = mount.getPassengers();
         int index = riders.indexOf(rider);
-        if (index < 0) return null;
+        RideableComponent ride = RideableComponent.tryFrom(mount.components());
+        if (index < 0 || ride == null) return null;
 
-        List<JsonObject> inUse = Json.list(mount.components().live("minecraft:rideable"), "seats").stream()
-            .filter(JsonElement::isJsonObject)
-            .map(JsonElement::getAsJsonObject)
-            .filter(seat -> Json.number(seat, "min_rider_count", 0) <= riders.size()
-                && riders.size() <= Json.number(seat, "max_rider_count", Integer.MAX_VALUE))
-            .toList();
+        List<RideableComponent.Seat> inUse = ride.inUse(riders.size());
         return index < inUse.size() ? inUse.get(index) : null;
     }
 
@@ -236,8 +211,8 @@ public final class Seats {
         Set<UUID> aboard = new HashSet<>();
         for (Entity rider : mount.getPassengers()) {
             aboard.add(rider.getUUID());
-            JsonObject seat = of(rider);
-            JsonElement turn = seat == null ? null : seat.get("rotate_rider_by");
+            RideableComponent.Seat seat = of(rider);
+            JsonElement turn = seat == null ? null : seat.rotateRiderBy();
             if (turn == null || turn.isJsonNull()) continue;
 
             mount.positionRider(rider);
@@ -293,12 +268,12 @@ public final class Seats {
         float facing = mount.getYRot() + turn;
         if (rider instanceof LivingEntity living) living.setYBodyRot(facing);
 
-        JsonObject seat = of(rider);
-        JsonElement lock = seat == null ? null : seat.get("lock_rider_rotation");
-        if (lock == null || !lock.isJsonPrimitive() || !lock.getAsJsonPrimitive().isNumber()) return;
+        RideableComponent.Seat seat = of(rider);
+        Float lock = seat == null ? null : seat.lockRiderRotation();
+        if (lock == null) return;
 
         float off = Mth.wrapDegrees(rider.getYRot() - facing);
-        float kept = Math.max(-(float) Json.number(lock, 0), Math.min(off, (float) Json.number(lock, 0)));
+        float kept = Math.max(-lock, Math.min(off, lock));
         rider.yRotO += kept - off;
         rider.setYRot(rider.getYRot() + kept - off);
         rider.setYHeadRot(rider.getYRot());

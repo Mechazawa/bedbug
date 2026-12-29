@@ -63,11 +63,11 @@ class ComponentFieldsTest {
             "minecraft:attack": {"damage": {"range_min": 2, "range_max": 6}}
             """);
 
-        assertEquals(1, entity.number("minecraft:leashable", "can_be_stolen", 0));
-        assertEquals(2.5, entity.number("minecraft:scale", "value", 0));
-        assertEquals(3, entity.number("minecraft:timer", "time", 0));
-        assertEquals(4, entity.number("minecraft:attack", "damage", 0));
-        assertEquals(7, entity.number("minecraft:timer", "nothing_here", 7));
+        assertEquals(1, Json.number(entity.components().get("minecraft:leashable"), "can_be_stolen", 0));
+        assertEquals(2.5, Json.number(entity.components().get("minecraft:scale"), "value", 0));
+        assertEquals(3, Json.number(entity.components().get("minecraft:timer"), "time", 0));
+        assertEquals(4, Json.number(entity.components().get("minecraft:attack"), "damage", 0));
+        assertEquals(7, Json.number(entity.components().get("minecraft:timer"), "nothing_here", 7));
     }
 
     /** The same shapes read as a flag, where a pack writes a number for what Java asks as a switch. */
@@ -78,13 +78,13 @@ class ComponentFieldsTest {
             """);
 
         assertTrue(Json.flag(
-            entity.component("minecraft:navigation.walk"), "can_float", false));
+            entity.components().get("minecraft:navigation.walk"), "can_float", false));
         assertTrue(Json.flag(
-            entity.component("minecraft:navigation.walk"), "can_swim", false));
+            entity.components().get("minecraft:navigation.walk"), "can_swim", false));
         assertFalse(Json.flag(
-            entity.component("minecraft:navigation.walk"), "avoid_water", true));
+            entity.components().get("minecraft:navigation.walk"), "avoid_water", true));
         assertTrue(Json.flag(
-            entity.component("minecraft:navigation.walk"), "not_written", true));
+            entity.components().get("minecraft:navigation.walk"), "not_written", true));
     }
 
     /** A trigger is a bare event name or the object carrying it, and both appear in the same pack. */
@@ -96,10 +96,10 @@ class ComponentFieldsTest {
             """);
 
         assertEquals("tp:held",
-            ServerEntityDefinition.event(entity.component("minecraft:leashable"), "on_leash"));
+            ServerEntityDefinition.event(entity.components().get("minecraft:leashable"), "on_leash"));
         assertEquals("tp:freed",
-            ServerEntityDefinition.event(entity.component("minecraft:leashable"), "on_unleash"));
-        assertNull(ServerEntityDefinition.event(entity.component("minecraft:leashable"), "on_calm"));
+            ServerEntityDefinition.event(entity.components().get("minecraft:leashable"), "on_unleash"));
+        assertNull(ServerEntityDefinition.event(entity.components().get("minecraft:leashable"), "on_calm"));
     }
 
     /**

@@ -30,6 +30,14 @@ abstract class ColumnScreen extends Screen {
     private static final int DONE_WIDTH = 200;
     private static final int FOOTER_GAP = 8;
     private static final int CARD_GAP = 6;
+    /** The room above the column's first line, inside the dark band behind it. */
+    private static final int TOP_PAD = 4;
+    /** The most spaces a wrapped line is indented by, which keeps the room left for its text wide. */
+    private static final int MAX_INDENT = 16;
+    /** How far the dark band behind the column reaches past it on each side, the scroll bar included. */
+    private static final int BACKING_PAD = 12;
+    /** Dark enough that grey, red and yellow text read over a bright sky in the world behind the screen. */
+    private static final int BACKING = 0x90000000;
 
     final Screen parent;
     private final ScrollingColumn column = new ScrollingColumn(ROW_HEIGHT);
@@ -55,10 +63,15 @@ abstract class ColumnScreen extends Screen {
     protected final void init() {
         int scrolled = column.scrolled();
         column.clear();
-        row = 0;
+        row = TOP_PAD;
 
         // A title longer than the column, such as an add-on's long name, is cut with an ellipsis.
         StringWidget heading = addRenderableWidget(new StringWidget(title, font).setMaxWidth(Math.min(width, WIDTH)));
+        int backingLeft = left() - BACKING_PAD;
+        int backingRight = left() + WIDTH + BACKING_PAD;
+        int backingBottom = height - FOOTER;
+        PlatformRender.addRenderable(this, Painter.renderable(painter ->
+            painter.fill(backingLeft, TOP_MARGIN - BACKING_PAD / 2, backingRight, backingBottom, BACKING)));
         PlatformRender.addRenderable(this, column.clip());
         fill();
         PlatformRender.addRenderable(this, column.unclip());
@@ -92,18 +105,25 @@ abstract class ColumnScreen extends Screen {
         text(text, 0xFFFFFFFF);
     }
 
-    /** Text as {@link #text(String)} puts it, in a colour given as ARGB. */
+    /**
+     * Text as {@link #text(String)} puts it, in a colour given as ARGB. Text starting with spaces is an
+     * entry of a list: a line of it wrapped onto the next starts two spaces further in than the first.
+     */
     void text(String text, int colour) {
-        wrap(font, text, WIDTH - TEXT_PADDING).forEach(line -> {
+        int leading = Math.min(text.length() - text.stripLeading().length(), MAX_INDENT);
+        String indent = leading == 0 ? "" : " ".repeat(leading + 2);
+        List<String> lines = wrap(font, text, WIDTH - TEXT_PADDING - font.width(indent));
+        for (int i = 0; i < lines.size(); i++) {
+            String line = i == 0 ? lines.get(i) : indent + lines.get(i);
             addRenderableWidget(column.add(new StringWidget(left(), 0, WIDTH, LINE_HEIGHT,
                 Component.literal(line).withColor(colour & 0xFFFFFF), font), row));
             row += LINE_HEIGHT;
-        });
+        }
     }
 
     /** A heading over the lines that follow it, in bold, with a little room above it below the column's top. */
     void heading(String text) {
-        if (row > 0) row += HEADING_GAP;
+        if (row > TOP_PAD) row += HEADING_GAP;
         wrap(font, text, WIDTH - TEXT_PADDING).forEach(line -> {
             addRenderableWidget(column.add(new StringWidget(left(), 0, WIDTH, LINE_HEIGHT,
                 Component.literal(line).withStyle(ChatFormatting.BOLD), font), row));

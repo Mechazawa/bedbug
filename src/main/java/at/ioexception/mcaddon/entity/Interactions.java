@@ -149,23 +149,16 @@ final class Interactions {
      * piece of armour on something Java would not otherwise let a player dress.
      */
     final boolean equippedBy(Player player, InteractionHand hand) {
-        if (!mob.components().has("minecraft:equippable")) return false;
-
+        EquippableComponent equippable = EquippableComponent.tryFrom(mob.components());
         ItemStack held = player.getItemInHand(hand);
-        if (held.isEmpty()) return false;
+        if (equippable == null || held.isEmpty()) return false;
 
-        String id = AddonItems.identifierOf(held.getItem());
-        List<JsonElement> slots = mob.components().list("minecraft:equippable", "slots");
-        for (int index = 0; index < slots.size(); index++) {
-            if (!slots.get(index).isJsonObject()) continue;
-            JsonObject slot = slots.get(index).getAsJsonObject();
-            if (!AddonEntity.names(Json.text(slot, "item", null), id)) continue;
+        int index = equippable.slotTaking(AddonItems.identifierOf(held.getItem()));
+        if (index < 0) return false;
 
-            mob.setItemSlot(slotFor(held, index), held.split(1));
-            mob.fire(Json.text(slot, "on_equip", null));
-            return true;
-        }
-        return false;
+        mob.setItemSlot(slotFor(held, index), held.split(1));
+        mob.fire(equippable.slots().get(index).onEquip());
+        return true;
     }
 
     /**

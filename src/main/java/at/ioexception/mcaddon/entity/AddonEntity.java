@@ -2701,9 +2701,9 @@ public sealed class AddonEntity extends PathfinderMob
 
     /** Whether `minecraft:equippable` takes an item Java puts in this slot. */
     public boolean equips(net.minecraft.world.entity.EquipmentSlot slot) {
-        return components().list("minecraft:equippable", "slots").stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .map(accepted -> Json.text(accepted.getAsJsonObject(), "item", null))
+        EquippableComponent equippable = EquippableComponent.tryFrom(components());
+        return equippable != null && equippable.slots().stream()
+            .map(EquippableComponent.Slot::item)
             .filter(java.util.Objects::nonNull)
             .map(AddonItems::named)
             .filter(java.util.Objects::nonNull)
@@ -3695,10 +3695,8 @@ public sealed class AddonEntity extends PathfinderMob
         if (!isClientSide() && stock.openTo(player)) return InteractionResult.SUCCESS;
         // `crouching_skip_interact` is a rideable entity asking to be mounted rather than used when
         // the player is crouching, which is the opposite of what Java does for its own mounts.
-        com.google.gson.JsonObject rideable = definition == null
-            ? null : components().live("minecraft:rideable");
-        if (rideable != null && player.isCrouching()
-            && Json.flag(rideable, "crouching_skip_interact", true)) {
+        RideableComponent rideable = RideableComponent.tryFrom(components());
+        if (rideable != null && player.isCrouching() && rideable.crouchingSkipsInteract()) {
             return super.mobInteract(player, hand);
         }
         if (components().has("minecraft:bucketable")) {
