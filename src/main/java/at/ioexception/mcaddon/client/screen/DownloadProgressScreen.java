@@ -107,7 +107,7 @@ public final class DownloadProgressScreen extends Screen {
         panelRight = panelLeft + panelWidth;
         panelBottom = panelTop + panelHeight;
 
-        PlatformRender.addRenderable(this, PlatformRender.renderable(this::draw));
+        PlatformRender.addRenderable(this, Painter.renderable(this::draw));
         int buttonTop = panelBottom - PADDING - BUTTON_HEIGHT;
         int half = (inner - GAP) / 2;
         int left = panelLeft + PADDING;
@@ -146,7 +146,7 @@ public final class DownloadProgressScreen extends Screen {
         if (stageNow() != stage) rebuildWidgets();
     }
 
-    private void draw(PlatformRender.Painter painter) {
+    private void draw(Painter painter) {
         Panels.framed(painter, panelLeft, panelTop, panelRight, panelBottom, Panels.FACE);
         int rule = panelTop + HEADER;
         painter.fill(panelLeft + Panels.BORDER, rule - 1, panelRight - Panels.BORDER, rule, Panels.DARK);

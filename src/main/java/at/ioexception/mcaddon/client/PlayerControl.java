@@ -1,9 +1,9 @@
 package at.ioexception.mcaddon.client;
 
+import at.ioexception.mcaddon.client.screen.Painter;
 import at.ioexception.mcaddon.bedrock.camera.CameraPlacement;
 import at.ioexception.mcaddon.bedrock.input.ControlScheme;
 import at.ioexception.mcaddon.client.render.PlayerFov;
-import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -123,7 +123,7 @@ public final class PlayerControl {
     }
 
     /** Draws the pointer the mouse moves, while the scheme has one. */
-    public void drawPointer(PlatformRender.Painter painter) {
+    public void drawPointer(Painter painter) {
         if (!scheme.looksAtPointer() || Minecraft.getInstance().player == null) return;
 
         Window window = Minecraft.getInstance().getWindow();

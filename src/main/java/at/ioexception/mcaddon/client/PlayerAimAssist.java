@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client;
 
+import at.ioexception.mcaddon.client.screen.Painter;
 import at.ioexception.mcaddon.bedrock.aim.AimAssistTargeting;
 import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
@@ -76,7 +77,7 @@ public final class PlayerAimAssist {
      * Draws the reticle over the target's box: the active add-ons' own image where one ships it,
      * and four corner marks otherwise.
      */
-    public static void draw(PlatformRender.Painter painter) {
+    public static void draw(Painter painter) {
         Minecraft client = Minecraft.getInstance();
         if (target == null || client.level == null) return;
 

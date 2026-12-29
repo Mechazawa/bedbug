@@ -1692,7 +1692,7 @@ These are the checks it runs, and what each one catches:
   `GuiGraphicsExtractorMixin`, counts into `Drawn`: a hidden piece's sprite stops being drawn while
   another piece's goes on. The bystander's display is hidden first and has to leave the client's
   alone, and nothing the client is told may reach the bystander. The paper doll is this mod's own
-  layer, `client.render.PaperDoll`, drawn through `PlatformRender.Painter.entity` with the inventory's
+  layer, `client.render.PaperDoll`, drawn through `Painter.entity` with the inventory's
   own helper for a mob that follows the pointer, so the mixin counts it at `GuiGraphicsExtractor.entity`:
   the test puts the player in a boat with `/ride` and finds no doll while the option is as the game
   started, presses the doll's button in the video settings on, hides and resets the doll, reads it
@@ -4267,7 +4267,7 @@ wiki's form pictures and the Minecraft Wiki's NPC page):
   label and the lines under it dimmer, as Bedrock's `long_form` draws a button's second line. Every
   line is cut to the button's width.
 - A scene's description carries the NPC's entity id as `npc` (`Dialogues.show`); the screen draws a
-  living NPC in a portrait box left of the column through `PlatformRender.Painter.entity`.
+  living NPC in a portrait box left of the column through `Painter.entity`.
 
 `FormClientGameTest.seeTheIcons` reads the icons back through the test source set's
 `GuiGraphicsExtractorMixin` (`blit` of a whole texture and `item`) and the panel, window and title
@@ -4300,7 +4300,7 @@ and factories, both pure, so they read the same on every version.
 - **The title and action bar are taken as they arrive.** `HudTextMixin` hands each `setTitle`,
   `setSubtitle` and `setOverlayMessage` to `client/render/PackHudText`, which drops Java's own when a
   pack hides Bedrock's for that text. It is a mixin of its own beside `HudMixin`, and the pack's
-  controls are drawn by a layer added through `PlatformRender.drawOverHud`.
+  controls are drawn by a layer added through `Painter.drawOverHud`.
 - **What is not drawn is reported by file or control** through `UiDefinitions.gaps`, called from
   `PackFiles.report`: a file changing a screen outside `server_form` and `hud` (followed through every
   name they mention), an undrawn control type, `anims`, a font size and a `custom_form` layout.
@@ -4975,7 +4975,7 @@ presses these buttons with the pointer (`AddonRows.turn` and `click`), because `
 by. Java's Edit World fills a window 240 high with 6 pixels to spare, so `EditWorldScreenMixin`
 shrinks the gap over Save and Cancel to nothing to make room for its button, and
 `EditWorldAddonsClientGameTest` asks that every widget stays on the screen. The row
-draws through `PlatformRender.paint`, and the gear and info pictures are this mod's own
+draws through `Painter.paint`, and the gear and info pictures are this mod's own
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
 and later only. `AddonReportScreen` shows a `report.Compatibility`; see "The compatibility report".
 

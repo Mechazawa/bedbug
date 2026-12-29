@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.client.screen.Painter;
 import at.ioexception.mcaddon.bedrock.ui.HudPiece;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.server.BedrockRules;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
@@ -33,7 +33,7 @@ public final class PlayerRules {
         return rules.has(rule) ? rules.get(rule).getAsBoolean() : otherwise;
     }
 
-    public void draw(PlatformRender.Painter painter) {
+    public void draw(Painter painter) {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
         if (player == null || client.level == null) return;

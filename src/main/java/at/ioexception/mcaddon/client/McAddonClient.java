@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client;
 
+import at.ioexception.mcaddon.client.screen.Painter;
 import at.ioexception.mcaddon.bedrock.camera.CameraInstruction;
 import at.ioexception.mcaddon.bedrock.camera.CameraShake;
 import at.ioexception.mcaddon.bedrock.camera.CameraView;
@@ -103,16 +104,16 @@ public final class McAddonClient implements ClientModInitializer {
             at.ioexception.mcaddon.client.render.PlayerShapes.submit(context.submitNodeCollector(),
                 context.poseStack()));
         //?}
-        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("paper_doll"),
+        Painter.drawOverHud(at.ioexception.mcaddon.McAddon.id("paper_doll"),
             at.ioexception.mcaddon.client.render.PaperDoll::draw);
-        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_rules"),
+        Painter.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_rules"),
             painter -> ClientSession.current().rules.draw(painter));
-        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("aim_assist"), PlayerAimAssist::draw);
-        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_screen"),
+        Painter.drawOverHud(at.ioexception.mcaddon.McAddon.id("aim_assist"), PlayerAimAssist::draw);
+        Painter.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_screen"),
             painter -> ClientSession.current().fade.draw(painter));
-        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("control_pointer"),
+        Painter.drawOverHud(at.ioexception.mcaddon.McAddon.id("control_pointer"),
             painter -> ClientSession.current().control.drawPointer(painter));
-        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("pack_hud"),
+        Painter.drawOverHud(at.ioexception.mcaddon.McAddon.id("pack_hud"),
             at.ioexception.mcaddon.client.render.PackHudText::draw);
         // A chunk the server sends again is read into the chunk the client already holds.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD

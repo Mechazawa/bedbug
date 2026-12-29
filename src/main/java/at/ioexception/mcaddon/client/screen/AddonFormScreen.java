@@ -218,7 +218,7 @@ public final class AddonFormScreen extends Screen {
         int buttonIndex = 0;
 
         // Drawn first so everything else lies on it, and placed once the column's height is known.
-        PlatformRender.addRenderable(this, PlatformRender.renderable(painter -> drawPanel(painter, left)));
+        PlatformRender.addRenderable(this, Painter.renderable(painter -> drawPanel(painter, left)));
 
         // The heading is what a form is called and what an NPC scene names the speaker with, and a
         // screen draws nothing of its own title. It stays put while the rest scrolls under it.
@@ -250,12 +250,12 @@ public final class AddonFormScreen extends Screen {
                         .bounds(left + indent, 0, columnWidth - indent, height).build();
                     FormIcon icon = FormIcon.tryFrom(iconPath, ActiveAddons.active());
                     if (icon != null) {
-                        PlatformRender.addRenderable(this, PlatformRender.renderable(painter ->
+                        PlatformRender.addRenderable(this, Painter.renderable(painter ->
                             drawIcon(painter, icon, left, pressed.getY() + (height - BUTTON_HEIGHT) / 2)));
                     }
                     if (lines.size() > 1) {
                         over = () -> PlatformRender.addRenderable(this,
-                            PlatformRender.renderable(painter -> drawLines(painter, pressed, lines)));
+                            Painter.renderable(painter -> drawLines(painter, pressed, lines)));
                     }
                     drawn = pressed;
                 }
@@ -360,7 +360,7 @@ public final class AddonFormScreen extends Screen {
      * a grey bevel and a dark face, with a line under the header and a darker well under the column.
      * A scene's speaker stands in a box to the left of the column.
      */
-    private void drawPanel(PlatformRender.Painter painter, int left) {
+    private void drawPanel(Painter painter, int left) {
         int right = panel.right();
         int bottom = panel.bottom();
         Panels.framed(painter, panel.left(), panel.top(), right, bottom, Panels.FACE);
@@ -393,7 +393,7 @@ public final class AddonFormScreen extends Screen {
      * of its box and its model's visible box fits the portrait across and down. An add-on mob's renderer
      * reads the body's turn off the entity itself, so the entity is turned for the draw and put back.
      */
-    private static void drawSpeaker(PlatformRender.Painter painter, LivingEntity speaker, int left, int top,
+    private static void drawSpeaker(Painter painter, LivingEntity speaker, int left, int top,
         int bottom) {
         float width = speaker.getBbWidth();
         float height = speaker.getBbHeight();
@@ -423,7 +423,7 @@ public final class AddonFormScreen extends Screen {
      * The lines of a button Bedrock draws on several lines, centred in it: the first as a button's
      * label, the ones under it dimmer.
      */
-    private void drawLines(PlatformRender.Painter painter, Button button, List<String> lines) {
+    private void drawLines(Painter painter, Button button, List<String> lines) {
         int top = button.getY() + (button.getHeight() - BUTTON_LINE * lines.size()) / 2 + 1;
         int room = button.getWidth() - TEXT_PADDING;
         for (int line = 0; line < lines.size(); line++) {
@@ -437,7 +437,7 @@ public final class AddonFormScreen extends Screen {
     }
 
     /** An icon in the square to the left of its button, an item's centred in it as a slot centres one. */
-    private static void drawIcon(PlatformRender.Painter painter, FormIcon icon, int left, int top) {
+    private static void drawIcon(Painter painter, FormIcon icon, int left, int top) {
         if (icon.texture() != null) {
             painter.image(icon.texture(), left, top, BUTTON_HEIGHT, BUTTON_HEIGHT);
         } else {
@@ -483,7 +483,7 @@ public final class AddonFormScreen extends Screen {
                     Component.literal(text).withStyle(style -> style.withColor(control.colour())), font));
             }
             case "image" -> PlatformRender.addRenderable(this,
-                PlatformRender.renderable(painter -> PackUi.drawImage(painter, control)));
+                Painter.renderable(painter -> PackUi.drawImage(painter, control)));
             case "button" -> {
                 JsonObject element = form.element(control.index());
                 Button unseen = Button.builder(Component.empty(), button -> pressItem(element))

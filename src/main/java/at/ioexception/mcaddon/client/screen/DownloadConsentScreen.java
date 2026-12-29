@@ -81,7 +81,7 @@ public final class DownloadConsentScreen extends Screen {
         int top = panelTop + HEADER + PADDING;
         body.forEach(line -> rows.add(new Row(line.text(), line.right(), top + line.top(), line.colour())));
 
-        PlatformRender.addRenderable(this, PlatformRender.renderable(this::draw));
+        PlatformRender.addRenderable(this, Painter.renderable(this::draw));
         int buttonTop = top + buttons;
         String all = DownloadProgress.size(MojangDownload.VISUALS.size() + MojangDownload.MATERIALS.size());
         String visualsOnly = DownloadProgress.size(MojangDownload.VISUALS.size());
@@ -107,7 +107,7 @@ public final class DownloadConsentScreen extends Screen {
         return row + 4;
     }
 
-    private void draw(PlatformRender.Painter painter) {
+    private void draw(Painter painter) {
         Panels.framed(painter, panelLeft, panelTop, panelRight, panelBottom, Panels.FACE);
         int rule = panelTop + HEADER;
         painter.fill(panelLeft + Panels.BORDER, rule - 1, panelRight - Panels.BORDER, rule, Panels.DARK);

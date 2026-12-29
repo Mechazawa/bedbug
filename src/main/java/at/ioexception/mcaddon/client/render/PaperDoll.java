@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.client.screen.Painter;
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.client.ClientSession;
-import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.player.LocalPlayer;
@@ -49,7 +49,7 @@ public final class PaperDoll {
         return remaining > 0 && OPTION.get() && !ClientSession.current().hud.hides(HudElement.PAPERDOLL);
     }
 
-    public static void draw(PlatformRender.Painter painter) {
+    public static void draw(Painter painter) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && shown()) painter.entity(player, LEFT, TOP, RIGHT, BOTTOM, SIZE, LOOK_RIGHT, 0);
     }
