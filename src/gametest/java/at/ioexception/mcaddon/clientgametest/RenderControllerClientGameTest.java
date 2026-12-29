@@ -6,7 +6,6 @@ import at.ioexception.mcaddon.client.render.PackTextures;
 import at.ioexception.mcaddon.client.render.ScriptClock;
 import at.ioexception.mcaddon.client.render.Submitted;
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -594,7 +593,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
         Assert.that(bound.getPath().contains("spruce") && bound.getPath().contains("sign"),
             "tp:placard names a vanilla sign texture and was drawn with " + bound + ".");
         //? if >=26.2 {
-        Identifier block = Platform.id("minecraft", "textures/block/spruce_sign.png");
+        Identifier block = at.ioexception.mcaddon.platform.Platform.id("minecraft", "textures/block/spruce_sign.png");
         Stream<SignTexel> front = IntStream.range(0, 24 * 12)
             .mapToObj(index -> new SignTexel(2 + index % 24, 2 + index / 24, index % 24, 2 + index / 24));
         Stream<SignTexel> post = IntStream.range(0, 2 * 14)
