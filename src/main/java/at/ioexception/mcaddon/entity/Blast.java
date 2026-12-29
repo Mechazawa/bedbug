@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -55,7 +56,7 @@ final class Blast extends ExplosionDamageCalculator {
         this.damageScale = (float) Json.number(explode, "damage_scaling", 1);
         this.knockbackScale = (float) Json.number(explode, "knockback_scaling", 1);
         this.fire = Json.number(explode, "causes_fire", 0) != 0
-            && (!Json.flag(explode, "fire_affected_by_griefing", false) || Platform.mobGriefing(level));
+            && (!Json.flag(explode, "fire_affected_by_griefing", false) || PlatformCommands.mobGriefing(level));
         boolean breaks = Json.number(explode, "breaks_blocks", 1) != 0;
         this.breaking = !breaks
             ? Json.flag(explode, "toggles_blocks", false) ? Platform.toggling() : Level.ExplosionInteraction.NONE

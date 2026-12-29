@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.script;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.BedrockTree;
 import at.ioexception.mcaddon.server.Cheats;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -165,7 +165,7 @@ public final class CustomCommands {
 
             int permission = command.has("permissionLevel") ? command.get("permissionLevel").getAsInt() : 0;
             LiteralArgumentBuilder<CommandSourceStack> literal = Commands.literal(name())
-                .requires(Platform.requiring(permission));
+                .requires(PlatformCommands.requiring(permission));
             if (mandatory.isEmpty()) literal = literal.executes(context -> run(context, List.of()));
 
             ArgumentBuilder<CommandSourceStack, ?> deepest = null;

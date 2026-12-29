@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.script;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -66,7 +66,7 @@ public record RawMessage(JsonElement raw) {
 
         Objective found = objective == null ? null : server.getScoreboard().getObjective(objective);
         Integer value = found == null || participant == null ? null
-            : Platform.score(server.getScoreboard(), found, participant);
+            : PlatformCommands.score(server.getScoreboard(), found, participant);
         return Component.literal(value == null ? "" : String.valueOf(value));
     }
 }

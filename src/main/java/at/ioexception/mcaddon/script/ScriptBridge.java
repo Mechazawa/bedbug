@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerSoundDefinition;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -296,7 +297,7 @@ public final class ScriptBridge {
     public String gameRule(String name) {
         String held = at.ioexception.mcaddon.server.ServerSession.of(server).rules.value(name);
         if (held != null) return held;
-        String value = Platform.gameRule(server,
+        String value = PlatformCommands.gameRule(server,
             at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name));
         if (value == null) unsupported("GameRules." + name);
         return value;
@@ -307,7 +308,7 @@ public final class ScriptBridge {
         if (at.ioexception.mcaddon.server.ServerSession.of(server).rules.set(server, name, String.valueOf(value))) {
             return;
         }
-        if (!Platform.setGameRule(server, at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name),
+        if (!PlatformCommands.setGameRule(server, at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name),
             String.valueOf(value))) {
             unsupported("GameRules." + name + " (write)");
         }
@@ -907,7 +908,7 @@ public final class ScriptBridge {
     @HostAccess.Export
     public String playerGameMode(String id) {
         String name = entity(id) instanceof ServerPlayer player
-            ? Platform.gameMode(player).getName()
+            ? PlatformCommands.gameMode(player).getName()
             : GameType.SURVIVAL.getName();
         return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
@@ -990,7 +991,7 @@ public final class ScriptBridge {
         Entity entity = entity(id);
         if (entity == null) return 0;
         if (!(entity.level() instanceof ServerLevel level)) return 0;
-        return runPacks(Platform.commandSourceOf(entity, level), command);
+        return runPacks(PlatformCommands.commandSourceOf(entity, level), command);
     }
 
     @HostAccess.Export

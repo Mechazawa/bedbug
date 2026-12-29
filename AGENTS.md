@@ -146,11 +146,11 @@ its property is empty. Nothing the mod calls changed between `26.4-rc-1` and the
   `CommandDispatcher` once it has built its command set: it converts the tree into a `ParseBox` and
   a `SuggestionBox`. `server.BedrockTree` converts its own tree the same way, keeping the Bedrock
   suggestions, is tied to the command set by `CommandsMixin` as that is built, and hands back
-  `ParseResults` whose source is the `ParseContext`, so `Platform.ReadLine` carries the real source.
-  `Platform.runJava` runs a line on Java's own tree. `Commands.performCommand` is static and takes
+  `ParseResults` whose source is the `ParseContext`, so `PlatformCommands.ReadLine` carries the real source.
+  `PlatformCommands.runJava` runs a line on Java's own tree. `Commands.performCommand` is static and takes
   the source, the parsed line and the text.
 - **A node's requirement must be a `PermissionProviderCheck`**, so every `requires` is
-  `Platform.requiring(level)` on all versions.
+  `PlatformCommands.requiring(level)` on all versions.
 - **Java's argument builder refuses an argument it cannot send a client.** Brigadier's own types are
   refused through `Commands.argument` (Fabric checks), and 26.4 has its own `StringArgument`,
   `IntegerArgument` and the rest. `/bedrock` takes `StringArgument.greedyString()` and its
@@ -1604,7 +1604,7 @@ These are the checks it runs, and what each one catches:
   at, and the Bedrock tree asks each command for its Bedrock level plus one, so `place featurerule`,
   Bedrock's words after a jigsaw's position, `save`, `setmaxplayers` and `permission` parse only for
   an operator typing `/bedrock`. `/bedrock` itself needs no level, so every command registered into
-  the Bedrock tree states its own `Platform.requiring` (Any 0, GameDirectors 1, Admin 2, Host 3,
+  the Bedrock tree states its own `PlatformCommands.requiring` (Any 0, GameDirectors 1, Admin 2, Host 3,
   Owner 4, from Bedrock's command metadata), and a node with no `requires` is open to every player.
   Java's commands held in the tree keep their own requirements. `/mcaddon` asks GameDirectors. Java's own `place` forms keep the level Java asks for them. A test of one of
   those types it through Java's own tree instead of through `BedrockLines`.
@@ -1632,7 +1632,7 @@ These are the checks it runs, and what each one catches:
   the game the player runs, so it reaches what that machine reaches and outlives the world.
   `server.WebSockets` only sends the player's client the address, and only for a line the player
   typed: the `/bedrock` command's executor calls `WebSockets.connectTyped`, which accepts a line
-  when `Platform.LineReader`'s `topLevel` is true (frame depth 0, so not a function line), the
+  when `PlatformCommands.LineReader`'s `topLevel` is true (frame depth 0, so not a function line), the
   Java input begins `bedrock ` (so not `execute ... run bedrock`) and the entity is a player. The
   Bedrock tree's own `wsserver`/`connect` always refuse, which covers `PackCommand` (scripts,
   events, timelines, dialogue, functions, WebSocket-run lines), a Bedrock `execute` and the
@@ -6799,7 +6799,7 @@ declares; it adds no option to Java's selector and changes no command Java has, 
 pack's line means what it means without this mod. A script's command is the one exception to
 `/bedrock` being the way in, because Bedrock's players type it as `/vn:menu`: `script.CustomCommands`
 puts it into Java's tree under its namespaced name, which no command of Java's has, at the level
-`Platform.requiring` maps its `permissionLevel` to and under the same `allow-cheats` rule
+`PlatformCommands.requiring` maps its `permissionLevel` to and under the same `allow-cheats` rule
 (`Cheats.declare` on the server's session). A name another mod's command already holds stays that mod's, and the script's
 command is named among its pack's gaps and reached through `/bedrock` alone. The commands live as
 long as the scripts that declared them: `CustomCommands.rebuilt` puts them into each command set the

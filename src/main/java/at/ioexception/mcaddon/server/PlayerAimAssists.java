@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.bedrock.aim.AimAssistTargeting;
 import at.ioexception.mcaddon.bedrock.camera.CameraPreset;
 import at.ioexception.mcaddon.bedrock.camera.CameraView;
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonAimAssist;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
@@ -52,7 +52,7 @@ public final class PlayerAimAssists {
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("aimassist")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("players", EntityArgument.players())
                 .then(Commands.literal("clear").executes(command -> {
                     Collection<ServerPlayer> players = EntityArgument.getPlayers(command, "players");

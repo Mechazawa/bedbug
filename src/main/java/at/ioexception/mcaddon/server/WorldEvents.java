@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.mixin.JumpingAccessor;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.script.ScriptHost;
@@ -147,7 +148,7 @@ public final class WorldEvents {
         }
 
         for (String name : BedrockRules.gameRuleNames()) {
-            String now = Platform.gameRule(server, name);
+            String now = PlatformCommands.gameRule(server, name);
             if (now == null) continue;
 
             String before = rules.put(name, now);
@@ -545,7 +546,7 @@ public final class WorldEvents {
      */
     public static boolean gameModeRefused(ServerPlayer player, GameType wanted) {
         ScriptHost scripts = ServerSession.of(player).scripts();
-        GameType current = Platform.gameMode(player);
+        GameType current = PlatformCommands.gameMode(player);
         if (scripts == null || current == wanted) return false;
 
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -1009,7 +1010,7 @@ public final class WorldEvents {
         private boolean jumping;
 
         private PlayerWatch(ServerPlayer player) {
-            gameMode = Platform.gameMode(player);
+            gameMode = PlatformCommands.gameMode(player);
             dimension = player.level().dimension();
             location = player.position();
             hotbarSlot = Platform.selectedSlot(player);
@@ -1073,7 +1074,7 @@ public final class WorldEvents {
         }
 
         private void gameModeChanged(ServerPlayer player, ScriptHost scripts) {
-            GameType current = Platform.gameMode(player);
+            GameType current = PlatformCommands.gameMode(player);
             if (current == gameMode) return;
 
             Map<String, Object> fields = new LinkedHashMap<>();

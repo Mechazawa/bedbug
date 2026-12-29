@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.state.AddonState;
@@ -373,7 +374,7 @@ public final class EntityEvents {
         for (String command : commands.commands()) {
             PackCommand line = PackCommand.tryFrom(kind == null ? null : kind.namespace(), command);
             if (line != null) {
-                line.run(Platform.commandSourceOf(entity, level), AddonEntityType.gapsOf(entity.getType()));
+                line.run(PlatformCommands.commandSourceOf(entity, level), AddonEntityType.gapsOf(entity.getType()));
             }
         }
     }

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -65,7 +65,7 @@ public final class GameTestCommand {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("gametest")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("run")
                 .then(BedrockTree.argument("testName", BasicString.basicString())
                     .suggests(GameTestCommand::testNames)

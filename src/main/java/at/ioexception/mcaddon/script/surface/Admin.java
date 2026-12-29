@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.script.surface;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.script.ScriptConfig;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import net.minecraft.server.MinecraftServer;
@@ -64,10 +64,10 @@ public final class Admin extends Surface {
     @HostAccess.Export
     public String setOperator(String playerId, boolean operator) {
         if (!(entity(playerId) instanceof ServerPlayer player)) return "InvalidArgumentError";
-        if (Platform.isOperator(server, player) == operator) {
+        if (PlatformCommands.isOperator(server, player) == operator) {
             return operator ? "PlayerAlreadyOpError" : "CannotDeopPlayerError";
         }
-        Platform.setOperator(server, player, operator);
+        PlatformCommands.setOperator(server, player, operator);
         return null;
     }
 

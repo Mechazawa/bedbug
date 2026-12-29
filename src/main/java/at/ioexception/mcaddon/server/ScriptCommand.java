@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.script.ScriptDebugger;
 import at.ioexception.mcaddon.script.ScriptDiagnostics;
 import at.ioexception.mcaddon.script.ScriptProfiler;
@@ -34,7 +34,7 @@ public final class ScriptCommand {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("script")
-            .requires(Platform.requiring(2))
+            .requires(PlatformCommands.requiring(2))
             .then(Commands.literal("debugger")
                 .then(Commands.literal("listen")
                     .then(BedrockTree.argument("port", IntegerArgumentType.integer(0, 65535))

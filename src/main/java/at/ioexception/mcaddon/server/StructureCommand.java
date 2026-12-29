@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.structure.McStructure;
 import at.ioexception.mcaddon.structure.StructurePlacement;
 import com.mojang.brigadier.CommandDispatcher;
@@ -113,7 +114,7 @@ public final class StructureCommand {
                 .then(Commands.literal("memory").executes(StructureCommand::save).then(savedBlocks)));
 
         dispatcher.register(Commands.literal("structure")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("save")
                 .then(BedrockTree.argument("name", StringArgumentType.string())
                     .then(BedrockTree.argument("from", BlockPosArgument.blockPos()).then(corners))))

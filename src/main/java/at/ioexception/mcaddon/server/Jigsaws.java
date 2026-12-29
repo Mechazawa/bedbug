@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.platform.JigsawSettings;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -34,7 +35,7 @@ public final class Jigsaws {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("place")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("jigsaw")
                 //? if >=26.4 {
                 /*.then(BedrockTree.argument("pool", ResourceArgument.resource(Registries.TEMPLATE_POOL))

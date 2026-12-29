@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.Cheats;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.TickingAreas;
@@ -186,7 +187,7 @@ public final class BedrockCommandGameTests {
         helper.assertTrue(Platform.horseArmourOf(horse).is(Items.IRON_HORSE_ARMOR),
             "slot.equippable 1 did not put armour on the horse: " + Platform.horseArmourOf(horse));
 
-        if (!Platform.testsSlots()) {
+        if (!PlatformCommands.testsSlots()) {
             helper.succeed();
             return;
         }
@@ -405,13 +406,13 @@ public final class BedrockCommandGameTests {
         try {
             player.addTag("t_permission");
             typed(helper, "permission set @a[tag=t_permission] operator");
-            helper.assertTrue(Platform.isOperator(server, player), "permission set operator made no operator.");
+            helper.assertTrue(PlatformCommands.isOperator(server, player), "permission set operator made no operator.");
             helper.assertFalse(typed(helper, "ops list").stream().anyMatch(line -> line.startsWith("0 operator")),
                 "ops list named no operator.");
             typed(helper, "ops set @a[tag=t_permission] member");
-            helper.assertFalse(Platform.isOperator(server, player), "permission set member left an operator.");
+            helper.assertFalse(PlatformCommands.isOperator(server, player), "permission set member left an operator.");
         } finally {
-            Platform.setOperator(server, player, false);
+            PlatformCommands.setOperator(server, player, false);
             server.getPlayerList().remove(player);
         }
         helper.succeed();
@@ -645,7 +646,7 @@ public final class BedrockCommandGameTests {
     @GameTest()
     public void mobEventsHoldBackTheDragonAndThePatrols(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        String patrols = Platform.patrolSpawningRule();
+        String patrols = PlatformCommands.patrolSpawningRule();
         try {
             BedrockLines.run(helper, "mobevent minecraft:pillager_patrols_event false");
             helper.assertFalse(ruleIsOn(server, patrols), "the patrol event's rule stayed on.");
@@ -702,7 +703,7 @@ public final class BedrockCommandGameTests {
 
     private static boolean ruleIsOn(MinecraftServer server, String rule) {
         try {
-            return Platform.runJava(server, "gamerule " + rule,
+            return PlatformCommands.runJava(server, "gamerule " + rule,
                 server.createCommandSourceStack().withSuppressedOutput()) != 0;
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException unknown) {
             throw new IllegalStateException(rule + " is no rule.", unknown);
@@ -808,7 +809,7 @@ public final class BedrockCommandGameTests {
                 "/list, which needs no cheats, did not answer: " + listed);
 
             typed(server.createCommandSourceStack(), "execute as " + player.getStringUUID() + " run " + giveDiamond);
-            BedrockLines.run(helper, Platform.commandSourceOf(player, helper.getLevel()), giveDiamond);
+            BedrockLines.run(helper, PlatformCommands.commandSourceOf(player, helper.getLevel()), giveDiamond);
             helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 2,
                 "the console and a pack's line did not both give a diamond while cheats were off: "
                 + player.getInventory().countItem(Items.DIAMOND));
@@ -920,7 +921,7 @@ public final class BedrockCommandGameTests {
     private static int loadedCount(GameTestHelper helper) {
         net.minecraft.world.scores.Scoreboard scores = helper.getLevel().getServer().getScoreboard();
         net.minecraft.world.scores.Objective objective = scores.getObjective("tp_loaded");
-        Integer score = objective == null ? null : Platform.score(scores, objective, "area");
+        Integer score = objective == null ? null : PlatformCommands.score(scores, objective, "area");
         return score == null ? 0 : score;
     }
 

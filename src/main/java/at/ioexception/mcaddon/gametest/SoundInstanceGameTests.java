@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.CommandSourceStack;
@@ -28,7 +29,7 @@ public final class SoundInstanceGameTests {
         }
 
         KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
-        BedrockLines.run(helper, Platform.commandSourceOf(listener.player(), helper.getLevel()),
+        BedrockLines.run(helper, PlatformCommands.commandSourceOf(listener.player(), helper.getLevel()),
             "scriptevent tp:sound_bounds");
         helper.runAfterDelay(5, () -> {
             listener.leave();
@@ -52,7 +53,7 @@ public final class SoundInstanceGameTests {
         }
 
         KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
-        CommandSourceStack source = Platform.commandSourceOf(listener.player(), helper.getLevel());
+        CommandSourceStack source = PlatformCommands.commandSourceOf(listener.player(), helper.getLevel());
         BedrockLines.run(helper, source, "scriptevent tp:sound_pause");
         helper.runAfterDelay(30, () -> BedrockLines.run(helper, source, "scriptevent tp:sound_position"));
         helper.runAfterDelay(40, () -> {
@@ -77,7 +78,7 @@ public final class SoundInstanceGameTests {
         }
 
         KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
-        CommandSourceStack source = Platform.commandSourceOf(listener.player(), helper.getLevel());
+        CommandSourceStack source = PlatformCommands.commandSourceOf(listener.player(), helper.getLevel());
         BedrockLines.run(helper, source, "scriptevent tp:sound_seek");
         BedrockLines.run(helper, source, "scriptevent tp:sound_position");
         helper.runAfterDelay(18, () -> {

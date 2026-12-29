@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.mixin.PassengerInvoker;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -39,7 +40,7 @@ public final class Rides {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("ride")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("targets", EntityArgument.entities())
                 .then(Commands.literal("start_riding")
                     .then(BedrockTree.argument("ride", EntityArgument.entity())

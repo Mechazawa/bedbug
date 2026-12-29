@@ -18,6 +18,7 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItem;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -652,7 +653,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "total_particle_count" -> MolangValue.of(drawn.particleCount());
             case "get_level_seed_based_fraction" ->
                 MolangValue.of(entity.level() == null ? 0 : LevelSeed.fraction(entity.level()));
-            case "scoreboard" -> MolangValue.of(Platform.score(entity, text(arguments, 0)));
+            case "scoreboard" -> MolangValue.of(PlatformCommands.score(entity, text(arguments, 0)));
             case "all_tags" -> MolangValue.of(families(properties, arguments, true));
             case "any_tag" -> MolangValue.of(families(properties, arguments, false));
             case "has_biome_tag" -> MolangValue.of(biomeTags(arguments, false));

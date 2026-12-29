@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.entity.Travelled;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonItem;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -146,7 +147,7 @@ public sealed interface Filter {
             "mushroom_island", "mushroom", "stone_beach", "stony_shore", "the_nether", "nether",
             "the_end", "end", "ice", "frozen");
 
-        /** The rules `Platform.gameRule` maps, in the mixed case Java spells them with. */
+        /** The rules `PlatformCommands.gameRule` maps, in the mixed case Java spells them with. */
         private static final List<String> GAME_RULES = List.of(
             "doDayLightCycle", "doWeatherCycle", "keepInventory", "mobGriefing",
             "naturalRegeneration", "sendCommandFeedback", "showDeathMessages", "doImmediateRespawn",
@@ -554,7 +555,7 @@ public sealed interface Filter {
 
             String rule = GAME_RULES.stream()
                 .filter(known -> known.equalsIgnoreCase(domain)).findFirst().orElse(null);
-            String state = rule == null ? null : Platform.gameRule(entity.level().getServer(), rule);
+            String state = rule == null ? null : PlatformCommands.gameRule(entity.level().getServer(), rule);
             return state == null ? null : flag(Boolean.parseBoolean(state));
         }
 

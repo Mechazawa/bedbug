@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.item.ItemLock;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.BedrockRules;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -895,7 +896,7 @@ public final class Functions {
         if (bedrock != null && BedrockRules.heldHere(bedrock)) {
             return "gamerule " + bedrock + (parts.length > 1 ? " " + parts[1].toLowerCase(Locale.ROOT) : "");
         }
-        String java = bedrock == null ? null : Platform.gameRuleName(bedrock);
+        String java = bedrock == null ? null : PlatformCommands.gameRuleName(bedrock);
         if (java == null) {
             boolean named = BedrockRules.bedrockOnly(parts[0]);
             unsupported.add("game rule " + parts[0] + (named ? ", which Java keeps no rule for" : ""));
@@ -928,7 +929,7 @@ public final class Functions {
         }
 
         Integer radius = bedrock.equals("doFireTick")
-            ? Platform.fireSpreadRadius(Boolean.parseBoolean(value)) : null;
+            ? PlatformCommands.fireSpreadRadius(Boolean.parseBoolean(value)) : null;
         return radius == null ? value : String.valueOf(radius);
     }
 
@@ -1004,7 +1005,7 @@ public final class Functions {
 
         int item = named + 2;
         boolean keep = parts[item].equalsIgnoreCase("keep");
-        if (keep && !Platform.testsSlots()) {
+        if (keep && !PlatformCommands.testsSlots()) {
             unsupported.add("command replaceitem keep, which this version of Java has no test of a slot for");
             return null;
         }

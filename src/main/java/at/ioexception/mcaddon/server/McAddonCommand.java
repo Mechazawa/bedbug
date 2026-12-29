@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.report.Compatibility;
 import at.ioexception.mcaddon.util.LangText;
@@ -37,7 +37,7 @@ public final class McAddonCommand {
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("mcaddon")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .executes(command -> summary(command.getSource()))
             .then(full("packs", source -> McAddon.packs().report(), source -> 1))
             .then(full("entities", source -> ServerHooks.entitiesReport(), source -> 1))
@@ -107,7 +107,7 @@ public final class McAddonCommand {
     }
 
     private static MutableComponent link(String text, String command, String hover) {
-        return Platform.clickable(LangText.of(text).component().withStyle(ChatFormatting.AQUA), command,
+        return PlatformCommands.clickable(LangText.of(text).component().withStyle(ChatFormatting.AQUA), command,
             LangText.of(hover).component());
     }
 

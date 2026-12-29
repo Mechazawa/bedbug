@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.CommandReport;
 import at.ioexception.mcaddon.server.PackCommand;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -75,7 +76,7 @@ public final class PlayerCommandGameTests {
             java.util.Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER),
             java.util.Optional.empty());
         //?} else {
-        /*Platform.setOperator(server, player, true);
+        /*PlatformCommands.setOperator(server, player, true);
         *///?}
         try {
             List<String> given = typed(helper, player, "bedrock give @s minecraft:stone");
@@ -88,7 +89,7 @@ public final class PlayerCommandGameTests {
             helper.assertTrue(!packs.isEmpty() && packs.stream().noneMatch(line -> line.contains("Unknown")),
                 "an operator was told " + packs);
         } finally {
-            Platform.setOperator(server, player, false);
+            PlatformCommands.setOperator(server, player, false);
             near(helper, player).forEach(Entity::discard);
             listener.leave();
         }
@@ -112,14 +113,14 @@ public final class PlayerCommandGameTests {
                 java.util.Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER),
                 java.util.Optional.empty());
             //?} else {
-            /*Platform.setOperator(server, player, true);
+            /*PlatformCommands.setOperator(server, player, true);
             *///?}
             PackCommand.tryFrom(null, "setmaxplayers " + (limit + 7))
                 .run(player.createCommandSourceStack(), CommandReport.NONE);
             helper.assertTrue(server.getPlayerList().getMaxPlayers() == limit,
                 "a pack's setmaxplayers ran with an operator's own authority.");
         } finally {
-            Platform.setOperator(server, player, false);
+            PlatformCommands.setOperator(server, player, false);
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
                 "bedrock setmaxplayers " + limit);
             listener.leave();

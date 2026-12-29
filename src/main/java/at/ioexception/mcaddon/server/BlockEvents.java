@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
@@ -211,7 +212,7 @@ public final class BlockEvents {
     /** The event's commands, written by the add-on whose namespace the block carries. */
     private void runCommands(RunCommands response, ServerLevel level, BlockPos position, Entity actor) {
         CommandSourceStack source = response.onActor() && actor != null
-            ? Platform.commandSourceOf(actor, level)
+            ? PlatformCommands.commandSourceOf(actor, level)
             : level.getServer().createCommandSourceStack().withLevel(level).withPosition(Vec3.atCenterOf(position));
 
         for (String command : response.commands()) {

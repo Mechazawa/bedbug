@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
@@ -42,7 +42,7 @@ public final class Music {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("music")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(track("play"))
             .then(track("queue"))
             .then(Commands.literal("stop")

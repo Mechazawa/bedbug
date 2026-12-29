@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.script.surface;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.server.PackCommand;
 import net.minecraft.server.MinecraftServer;
@@ -50,7 +50,7 @@ public final class Scoreboards extends Surface {
     @HostAccess.Export
     public Integer score(String objective, String participant) {
         Objective found = server.getScoreboard().getObjective(objective);
-        return found == null ? null : Platform.score(server.getScoreboard(), found, participant);
+        return found == null ? null : PlatformCommands.score(server.getScoreboard(), found, participant);
     }
 
     @HostAccess.Export
@@ -67,7 +67,7 @@ public final class Scoreboards extends Surface {
 
     @HostAccess.Export
     public String[] participants() {
-        return Platform.scoreboardParticipants(server.getScoreboard());
+        return PlatformCommands.scoreboardParticipants(server.getScoreboard());
     }
 
     /**

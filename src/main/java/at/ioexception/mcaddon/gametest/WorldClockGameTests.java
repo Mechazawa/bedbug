@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -41,7 +42,7 @@ public final class WorldClockGameTests {
         if (noClocks(helper)) return;
 
         KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
-        CommandSourceStack source = Platform.commandSourceOf(listener.player(), helper.getLevel());
+        CommandSourceStack source = PlatformCommands.commandSourceOf(listener.player(), helper.getLevel());
         long[] pausedAt = new long[1];
         BedrockLines.run(helper, source, "scriptevent tp:clock_tide start");
         helper.runAfterDelay(25, () -> {
@@ -85,7 +86,7 @@ public final class WorldClockGameTests {
         if (noClocks(helper)) return;
 
         KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
-        CommandSourceStack source = Platform.commandSourceOf(listener.player(), helper.getLevel());
+        CommandSourceStack source = PlatformCommands.commandSourceOf(listener.player(), helper.getLevel());
         BedrockLines.run(helper, source, "scriptevent tp:clock_dial");
         helper.runAfterDelay(DELIVERED, () -> BedrockLines.run(helper, source, "scriptevent tp:clock_dial_heard"));
         helper.runAfterDelay(DELIVERED + 1, () -> {
@@ -120,7 +121,7 @@ public final class WorldClockGameTests {
         if (noClocks(helper)) return;
 
         KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
-        CommandSourceStack source = Platform.commandSourceOf(listener.player(), helper.getLevel());
+        CommandSourceStack source = PlatformCommands.commandSourceOf(listener.player(), helper.getLevel());
         BedrockLines.run(helper, source, "scriptevent tp:clock_brink start");
         helper.runAfterDelay(15, () -> {
             String[] read = take(helper, listener.player(), source, "brink", "read_");
@@ -144,7 +145,7 @@ public final class WorldClockGameTests {
         if (noClocks(helper)) return;
 
         KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
-        CommandSourceStack source = Platform.commandSourceOf(listener.player(), helper.getLevel());
+        CommandSourceStack source = PlatformCommands.commandSourceOf(listener.player(), helper.getLevel());
         net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
         BedrockLines.run(helper, source, "scriptevent tp:clock_world start");
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set 6000");

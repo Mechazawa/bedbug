@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -50,8 +50,8 @@ public final class MobEvents {
                 .forEach(entry -> set.put(entry.getKey(), entry.getValue().getAsBoolean()));
         }
         set.putIfAbsent(ALL, true);
-        set.putIfAbsent(PATROLS, ruleIsOn(server, Platform.patrolSpawningRule()));
-        set.putIfAbsent(TRADER, ruleIsOn(server, Platform.traderSpawningRule()));
+        set.putIfAbsent(PATROLS, ruleIsOn(server, PlatformCommands.patrolSpawningRule()));
+        set.putIfAbsent(TRADER, ruleIsOn(server, PlatformCommands.traderSpawningRule()));
         set.putIfAbsent(DRAGON, true);
     }
 
@@ -62,7 +62,7 @@ public final class MobEvents {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralArgumentBuilder<CommandSourceStack> mobevent = Commands.literal("mobevent")
-            .requires(Platform.requiring(1));
+            .requires(PlatformCommands.requiring(1));
         // Each event is a literal because its Bedrock name carries a colon, which an unquoted string
         // argument stops at.
         for (String event : List.of(ALL, PATROLS, TRADER, DRAGON)) {
@@ -93,10 +93,10 @@ public final class MobEvents {
         MinecraftServer server = source.getServer();
         boolean all = set.get(ALL);
         if (event.equals(ALL) || event.equals(PATROLS)) {
-            setRule(server, Platform.patrolSpawningRule(), all && set.get(PATROLS));
+            setRule(server, PlatformCommands.patrolSpawningRule(), all && set.get(PATROLS));
         }
         if (event.equals(ALL) || event.equals(TRADER)) {
-            setRule(server, Platform.traderSpawningRule(), all && set.get(TRADER));
+            setRule(server, PlatformCommands.traderSpawningRule(), all && set.get(TRADER));
         }
         source.sendSuccess(() -> Component.literal(event + " is now " + (on ? "enabled." : "disabled.")), true);
         return 1;
@@ -110,7 +110,7 @@ public final class MobEvents {
     /** A boolean rule's value, which Java's own `gamerule` query returns as its result. */
     private static boolean ruleIsOn(MinecraftServer server, String rule) {
         try {
-            return Platform.runJava(server, "gamerule " + rule,
+            return PlatformCommands.runJava(server, "gamerule " + rule,
                 server.createCommandSourceStack().withSuppressedOutput()) != 0;
         } catch (CommandSyntaxException unknown) {
             return true;

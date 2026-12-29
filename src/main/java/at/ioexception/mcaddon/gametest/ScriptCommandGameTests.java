@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.script.CustomCommands;
 import at.ioexception.mcaddon.server.BedrockTree;
@@ -30,7 +31,8 @@ public final class ScriptCommandGameTests {
         }
         KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
         ServerPlayer player = listener.player();
-        helper.assertFalse(Platform.allowedAt(player.createCommandSourceStack(), 1), "the player is an operator.");
+        helper.assertFalse(PlatformCommands.allowedAt(player.createCommandSourceStack(), 1),
+            "the player is an operator.");
 
         typed(player, "/tp:greet");
         typed(player, "/tp:greet hello 3");
@@ -65,7 +67,7 @@ public final class ScriptCommandGameTests {
             java.util.Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER),
             java.util.Optional.empty());
         //?} else {
-        /*Platform.setOperator(server, player, true);
+        /*PlatformCommands.setOperator(server, player, true);
         *///?}
 
         typed(player, "/tp:greet hi");
@@ -79,7 +81,7 @@ public final class ScriptCommandGameTests {
                     "an operator's /tp:direct away ran nothing: " + Platform.tagsOf(player));
                 helper.succeed();
             } finally {
-                Platform.setOperator(server, player, false);
+                PlatformCommands.setOperator(server, player, false);
                 listener.leave();
             }
         });

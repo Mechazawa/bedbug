@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -117,7 +117,7 @@ public final class BedrockTree {
                 .suggests((command, builder) -> of(command.getSource().getServer())
                     .suggest(command.getSource(), builder))
             //?}
-                .executes(Platform.runningLine((command, source, topLevel) -> {
+                .executes(PlatformCommands.runningLine((command, source, topLevel) -> {
                     String written = StringArgumentType.getString(command, "line");
                     boolean typed = topLevel && command.getInput().startsWith("bedrock ");
                     if (WebSockets.connectTyped(source, written, typed)) return null;

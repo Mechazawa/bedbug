@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.WorldPackSettings;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -215,7 +216,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
     }
 
     private static void refusedWithoutOperator(ClientGameTestContext context, TestDedicatedServerContext server) {
-        server.runOnServer(minecraft -> Platform.setOperator(minecraft, player(minecraft), false));
+        server.runOnServer(minecraft -> PlatformCommands.setOperator(minecraft, player(minecraft), false));
         context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
         Assert.that(!shown(context).contains("Turn add-ons on or off for a world in Edit World.")
@@ -242,7 +243,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
                 && !tags(minecraft).contains("tp:setting_heard_ember_glows_false"), PATIENCE,
             minecraft -> "Expected a change from a player who is no operator refused, and found " + tags(minecraft));
 
-        server.runOnServer(minecraft -> Platform.setOperator(minecraft, player(minecraft), true));
+        server.runOnServer(minecraft -> PlatformCommands.setOperator(minecraft, player(minecraft), true));
         context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
         clickOnRow(context, "Settings");
@@ -257,7 +258,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
             minecraft -> tags(minecraft).contains("tp:setting_heard_ember_glows_false"), PATIENCE,
             minecraft -> "Expected an operator's change taken, and found " + tags(minecraft));
         // The run directory's ops.json outlives the server, so later tests would meet an operator.
-        server.runOnServer(minecraft -> Platform.setOperator(minecraft, player(minecraft), false));
+        server.runOnServer(minecraft -> PlatformCommands.setOperator(minecraft, player(minecraft), false));
     }
 
     private static ServerPlayer player(MinecraftServer server) {

@@ -11,6 +11,7 @@ import at.ioexception.mcaddon.bedrock.input.ControlScheme;
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonCameras;
 import at.ioexception.mcaddon.registry.AddonFogs;
 import at.ioexception.mcaddon.registry.AddonParticles;
@@ -90,7 +91,7 @@ public final class BedrockCommands {
         // A script event id carries the namespace of the pack that declared it, and Brigadier reads
         // a colon only inside quotes, which is how the translated form of the command writes it.
         dispatcher.register(Commands.literal("scriptevent")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("id", StringArgumentType.string())
                 .then(BedrockTree.argument("message", StringArgumentType.greedyString())
                     .executes(command -> ServerHooks.scriptEvent(command.getSource(),
@@ -100,7 +101,7 @@ public final class BedrockCommands {
                     StringArgumentType.getString(command, "id"), ""))));
 
         dispatcher.register(Commands.literal("playanimation")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("targets", EntityArgument.entities())
                 .then(BedrockTree.argument("animation", StringArgumentType.string())
                     .executes(command -> playAnimation(command, 0))
@@ -117,14 +118,14 @@ public final class BedrockCommands {
 
         // Bedrock toggles between clear and raining, which is the pair Java's own command names.
         dispatcher.register(Commands.literal("toggledownfall")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .executes(command -> toggleDownfall(command.getSource())));
 
         // Bedrock sends a player on to another server and Java carries the same instruction as a
         // packet rather than as a command. The port a line leaves out is the edition's own default,
         // which is Java's rather than Bedrock's: a Java client sent to 19132 reaches nothing.
         dispatcher.register(Commands.literal("transfer")
-            .requires(Platform.requiring(4))
+            .requires(PlatformCommands.requiring(4))
             .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(BedrockTree.argument("server", StringArgumentType.string())
                     .executes(command -> transfer(command, DEFAULT_JAVA_PORT))
@@ -134,7 +135,7 @@ public final class BedrockCommands {
 
         // Java's `/spawnpoint` gives a player a respawn point and has no form taking one away.
         dispatcher.register(Commands.literal("clearspawnpoint")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .executes(command ->
                 clearSpawnPoint(List.of(command.getSource().getPlayerOrException())))
             .then(BedrockTree.argument("player", EntityArgument.players())
@@ -160,7 +161,7 @@ public final class BedrockCommands {
         // A pack's effects are emitters rather than single particles, which Java's own `/particle`
         // knows nothing of, so this answers for those and hands any other particle to Java's.
         dispatcher.register(Commands.literal("particle")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("effect", StringArgumentType.string())
                 .executes(command -> particle(command, null))
                 .then(BedrockTree.argument("position", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
@@ -172,7 +173,7 @@ public final class BedrockCommands {
         // string stops at the colon. Greedy is what lets `vn:become_angry` through unquoted, which
         // is how Bedrock writes it, and nothing follows the event for greed to swallow.
         dispatcher.register(Commands.literal("event")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("entity")
                 .then(BedrockTree.argument("targets", EntityArgument.entities())
                     .then(BedrockTree.argument("event", StringArgumentType.greedyString())
@@ -200,7 +201,7 @@ public final class BedrockCommands {
      */
     private static void registerFog(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("fog")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(Commands.literal("push")
                     .then(BedrockTree.argument("fogId", IdentifierArgument.id())
@@ -223,7 +224,7 @@ public final class BedrockCommands {
      */
     private static void registerHud(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("hud")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(hudVisibility("hide", (player, elements) -> ServerSession.of(player).huds.hide(player, elements)))
                 .then(hudVisibility("reset",
@@ -250,7 +251,7 @@ public final class BedrockCommands {
                 .then(Commands.literal("disabled").executes(command -> queryInput(command, permission, false))));
         }
         dispatcher.register(Commands.literal("inputpermission")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("set").then(set))
             .then(Commands.literal("query").then(query)));
     }
@@ -267,7 +268,7 @@ public final class BedrockCommands {
             set.then(Commands.literal(scheme.bedrockName()).executes(command -> setControlScheme(command, scheme)));
         }
         dispatcher.register(Commands.literal("controlscheme")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(set)
                 .then(Commands.literal("clear").executes(command -> {
@@ -346,7 +347,7 @@ public final class BedrockCommands {
      */
     private static void registerCamera(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("camera")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(Commands.literal("clear").executes(command -> toPlayers(command, player -> {
                     ServerSession.of(player).cameras.clear(player);
@@ -530,7 +531,7 @@ public final class BedrockCommands {
 
     private static void registerCameraShake(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("camerashake")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("add")
                 .then(BedrockTree.argument("targets", EntityArgument.players())
                     .executes(BedrockCommands::cameraShake)
@@ -582,7 +583,7 @@ public final class BedrockCommands {
         Collection<net.minecraft.server.level.ServerPlayer> players =
             EntityArgument.getPlayers(command, "targets");
 
-        long moved = players.stream().filter(player -> Platform.transfer(player, host, port)).count();
+        long moved = players.stream().filter(player -> PlatformCommands.transfer(player, host, port)).count();
         if (moved == 0) {
             command.getSource().sendFailure(
                 Component.literal("This version cannot send a player to another server."));

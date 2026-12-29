@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 //? if >=26 {
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.RecipeMenu;
 import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -177,7 +178,7 @@ public final class CraftGameTests {
     }
 
     private static void probe(GameTestHelper helper, ServerPlayer player, String event) {
-        BedrockLines.run(helper, Platform.commandSourceOf(player, helper.getLevel()), "scriptevent " + event);
+        BedrockLines.run(helper, PlatformCommands.commandSourceOf(player, helper.getLevel()), "scriptevent " + event);
     }
 
     private static void finish(GameTestHelper helper, ServerPlayer player, List<String> expected, List<String> absent) {

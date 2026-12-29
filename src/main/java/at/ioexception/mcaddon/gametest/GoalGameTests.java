@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -2075,12 +2076,12 @@ public final class GoalGameTests {
         helper.setBlock(STAND.south(4), Blocks.OBSIDIAN);
 
         net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
-        String griefing = Platform.gameRule(server, "mobGriefing");
-        Platform.setGameRule(server, "mobGriefing", "false");
+        String griefing = PlatformCommands.gameRule(server, "mobGriefing");
+        PlatformCommands.setGameRule(server, "mobGriefing", "false");
         heedless.detonate();
         mindful.detonate();
         smouldering.detonate();
-        Platform.setGameRule(server, "mobGriefing", griefing);
+        PlatformCommands.setGameRule(server, "mobGriefing", griefing);
         piercing.detonate();
 
         helper.assertTrue(helper.getBlockState(STAND.south(1)).isAir(),

@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.convert.Functions;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
@@ -102,15 +102,15 @@ public final class PackCommand {
      */
     public int run(CommandSourceStack source, CommandReport report) {
         Heard heard = new Heard(false);
-        Platform.ReadLine read;
+        PlatformCommands.ReadLine read;
         try {
-            read = read(Platform.withFunctionPermission(source).withSource(heard), report);
+            read = read(PlatformCommands.withFunctionPermission(source).withSource(heard), report);
         } catch (CommandSyntaxException reported) {
             return 0;
         }
 
         try {
-            int returned = Platform.runToEnd(read);
+            int returned = PlatformCommands.runToEnd(read);
             if (heard.failure != null) report.declined(java, heard.failure);
             return returned;
         } catch (CommandSyntaxException declined) {
@@ -129,7 +129,7 @@ public final class PackCommand {
      */
     public Said said(CommandSourceStack source) {
         Heard heard = new Heard(true);
-        Platform.ReadLine read;
+        PlatformCommands.ReadLine read;
         try {
             read = read(source.withSource(heard), CommandReport.NONE);
         } catch (CommandSyntaxException unreadable) {
@@ -137,7 +137,7 @@ public final class PackCommand {
         }
 
         try {
-            Platform.runToEnd(read);
+            PlatformCommands.runToEnd(read);
             return heard.failure != null ? new Said(true, true, heard.failure)
                 : new Said(true, false, heard.success == null ? "" : heard.success);
         } catch (CommandSyntaxException declined) {
@@ -158,7 +158,8 @@ public final class PackCommand {
      * What could not be translated or read is reported and thrown, so a source that typed the line
      * is told why nothing ran.
      */
-    public Platform.ReadLine read(CommandSourceStack source, CommandReport report) throws CommandSyntaxException {
+    public PlatformCommands.ReadLine read(CommandSourceStack source, CommandReport report)
+        throws CommandSyntaxException {
         untranslatable.forEach(report::untranslatable);
         if (java == null) throw UNTRANSLATABLE.create(String.join(", ", untranslatable));
 
@@ -184,7 +185,7 @@ public final class PackCommand {
 
     private record Read(ParseResults<CommandSourceStack> parsed, CommandSourceStack source, String line,
         SelectorTags tags)
-        implements Platform.ReadLine {
+        implements PlatformCommands.ReadLine {
         @Override
         public void finish() {
             if (tags != null) tags.finish();
