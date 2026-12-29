@@ -6,7 +6,6 @@ import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackRole;
-import at.ioexception.mcaddon.platform.Platform;
 import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -168,18 +167,11 @@ public final class AddonBrewing {
     private static Identifier potionId(String named) {
         if (named == null) return null;
 
-        return identifier(named.toLowerCase(Locale.ROOT)
+        return Names.split(named.toLowerCase(Locale.ROOT)
             .replaceFirst("^minecraft:potion_type:", "")
-            .replace("nightvision", "night_vision"));
+            .replace("nightvision", "night_vision"), "minecraft").registryId();
     }
 
-    private static Identifier identifier(String named) {
-        if (named == null) return null;
-
-        Names.Identifier split = Names.split(named, "minecraft");
-        return split.namespace().isEmpty() || split.path().isEmpty() ? null
-            : Platform.id(split.namespace(), split.path());
-    }
 
     /** The id of the potion a name stands for, or null after naming it when Java has none. */
     private static Identifier knownPotion(String named) {

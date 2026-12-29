@@ -76,9 +76,6 @@ class DataValuesTest {
     @Test
     void leavesAPacksOwnIdAlone() {
         assertNull(DataValues.item("tp:wool", 5));
-        assertNull(DataValues.vanilla("tp:wool"));
-        assertEquals("wool", DataValues.vanilla("minecraft:wool"));
-        assertEquals("wool", DataValues.vanilla("wool"));
     }
 
     @Test

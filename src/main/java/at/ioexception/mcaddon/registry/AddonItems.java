@@ -138,7 +138,7 @@ public final class AddonItems {
         ItemDefinition definition = declared.definition();
         Item existing = BY_IDENTIFIER.get(definition.identifier());
         if (existing != null && BOUND.containsKey(existing)) return existing;
-        Identifier id = identifier(definition.identifier());
+        Identifier id = Names.split(definition.identifier(), "minecraft").registryId();
         if (id == null || BuiltInRegistries.ITEM.containsKey(id)) return null;
 
         for (String component : definition.components().keySet()) {
@@ -307,7 +307,7 @@ public final class AddonItems {
             ServerEntityDefinition definition = AddonEntityType.tryFrom(spawned).definition();
             if (!definition.spawnable()) continue;
 
-            Identifier type = identifier(definition.identifier());
+            Identifier type = Names.split(definition.identifier(), "minecraft").registryId();
             if (type == null) continue;
 
             String identifier = definition.identifier() + "_spawn_egg";
@@ -879,10 +879,4 @@ public final class AddonItems {
      */
     public static final Set<String> BEDROCK_ONLY = Set.of("minecraft:camera",
         "minecraft:interact_button");
-
-    private static Identifier identifier(String bedrock) {
-        Names.Identifier split = Names.split(bedrock, "minecraft");
-        return split.namespace().isEmpty() || split.path().isEmpty() ? null
-            : Platform.id(split.namespace(), split.path());
-    }
 }

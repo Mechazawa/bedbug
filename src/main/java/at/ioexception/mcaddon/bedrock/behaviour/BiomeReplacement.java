@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
-import at.ioexception.mcaddon.convert.BedrockBiomeNames;
+import at.ioexception.mcaddon.convert.NameMap;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -18,7 +18,7 @@ import java.util.Set;
  * under `amount` is replaced, so `amount` is the share of the target's area that is replaced and
  * the frequency scale sets how large each patch is.
  *
- * @param targets the Java ids of the biomes taken from, as paths in the `minecraft` namespace
+ * @param targets the Java ids of the biomes taken from
  */
 public record BiomeReplacement(List<String> targets, float amount, float frequencyScale) {
     /** The width in blocks of a patch at a frequency scale of 1, about as wide as one of Java's biomes. */
@@ -49,7 +49,7 @@ public record BiomeReplacement(List<String> targets, float amount, float frequen
             .map(JsonElement::getAsString)
             .map(name -> name.substring(name.indexOf(':') + 1))
             .filter(name -> NETHER_BIOMES.contains(name) == nether)
-            .map(BedrockBiomeNames::toJava)
+            .map(NameMap.BIOMES::java)
             .distinct()
             .toList();
         return targets.isEmpty() ? null : new BiomeReplacement(targets, amount, scale);

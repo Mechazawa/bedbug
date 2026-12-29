@@ -322,7 +322,7 @@ public final class Projectiles {
         if (named.equals("iconcrack") || named.equals("none")) return;
 
         net.minecraft.core.particles.ParticleOptions particle =
-            at.ioexception.mcaddon.client.render.BedrockParticles.vanilla(named);
+            at.ioexception.mcaddon.convert.BedrockParticles.vanilla(named);
         if (particle == null) {
             at.ioexception.mcaddon.pack.GapReport.current().unsupported("minecraft:projectile particle " + named);
             return;
