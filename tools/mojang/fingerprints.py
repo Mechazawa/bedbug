@@ -26,7 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/census"))
-from components import lenient_text  # noqa: E402
+from mojang import lenient_text  # noqa: E402
 
 HISTORY = ROOT / "scratchpad/bedrock/bedrock-samples-history"
 TABLE = ROOT / "src/main/resources/mcaddon/mojang_copies.tsv"
