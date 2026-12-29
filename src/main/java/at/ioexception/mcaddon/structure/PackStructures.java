@@ -53,8 +53,8 @@ public final class PackStructures {
                     pack.gaps().unsupported("structure file that does not read as one");
                     continue;
                 }
-                Platform.storeTemplate(templates, id,
-                    Platform.templateOf(structure.javaTemplate(pack.gaps()::unsupported)));
+                structure.gaps().forEach(pack.gaps()::unsupported);
+                Platform.storeTemplate(templates, id, Platform.templateOf(structure.javaTemplate()));
             }
         }
     }

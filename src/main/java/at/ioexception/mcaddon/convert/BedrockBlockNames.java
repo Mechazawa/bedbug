@@ -15,7 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -220,15 +219,15 @@ public final class BedrockBlockNames {
      * The Java block a Bedrock name and its states stand for, or null when Java has no such block.
      *
      * A state the family is keyed on picks the block, and every other state is translated to the
-     * Java property it means. One that no property answers is reported and left at Java's default,
-     * so one unknown state costs that state rather than the block.
+     * Java property it means. One that no property answers is left at Java's default and named in
+     * {@link Resolved#unread}, so one unknown state costs that state rather than the block.
      */
-    public static Resolved state(String bedrock, Map<String, ?> states, Consumer<String> report) {
+    public static Resolved state(String bedrock, Map<String, ?> states) {
         Map<String, String> written = new LinkedHashMap<>();
         states.forEach((key, value) -> written.put(key, String.valueOf(value)));
 
         String name = bare(bedrock);
-        if (name == null) return Resolved.of(packOwn(bedrock), Map.of(), written, report);
+        if (name == null) return Resolved.of(packOwn(bedrock), Map.of(), written);
 
         Named named = DataValues.split(stripDouble(name))
             ? Named.picked(name, written) : Named.of(bedrock, 0);
@@ -236,7 +235,7 @@ public final class BedrockBlockNames {
 
         Map<String, String> left = new LinkedHashMap<>(written);
         left.keySet().removeIf(state -> DataValues.picks(stripDouble(name), state));
-        return Resolved.of(placedTorch(named.id(), left), named.properties(), left, report);
+        return Resolved.of(placedTorch(named.id(), left), named.properties(), left);
     }
 
     /**
@@ -254,9 +253,9 @@ public final class BedrockBlockNames {
     }
 
     /** The same for the older spelling that names a family member by a number. */
-    public static Resolved state(String bedrock, int data, Consumer<String> report) {
+    public static Resolved state(String bedrock, int data) {
         Named named = Named.of(bedrock, data);
-        return named == null ? null : Resolved.of(named.id(), named.properties(), Map.of(), report);
+        return named == null ? null : Resolved.of(named.id(), named.properties(), Map.of());
     }
 
     /** The Bedrock id a pack knows this block by, worked out from the state Java holds it in. */
@@ -538,36 +537,37 @@ public final class BedrockBlockNames {
             given -> "1".equals(given) || "true".equals(given) ? "top" : "bottom")));
 
     /**
-     * A Java block state, with the properties a pack named or a rename implied kept apart.
+     * A Java block state, with the properties a pack named or a rename implied kept apart, and each
+     * state a pack named that no property answers, as `block state <id>[<state>]`.
      *
-     * A command testing for a block has to ask about those and no others: Bedrock's
+     * A command testing for a block has to ask about the stated properties and no others: Bedrock's
      * `testforblock` on a bare name matches the block in any state, and so does Java's.
      */
-    public record Resolved(BlockState state, List<Property<?>> stated) {
-        static Resolved of(String id, Map<String, String> implied, Map<String, String> written,
-            Consumer<String> report) {
+    public record Resolved(BlockState state, List<Property<?>> stated, List<String> unread) {
+        static Resolved of(String id, Map<String, String> implied, Map<String, String> written) {
             Identifier parsed = Identifier.tryParse(id);
             Block block = parsed == null ? null : BuiltInRegistries.BLOCK.getOptional(parsed).orElse(null);
             if (block == null) return null;
 
             BlockState state = block.defaultBlockState();
             List<Property<?>> stated = new ArrayList<>();
+            List<String> unread = new ArrayList<>();
             for (Map.Entry<String, String> property : implied.entrySet()) {
                 Property<?> found = block.getStateDefinition().getProperty(property.getKey());
                 if (found == null) continue;
-                state = set(state, found, property.getValue(), id, report);
+                state = set(state, found, property.getValue(), id, unread);
                 stated.add(found);
             }
             for (Map.Entry<String, String> named : written.entrySet()) {
                 Property<?> found = translated(state, named.getKey());
                 if (found == null) {
-                    report.accept("block state " + id + "[" + named.getKey() + "]");
+                    unread.add("block state " + id + "[" + named.getKey() + "]");
                     continue;
                 }
-                state = set(state, found, value(named.getKey(), named.getValue(), found), id, report);
+                state = set(state, found, value(named.getKey(), named.getValue(), found), id, unread);
                 if (!stated.contains(found)) stated.add(found);
             }
-            return new Resolved(state, List.copyOf(stated));
+            return new Resolved(state, List.copyOf(stated), List.copyOf(unread));
         }
 
         /** The block as Java's command parser reads it, naming only the stated properties. */
@@ -619,10 +619,10 @@ public final class BedrockBlockNames {
         }
 
         private static <T extends Comparable<T>> BlockState set(BlockState state, Property<T> property,
-            String value, String block, Consumer<String> report) {
+            String value, String block, List<String> unread) {
             T parsed = property.getValue(value).orElse(null);
             if (parsed == null) {
-                report.accept("block state " + block + "[" + property.getName() + "=" + value + "]");
+                unread.add("block state " + block + "[" + property.getName() + "=" + value + "]");
                 return state;
             }
             return state.setValue(property, parsed);

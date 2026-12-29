@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.structure;
 
-import at.ioexception.mcaddon.registry.AddonBlocks;
+import at.ioexception.mcaddon.convert.BedrockBlockNames;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
@@ -18,15 +18,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Consumer;
 
 /**
  * A Bedrock `.mcstructure`, and the world it builds.
  *
  * Bedrock writes its NBT little endian and uncompressed, so Java's own reader cannot open one. The
- * palette carries Bedrock's block names and states, which {@link AddonBlocks#stateOf} turns into
+ * palette carries Bedrock's block names and states, which {@link BedrockBlockNames#state} turns into
  * the Java state they mean, a pack's own blocks included. A name no block answers, or a state no
- * property matches, is reported and the rest of the structure is still built.
+ * property matches, is named by {@link #gaps} and the rest of the structure is still built.
  *
  * A cell holds two blocks: the block itself and what liquid shares its space, which is the only use
  * Bedrock puts the second layer to. That layer becomes Java's waterlogged state.
@@ -123,11 +122,8 @@ public final class McStructure {
      * Every block is written without a neighbour update, the way Java's own structure placement
      * writes one, so a redstone contraption the pack built does not fire while it is half there.
      */
-    public void place(ServerLevel level, BlockPos origin, Consumer<String> report) {
-        if (carried > 0) report.accept("Structure block contents");
-        if (living > 0) report.accept("Structure entities");
-
-        BlockState[] resolved = resolvedPalette(report);
+    public void place(ServerLevel level, BlockPos origin) {
+        BlockState[] resolved = resolvedPalette();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
@@ -148,11 +144,8 @@ public final class McStructure {
      * A cell left alone is left out of the block list, which is how a Java template leaves the
      * world alone too, so placing the template writes what {@link #place} writes.
      */
-    public CompoundTag javaTemplate(Consumer<String> report) {
-        if (carried > 0) report.accept("Structure block contents");
-        if (living > 0) report.accept("Structure entities");
-
-        BlockState[] resolved = resolvedPalette(report);
+    public CompoundTag javaTemplate() {
+        BlockState[] resolved = resolvedPalette();
         Map<BlockState, Integer> indices = new LinkedHashMap<>();
         ListTag cells = new ListTag();
         for (int x = 0; x < width; x++) {
@@ -195,12 +188,31 @@ public final class McStructure {
      * cell that uses it, and would say the same thing about an unknown block as many times as the
      * structure places it.
      */
-    BlockState[] resolvedPalette(Consumer<String> report) {
+    BlockState[] resolvedPalette() {
         BlockState[] resolved = new BlockState[palette.size()];
         for (int index = 0; index < resolved.length; index++) {
-            resolved[index] = resolve(index, report);
+            resolved[index] = resolve(index);
         }
         return resolved;
+    }
+
+    /**
+     * What this structure holds that a Java structure cannot build: the contents of its blocks, its
+     * entities, a block no Java block answers and a state no property answers.
+     */
+    public List<String> gaps() {
+        List<String> gaps = new ArrayList<>();
+        if (carried > 0) gaps.add("Structure block contents");
+        if (living > 0) gaps.add("Structure entities");
+        palette.forEach(entry -> {
+            BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(entry.name(), entry.states());
+            if (resolved == null) {
+                gaps.add("Structure block " + entry.name());
+            } else {
+                resolved.unread().forEach(detail -> gaps.add("Structure " + detail));
+            }
+        });
+        return gaps;
     }
 
     /** Null where the cell says to leave the world alone, which the caller skips. */
@@ -220,17 +232,12 @@ public final class McStructure {
     }
 
     /** Air for a name this game has no block for, so one unknown block costs one position. */
-    private BlockState resolve(int index, Consumer<String> report) {
+    private BlockState resolve(int index) {
         if (index < 0 || index >= palette.size()) return Blocks.AIR.defaultBlockState();
 
         Palette entry = palette.get(index);
-        BlockState state = AddonBlocks.stateOf(entry.name(), entry.states(),
-            detail -> report.accept("Structure " + detail));
-        if (state == null) {
-            report.accept("Structure block " + entry.name());
-            return Blocks.AIR.defaultBlockState();
-        }
-        return state;
+        BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(entry.name(), entry.states());
+        return resolved == null ? Blocks.AIR.defaultBlockState() : resolved.state();
     }
 
     /** One block the structure names, under Bedrock's spelling of it. */

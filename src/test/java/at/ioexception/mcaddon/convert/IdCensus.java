@@ -50,8 +50,8 @@ public final class IdCensus {
     private static String block(String bedrock) {
         Matcher data = DATA.matcher(bedrock);
         BedrockBlockNames.Resolved resolved = data.matches()
-            ? BedrockBlockNames.state(data.group(1), Integer.parseInt(data.group(2)), ignored -> { })
-            : BedrockBlockNames.state(bedrock, Map.of(), ignored -> { });
+            ? BedrockBlockNames.state(data.group(1), Integer.parseInt(data.group(2)))
+            : BedrockBlockNames.state(bedrock, Map.of());
         if (resolved != null) return resolved.command();
         // A block this mod builds is registered by the mod, which a bootstrapped registry lacks.
         String built = BedrockBlockNames.java(bedrock);

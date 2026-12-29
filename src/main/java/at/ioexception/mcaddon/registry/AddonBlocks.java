@@ -32,7 +32,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * A block per block a behaviour pack declares, with an item so it can be placed.
@@ -77,11 +76,15 @@ public final class AddonBlocks {
 
     /**
      * The block state a Bedrock name and its states stand for, a pack's own block or the game's, or
-     * null where no block answers. A state no property answers is reported through `report`.
+     * null where no block answers. A state no property answers is named in the pack's report in
+     * scope; a reader that names it under a label of its own reads {@link BedrockBlockNames#state}.
      */
-    public static BlockState stateOf(String bedrock, Map<String, ?> states, Consumer<String> report) {
-        BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(bedrock, states, report);
-        return resolved == null ? null : resolved.state();
+    public static BlockState stateOf(String bedrock, Map<String, ?> states) {
+        BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(bedrock, states);
+        if (resolved == null) return null;
+
+        resolved.unread().forEach(GapReport.current()::unsupported);
+        return resolved.state();
     }
 
     /**
@@ -100,7 +103,7 @@ public final class AddonBlocks {
         String known = NAMED.get(bedrock);
         if (known != null) return known;
 
-        BlockState state = stateOf(bedrock, Map.of(), ignored -> { });
+        BlockState state = stateOf(bedrock, Map.of());
         if (state == null) return bedrock;
 
         String identifier = identifierOf(state);

@@ -340,7 +340,7 @@ public final class BlockEvents {
 
     /** `set_block` and `set_block_at_pos` both replace a block with one the pack named. */
     private static void setBlock(SetBlock response, ServerLevel level, BlockPos position) {
-        BlockState placed = AddonBlocks.stateOf(response.block(), response.states(), GapReport.current()::unsupported);
+        BlockState placed = AddonBlocks.stateOf(response.block(), response.states());
         if (placed == null) {
             GapReport.current().unsupported("block event set_block " + response.block());
             return;

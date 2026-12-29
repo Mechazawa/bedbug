@@ -143,9 +143,10 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         }
 
         static Density decode(JsonObject json) {
-            return new Density((float) Json.number(json, "max_density", 0f), json.get("uniform").getAsBoolean(),
-                (float) Json.number(json, "zero_density_height", 0f),
-                (float) Json.number(json, "max_density_height", 0f));
+            return new Density((float) Json.numberWithoutReport(json, "max_density", 0f),
+                json.get("uniform").getAsBoolean(),
+                (float) Json.numberWithoutReport(json, "zero_density_height", 0f),
+                (float) Json.numberWithoutReport(json, "max_density_height", 0f));
         }
     }
 
@@ -462,7 +463,7 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
 
         Map<String, Float> phase = new LinkedHashMap<>();
         json.getAsJsonObject("henyey_greenstein_g").entrySet()
-            .forEach(entry -> phase.put(entry.getKey(), (float) Json.number(entry.getValue(), 0)));
+            .forEach(entry -> phase.put(entry.getKey(), entry.getValue().getAsFloat()));
         return new Volumetric(media(json.getAsJsonObject("density"), Density::decode),
             media(json.getAsJsonObject("media_coefficients"), Coefficients::tryFrom), phase);
     }

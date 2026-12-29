@@ -369,12 +369,12 @@ public final class Players extends Surface {
         JsonObject viewOffset = options.getAsJsonObject("viewOffset");
         CameraRequest request = new CameraRequest(
             vector(options.getAsJsonObject("location")),
-            rotation == null ? null : (float) Json.number(rotation, "x", 0),
-            rotation == null ? null : (float) Json.number(rotation, "y", 0),
+            rotation == null ? null : (float) Json.numberWithoutReport(rotation, "x", 0),
+            rotation == null ? null : (float) Json.numberWithoutReport(rotation, "y", 0),
             faced != null ? faced.getBoundingBox().getCenter() : vector(options.getAsJsonObject("facingLocation")),
-            easing == null ? 0f : (float) Json.number(options, "easeTime", 1), easing,
-            viewOffset == null ? null : (float) Json.number(viewOffset, "x", 0),
-            viewOffset == null ? null : (float) Json.number(viewOffset, "y", 0),
+            easing == null ? 0f : (float) Json.numberWithoutReport(options, "easeTime", 1), easing,
+            viewOffset == null ? null : (float) Json.numberWithoutReport(viewOffset, "x", 0),
+            viewOffset == null ? null : (float) Json.numberWithoutReport(viewOffset, "y", 0),
             vector(options.getAsJsonObject("entityOffset")),
             Json.bool(options, "resets", false));
         String refused = ServerSession.of(player).cameras.set(player, preset, request);
@@ -592,7 +592,8 @@ public final class Players extends Surface {
         AimAssistSettings.TargetMode mode = AimAssistSettings.TargetMode.tryFrom(Json.text(json, "target_mode", ""));
         return ServerSession.of(player).aimAssists.set(player, new AimAssistSettings(Json.text(json, "preset", ""),
             mode == null ? AimAssistSettings.TargetMode.ANGLE : mode, angle.get(0).getAsFloat(),
-            angle.get(1).getAsFloat(), (float) Json.number(json, "distance", AimAssistSettings.DEFAULT_DISTANCE)));
+            angle.get(1).getAsFloat(),
+            (float) Json.numberWithoutReport(json, "distance", AimAssistSettings.DEFAULT_DISTANCE)));
     }
 
     /** The language the client asked for, which a 1.20.1 server is sent but keeps to itself. */
@@ -672,7 +673,8 @@ public final class Players extends Surface {
 
     private static Vec3 vector(JsonObject point) {
         return point == null ? null
-            : new Vec3(Json.number(point, "x", 0), Json.number(point, "y", 0), Json.number(point, "z", 0));
+            : new Vec3(Json.numberWithoutReport(point, "x", 0), Json.numberWithoutReport(point, "y", 0),
+                Json.numberWithoutReport(point, "z", 0));
     }
 
     private static JsonElement parse(String json) {

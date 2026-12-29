@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.convert.BedrockBlockNames;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -333,9 +333,12 @@ public record SurfaceBuilder(String type, JsonObject body) {
         if (states != null) {
             states.entrySet().forEach(entry -> stated.put(entry.getKey(), entry.getValue().getAsString()));
         }
-        BlockState found = AddonBlocks.stateOf(name, stated,
-            detail -> GapReport.current().unsupported("biome surface " + detail));
-        if (found == null) GapReport.current().unsupported("biome surface block " + name);
-        return found;
+        BedrockBlockNames.Resolved found = BedrockBlockNames.state(name, stated);
+        if (found == null) {
+            GapReport.current().unsupported("biome surface block " + name);
+            return null;
+        }
+        found.unread().forEach(detail -> GapReport.current().unsupported("biome surface " + detail));
+        return found.state();
     }
 }

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.script.surface;
 
+import at.ioexception.mcaddon.convert.BedrockBlockNames;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -570,7 +571,11 @@ public final class Blocks extends Surface {
                 unsupported("BlockPermutation state " + typeId + "[" + name + "]");
             }
         }
-        return AddonBlocks.stateOf(typeId, states, detail -> unsupported("BlockPermutation " + detail));
+        BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(typeId, states);
+        if (resolved == null) return null;
+
+        resolved.unread().forEach(detail -> unsupported("BlockPermutation " + detail));
+        return resolved.state();
     }
 
     private static JsonObject statesOf(BlockState state) {

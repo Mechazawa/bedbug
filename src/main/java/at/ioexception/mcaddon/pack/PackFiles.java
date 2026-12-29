@@ -71,6 +71,6 @@ public final class PackFiles {
         unread.entrySet().stream().filter(entry -> Files.exists(pack.file(entry.getKey())))
             .forEach(entry -> pack.gaps().unsupported(
                 label + entry.getKey() + ", " + entry.getValue()));
-        if (!behaviour) UiDefinitions.read(List.of(pack)).report(pack.gaps()::unsupported);
+        if (!behaviour) UiDefinitions.read(List.of(pack)).gaps().forEach(pack.gaps()::unsupported);
     }
 }

@@ -28,7 +28,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -594,12 +593,10 @@ public final class Functions {
         Set<String> unsupported) {
         String name = words.get(at);
         String next = at + 1 < words.size() ? words.get(at + 1) : null;
-        Consumer<String> report = detail -> unsupported.add("command " + command + " " + detail);
-
         BedrockBlockNames.Resolved resolved;
         int taken = 1;
         if (next != null && next.startsWith("[")) {
-            resolved = BedrockBlockNames.state(name, states(next), report);
+            resolved = BedrockBlockNames.state(name, states(next));
             taken = 2;
         } else if (next != null && NUMBER.matcher(next).matches()) {
             int data = Integer.parseInt(next);
@@ -612,15 +609,16 @@ public final class Functions {
                 unsupported.add("command " + command + " with a block data value, placed in its default state");
             }
             resolved = data < 0 || !BedrockBlockNames.family(name)
-                ? BedrockBlockNames.state(name, Map.of(), report) : BedrockBlockNames.state(name, data, report);
+                ? BedrockBlockNames.state(name, Map.of()) : BedrockBlockNames.state(name, data);
         } else {
-            resolved = BedrockBlockNames.state(name, Map.of(), report);
+            resolved = BedrockBlockNames.state(name, Map.of());
         }
 
         if (resolved == null) {
             unsupported.add("command " + command + ", which names a block Java does not have");
             return null;
         }
+        resolved.unread().forEach(detail -> unsupported.add("command " + command + " " + detail));
         return new BlockArgument(resolved.command(), taken);
     }
 

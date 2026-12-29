@@ -73,9 +73,9 @@ class BedrockBlockNamesTest {
     @Test
     void picksAFamilyMemberByItsDataValue() {
         assertEquals(block("lime_wool"),
-            BedrockBlockNames.state("wool", 5, reported::add).state());
+            resolved("wool", 5).state());
         assertEquals(Blocks.GRANITE.defaultBlockState(),
-            BedrockBlockNames.state("minecraft:stone", 1, reported::add).state());
+            resolved("minecraft:stone", 1).state());
     }
 
     @Test
@@ -100,11 +100,11 @@ class BedrockBlockNamesTest {
     @Test
     void writesOnlyTheStatedPropertiesForACommand() {
         assertEquals("minecraft:powered_rail",
-            BedrockBlockNames.state("golden_rail", Map.of(), reported::add).command());
+            resolved("golden_rail", Map.of()).command());
         assertEquals("minecraft:furnace[lit=true,facing=south]",
-            BedrockBlockNames.state("lit_furnace", Map.of("facing_direction", 3), reported::add).command());
+            resolved("lit_furnace", Map.of("facing_direction", 3)).command());
         assertEquals("minecraft:red_wool",
-            BedrockBlockNames.state("wool", Map.of("color", "red"), reported::add).command());
+            resolved("wool", Map.of("color", "red")).command());
     }
 
     @Test
@@ -126,7 +126,7 @@ class BedrockBlockNamesTest {
     @Test
     void answersNothingForABlockJavaLacks() {
         assertNull(BedrockBlockNames.java("minecraft:allow"));
-        assertNull(BedrockBlockNames.state("minecraft:element_1", Map.of(), reported::add));
+        assertNull(resolved("minecraft:element_1", Map.of()));
         assertTrue(BedrockBlockNames.bedrockOnly("minecraft:element_1"));
         assertTrue(BedrockBlockNames.bedrockOnly("minecraft:hard_red_stained_glass_pane"));
     }
@@ -196,7 +196,7 @@ class BedrockBlockNamesTest {
         for (net.minecraft.world.level.block.Block block : BuiltInRegistries.BLOCK) {
             BlockState state = block.defaultBlockState();
             String bedrock = BedrockBlockNames.bedrock(state);
-            BedrockBlockNames.Resolved back = BedrockBlockNames.state(bedrock, Map.of(), reported::add);
+            BedrockBlockNames.Resolved back = resolved(bedrock, Map.of());
             if (back == null || back.state().getBlock() != block && !splitByBedrock(block)) {
                 lost.add(BuiltInRegistries.BLOCK.getKey(block) + " -> " + bedrock);
             }
@@ -219,7 +219,21 @@ class BedrockBlockNamesTest {
     }
 
     private BlockState state(String bedrock, Map<String, ?> states) {
-        BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(bedrock, states, reported::add);
+        BedrockBlockNames.Resolved resolved = resolved(bedrock, states);
         return resolved == null ? null : resolved.state();
+    }
+
+    private BedrockBlockNames.Resolved resolved(String bedrock, Map<String, ?> states) {
+        return kept(BedrockBlockNames.state(bedrock, states));
+    }
+
+    private BedrockBlockNames.Resolved resolved(String bedrock, int data) {
+        return kept(BedrockBlockNames.state(bedrock, data));
+    }
+
+    /** Keeps what a resolution could not read, so a test can ask that nothing was left unread. */
+    private BedrockBlockNames.Resolved kept(BedrockBlockNames.Resolved resolved) {
+        if (resolved != null) reported.addAll(resolved.unread());
+        return resolved;
     }
 }
