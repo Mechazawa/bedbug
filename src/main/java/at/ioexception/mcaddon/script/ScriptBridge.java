@@ -54,7 +54,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.graalvm.polyglot.HostAccess;
 import org.graalvm.polyglot.Value;
@@ -968,9 +967,10 @@ public final class ScriptBridge {
     @HostAccess.Export
     public void setBlockType(String dimension, int x, int y, int z, String type) {
         ServerLevel level = level(dimension);
-        BlockState state = type == null ? null : AddonBlocks.stateOf(type, Map.of());
-        if (level == null || state == null) return;
-        level.setBlockAndUpdate(new BlockPos(x, y, z), state);
+        at.ioexception.mcaddon.convert.BedrockBlockNames.Resolved resolved =
+            type == null ? null : at.ioexception.mcaddon.convert.BedrockBlockNames.state(type, Map.of());
+        if (level == null || resolved == null) return;
+        level.setBlockAndUpdate(new BlockPos(x, y, z), resolved.state());
     }
 
     @HostAccess.Export

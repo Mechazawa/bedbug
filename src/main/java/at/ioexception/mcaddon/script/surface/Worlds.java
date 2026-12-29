@@ -796,7 +796,9 @@ public final class Worlds extends Surface {
 
     /** The state a block type names in either edition's spelling, which a bare id names fully. */
     private static BlockState blockState(String type) {
-        return type == null ? null : AddonBlocks.stateOf(type, Map.of());
+        at.ioexception.mcaddon.convert.BedrockBlockNames.Resolved resolved =
+            type == null ? null : at.ioexception.mcaddon.convert.BedrockBlockNames.state(type, java.util.Map.of());
+        return resolved == null ? null : resolved.state();
     }
 
     /** The corners plus a point every four blocks, which is as fine as the biome storage gets. */
