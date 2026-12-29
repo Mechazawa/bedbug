@@ -1,7 +1,6 @@
 """Mojang's published material the censuses measure against, and the JSON dialect it is written in."""
 
 import json
-import re
 from pathlib import Path
 
 SCRATCHPAD = Path(__file__).resolve().parents[2] / "scratchpad"
@@ -26,6 +25,7 @@ def lenient_text(body, **options):
     `options` go to `json.loads`, such as `parse_float` to keep a number as it was written.
     """
     out = []
+    trailing_comma = None
     index = 0
     while index < len(body):
         character = body[index]
@@ -39,6 +39,7 @@ def lenient_text(body, **options):
                     break
                 end += 1
             out.append(body[index:end + 1])
+            trailing_comma = None
             index = end + 1
         elif body.startswith("//", index):
             index = body.find("\n", index)
@@ -50,7 +51,13 @@ def lenient_text(body, **options):
                 break
             index = end + 2
         else:
+            if character in "}]" and trailing_comma is not None:
+                out[trailing_comma] = ""
+            if character == ",":
+                trailing_comma = len(out)
+            elif not character.isspace():
+                trailing_comma = None
             out.append(character)
             index += 1
 
-    return json.loads(re.sub(r",\s*([}\]])", r"\1", "".join(out)), **options)
+    return json.loads("".join(out), **options)
