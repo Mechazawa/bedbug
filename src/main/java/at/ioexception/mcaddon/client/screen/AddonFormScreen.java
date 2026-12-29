@@ -393,8 +393,7 @@ public final class AddonFormScreen extends Screen {
      * of its box and its model's visible box fits the portrait across and down. An add-on mob's renderer
      * reads the body's turn off the entity itself, so the entity is turned for the draw and put back.
      */
-    private static void drawSpeaker(Painter painter, LivingEntity speaker, int left, int top,
-        int bottom) {
+    private static void drawSpeaker(Painter painter, LivingEntity speaker, int left, int top, int bottom) {
         float width = speaker.getBbWidth();
         float height = speaker.getBbHeight();
         AddonClientAssets.Binding binding = speaker instanceof AddonEntity addon && addon.definition() != null
