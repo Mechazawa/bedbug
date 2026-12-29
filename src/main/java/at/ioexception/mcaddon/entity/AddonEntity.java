@@ -60,13 +60,12 @@ public sealed class AddonEntity extends PathfinderMob
     private int admireUntilTick = -1;
     private String lastBlockInside;
     private int celebrateUntilTick = -1;
-    private int boostedUntilTick = -1;
-    private boolean boosting;
     private String spawnRuleEvent;
     /** Which of Bedrock's ways of getting about the move control standing on the entity was built for. */
     private String mover = "";
     private final Trader trader = new Trader(this);
     private final Seats seats = new Seats(this);
+    private final Steering steering = new Steering(this);
     private final Sensors sensors = new Sensors(this);
     private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
@@ -1020,76 +1019,17 @@ public sealed class AddonEntity extends PathfinderMob
         return path == null ? super.getMaxFallDistance() : (int) Json.number(path, "max_fall_blocks", 3);
     }
 
-    /**
-     * Who is steering, which is what turns a passenger into a driver.
-     *
-     * Bedrock splits the ways an entity can be steered across four components, and Java asks one
-     * question: which passenger, if any, the entity takes its movement from. A pack naming any of
-     * the four is describing a mount a player drives, so the first player aboard is the driver.
-     */
     @Override
     public net.minecraft.world.entity.LivingEntity getControllingPassenger() {
-        if (definition == null || !steerable()) return super.getControllingPassenger();
-        // `minecraft:out_of_control` is the mount taken out of its rider's hands, which Bedrock
-        // switches on while a boat is over a bubble column and nobody aboard can steer it.
-        if (components().has("minecraft:out_of_control")) return null;
-
-        return getPassengers().stream()
-            .filter(Player.class::isInstance)
-            .map(Player.class::cast)
-            .filter(this::holdsTheReins)
-            .findFirst()
-            .map(net.minecraft.world.entity.LivingEntity.class::cast)
-            .orElseGet(super::getControllingPassenger);
+        net.minecraft.world.entity.LivingEntity java = super.getControllingPassenger();
+        return definition == null ? java : steering.driver(java);
     }
 
-    private boolean steerable() {
-        return components().has("minecraft:input_ground_controlled")
-            || components().has("minecraft:free_camera_controlled")
-            || components().has("minecraft:item_controllable")
-            || components().has("minecraft:behavior.controlled_by_player");
-    }
-
-    /**
-     * Whether the rider is holding what `minecraft:item_controllable` says steers this entity.
-     *
-     * A pack naming no such component is describing a mount steered by sitting on it, which is what
-     * every rider does.
-     */
-    private boolean holdsTheReins(Player rider) {
-        com.google.gson.JsonObject reins = components().live("minecraft:item_controllable");
-        if (reins == null) return true;
-
-        String held = AddonItems.identifierOf(rider.getMainHandItem().getItem());
-        for (com.google.gson.JsonElement item
-            : at.ioexception.mcaddon.util.Json.list(reins, "control_items")) {
-            if (item.isJsonPrimitive() && names(item.getAsString(), held)) return true;
-        }
-        return false;
-    }
-
-    /**
-     * Where the rider is asking the entity to go.
-     *
-     * `minecraft:input_ground_controlled` is the pair of axes a player walks with; a free camera adds
-     * the rise and fall, which Bedrock scales apart from the rest, so the sideways and backwards
-     * modifiers are read off the component rather than left at Java's own.
-     */
     @Override
     protected net.minecraft.world.phys.Vec3 getRiddenInput(Player rider,
         net.minecraft.world.phys.Vec3 asked) {
-        if (definition == null || !steerable()) return super.getRiddenInput(rider, asked);
-
-        double sideways = asked.x
-            * components().number("minecraft:free_camera_controlled", "strafe_speed_modifier", 0.4) * 2.5;
-        double forward = asked.z < 0
-            ? asked.z * components().number("minecraft:free_camera_controlled",
-                "backwards_movement_modifier", 0.5) * 2
-            : asked.z;
-        double vertical = components().has("minecraft:vertical_movement_action")
-            && ((at.ioexception.mcaddon.mixin.JumpingAccessor) rider).mcaddon$jumping()
-            ? components().number("minecraft:vertical_movement_action", "vertical_velocity", 0.5) : 0;
-        return new net.minecraft.world.phys.Vec3(sideways, vertical, forward);
+        net.minecraft.world.phys.Vec3 java = super.getRiddenInput(rider, asked);
+        return definition == null ? java : steering.input(rider, asked, java);
     }
 
     private final MountJump mountJump = new MountJump(this);
@@ -1124,12 +1064,9 @@ public sealed class AddonEntity extends PathfinderMob
         return mountJump.cooldown();
     }
 
-    /** How fast a driven mount goes, which Bedrock scales off the entity's own movement speed. */
     @Override
     public float getRiddenSpeed(Player rider) {
-        if (!components().has("minecraft:behavior.controlled_by_player")) return super.getRiddenSpeed(rider);
-        return (float) (getAttributeValue(Attributes.MOVEMENT_SPEED) * components().number(
-            "minecraft:behavior.controlled_by_player", "mount_speed_multiplier", 1));
+        return steering.speed(super.getRiddenSpeed(rider));
     }
 
     /**
@@ -2929,7 +2866,7 @@ public sealed class AddonEntity extends PathfinderMob
         faceTheGrid();
         refreshStep();
         flock();
-        beBoosted();
+        steering.boost();
         faceTheVehicle();
         seats.breatheForRider();
         tickTheWorldAround();
@@ -3414,64 +3351,6 @@ public sealed class AddonEntity extends PathfinderMob
 
     /** Whether the entity keeps out of flocks, rolled the first time it flocked. */
     private Boolean loner;
-
-    /**
-     * `minecraft:boostable` lets whoever is riding spend an item to go faster for a while.
-     *
-     * The item is the rider's own and the speed is the mount's, so the two only meet while somebody
-     * is aboard. Bedrock spends durability off the item and can swap it for another; both are what
-     * a carrot on a stick does in Java as well.
-     */
-    private void beBoosted() {
-        if (!components().has("minecraft:boostable")) return;
-
-        boolean boosted = boostedUntilTick > tickCount;
-        if (boosted != boosting) {
-            boosting = boosted;
-            // The speed itself rather than the movement it produced: scaling a velocity that the
-            // next tick builds on again makes a mount that never stops getting faster.
-            Platform.scaleSpeed(this, boosted
-                ? components().number("minecraft:boostable", "speed_multiplier", 1.35) : 1);
-        }
-        if (boosted) return;
-        if (!(getControllingPassenger() instanceof Player rider)) return;
-
-        for (com.google.gson.JsonElement element : components().list("minecraft:boostable", "boost_items")) {
-            if (!element.isJsonObject()) continue;
-            if (!spendBoost(rider, element.getAsJsonObject())) continue;
-
-            boostedUntilTick = tickCount
-                + (int) (components().number("minecraft:boostable", "duration", 3)
-                    * Goals.TICKS_PER_SECOND);
-            return;
-        }
-    }
-
-    /** Whether the rider was holding this boost item, and has now paid for the boost with it. */
-    private boolean spendBoost(Player rider, com.google.gson.JsonObject entry) {
-        net.minecraft.world.item.Item wanted =
-            itemNamed(at.ioexception.mcaddon.util.Json.text(entry, "item", null));
-        net.minecraft.world.item.ItemStack held = rider.getMainHandItem();
-        if (wanted == null || held.getItem() != wanted) return false;
-
-        net.minecraft.world.item.Item becomes =
-            itemNamed(at.ioexception.mcaddon.util.Json.text(entry, "replace_item", null));
-        if (becomes != null) {
-            rider.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
-                new net.minecraft.world.item.ItemStack(becomes));
-        } else {
-            held.shrink(1);
-        }
-        return true;
-    }
-
-    /** A Bedrock item name, which is as often written without its namespace as with it. */
-    private static net.minecraft.world.item.Item itemNamed(String bedrock) {
-        if (bedrock == null) return null;
-
-        return at.ioexception.mcaddon.registry.AddonItems.named(
-            bedrock.contains(":") ? bedrock : "minecraft:" + bedrock);
-    }
 
     /**
      * `minecraft:vibration_damper` is an entity nothing hears.
