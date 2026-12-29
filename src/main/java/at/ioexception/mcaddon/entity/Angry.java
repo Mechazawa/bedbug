@@ -1,21 +1,15 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Families;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerSession;
-import at.ioexception.mcaddon.util.Json;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * What `minecraft:angry` does while a group holds it on an add-on entity: how long the anger lasts,
@@ -53,20 +47,13 @@ public final class Angry {
      * each wait `sound_interval` spans.
      */
     final void tick() {
-        JsonObject angry = owner.components().live("minecraft:angry");
+        AngryComponent angry = AngryComponent.tryFrom(owner.components());
         if (angry == null) return;
-        if (spreads()) broadcast(owner.getTarget());
+        if (angry.broadcastAnger()) broadcast(angry, owner.getTarget());
+        if (angry.angrySound() == null || owner.tickCount < nextSoundAt) return;
 
-        String sound = Json.text(angry, "angry_sound", null);
-        if (sound == null || owner.tickCount < nextSoundAt) return;
-
-        owner.makeNoise(sound);
-        JsonObject interval = angry.has("sound_interval") && angry.get("sound_interval").isJsonObject()
-            ? angry.getAsJsonObject("sound_interval") : null;
-        double low = Json.number(interval, "range_min", 0);
-        double high = Math.max(low, Json.number(interval, "range_max", 0));
-        nextSoundAt = owner.tickCount + (int) ((low + owner.getRandom().nextDouble() * (high - low))
-            * BedrockUnits.TICKS_PER_SECOND);
+        owner.makeNoise(angry.angrySound());
+        nextSoundAt = owner.tickCount + angry.soundWait(owner.getRandom());
     }
 
     /**
@@ -80,36 +67,32 @@ public final class Angry {
     final void calmDown() {
         if (ServerSession.of(owner).state() == null) return;
 
-        JsonObject angry = owner.components().live("minecraft:angry");
+        AngryComponent angry = AngryComponent.tryFrom(owner.components());
         if (angry == null) {
             calmAtTick = -1;
             return;
         }
 
         if (calmAtTick < 0) {
-            double seconds = Json.number(angry, "duration", 25);
-            double spread = Json.number(angry, "duration_delta", 0);
-            calmAtTick = owner.tickCount + BedrockUnits.ticks(seconds
-                + (spread > 0 ? ThreadLocalRandom.current().nextDouble(-spread, spread) : 0));
+            calmAtTick = owner.tickCount + angry.calmWait();
             return;
         }
         if (owner.tickCount < calmAtTick) return;
 
         calmAtTick = -1;
-        String event = Goals.event(angry, "calm_event");
-        if (event != null) EntityEvents.trigger(owner, event, null);
+        if (angry.calmEvent() != null) EntityEvents.trigger(owner, angry.calmEvent(), null);
     }
 
     /** Spreads the anger to what the entity struck, where `broadcast_anger_on_attack` says so. */
     final void struck(LivingEntity struck) {
-        if (owner.components().flag("minecraft:angry", "broadcast_anger_on_attack", false)) broadcast(struck);
+        AngryComponent angry = AngryComponent.tryFrom(owner.components());
+        if (angry != null && angry.broadcastAngerOnAttack()) broadcast(angry, struck);
     }
 
     /** Spreads the anger to whoever hurt the entity, where `broadcast_anger_on_being_attacked` says so. */
     final void hurtBy(LivingEntity attacker) {
-        if (owner.components().flag("minecraft:angry", "broadcast_anger_on_being_attacked", false)) {
-            broadcast(attacker);
-        }
+        AngryComponent angry = AngryComponent.tryFrom(owner.components());
+        if (angry != null && angry.broadcastAngerOnBeingAttacked()) broadcast(angry, attacker);
     }
 
     /**
@@ -117,9 +100,10 @@ public final class Angry {
      * pack says otherwise, for a mob that spreads its anger at all.
      */
     final void killedBy(Entity killer) {
-        if (spreads() && owner.components().flag("minecraft:angry", "broadcast_anger_when_dying", true)
+        AngryComponent angry = AngryComponent.tryFrom(owner.components());
+        if (angry != null && angry.broadcastAnger() && angry.broadcastAngerWhenDying()
             && killer instanceof LivingEntity living) {
-            broadcast(living);
+            broadcast(angry, living);
         }
     }
 
@@ -129,9 +113,9 @@ public final class Angry {
      * piglins.
      */
     final boolean spares(LivingEntity target) {
-        JsonObject angry = owner.components().live("minecraft:angry");
-        return angry != null && angry.has("filters") && !Goals.filter(angry, "filters")
-            .matches(new Filter.Context(owner, target, target));
+        AngryComponent angry = AngryComponent.tryFrom(owner.components());
+        return angry != null && angry.spared() != null
+            && !angry.spared().matches(new Filter.Context(owner, target, target));
     }
 
     /**
@@ -143,28 +127,15 @@ public final class Angry {
      * `broadcast_targets` lists, and `broadcast_filters` is asked about each with this entity as
      * `self` and the one told as `other`. One already after something keeps what it is after.
      */
-    private void broadcast(LivingEntity quarry) {
-        JsonObject angry = owner.components().live("minecraft:angry");
-        if (angry == null || quarry == null || !quarry.isAlive()) return;
+    private void broadcast(AngryComponent angry, LivingEntity quarry) {
+        if (quarry == null || !quarry.isAlive()) return;
 
-        double range = Json.number(angry, "broadcast_range", Json.number(angry, "broadcastRange", 20));
-        Set<String> families = new HashSet<>();
-        Json.list(angry, "broadcast_targets").stream()
-            .filter(JsonElement::isJsonPrimitive)
-            .forEach(family -> families.add(family.getAsString()));
-        Filter allowed = Goals.filter(angry, "broadcast_filters");
-
-        owner.level().getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(range),
+        Set<String> families = angry.broadcastTargets();
+        owner.level().getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(angry.broadcastRange()),
                 other -> other != owner && other != quarry && other.getTarget() == null
                     && (families.isEmpty() ? other.getType() == owner.getType()
                         : !Collections.disjoint(Families.of(other), families))
-                    && allowed.matches(new Filter.Context(owner, other, other)))
+                    && angry.broadcastFilters().matches(new Filter.Context(owner, other, other)))
             .forEach(other -> other.setTarget(quarry));
-    }
-
-    /** Whether `minecraft:angry` is live and says its anger spreads, in either spelling of the flag. */
-    private boolean spreads() {
-        JsonObject angry = owner.components().live("minecraft:angry");
-        return Json.flag(angry, "broadcast_anger", Json.flag(angry, "broadcastAnger", false));
     }
 }
