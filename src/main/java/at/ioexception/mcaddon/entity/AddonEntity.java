@@ -56,8 +56,6 @@ public sealed class AddonEntity extends PathfinderMob
     private final ServerEntityDefinition definition;
     private EntityComponents components;
     private int admireUntilTick = -1;
-    private String lastBlockInside;
-    private int celebrateUntilTick = -1;
     private String spawnRuleEvent;
     /** Which of Bedrock's ways of getting about the move control standing on the entity was built for. */
     private String mover = "";
@@ -70,6 +68,7 @@ public sealed class AddonEntity extends PathfinderMob
     private final Death death = new Death(this);
     private final Surroundings surroundings = new Surroundings(this);
     private final Interactions interactions = new Interactions(this);
+    private final Notices notices = new Notices(this);
     private final Sensors sensors = new Sensors(this);
     private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
@@ -2392,8 +2391,8 @@ public sealed class AddonEntity extends PathfinderMob
         burnFuse();
         keepTransforming();
         noticeBeingHurt();
-        noticeCatchingFire();
-        noticeLeavingTheGround();
+        notices.catchingFire();
+        notices.leavingTheGround();
         growUp();
         rideLiquid();
         motion.tick();
@@ -2407,14 +2406,14 @@ public sealed class AddonEntity extends PathfinderMob
         faceTheVehicle();
         seats.breatheForRider();
         tickTheWorldAround();
-        noticeEquipmentChanging();
+        notices.equipmentChanging();
         // Every tick, so a marker is heard on the tick the clock passes it.
         timeMarkers.tick(this, (net.minecraft.server.level.ServerLevel) level());
         beat();
         hover();
-        noticeTheBlockItIsIn();
+        notices.blockItIsIn();
         reflectProjectiles();
-        celebrateTheKill();
+        notices.celebrateTheKill();
         breeding.publish();
         if (rails != null) rails.tick();
         lookedAt.tick();
@@ -2459,31 +2458,6 @@ public sealed class AddonEntity extends PathfinderMob
     }
 
     /**
-     * `minecraft:inside_block_notifier` fires an event while the entity stands inside a named block.
-     *
-     * Bedrock lists each block with the event for entering it and the event for leaving it, so what
-     * is remembered between ticks is which of them the entity was in last.
-     */
-    private void noticeTheBlockItIsIn() {
-        if (!components().has("minecraft:inside_block_notifier")) return;
-
-        String inside = AddonBlocks.identifierOf(level().getBlockState(blockPosition()));
-        if (inside.equals(lastBlockInside)) return;
-
-        for (com.google.gson.JsonElement element : components().list("minecraft:inside_block_notifier", "block_list")) {
-            if (!element.isJsonObject()) continue;
-
-            com.google.gson.JsonObject entry = element.getAsJsonObject();
-            String named = blockNameOf(entry);
-            if (named == null) continue;
-
-            if (named.equals(inside)) fire(Goals.event(entry, "entered_block_event"));
-            if (named.equals(lastBlockInside)) fire(Goals.event(entry, "exited_block_event"));
-        }
-        lastBlockInside = inside;
-    }
-
-    /**
      * Lets the hunter that made a kill celebrate it, and tells the hunters around it.
      *
      * `minecraft:celebrate_hunt` is what makes a piglin cheer over a hoglin. The entity credited with
@@ -2494,7 +2468,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (quarry.level().isClientSide()
             || !AddonEntities.anyoneDeclares("minecraft:celebrate_hunt")
             || !(quarry.getKillCredit() instanceof AddonEntity killer)
-            || !killer.celebrateTheHunt(quarry)) {
+            || !killer.notices.celebrateTheHunt(quarry)) {
             return;
         }
 
@@ -2504,35 +2478,7 @@ public sealed class AddonEntity extends PathfinderMob
         double radius = Json.number(hunt, "radius", 16);
         quarry.level().getEntitiesOfClass(AddonEntity.class, killer.getBoundingBox().inflate(radius),
                 hunter -> hunter != killer && hunter.distanceToSqr(killer) <= radius * radius)
-            .forEach(hunter -> hunter.celebrateTheHunt(quarry));
-    }
-
-    /** Starts celebrating a kill its `celebration_targets` count, and answers whether it did. */
-    private boolean celebrateTheHunt(net.minecraft.world.entity.LivingEntity quarry) {
-        com.google.gson.JsonObject hunt = components().live("minecraft:celebrate_hunt");
-        if (hunt == null || quarry == this) return false;
-
-        Filter celebrated = Filter.parse(hunt.get("celebration_targets"));
-        if (!celebrated.matches(new Filter.Context(this, quarry, quarry))) return false;
-
-        celebrateUntilTick = tickCount + Goals.ticks(hunt, "duration", 4);
-        ServerSession.stateOf(this).setProperty(getUUID(), "is_celebrating", true);
-        return true;
-    }
-
-    /** Cheers for as long as the hunt's celebration lasts, and stops cheering when it is over. */
-    private void celebrateTheKill() {
-        if (celebrateUntilTick < 0) return;
-
-        if (tickCount >= celebrateUntilTick) {
-            celebrateUntilTick = -1;
-            ServerSession.stateOf(this).setProperty(getUUID(), "is_celebrating", false);
-            return;
-        }
-        if (tickCount % Goals.TICKS_PER_SECOND != 0) return;
-
-        playSound(sound(components().text("minecraft:celebrate_hunt", "celebrate_sound"),
-            SoundEvents.VILLAGER_CELEBRATE), getSoundVolume(), getVoicePitch());
+            .forEach(hunter -> hunter.notices.celebrateTheHunt(quarry));
     }
 
     /**
@@ -2549,44 +2495,12 @@ public sealed class AddonEntity extends PathfinderMob
         String name = AddonBlocks.identifierOf(state);
         for (AddonEntity nearby : level.getEntitiesOfClass(AddonEntity.class,
             new net.minecraft.world.phys.AABB(broken).inflate(BLOCK_SENSOR_RANGE))) {
-            nearby.noticeBrokenBlock(broken, name);
+            nearby.notices.brokenBlock(broken, name);
         }
     }
 
     /** The widest radius `minecraft:block_sensor` is given, which bounds the search for watchers. */
     private static final double BLOCK_SENSOR_RANGE = 32;
-
-    /** Fires whatever this entity's sensor names for the block that was broken, if it is in range. */
-    private void noticeBrokenBlock(net.minecraft.core.BlockPos broken, String name) {
-        if (!components().has("minecraft:block_sensor")) return;
-
-        double radius = components().number("minecraft:block_sensor", "sensor_radius", 16);
-        if (blockPosition().distSqr(broken) > radius * radius) return;
-
-        for (com.google.gson.JsonElement element : components().list("minecraft:block_sensor", "on_break")) {
-            if (!element.isJsonObject()) continue;
-
-            com.google.gson.JsonObject entry = element.getAsJsonObject();
-            boolean listed = at.ioexception.mcaddon.util.Json.list(entry, "block_list").stream()
-                .filter(com.google.gson.JsonElement::isJsonPrimitive)
-                .map(com.google.gson.JsonElement::getAsString)
-                .anyMatch(listedName -> AddonBlocks.identifierOf(listedName).equals(name));
-            if (listed) fire(Goals.event(entry, "on_block_broken"));
-        }
-    }
-
-    /**
-     * A block descriptor names itself either bare or under `name`, in both shapes a pack writes,
-     * and is answered under the id a block in the world reports itself by.
-     */
-    private static String blockNameOf(com.google.gson.JsonObject entry) {
-        com.google.gson.JsonElement block = entry.get("block");
-        String named = block == null ? null
-            : block.isJsonPrimitive() ? block.getAsString()
-            : block.isJsonObject()
-                ? at.ioexception.mcaddon.util.Json.text(block.getAsJsonObject(), "name", null) : null;
-        return named == null ? null : AddonBlocks.identifierOf(named);
-    }
 
     /** The sound a pack named, or the one the game already plays for this when it named none. */
     static net.minecraft.sounds.SoundEvent sound(String named,
@@ -2596,61 +2510,6 @@ public sealed class AddonEntity extends PathfinderMob
         return id == null ? fallback
             : net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getOptional(id)
                 .orElse(fallback);
-    }
-
-    /**
-     * Fires what `minecraft:on_equipment_changed` names as a slot is filled or emptied.
-     *
-     * Bedrock raises this from the equipping itself, which on Java is every path that writes a slot,
-     * so the slots the pack listed are compared against what was in them last tick instead.
-     */
-    private void noticeEquipmentChanging() {
-        if (!components().has("minecraft:on_equipment_changed")) return;
-
-        for (com.google.gson.JsonElement element : components().list("minecraft:on_equipment_changed", "slots")) {
-            if (!element.isJsonObject()) continue;
-
-            com.google.gson.JsonObject slot = element.getAsJsonObject();
-            String named = at.ioexception.mcaddon.util.Json.text(slot, "slot", null);
-            net.minecraft.world.entity.EquipmentSlot where =
-                BedrockSlot.javaOf(named, BedrockSlot.Vocabulary.COMMAND);
-            if (where == null) continue;
-
-            ItemStack now = getItemBySlot(where);
-            ItemStack was = wornLastTick.put(where, now.copy());
-            if (was == null || ItemStack.isSameItem(was, now)) continue;
-
-            fire(at.ioexception.mcaddon.util.Json.text(slot,
-                now.isEmpty() ? "on_unequip" : "on_equip", null));
-        }
-    }
-
-    private final java.util.Map<net.minecraft.world.entity.EquipmentSlot, ItemStack> wornLastTick =
-        new java.util.EnumMap<>(net.minecraft.world.entity.EquipmentSlot.class);
-
-    /** `minecraft:on_ignite` names what a pack does about its entity being set alight. */
-    private void noticeCatchingFire() {
-        boolean alight = getRemainingFireTicks() > 0;
-        boolean caught = alight && !wasAlight;
-        wasAlight = alight;
-        if (caught) fire(components().text("minecraft:on_ignite", "event"));
-    }
-
-    private boolean wasAlight;
-    private boolean wasOnGround = true;
-
-    /**
-     * `minecraft:on_start_takeoff` and `minecraft:on_start_landing` are the two edges of a flight.
-     *
-     * Bedrock raises them from its own flying navigation, which a pack's entity reaches only when it
-     * asked for one. Whether the entity is standing on something is the same question either way.
-     */
-    private void noticeLeavingTheGround() {
-        boolean grounded = onGround();
-        if (grounded == wasOnGround) return;
-
-        wasOnGround = grounded;
-        fire(components().text(grounded ? "minecraft:on_start_landing" : "minecraft:on_start_takeoff", "event"));
     }
 
     /**
