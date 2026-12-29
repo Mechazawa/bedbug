@@ -109,18 +109,18 @@ Notes:
 - `attach_to_entity` and `detach_from_entity` hang the camera on another entity.
 - `target_entity` with `target_center_offset` turns a free camera to follow an entity, until
   `remove_target`.
-- `play_spline` moves a free camera along a curve from a behaviour pack's `camera/splines/`. The
+- `play_spline` moves a free camera along a curve from a behavior pack's `camera/splines/`. The
   file uses Bedrock's field names (`name`, `spline_type`, `total_time`, `control_points`,
   `progress_key_frames`, `rotation_key_frames`), at the top level or in its one object. A
   Catmull-Rom spline passes through every point, the first and last too, and its time is spread
   evenly over its points. The third number of a rotation key frame rolls the view. A positive roll
   tilts the top of the view to the right.
-- `fade` covers the screen in black or a colour. The defaults are 1 s in, 0.5 s hold, 1 s out. A
+- `fade` covers the screen in black or a color. The defaults are 1 s in, 0.5 s hold, 1 s out. A
   second fade during a fade is combined the way Bedrock combines them.
 - `fov_set` and `fov_clear` change the field of view over the given time and ease. Sprinting and
   water still change it on top.
 
-A behaviour pack's `cameras/presets/` are presets too:
+A behavior pack's `cameras/presets/` are presets too:
 
 - Each inherits from a Bedrock preset or another of the pack's presets. What it states wins.
 - `/camera set`, `Camera.setCamera` and `Camera.setDefaultCamera` set it. What the command or script
@@ -144,7 +144,7 @@ work as in Bedrock.
 
 ### `hud`
 
-Hides and shows parts of one player's display: hotbar, crosshair, health, hunger, armour, air
+Hides and shows parts of one player's display: hotbar, crosshair, health, hunger, armor, air
 bubbles, the bar above the hotbar, status effects, held item name, mount health and paper doll.
 `all`, or a line that names no part, hides all of them. A script's `ScreenDisplay.setHudVisibility`,
 `hideAllExcept`, `resetHudElementsVisibility` and `getHiddenHudElements` use the same set.
@@ -187,7 +187,7 @@ Picks the target of the player's hand in third person.
 - A reticle is drawn on the target. An add-on can ship
   `textures/ui/aimassist_entity_highlight` or `aimassist_block_highlight`.
 - The player attacks, uses or mines the target while it is in reach.
-- Presets and categories come from a behaviour pack's `aim_assist/` (or beside its camera presets)
+- Presets and categories come from a behavior pack's `aim_assist/` (or beside its camera presets)
   and from `world.getAimAssist()`.
 - A camera preset's `aim_assist` wins while that camera is set. `Player.getAimAssist()` reads and
   sets the same settings.
@@ -208,7 +208,7 @@ Picks the target of the player's hand in third person.
 
 ### `replaceitem` and `loot replace`
 
-Both reach `slot.equippable`: slot 0 is the saddle, slot 1 is a horse's armour or a llama's carpet.
+Both reach `slot.equippable`: slot 0 is the saddle, slot 1 is a horse's armor or a llama's carpet.
 `replaceitem ... keep` fills a slot only when it is empty. On 1.20.1 `keep` is reported.
 
 ### `structure`

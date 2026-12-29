@@ -14,13 +14,13 @@ Bedrock's light, water, fog, shadows and sky, matched against pictures from Bedr
 Almost all of Bedrock's add-on format works. Each add-on's **Compatibility** screen says what it does not
 get. See [How much of Bedrock works](#how-much-of-bedrock-works).
 
-Use it in any modpack, video or server. Bedbug is under the MIT licence.
+Use it in any modpack, video or server. Bedbug is under the MIT license.
 
 ## What Bedbug does
 
 ### Bedrock add-ons
 
-- **Mobs** with their own models, animations and render controllers, and the behaviour their files
+- **Mobs** with their own models, animations and render controllers, and the behavior their files
   describe.
 - **Items and blocks** with their components, states, models and icons, and the recipes, loot tables
   and trade tables of the pack.
@@ -70,11 +70,11 @@ camera angle. Each edition places its own trees and grass, so those differ.
 
 ![Copper, gold, diamond and glowing blocks in a low sun in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-materials.jpg)
 
-### Bedrock behaviour
+### Bedrock behavior
 
 - An add-on's mobs act by Bedrock's rules: AI goals, movement, breeding, taming, riding, trading,
   sensors and events. Where Mojang publishes no rule, Bedbug takes it from the Bedrock client. See
-  [How Bedrock's behaviour is learnt](#how-bedrocks-behaviour-is-learnt).
+  [How Bedrock's behavior is learned](#how-bedrocks-behavior-is-learned).
 - Scripts see the game's own mobs, items and blocks by Bedrock's ids and events. For example, a
   script sees a Java villager as `minecraft:villager_v2`.
 - Vanilla mobs keep Java's rules. **Bedrock behavior for vanilla**, off by default, lets them act
@@ -111,16 +111,17 @@ Visuals uses it for fog, shadows, lights, water, PBR and reflections.
 3. Drag your add-ons onto the game window on the title screen, the world list or an **Add-Ons**
    screen. Bedbug shows what each file does, then installs on **Install**, with no restart. See
    [Installing by dropping files](docs/packs.md#installing-by-dropping-files).
-4. To play the add-on in a new world, open **Create World**, then the **More** tab, then **Add-Ons**. The add-on is on by default.
-   The two add-ons that come with Bedbug, the Bedbug Showcase and the Vibrant Visuals Tour, are off
+4. To play the add-on in a new world, open **Create World**, then the **More** tab, then
+   **Add-Ons...**. The add-on is on by default. The two add-ons that come with Bedbug, the Bedbug Showcase and the Vibrant Visuals Tour, are off
    by default. Turn them on in the same place.
-5. To play it in a saved world, open the world. Bedbug asks which new add-ons the world uses. Choose them, then press **Open World**.
+5. To play it in a saved world, open the world. Bedbug asks which new add-ons the world uses. Choose
+   them, then press **Open World**.
 
 Sodium and Mod Menu are optional. Bedbug's settings are in **Options > Video Settings**.
 
 ![The install screen with a card for the dropped Bedbug Showcase add-on](docs/images/install-card.jpg)
 
-To remove an add-on, open **Add-Ons** beside the search box of the world list, open its row and press
+To remove an add-on, open **Add-Ons...** beside the search box of the world list, open its row and press
 **Remove**. See [Removing an add-on](docs/packs.md#removing-an-add-on).
 
 You can also put add-ons in `addons/` before you start the game. `.mcaddon`, `.mcpack` and unpacked
@@ -154,7 +155,7 @@ you need Iris 1.12 or newer for this. 26.4 uses Vulkan already. On 26.2, keep Op
 
 Bedbug comes with two add-ons: the **Bedbug Showcase** and the **Vibrant Visuals Tour**. The first
 start puts both in `addons/`. They are off in new worlds: switch them on in **Create World**,
-on the **More** tab, with the **Add-Ons** button. If you delete one, Bedbug does not put it back. Each
+on the **More** tab, with the **Add-Ons...** button. If you delete one, Bedbug does not put it back. Each
 [release](https://github.com/Mechazawa/bedbug/releases) also carries them as separate files, with
 `bedbug-test-addon.mcaddon`. See [Example add-ons](docs/packs.md#example-add-ons).
 
@@ -184,13 +185,12 @@ administration.
 
 ## In game
 
-- **Add-Ons**, beside the search box of the world list, in the pause menu or on Bedbug's Mod Menu
-  screen, lists the loaded add-ons. Each
-  row has the add-on's own **Settings** and its **Compatibility** screen, which says first whether
+- **Add-Ons...**, beside the search box of the world list, in the pause menu or on Bedbug's Mod Menu
+  screen, lists the loaded add-ons. Each row has the add-on's own **Settings** and its **Compatibility** screen, which says first whether
   the add-on works, then what is ignored, grouped by what you notice. **Show details** lists the raw
   names. A script that did not start or stopped with an error shows in red on the add-on's row.
 - Each world keeps its own list of add-ons. Create World (on the **More** tab), Edit World and the
-  pause menu of a single player world have an **Add-Ons** button, where you turn each add-on on or
+  pause menu of a single player world have an **Add-Ons...** button, where you turn each add-on on or
   off for that world. In the pause menu, **Reopen World** applies the change at once. See
   [Add-ons per world](docs/packs.md#add-ons-per-world).
 - **Bedrock behavior for vanilla** (off by default, on the same screen) lets vanilla mobs act as
@@ -211,7 +211,7 @@ administration.
 
 ![The player's own view on the left and the showcase's camera preset on the right](docs/images/camera-preset.jpg)
 
-![The showcase's own biome at sunset, with its straw-coloured grass and fog, and one bedbug in it](docs/images/biome.jpg)
+![The showcase's own biome at sunset, with its straw-colored grass and fog, and one bedbug in it](docs/images/biome.jpg)
 
 ## Vibrant Visuals settings
 
@@ -228,11 +228,11 @@ Mode** to **Vibrant Visuals** to turn them on. It is **Classic** by default.
   **Advanced**.
 - With [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack
   and has Iris use it when you choose Vibrant Visuals. If Iris already uses another pack, Bedbug
-  asks first, and **Classic** puts that pack back. The settings that need Bedbug Vibrant are greyed
+  asks first, and **Classic** puts that pack back. The settings that need Bedbug Vibrant are grayed
   out until Iris uses it, and **Use Bedbug Vibrant** switches to it.
-- Vibrant Visuals runs faster with the game's **Graphics API** on **Prefer Vulkan** (26.3 with Iris
-  1.12 or no Iris; 26.4 uses Vulkan by default). While the game draws with OpenGL, the **Graphics Mode**
-  tooltip says so.
+- Vibrant Visuals runs faster with the game's **Graphics API** on **Prefer Vulkan**. On 26.3 this
+  needs Iris 1.12 or newer, or no Iris. 26.4 uses Vulkan by default. While the game draws with
+  OpenGL, the **Graphics Mode** tooltip says so.
 
 ![Candles on an altar between two stone posts, under Point Lights on the left and under Point Lights+ on the right, where the posts shade the walls and the light spills up between them](docs/images/point-lights-plus.jpg)
 
@@ -278,7 +278,7 @@ Each detail page lists its own limits.
 - [Servers and LAN](docs/servers.md): the join hand-over, refusals, administration commands
 - [Commands and functions](docs/commands.md): `/bedrock`, functions, selectors, camera, HUD, game
   rules
-- [Entities](docs/entities.md): components, behaviours, riding, damage, the player definition
+- [Entities](docs/entities.md): components, behaviors, riding, damage, the player definition
 - [Items, blocks, recipes, loot and trades](docs/items-and-blocks.md)
 - [Rendering, sound and text](docs/rendering.md): models, materials, attachables, particles, UI
 - [World generation](docs/worldgen.md): biomes, features, spawning, dimensions, sky lighting
@@ -298,11 +298,11 @@ and the conventions.
 
 No textures, sounds, models or text from any pack are in this repository. Bring your own `.mcaddon`.
 
-## How Bedrock's behaviour is learnt
+## How Bedrock's behavior is learned
 
 Most of Bedbug follows what Mojang publishes: the JSON schemas, the documentation and the vanilla
 packs in `bedrock-samples`, the script API type definitions and Microsoft Learn. Where Mojang
-publishes nothing, such as the numbers Vibrant Visuals draws with, the behaviour comes from a
+publishes nothing, such as the numbers Vibrant Visuals draws with, the behavior comes from a
 clean room:
 
 1. One AI agent studies a legally owned Bedrock client and writes down how a feature behaves: its
@@ -311,7 +311,7 @@ clean room:
    written description alone.
 
 No code, shader source or file from Bedrock is in this repository, and nothing in Bedbug bypasses
-Bedrock's licence or DRM. Mojang's own files that the tests compare against, such as
+Bedrock's license or DRM. Mojang's own files that the tests compare against, such as
 `bedrock-samples`, are downloaded at run time and never committed.
 
 ## How much of Bedrock works
@@ -384,7 +384,7 @@ gh attestation verify bedbug-1.13.0+26.2.jar --repo Mechazawa/bedbug \
 ## Rebuild a release
 
 A release jar can be built again from its tag, byte for byte, on any Linux or macOS machine. You
-need git, Python 3 and a JDK 25 or newer (the release workflow uses Eclipse Temurin 25; a local
+need git, Python 3 and a JDK 25 or newer (the release workflow uses Eclipse Temurin 25, and a local
 build with OpenJDK 27 gives the same bytes). Gradle downloads everything else, and checks each
 download against `gradle/verification-metadata.xml`. The example rebuilds 1.13.0. Write the version
 you want in its place.

@@ -2,7 +2,7 @@
 
 ## Definitions
 
-A behaviour pack's entities work with their properties, events, component groups, filters, breeding,
+A behavior pack's entities work with their properties, events, component groups, filters, breeding,
 riding, leashing, home ranges, navigation and item pickup.
 
 Sensors fire their events: environment, entity, target nearby, block, timer, scheduler, drying out,
@@ -23,9 +23,9 @@ A group says what an entity becomes. When a group is added or removed, these cha
 - leashes: removing `minecraft:leashable` or `minecraft:leashable_to` lets go of the lead, as
   `unleash_on_removal` asks (its default)
 
-## Behaviour pack animations and controllers
+## Behavior pack animations and controllers
 
-Clips and controllers in a behaviour pack drive what the entity does. They run on the server, on
+Clips and controllers in a behavior pack drive what the entity does. They run on the server, on
 the entity's tick.
 
 - A timeline moment, a state's entry and a state's exit can fire an entity event, run a command as
@@ -62,7 +62,7 @@ the entity's tick.
   the pack sets.
 - **Rail rider**: stays on rails at its speed, answers a powered rail with its event, and drops
   riders where told.
-- **Memory**: records what came near and where it heard something. Memory behaviours walk to it,
+- **Memory**: records what came near and where it heard something. Memory behaviors walk to it,
   flee it or hold a place.
 - **Dragon death**: takes the ender dragon's 200 ticks to die. A mob takes 20.
 - **Hit boxes** wider than the collision box: hit where it looks hit, by swings and arrows, and still
@@ -96,13 +96,13 @@ the entity's tick.
   far as `xz_dist` and `y_dist`. Jumps at `jump_power`. `minecraft:movement.hover` holds its height
   with gravity off, whatever `minecraft:physics` says, as Mojang's bee and allay do.
 - **Looking and temptation**: looks at a player for `look_time`. Is tempted from `within_radius`.
-- **Item pickup**: walks to an item at the behaviour's own priority.
+- **Item pickup**: walks to an item at the behavior's own priority.
 - **Targets**: hunts and answers what `entity_types` filters name. Vanilla mobs have the families of
-  Mojang's behaviour pack. An angry entity passes its target to its own kind.
+  Mojang's behavior pack. An angry entity passes its target to its own kind.
 - **Taming and breeding**: follows its owner. Breeds only when tamed unless `require_tame` says
   otherwise. Rests for `breed_cooldown`. Fires the event that `breeds_with` names.
 - **Offspring** (`minecraft:offspring`): takes a tamed parent's owner, a parent's variant, mark
-  variant, colour and listed properties (unless a mutation keeps its own), the mixed dye colour, and
+  variant, color and listed properties (unless a mutation keeps its own), the mixed dye color, and
   attributes blended as Java blends a horse's. A bred child fires `minecraft:entity_born`, a placed
   one `minecraft:entity_spawned`.
 - **Growing up**: drops `drop_items` when it grows up. Is fed only by those `interact_filters`
@@ -147,7 +147,7 @@ the entity's tick.
   end of the range. Closes in until it has seen the target for `target_in_sight_time`. With
   `charge_shoot_trigger` it charges while it sees the target (`query.is_charged`) and fires
   `burst_shots`. Fires only at a target inside `ranged_fov`, from and at the anchors and offsets the
-  behaviour names.
+  behavior names.
 - **Arrows**: carry the potion `minecraft:shooter` names in `aux_val`. The first entry of
   `projectiles` whose filters pass is fired. `lose_target` drops the target.
 - **Ocelot attack**: sneaks, sprints and walks at three speeds by three ranges. Strikes in reach
@@ -202,7 +202,7 @@ the entity's tick.
 - **Take flower**: only while its filters pass.
 - **Admire and barter**: stop until `cooldown_after_being_attacked` ends after a hit. Admiring and
   egg laying play the pack's sounds.
-- `minecraft:equip_item` with `can_wear_armor` false leaves armour on the ground.
+- `minecraft:equip_item` with `can_wear_armor` false leaves armor on the ground.
 - **Celebrate hunt**: by the entity that made the kill and, with `broadcast`, the hunters within
   `radius`.
 - **Raid**: a won raid fires `minecraft:start_celebrating` on add-on entities in it. While the group
@@ -316,6 +316,6 @@ A pack's `entities/player.json` can state `minecraft:player.hunger`, `player.sat
 - A `hostile` dweller counts for nothing: Java's raids hold only Java's raiders.
 - How often an entity is sent over the network is Java's choice.
 - `has_damage` with `fatal` works only inside a damage sensor. There it compares the damage before
-  armour with the health left.
+  armor with the health left.
 - `minecraft:camera` (Education Edition) and `minecraft:interact_button` (touch controls).
 - `tools/census/fields.py` lists every other unread field with its reason.

@@ -14,10 +14,11 @@ The server runs the game. The client draws it.
 ## Which add-ons the world plays
 
 The server plays the add-ons that its world's list, `data/mcaddon-addons.json` in the world
-folder named by `level-name` in `server.properties`, turns on. A server world with no list plays every installed add-on except the
-Bedbug Showcase and the Vibrant Visuals Tour, which Bedbug puts in `addons/` itself, and the server
-writes that list. To play one of those two, turn it on in the list. An add-on installed after the list was made is off until you turn it on in
-the file (`"on": true`) or in Edit World on a client. A single player world asks the player instead.
+folder named by `level-name` in `server.properties`, turns on. A server world with no list plays
+every installed add-on except the Bedbug Showcase and the Vibrant Visuals Tour, which Bedbug puts in
+`addons/` itself, and the server writes that list. To play one of those two, turn it on in the list.
+An add-on installed after the list was made is off until you turn it on in the file
+(`"on": true`). A single player world asks the player instead.
 See [Add-ons per world](packs.md#add-ons-per-world).
 
 ## What a joining player gets
@@ -31,8 +32,8 @@ A client that joins a Bedbug server gets the server's add-ons during the join. N
 - When the client leaves, its own add-ons come back.
 - A downloaded add-on is kept for the next visit. If no server asks for it in a month, it is deleted.
 
-The connecting screen shows the download, the conversion and the load. A join can take up to ten minutes while the client downloads and converts. The server disconnects a
-client that stops answering, or one that sends nothing for a minute during the download.
+The connecting screen shows the download, the conversion and the load. A join can take up to ten
+minutes while the client downloads and converts. The server disconnects a client that stops answering, or one that sends nothing for a minute during the download.
 
 ## LAN
 
@@ -43,7 +44,12 @@ never downloads or changes anything.
 
 The client shows a message that gives the reason:
 
-- The server runs a different release of Bedbug.
+- The server's Bedbug uses a different join protocol. The message names both Bedbug versions.
+- This client's Bedbug registers an add-on differently from the server's, for example a block with
+  a different set of states. The message names the add-on and the Bedbug version to install.
+- The client cannot read one of the server's add-ons.
+- On a world opened to LAN, an add-on changed on the host after the game started. The host has to
+  restart the game.
 - One add-on is larger than 256 MB, the total is more than 1000 MB, there are more than 64 add-ons,
   or the disk has no room. A megabyte here is a million bytes.
 - An archive does not match the bytes the server announced, or it unpacks into more than 50000 files
@@ -146,7 +152,7 @@ Scripts read the server configuration through `@minecraft/server-admin`.
   SEC1 and PKCS#8 PEM both work. `openssl ecparam -name secp384r1 -genkey -noout` writes one.
 - With no key file, the server makes a key and keeps it in memory, and it does not show that key to
   clients. So players are not asked to trust the server again after each restart. Run
-  `serveridentity save` to save the key; from then on joining clients get it.
+  `serveridentity save` to save the key. From then on, joining clients get it.
 - If the key file cannot be read, the server logs it, uses a generated key and shows none.
 - `serveridentity delete` deletes the file, and the server shows no key until one is saved again.
 - Each Bedbug client keeps the key a server showed, by address, in `mcaddon_trusted_servers.json`.

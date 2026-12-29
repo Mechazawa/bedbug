@@ -12,11 +12,11 @@
   installed, a script module Bedbug does not provide, and an ignored copy. The log has the same
   lines as warnings. **Open the Add-Ons Folder** opens `addons/`.
 - Converted output is cached in `.mcaddon/` next to `addons/`. Deleting it costs one slower start.
-- `/mcaddon packs` lists what loaded, with the authors, licence and URL from the manifest's
+- `/mcaddon packs` lists what loaded, with the authors, license and URL from the manifest's
   `metadata`, and the subpack that loaded.
 - Many packs ship a copy of one of Mojang's own files to change one entry of it. An entry for one of
   the game's own mobs, items, biomes or the player that is the same as Mojang's own changes nothing,
-  as in Bedrock: the game keeps its own sounds, armour, fog, lighting and hunger. This covers the
+  as in Bedrock: the game keeps its own sounds, armor, fog, lighting and hunger. This covers the
   mob entries of `sounds.json`, attachables, the fog a biome names, `lighting/`, `atmospherics/`
   and each field of `entities/player.json`. `/mcaddon entities` lists such copies as left to Java.
 
@@ -26,7 +26,7 @@ Drag `.mcaddon` or `.mcpack` files, or pack folders, onto the game window while 
 screen, the world list or an **Add-Ons** screen. Bedbug reads them and shows a card for each file:
 the add-on's icon, name, version and packs, and what installing it does. Green means it installs,
 yellow means it waits for a restart or has a warning, and red means it is not installed, with the
-reason. The **Install** button names how many add-ons it installs, and is greyed out when none of the
+reason. The **Install** button names how many add-ons it installs, and is grayed out when none of the
 files can be installed. Press it to install, or press **Cancel**.
 
 - A new add-on is copied into `addons/`, converted and loaded at once, with no restart. A progress
@@ -71,7 +71,7 @@ same way, and its world has them off until you turn them on in its world's list.
 
 - **`bedbug-showcase.mcaddon`** is the Bedbug Showcase. It has two mobs with their own models,
   animations and render controllers, two blocks, four items, two particles, a biome with its own
-  fog and colour grade, a camera preset, a script that opens a form, and settings in both
+  fog and color grade, a camera preset, a script that opens a form, and settings in both
   manifests. Use it to see what an add-on looks like in game.
 - **`bedbug-test-addon.mcaddon`** is the add-on the mod's tests run against. It carries one of
   nearly everything Bedbug has a reader for, such as recipes, loot, trades, entities with many
@@ -175,7 +175,7 @@ Add-on packs are not listed in Java's Resource Packs and Data Packs screens. The
 Behavior pack settings belong to the world, under **For this world**:
 
 - They are saved in the world's `data/mcaddon-state.json`.
-- Only an operator, or the owner of a single player world, can change them. Others see them greyed
+- Only an operator, or the owner of a single player world, can change them. Others see them grayed
   out, and so does everybody while the world does not play the add-on.
 - A change applies at once. `World.getPackSettings` and the server's `query.*_pack_setting*` read
   the new value, and the script receives `packSettingChange`.

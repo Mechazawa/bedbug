@@ -6,7 +6,7 @@ Bedbug brings Bedrock Edition to Minecraft Java Edition. Drag a `.mcaddon` onto 
 
 - **Bedrock add-ons**: mobs, items, blocks, scripts, forms, NPC dialogue and world generation.
 - **Bedrock's Vibrant Visuals**: volumetric fog, water, sun and cloud shadows, PBR materials, reflections, color grading and sky scattering, as a graphics mode with Bedrock's quality settings.
-- **Bedrock behaviour**: add-on mobs act by Bedrock's AI goals and rules.
+- **Bedrock behavior**: add-on mobs act by Bedrock's AI goals and rules.
 - **Bedrock commands**: `/bedrock camera`, `fog`, `hud`, `structure`, `tickingarea` and more.
 - **Servers share their add-ons.** A player who joins gets the server's add-ons during the join.
 - **Each world has its own add-on list**, and each add-on has a **Compatibility** screen.
@@ -57,7 +57,7 @@ Bedbug downloads nothing until you agree. A screen shows the progress, and you c
 
 ## Bedrock add-ons
 
-- **Mobs** with their own models, textures and animations, and with the behaviour their files describe: AI goals, movement, breeding, taming, riding, trading, sensors and events.
+- **Mobs** with their own models, textures and animations, and with the behavior their files describe: AI goals, movement, breeding, taming, riding, trading, sensors and events.
 - **Items and blocks** with their components, states, models and icons, plus recipes, loot tables and trade tables.
 - **Scripts** written for `@minecraft/server`, `@minecraft/server-ui` and the other script modules. Bedbug offers every name that Mojang publishes for these modules, up to `@minecraft/server` 2.12.
 - **Forms and NPC dialogue**, as screens in the game. Packs that lay out the form screen or the HUD title through JSON UI, or hide pieces of the HUD, work too.
@@ -68,7 +68,7 @@ Bedbug downloads nothing until you agree. A screen shows the progress, and you c
 
 ![The Bedbug Field Guide form that the showcase add-on's script opens](https://raw.githubusercontent.com/Mechazawa/bedbug/master/docs/images/form.jpg)
 
-## Bedrock behaviour
+## Bedrock behavior
 
 - An add-on's mobs act by Bedrock's rules. Where Mojang publishes no rule, Bedbug takes it from the Bedrock client.
 - Scripts see the game's own mobs, items and blocks by Bedrock's ids and events. For example, a script sees a Java villager as `minecraft:villager_v2`.
@@ -85,8 +85,8 @@ Bedbug downloads nothing until you agree. A screen shows the progress, and you c
 1. Install Fabric Loader and Fabric API, and put the Bedbug jar in `mods/`.
 2. We recommend [Iris](https://www.curseforge.com/minecraft/mc-mods/irisshaders). Vibrant Visuals uses it for fog, shadows, block lights, water, PBR and reflections.
 3. Start the game.
-4. Drag your add-on onto the game window on the title screen, and press **Install**.
-5. To play the add-on in a new world, open **Create World**, then the **More** tab, then **Add-Ons**. The add-on is on by default. The two add-ons that come with Bedbug are off by default. Turn them on in the same place.
+4. Drag your add-on onto the game window on the title screen or the world list, and press **Install**.
+5. To play the add-on in a new world, open **Create World**, then the **More** tab, then **Add-Ons...**. The add-on is on by default. The two add-ons that come with Bedbug are off by default. Turn them on in the same place.
 6. To play it in a saved world, open the world. Bedbug asks which new add-ons the world uses. Choose them, then press **Open World**.
 
 ![The install screen with a card for the dropped Bedbug Showcase add-on](https://raw.githubusercontent.com/Mechazawa/bedbug/master/docs/images/install-card.jpg)
@@ -104,7 +104,7 @@ The first start puts two add-ons in `addons/`:
 - **Bedbug Showcase**: two mobs with their own models and animations, blocks, items, particles, a biome with its own fog and color grade, a camera preset, a script that opens a form, and an NPC dialogue.
 - **Vibrant Visuals Tour**: a guide book with a menu of 14 scenes: sun shadows, the sky at noon, at sunset and at night, light shafts, dense fog, water from above and under water, reflections, materials, block lights, a cave exit, rain and snow. The tour builds each scene on a stage of its own, far from spawn. It works in Bedrock too, so you can compare the two editions.
 
-Both are off in new worlds. Turn them on in Create World, on the **More** tab, with the **Add-Ons** button. If you delete one from `addons/`, Bedbug does not put it back.
+Both are off in new worlds. Turn them on in Create World, on the **More** tab, with the **Add-Ons...** button. If you delete one from `addons/`, Bedbug does not put it back.
 
 **The tour changes the world it runs in.** Its stages stay in the world, it loads chunks, and it changes the time and the weather. Use it only in a new world that you do not mind changing. The guide book asks you to confirm before it builds the first stage.
 
@@ -117,8 +117,8 @@ Install Bedbug on the server and on every client. Put the add-ons on the server 
 ## In game
 
 - Drag an add-on onto the title screen, the world list or an **Add-Ons** screen. Bedbug shows a card for each file with its icon, name and version, and says what the install does. Then you press **Install** or **Cancel**.
-- **Add-Ons**, in the pause menu or on Bedbug's Mod Menu screen, lists every loaded add-on with its icon, version, packs and its own settings.
-- **Compatibility**, on each add-on, says first whether the add-on works. Then it lists what Bedbug ignores, grouped by what you notice: looks, sounds, behaviour, world and commands. A script that did not start, or that stopped with an error, shows in red on the add-on's row.
+- **Add-Ons...**, beside the search box of the world list, in the pause menu or on Bedbug's Mod Menu screen, lists every loaded add-on with its icon, version, packs and its own settings.
+- **Compatibility**, on each add-on, says first whether the add-on works. Then it lists what Bedbug ignores, grouped by what you notice: looks, sounds, behavior, world and commands. A script that did not start, or that stopped with an error, shows in red on the add-on's row.
 - `/mcaddon` gives one chat line for each add-on, with a **[Details]** link to its Compatibility screen.
 - Each world has its own add-on list. Turn add-ons on or off in Create World, on the **More** tab, in Edit World, or in the pause menu of a single player world. If you turn an add-on off, its blocks, mobs and items go out of that world.
 - A saved world never gets a new add-on by itself. The first time it meets one, it asks you.
@@ -133,9 +133,9 @@ Minecraft 26.1.2, 26.2, 26.3 and 26.4, with Fabric Loader and Fabric API. Iris i
 
 ## Can I use this in a modpack, a video or a server?
 
-Yes. Put Bedbug in any modpack, show it in videos and streams, and run it on any server, public or private. You do not need to ask. Bedbug is under the MIT licence.
+Yes. Put Bedbug in any modpack, show it in videos and streams, and run it on any server, public or private. You do not need to ask. Bedbug is under the MIT license.
 
-The add-ons you play with belong to their own authors. Before you put someone else's add-on into a modpack, check its licence or ask its author.
+The add-ons you play with belong to their own authors. Before you put someone else's add-on into a modpack, check its license or ask its author.
 
 ## What does not work
 
@@ -147,9 +147,9 @@ The add-ons you play with belong to their own authors. Before you put someone el
 
 Some add-ons use a part of Bedrock that Bedbug does not do. The Compatibility screen and `/mcaddon` name each such part for each add-on, so you always know what an add-on does not get.
 
-## How Bedbug learns Bedrock's behaviour
+## How Bedbug learns Bedrock's behavior
 
-Bedbug follows what Mojang publishes. Where Mojang publishes nothing, the behaviour comes from a clean room: one AI agent studies a legally owned Bedrock client and writes down how a feature behaves, in its own words. A different agent, which never sees the client's code, shaders or files, builds Bedbug from that description. No code, shader or file from Bedrock is in Bedbug.
+Bedbug follows what Mojang publishes. Where Mojang publishes nothing, the behavior comes from a clean room: one AI agent studies a legally owned Bedrock client and writes down how a feature behaves, in its own words. A different agent, which never sees the client's code, shaders or files, builds Bedbug from that description. No code, shader or file from Bedrock is in Bedbug.
 
 ## Verifying a download
 
@@ -163,6 +163,6 @@ The GitHub release of each version also carries `SHA256SUMS` over its files and 
 
 ## Credits and links
 
-Bedbug runs add-on scripts with [GraalJS](https://github.com/oracle/graaljs), which is bundled in the jar under its own licence.
+Bedbug runs add-on scripts with [GraalJS](https://github.com/oracle/graaljs), which is bundled in the jar under its own license.
 
 - Source code and issue tracker: [github.com/Mechazawa/bedbug](https://github.com/Mechazawa/bedbug)
