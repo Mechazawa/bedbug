@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.JigsawSettings;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;

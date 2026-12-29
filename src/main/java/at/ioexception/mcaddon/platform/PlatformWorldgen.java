@@ -5,12 +5,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 
 import java.util.List;
-import java.util.Optional;
 
 /** The calls about worldgen data, structures and templates whose spelling differs between versions. */
 public final class PlatformWorldgen {
@@ -39,107 +37,6 @@ public final class PlatformWorldgen {
         //?} else {
         /*return false;
         *///?}
-    }
-
-    /**
-     * Java's `place jigsaw` with the settings Bedrock's command adds. False when nothing fits at that
-     * position.
-     */
-    public static boolean placeJigsaw(ServerLevel level,
-        net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool> pool,
-        Identifier target, int depth, net.minecraft.core.BlockPos at, JigsawSettings settings) {
-        return place(level, pool, Optional.of(target), depth, at, false, Optional.empty(), null, settings);
-    }
-
-    /**
-     * A jigsaw structure placed from its own definition with the settings Bedrock's `place structure`
-     * adds. Its start height is sampled at the position's column unless `ignoreStartHeight` puts the
-     * start at the position's own height, which also drops the heightmap projection. False when
-     * nothing fits there.
-     */
-    public static boolean placeStructure(ServerLevel level,
-        net.minecraft.world.level.levelgen.structure.structures.JigsawStructure structure,
-        net.minecraft.core.BlockPos at, boolean ignoreStartHeight, JigsawSettings settings) {
-        var fields = (at.ioexception.mcaddon.mixin.JigsawStructureAccessor) (Object) structure;
-        var generator = level.getChunkSource().getGenerator();
-        var start = ignoreStartHeight ? at : at.atY(fields.mcaddon$startHeight().sample(level.getRandom(),
-            //? if >=26.4 {
-            /*net.minecraft.world.level.levelgen.VerticalAnchor.Context.from(generator, level)));
-            *///?} else {
-            new net.minecraft.world.level.levelgen.WorldGenerationContext(generator, level)));
-            //?}
-        return place(level, fields.mcaddon$startPool(), fields.mcaddon$startJigsawName(), fields.mcaddon$maxDepth(),
-            start, fields.mcaddon$useExpansionHack(),
-            ignoreStartHeight ? Optional.empty() : fields.mcaddon$projectStartToHeightmap(), structure, settings);
-    }
-
-    /**
-     * Builds the pieces of a jigsaw and places them, counting the entities the pieces bring along as
-     * new when they were not standing in the area beforehand. A null `from` is a pool placed on its
-     * own, which has no structure definition to take the limits from.
-     */
-    private static boolean place(ServerLevel level,
-        net.minecraft.core.Holder<net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool> pool,
-        Optional<Identifier> target, int depth, net.minecraft.core.BlockPos start, boolean expansionHack,
-        Optional<net.minecraft.world.level.levelgen.Heightmap.Types> project,
-        net.minecraft.world.level.levelgen.structure.structures.JigsawStructure from, JigsawSettings settings) {
-        net.minecraft.world.level.chunk.ChunkGenerator generator = level.getChunkSource().getGenerator();
-        net.minecraft.world.level.levelgen.RandomState random = level.getChunkSource().randomState();
-        net.minecraft.world.level.levelgen.structure.Structure.GenerationContext context =
-            new net.minecraft.world.level.levelgen.structure.Structure.GenerationContext(level.registryAccess(),
-                //? if >=26.3 {
-                /*generator, generator.getBiomeSource(),
-                random.createClimateSampler(
-                    net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED),
-                random,
-                *///?} else {
-                generator, generator.getBiomeSource(), random,
-                //?}
-                structureTemplates(level.getServer()), level.getSeed(),
-                new net.minecraft.world.level.ChunkPos(start.getX() >> 4, start.getZ() >> 4), level, biome -> true);
-        var fields = (at.ioexception.mcaddon.mixin.JigsawStructureAccessor) (Object) from;
-        Optional<net.minecraft.world.level.levelgen.structure.Structure.GenerationStub> stub;
-        //? if >=1.21 {
-        var liquid = settings.waterlog()
-            ? net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings.APPLY_WATERLOGGING
-            : net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings.IGNORE_WATERLOGGING;
-        //? if >=26 {
-        var maxDistance = from == null
-            ? new net.minecraft.world.level.levelgen.structure.structures.JigsawStructure.MaxDistance(128)
-            : fields.mcaddon$maxDistanceFromCenter();
-        //?} else {
-        /*int maxDistance = from == null ? 128 : fields.mcaddon$maxDistanceFromCenter();
-        *///?}
-        var aliases = from == null
-            ? net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup.EMPTY
-            : net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup.create(
-                fields.mcaddon$poolAliases(), start, level.getSeed());
-        var padding = from == null
-            ? net.minecraft.world.level.levelgen.structure.structures.JigsawStructure.DEFAULT_DIMENSION_PADDING
-            : fields.mcaddon$dimensionPadding();
-        stub = net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement.addPieces(context, pool, target,
-            depth, start, expansionHack, project, maxDistance, aliases, padding, liquid);
-        //?} else {
-        /*int maxDistance = from == null ? 128 : fields.mcaddon$maxDistanceFromCenter();
-        stub = net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement.addPieces(context, pool, target,
-            depth, start, expansionHack, project, maxDistance);
-        *///?}
-        if (stub.isEmpty()) return false;
-
-        var pieces = stub.get().getPiecesBuilder().build();
-        var area = net.minecraft.world.phys.AABB.of(pieces.calculateBoundingBox());
-        java.util.Set<Entity> before = new java.util.HashSet<>(level.getEntities((Entity) null, area, entity -> true));
-        pieces.pieces().stream()
-            .filter(net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece.class::isInstance)
-            .map(net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece.class::cast)
-            .forEach(piece -> piece.place(level, level.structureManager(), generator, level.getRandom(),
-                net.minecraft.world.level.levelgen.structure.BoundingBox.infinite(), start, settings.keepJigsaws()));
-        if (!settings.includeEntities()) {
-            level.getEntities((Entity) null, area,
-                entity -> !before.contains(entity) && !(entity instanceof net.minecraft.world.entity.player.Player))
-                .forEach(Entity::discard);
-        }
-        return true;
     }
 
     /**

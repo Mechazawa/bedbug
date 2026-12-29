@@ -1,7 +1,5 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.JigsawSettings;
-import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -70,9 +68,9 @@ public final class Jigsaws {
         *///?} else {
         var pool = ResourceKeyArgument.getStructureTemplatePool(command, "pool");
         //?}
-        boolean placed = PlatformWorldgen.placeJigsaw(command.getSource().getLevel(), pool,
+        boolean placed = settings.placeJigsaw(command.getSource().getLevel(), pool,
             IdentifierArgument.getId(command, "target"),
-            IntegerArgumentType.getInteger(command, "max_depth"), at, settings);
+            IntegerArgumentType.getInteger(command, "max_depth"), at);
         if (!placed) {
             command.getSource().sendFailure(
                 Component.literal("The jigsaw found nothing to place at " + at.toShortString() + "."));

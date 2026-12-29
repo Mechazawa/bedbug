@@ -1575,7 +1575,7 @@ These are the checks it runs, and what each one catches:
   `place structure` is tested against `mcaddon:gametest/post`, a jigsaw structure (start height 150)
   over a pool of one piece, a template like the fence plus an armor stand. One test per word
   (`ignoreStartHeight`, `keepJigsaws`, `includeEntities`, the liquid setting) reads the blocks and the
-  armor stand back, and one asks that an igloo refuses the words. `PlatformWorldgen.placeStructure` runs the
+  armor stand back, and one asks that an igloo refuses the words. `JigsawSettings.placeStructure` runs the
   structure's own pool through `JigsawPlacement.addPieces` with the fields it reads through
   `JigsawStructureAccessor`, because `Structure.generate` takes no override. `includeEntities` false
   discards the entities that were not in the area before the pieces were placed, since a piece always

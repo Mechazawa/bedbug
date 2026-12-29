@@ -1,8 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.JigsawSettings;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
@@ -65,7 +63,7 @@ public final class Structures {
         }
 
         boolean ignoreStartHeight = BoolArgumentType.getBool(command, "ignoreStartHeight");
-        if (!PlatformWorldgen.placeStructure(command.getSource().getLevel(), jigsaw, at, ignoreStartHeight, settings)) {
+        if (!settings.placeStructure(command.getSource().getLevel(), jigsaw, at, ignoreStartHeight)) {
             command.getSource().sendFailure(
                 Component.literal("The structure found nothing to place at " + at.toShortString() + "."));
             return 0;
