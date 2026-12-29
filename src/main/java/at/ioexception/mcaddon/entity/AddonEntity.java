@@ -68,6 +68,7 @@ public sealed class AddonEntity extends PathfinderMob
     private final Leash leash = new Leash(this);
     private final Combat combat = new Combat(this);
     private final Motion motion = new Motion(this);
+    private final Death death = new Death(this);
     private final Sensors sensors = new Sensors(this);
     private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
@@ -3375,42 +3376,10 @@ public sealed class AddonEntity extends PathfinderMob
         EntityEvents.trigger(this, event, context.other());
     }
 
-    /**
-     * `minecraft:behavior.dragondeath` is the long death the ender dragon dies.
-     *
-     * A goal gets no tick at zero health, and the dragon's own death is not a goal either:
-     * `EnderDragon` overrides `LivingEntity.tickDeath`, which every living entity carries. An
-     * entity a pack gave this behaviour rises and spins for the dragon's two hundred ticks,
-     * throwing the same beams, instead of falling over in twenty.
-     */
     @Override
     protected void tickDeath() {
-        if (!components().has("minecraft:behavior.dragondeath")) {
-            super.tickDeath();
-            return;
-        }
-
-        deathTime++;
-        setYRot(getYRot() + DRAGON_DEATH_SPIN);
-        setPos(getX(), getY() + DRAGON_DEATH_RISE, getZ());
-        if (level() instanceof net.minecraft.server.level.ServerLevel level
-            && deathTime % DRAGON_DEATH_BEAM_INTERVAL == 0) {
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
-                getRandomX(1), getRandomY(), getRandomZ(1), 1, 0, 0, 0, 0);
-        }
-        if (deathTime >= DRAGON_DEATH_TICKS) {
-            remove(net.minecraft.world.entity.Entity.RemovalReason.KILLED);
-        }
+        if (!death.dieAsTheDragon()) super.tickDeath();
     }
-
-    /** How long the ender dragon takes to die, which is ten times what an ordinary mob takes. */
-    private static final int DRAGON_DEATH_TICKS = 200;
-
-    private static final int DRAGON_DEATH_BEAM_INTERVAL = 5;
-
-    private static final float DRAGON_DEATH_SPIN = 20f;
-
-    private static final double DRAGON_DEATH_RISE = 0.03;
 
     /**
      * What a pack asked for as the entity dies: its own event, what it leaves behind, and the bang.
@@ -3434,46 +3403,8 @@ public sealed class AddonEntity extends PathfinderMob
         angry.killedBy(source.getEntity());
 
         stock.dropOnDeath();
-        spawnOnDeath(level, source);
-        explode(level);
-    }
-
-    /**
-     * `minecraft:spawn_on_death` leaves other entities where this one fell, `self` being its own kind.
-     *
-     * `born` makes each arrive the way a bred one does; `spawned` and `summoned` both arrive spawned.
-     */
-    private void spawnOnDeath(net.minecraft.server.level.ServerLevel level,
-        net.minecraft.world.damagesource.DamageSource source) {
-        com.google.gson.JsonObject spawning = components().live("minecraft:spawn_on_death");
-        if (spawning == null || !Filter.parse(spawning.get("filters")).matches(
-            new Filter.Context(this, source.getEntity(), source.getEntity()))) {
-            return;
-        }
-
-        String named = at.ioexception.mcaddon.util.Json.text(spawning, "entity_to_spawn", "self");
-        net.minecraft.world.entity.EntityType<?> type = "self".equals(named)
-            ? getType() : AddonEntities.typeOf(named);
-        if (type == null) {
-            AddonEntityType.gapsOf(getType()).undeclared("minecraft:spawn_on_death entity " + named);
-            return;
-        }
-
-        int low = (int) Goals.low(spawning, "additional_spawn_range", 0);
-        int high = (int) Goals.high(spawning, "additional_spawn_range", low);
-        int extra = Goals.between(getRandom(), low, high);
-        int amount = (int) Json.number(spawning, "spawn_amount", 1) + extra;
-        boolean born = "born".equals(at.ioexception.mcaddon.util.Json.text(spawning, "spawn_method", "spawned"));
-        boolean inheritsName = Json.flag(spawning, "inherit_parent_name", true) && hasCustomName();
-        for (int i = 0; i < amount; i++) {
-            net.minecraft.world.entity.Entity child = Platform.createMob(type, level);
-            if (child == null) return;
-
-            Platform.placeAt(child, getX(), getY(), getZ(), getYRot(), 0f);
-            if (inheritsName) child.setCustomName(getCustomName());
-            if (born) at.ioexception.mcaddon.server.VanillaEvents.bred(child);
-            level.addFreshEntity(child);
-        }
+        death.leaveBehind(level, source);
+        death.explode(level);
     }
 
     /**
@@ -3485,14 +3416,9 @@ public sealed class AddonEntity extends PathfinderMob
      */
     public void detonate() {
         if (level() instanceof net.minecraft.server.level.ServerLevel level) {
-            explode(level);
+            death.explode(level);
             discard();
         }
-    }
-
-    private void explode(net.minecraft.server.level.ServerLevel level) {
-        com.google.gson.JsonObject explode = components().live("minecraft:explode");
-        if (explode != null) new Blast(this, explode, level).goOff(level);
     }
 
     /**
