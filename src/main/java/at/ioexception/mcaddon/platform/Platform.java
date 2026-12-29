@@ -12,10 +12,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Every call whose spelling differs between the supported Minecraft versions.
+ * The calls whose spelling differs between the supported Minecraft versions and that belong to no
+ * theme of the other `Platform*` classes: ids, clocks, chunks and the few left over.
  *
- * Keeping them here is what lets the rest of the mod read as ordinary code. Whole-class renames are
- * handled by the string replacements in the buildscript instead.
+ * Keeping them in this package is what lets the rest of the mod read as ordinary code. Whole-class
+ * renames are handled by the string replacements in the buildscript instead.
  */
 public final class Platform {
     private Platform() {

@@ -86,7 +86,14 @@ Two traps:
 - **Switching the active version dirties the tree and switching back does not restore it.** Run
   `git checkout -- src/` afterwards and check `git status` is clean.
 
-Anything whose spelling differs between versions belongs in `platform/Platform.java`. A whole class
+A call whose spelling differs between versions belongs in the `platform/` package, one class per
+theme: `PlatformCommands` (commands, permissions, the scoreboard), `PlatformWorldgen` (worldgen
+data, structures, templates), `PlatformLoot` (recipes, loot, trades, enchantments),
+`PlatformRegistries` (building items, blocks, entity types and packs), `PlatformMobs` (entities, mobs
+and goals), `PlatformRender` (drawing) and `PlatformClient` (screens, worlds, client resources), with
+`Platform` for ids, clocks, chunks and what fits no theme. A `Platform*` method stays a shim: logic
+with a version branch in it lives on the type that owns it and carries its own branches
+(`PackCommand.ReadLine`, `Painter`, `ChunkHold`, `JigsawSettings`, `JavaGameRules`). A whole class
 that differs (the entity renderer, the network channels) carries two bodies instead.
 
 **A branch must not start a line with `?`.** Commented, it reads `/*?`, which Stonecutter takes for
@@ -6983,7 +6990,7 @@ src/main/java/at/ioexception/mcaddon/
   client/render/             Renderer, attachable layer, pass resolution, what only a client answers
   client/screen/             The screen a Bedrock form becomes, the add-on list and pack settings
   mixin/                     Pack repository source, the attachable layer, the camera and the fog
-  platform/Platform.java     Every call whose spelling differs across versions
+  platform/                  Every call whose spelling differs across versions, one class per theme
   network/Channels.java      Payloads, in both the 1.21+ and the older form
 
 src/main/resources/assets/mcaddon/script/
