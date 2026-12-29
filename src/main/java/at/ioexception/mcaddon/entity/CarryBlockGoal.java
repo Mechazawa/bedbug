@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
@@ -102,7 +102,7 @@ public final class CarryBlockGoal extends Goal {
     public boolean canUse() {
         if (mob.getRandom().nextDouble() > chance) return false;
         if (!(mob.level() instanceof ServerLevel level)) return false;
-        if (obeysGriefing && !PlatformCommands.mobGriefing(level)) return false;
+        if (obeysGriefing && !JavaGameRules.mobGriefing(level)) return false;
         if (taking ? carrying() : randomBlocks.isEmpty() && !carrying()) return false;
 
         return conditions.matches(new Filter.Context(mob, mob, mob.getTarget()));

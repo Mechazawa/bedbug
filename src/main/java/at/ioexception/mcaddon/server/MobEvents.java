@@ -50,8 +50,8 @@ public final class MobEvents {
                 .forEach(entry -> set.put(entry.getKey(), entry.getValue().getAsBoolean()));
         }
         set.putIfAbsent(ALL, true);
-        set.putIfAbsent(PATROLS, ruleIsOn(server, PlatformCommands.patrolSpawningRule()));
-        set.putIfAbsent(TRADER, ruleIsOn(server, PlatformCommands.traderSpawningRule()));
+        set.putIfAbsent(PATROLS, ruleIsOn(server, JavaGameRules.patrolSpawningRule()));
+        set.putIfAbsent(TRADER, ruleIsOn(server, JavaGameRules.traderSpawningRule()));
         set.putIfAbsent(DRAGON, true);
     }
 
@@ -93,10 +93,10 @@ public final class MobEvents {
         MinecraftServer server = source.getServer();
         boolean all = set.get(ALL);
         if (event.equals(ALL) || event.equals(PATROLS)) {
-            setRule(server, PlatformCommands.patrolSpawningRule(), all && set.get(PATROLS));
+            setRule(server, JavaGameRules.patrolSpawningRule(), all && set.get(PATROLS));
         }
         if (event.equals(ALL) || event.equals(TRADER)) {
-            setRule(server, PlatformCommands.traderSpawningRule(), all && set.get(TRADER));
+            setRule(server, JavaGameRules.traderSpawningRule(), all && set.get(TRADER));
         }
         source.sendSuccess(() -> Component.literal(event + " is now " + (on ? "enabled." : "disabled.")), true);
         return 1;

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.convert;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.DataValues;
 import at.ioexception.mcaddon.bedrock.behaviour.ItemVariant;
@@ -897,7 +898,7 @@ public final class Functions {
         if (bedrock != null && BedrockRules.heldHere(bedrock)) {
             return "gamerule " + bedrock + (parts.length > 1 ? " " + parts[1].toLowerCase(Locale.ROOT) : "");
         }
-        String java = bedrock == null ? null : PlatformCommands.gameRuleName(bedrock);
+        String java = bedrock == null ? null : JavaGameRules.gameRuleName(bedrock);
         if (java == null) {
             boolean named = BedrockRules.bedrockOnly(parts[0]);
             unsupported.add("game rule " + parts[0] + (named ? ", which Java keeps no rule for" : ""));
@@ -930,7 +931,7 @@ public final class Functions {
         }
 
         Integer radius = bedrock.equals("doFireTick")
-            ? PlatformCommands.fireSpreadRadius(Boolean.parseBoolean(value)) : null;
+            ? JavaGameRules.fireSpreadRadius(Boolean.parseBoolean(value)) : null;
         return radius == null ? value : String.valueOf(radius);
     }
 

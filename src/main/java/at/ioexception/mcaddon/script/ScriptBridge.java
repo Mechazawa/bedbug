@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.script;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.convert.NameMap;
 import at.ioexception.mcaddon.McAddon;
@@ -298,7 +299,7 @@ public final class ScriptBridge {
     public String gameRule(String name) {
         String held = at.ioexception.mcaddon.server.ServerSession.of(server).rules.value(name);
         if (held != null) return held;
-        String value = PlatformCommands.gameRule(server,
+        String value = JavaGameRules.gameRule(server,
             at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name));
         if (value == null) unsupported("GameRules." + name);
         return value;
@@ -309,7 +310,7 @@ public final class ScriptBridge {
         if (at.ioexception.mcaddon.server.ServerSession.of(server).rules.set(server, name, String.valueOf(value))) {
             return;
         }
-        if (!PlatformCommands.setGameRule(server, at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name),
+        if (!JavaGameRules.setGameRule(server, at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name),
             String.valueOf(value))) {
             unsupported("GameRules." + name + " (write)");
         }

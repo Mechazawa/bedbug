@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.server.ChunkHold;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.platform.PlatformMobs;
@@ -652,7 +653,7 @@ public final class BedrockCommandGameTests {
     @GameTest()
     public void mobEventsHoldBackTheDragonAndThePatrols(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        String patrols = PlatformCommands.patrolSpawningRule();
+        String patrols = JavaGameRules.patrolSpawningRule();
         try {
             BedrockLines.run(helper, "mobevent minecraft:pillager_patrols_event false");
             helper.assertFalse(ruleIsOn(server, patrols), "the patrol event's rule stayed on.");

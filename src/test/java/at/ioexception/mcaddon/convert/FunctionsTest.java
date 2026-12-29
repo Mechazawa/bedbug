@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.convert;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.platform.PlatformMobs;
-import at.ioexception.mcaddon.platform.PlatformCommands;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
@@ -181,8 +181,8 @@ class FunctionsTest {
     /** Bedrock switches fire spreading where Java from 26 measures how far a player carries it. */
     @Test
     void writesTheFireRuleTheWayThisVersionOfJavaHoldsIt() throws IOException {
-        Integer radius = PlatformCommands.fireSpreadRadius(false);
-        assertEquals("gamerule " + PlatformCommands.gameRuleName("doFireTick") + " "
+        Integer radius = JavaGameRules.fireSpreadRadius(false);
+        assertEquals("gamerule " + JavaGameRules.gameRuleName("doFireTick") + " "
             + (radius == null ? "false" : radius), only("gamerule dofiretick false"));
     }
 

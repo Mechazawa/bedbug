@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.platform.PlatformMobs;
-import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -59,7 +59,7 @@ public final class StompEggGoal extends RemoveBlockGoal {
      */
     @Override
     public boolean canUse() {
-        if (!(mob.level() instanceof ServerLevel level) || !PlatformCommands.mobGriefing(level)) return false;
+        if (!(mob.level() instanceof ServerLevel level) || !JavaGameRules.mobGriefing(level)) return false;
         if (nextStartTick > 0) {
             nextStartTick--;
             return false;

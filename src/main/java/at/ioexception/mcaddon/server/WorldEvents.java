@@ -149,7 +149,7 @@ public final class WorldEvents {
         }
 
         for (String name : BedrockRules.gameRuleNames()) {
-            String now = PlatformCommands.gameRule(server, name);
+            String now = JavaGameRules.gameRule(server, name);
             if (now == null) continue;
 
             String before = rules.put(name, now);
