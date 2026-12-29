@@ -950,27 +950,9 @@ public sealed class AddonEntity extends PathfinderMob
         *///?}
     }
 
-    /**
-     * Who the pack allows on, and how many of them.
-     *
-     * Bedrock states the seats and the families that may use them, and Java asks the entity each
-     * time somebody tries to get on, so both are read back out of the component rather than kept.
-     * `minecraft:behavior.player_ride_tamed` is the pack saying a player may only ride once the
-     * entity belongs to somebody; its goal only holds the controls it names while a player rides.
-     */
     @Override
     protected boolean canAddPassenger(net.minecraft.world.entity.Entity passenger) {
-        if (!components().has("minecraft:rideable")) return false;
-        if (passenger instanceof Player && ownerUuid() == null
-            && components().has("minecraft:behavior.player_ride_tamed")) {
-            return false;
-        }
-        if (getPassengers().size() >= (int) components().number("minecraft:rideable", "seat_count", 1)) {
-            return false;
-        }
-        double widest = components().number("minecraft:rideable", "passenger_max_width", 0);
-        if (widest > 0 && passenger.getBbWidth() > widest) return false;
-        return ridableBy(passenger);
+        return seats.admits(passenger);
     }
 
     /**
@@ -1003,62 +985,30 @@ public sealed class AddonEntity extends PathfinderMob
         return (float) components().number("minecraft:water_movement", "drag_factor", super.getWaterSlowDown());
     }
 
-    /** `on_rider_enter_event` runs on this entity, with the rider as the other, as somebody gets on. */
     @Override
     protected void addPassenger(net.minecraft.world.entity.Entity passenger) {
         super.addPassenger(passenger);
         if (definition == null || isClientSide()) return;
 
         refreshStep();
-
-        String event = Goals.event(components().live("minecraft:rideable"), "on_rider_enter_event");
-        if (event != null) EntityEvents.trigger(this, event, passenger);
+        seats.boarded(passenger);
     }
 
-    /** `on_rider_exit_event` runs on this entity, with the rider as the other, as somebody gets off. */
     @Override
     protected void removePassenger(net.minecraft.world.entity.Entity passenger) {
         super.removePassenger(passenger);
         if (definition == null || isClientSide()) return;
 
         refreshStep();
-
-        String event = Goals.event(components().live("minecraft:rideable"), "on_rider_exit_event");
-        if (event != null) EntityEvents.trigger(this, event, passenger);
+        seats.left(passenger);
     }
 
-    /**
-     * Where a rider getting off is put. `dismount_mode` set to `on_top_center` puts it on top of the
-     * entity's box, in the middle; anything else is Java's own search for ground beside it.
-     */
     @Override
     public net.minecraft.world.phys.Vec3 getDismountLocationForPassenger(
         net.minecraft.world.entity.LivingEntity passenger) {
-        if ("on_top_center".equals(components().text("minecraft:rideable", "dismount_mode"))) {
-            return new net.minecraft.world.phys.Vec3(getX(), getBoundingBox().maxY, getZ());
-        }
-        return super.getDismountLocationForPassenger(passenger);
+        net.minecraft.world.phys.Vec3 onTop = seats.dismountOnTop();
+        return onTop == null ? super.getDismountLocationForPassenger(passenger) : onTop;
     }
-
-    /**
-     * Takes on board whatever is touching the entity and may ride it, which `pull_in_entities` asks
-     * for. Java's boat pulls in the same way: a living thing narrower than the boat, never a player.
-     */
-    private void pullIn() {
-        if (!components().has("minecraft:rideable")
-            || !components().flag("minecraft:rideable", "pull_in_entities", false)) {
-            return;
-        }
-        level().getEntities(this, getBoundingBox().inflate(PULL_REACH, 0, PULL_REACH),
-                touching -> touching instanceof net.minecraft.world.entity.LivingEntity
-                    && !(touching instanceof Player) && !touching.isPassenger() && !touching.hasPassenger(this))
-            .stream()
-            .filter(this::canAddPassenger)
-            .forEach(touching -> touching.startRiding(this));
-    }
-
-    /** How far past its own box the entity reaches for something to pull in, which is Java's boat's. */
-    private static final double PULL_REACH = 0.2;
 
     /**
      * How far the pathfinder lets the entity drop off an edge, which Java asks the mob for as it
@@ -1068,19 +1018,6 @@ public sealed class AddonEntity extends PathfinderMob
     public int getMaxFallDistance() {
         com.google.gson.JsonObject path = components().live("minecraft:preferred_path");
         return path == null ? super.getMaxFallDistance() : (int) Json.number(path, "max_fall_blocks", 3);
-    }
-
-    /** A pack listing `family_types` is naming who may ride; listing none allows anyone. */
-    private boolean ridableBy(net.minecraft.world.entity.Entity passenger) {
-        java.util.List<com.google.gson.JsonElement> families = components().list("minecraft:rideable", "family_types");
-        if (families.isEmpty()) return true;
-
-        java.util.Set<String> carried = at.ioexception.mcaddon.bedrock.behaviour.Families.of(passenger);
-        return families.stream()
-            .filter(com.google.gson.JsonElement::isJsonPrimitive)
-            .map(com.google.gson.JsonElement::getAsString)
-            .anyMatch(family -> carried.contains(family)
-                || (family.equals("player") && passenger instanceof Player));
     }
 
     /**
@@ -1193,16 +1130,6 @@ public sealed class AddonEntity extends PathfinderMob
         if (!components().has("minecraft:behavior.controlled_by_player")) return super.getRiddenSpeed(rider);
         return (float) (getAttributeValue(Attributes.MOVEMENT_SPEED) * components().number(
             "minecraft:behavior.controlled_by_player", "mount_speed_multiplier", 1));
-    }
-
-    /** `minecraft:underwater_mount_breathing` keeps a rider's air up for as long as they stay on. */
-    private void breatheForRider() {
-        if (!components().has("minecraft:underwater_mount_breathing")) return;
-
-        getPassengers().stream()
-            .filter(net.minecraft.world.entity.LivingEntity.class::isInstance)
-            .map(net.minecraft.world.entity.LivingEntity.class::cast)
-            .forEach(rider -> rider.setAirSupply(rider.getMaxAirSupply()));
     }
 
     /**
@@ -2597,8 +2524,8 @@ public sealed class AddonEntity extends PathfinderMob
             regenerate();
             sensors.dryOut();
             showBossBar();
-            addRider();
-            pullIn();
+            seats.addRiders();
+            seats.pullIn();
             countKin();
             angry.tick();
             noticeKinAnger();
@@ -3004,7 +2931,7 @@ public sealed class AddonEntity extends PathfinderMob
         flock();
         beBoosted();
         faceTheVehicle();
-        breatheForRider();
+        seats.breatheForRider();
         tickTheWorldAround();
         noticeEquipmentChanging();
         // Every tick, so a marker is heard on the tick the clock passes it.
@@ -3616,43 +3543,6 @@ public sealed class AddonEntity extends PathfinderMob
         setYHeadRot(yaw);
         setYBodyRot(yaw);
     }
-
-    /**
-     * Puts the riders `minecraft:addrider` names on the entity's back, once it is in the world.
-     *
-     * Each rider has to be spawned rather than declared, and an entity that is still being built has
-     * nowhere to put one, so this waits for the entity's first tick in a level with the component
-     * live. Mojang lists the riders under `riders`, as many as the entity has seats for; an older
-     * pack names one rider in `entity_type` beside its `spawn_event`. A rider no seat is left for is
-     * not spawned at all.
-     */
-    private void addRider() {
-        com.google.gson.JsonObject component = components().live("minecraft:addrider");
-        if (component == null || carriesRider) return;
-        if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
-
-        carriesRider = true;
-        java.util.List<com.google.gson.JsonElement> riders = component.has("riders")
-            ? at.ioexception.mcaddon.util.Json.list(component, "riders") : java.util.List.of(component);
-        riders.stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .map(com.google.gson.JsonElement::getAsJsonObject)
-            .forEach(rider -> carry(level, Json.text(rider, "entity_type", null),
-                Json.text(rider, "spawn_event", null)));
-    }
-
-    private void carry(net.minecraft.server.level.ServerLevel level, String named, String spawnEvent) {
-        net.minecraft.world.entity.EntityType<?> type = named == null ? null : AddonEntities.typeOf(named);
-        net.minecraft.world.entity.Entity rider = type == null ? null : Platform.createMob(type, level);
-        if (rider == null || !canAddPassenger(rider)) return;
-
-        Platform.placeAt(rider, getX(), getY(), getZ(), getYRot(), 0f);
-        level.addFreshEntity(rider);
-        rider.startRiding(this);
-        if (spawnEvent != null) EntityEvents.trigger(rider, spawnEvent, this);
-    }
-
-    private boolean carriesRider;
 
     /**
      * Counts the entity's growing up, and fires the event the pack named at the end of it.
@@ -4990,7 +4880,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (!isClientSide() && givenTo(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && satDown(player)) return InteractionResult.SUCCESS;
         if (!isClientSide() && interact(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && trader.table() == null && mountedBy(player)) return InteractionResult.SUCCESS;
+        if (!isClientSide() && trader.table() == null && seats.mountedBy(player)) return InteractionResult.SUCCESS;
 
         if (trader.table() == null) return super.mobInteract(player, hand);
         // A trader answers the click on the client as well, as Java's villager does, so the client
@@ -5002,16 +4892,6 @@ public sealed class AddonEntity extends PathfinderMob
 
         trader.openTo(player);
         return InteractionResult.SUCCESS;
-    }
-
-    /**
-     * Getting on, which is what using a rideable entity comes to once nothing the player holds was
-     * for it. Bedrock offers the seat on the entity's interact button; one the player may not take,
-     * by `family_types`, a full set of seats or `minecraft:behavior.player_ride_tamed`, is not offered.
-     */
-    private boolean mountedBy(Player player) {
-        return components().has("minecraft:rideable") && !player.isPassenger() && canAddPassenger(player)
-            && player.startRiding(this);
     }
 
     // `minecraft:bucketable`: Java's own bucket carries the entity away and lets it go again.
