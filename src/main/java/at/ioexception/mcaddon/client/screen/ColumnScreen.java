@@ -104,14 +104,14 @@ abstract class ColumnScreen extends Screen {
     }
 
     /**
-     * Text as {@link #text(String)} puts it, in a colour given as ARGB. A line wrapped onto the next
-     * starts two spaces further in than the first, so a list of lines reads as a list.
+     * Text as {@link #text(String)} puts it, in a colour given as ARGB. Text starting with spaces is an
+     * entry of a list: a line of it wrapped onto the next starts two spaces further in than the first.
      */
     void text(String text, int colour) {
-        String indent = " ".repeat(text.length() - text.stripLeading().length() + 2);
+        int leading = text.length() - text.stripLeading().length();
+        String indent = leading == 0 ? "" : " ".repeat(leading + 2);
         List<String> lines = wrap(font, text, WIDTH - TEXT_PADDING - font.width(indent));
         for (int i = 0; i < lines.size(); i++) {
-            // A line wrapped onto the next keeps the indent of its first line and a little more.
             String line = i == 0 ? lines.get(i) : indent + lines.get(i);
             addRenderableWidget(column.add(new StringWidget(left(), 0, WIDTH, LINE_HEIGHT,
                 Component.literal(line).withColor(colour & 0xFFFFFF), font), row));
