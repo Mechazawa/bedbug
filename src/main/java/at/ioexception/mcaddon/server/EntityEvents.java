@@ -7,7 +7,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
@@ -245,14 +245,14 @@ public final class EntityEvents {
                 effect(at.ioexception.mcaddon.util.Json.text(added, "effect", null));
             if (id == null) continue;
 
-            Platform.addEffect(living, id, BedrockUnits.ticks(Json.number(added, "duration", 1)),
+            PlatformMobs.addEffect(living, id, BedrockUnits.ticks(Json.number(added, "duration", 1)),
                 (int) Json.number(added, "amplifier", 0), false, true);
         }
         for (JsonElement element : at.ioexception.mcaddon.util.Json.list(values, "remove_effects")) {
             if (!element.isJsonPrimitive()) continue;
 
             net.minecraft.resources.Identifier id = effect(element.getAsString());
-            if (id != null) Platform.removeEffect(living, id);
+            if (id != null) PlatformMobs.removeEffect(living, id);
         }
     }
 
@@ -279,10 +279,10 @@ public final class EntityEvents {
             return;
         }
 
-        Entity replacement = Platform.createMob(type, level);
+        Entity replacement = PlatformMobs.createMob(type, level);
         if (replacement == null) return;
 
-        Platform.placeAt(replacement, entity.getX(), entity.getY(), entity.getZ(),
+        PlatformMobs.placeAt(replacement, entity.getX(), entity.getY(), entity.getZ(),
             entity.getYRot(), entity.getXRot());
         if (entity.getCustomName() != null) replacement.setCustomName(entity.getCustomName());
         carryOver(entity, replacement, values);

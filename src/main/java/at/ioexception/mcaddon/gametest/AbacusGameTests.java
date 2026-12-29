@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -192,8 +193,8 @@ public final class AbacusGameTests {
 
         raise(abacus, event);
         Player killer = Platform.mockPlayer(helper);
-        Platform.placeAt(killer, abacus.getX(), abacus.getY(), abacus.getZ(), 0f, 0f);
-        Platform.hurt(abacus, helper.getLevel(),
+        PlatformMobs.placeAt(killer, abacus.getX(), abacus.getY(), abacus.getZ(), 0f, 0f);
+        PlatformMobs.hurt(abacus, helper.getLevel(),
             helper.getLevel().damageSources().playerAttack(killer), KILLING_BLOW);
 
         helper.assertTrue(!abacus.isAlive(), ABACUS + " survived a killing blow.");

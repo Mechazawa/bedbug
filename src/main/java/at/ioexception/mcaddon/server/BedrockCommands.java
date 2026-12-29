@@ -10,7 +10,7 @@ import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.bedrock.input.ControlScheme;
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonCameras;
 import at.ioexception.mcaddon.registry.AddonFogs;
@@ -564,7 +564,7 @@ public final class BedrockCommands {
     }
 
     private static int clearSpawnPoint(Collection<ServerPlayer> players) {
-        players.forEach(player -> Platform.respawnAt(player, null, null));
+        players.forEach(player -> PlatformMobs.respawnAt(player, null, null));
         return players.size();
     }
 

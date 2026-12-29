@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.convert.BedrockSoundNames;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
@@ -59,7 +59,7 @@ final class Blast extends ExplosionDamageCalculator {
             && (!Json.flag(explode, "fire_affected_by_griefing", false) || PlatformCommands.mobGriefing(level));
         boolean breaks = Json.number(explode, "breaks_blocks", 1) != 0;
         this.breaking = !breaks
-            ? Json.flag(explode, "toggles_blocks", false) ? Platform.toggling() : Level.ExplosionInteraction.NONE
+            ? Json.flag(explode, "toggles_blocks", false) ? PlatformMobs.toggling() : Level.ExplosionInteraction.NONE
             : Json.flag(explode, "destroy_affected_by_griefing", false)
                 ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.BLOCK;
         this.negatesFall = Json.flag(explode, "negates_fall_damage", false);
@@ -81,12 +81,12 @@ final class Blast extends ExplosionDamageCalculator {
         "knockback_scaling", "toggles_blocks", "negates_fall_damage", "particle_effect", "sound_effect");
 
     void goOff(ServerLevel level) {
-        Platform.explode(level, source, this, source.position(), power, fire, breaking, gust, sound);
+        PlatformMobs.explode(level, source, this, source.position(), power, fire, breaking, gust, sound);
         if (!negatesFall) return;
 
         level.getEntitiesOfClass(Player.class, source.getBoundingBox().inflate(power * 2),
                 player -> player.getY() >= source.getY())
-            .forEach(Platform::spareTheFall);
+            .forEach(PlatformMobs::spareTheFall);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.platform.PlatformCommands;
@@ -186,15 +187,15 @@ public final class BedrockCommandGameTests {
         BedrockLines.run(helper, "replaceitem entity " + uuid + " slot.equippable 0 saddle");
         helper.assertTrue(horse.isSaddled(), "slot.equippable 0 did not saddle the horse.");
         BedrockLines.run(helper, "replaceitem entity " + uuid + " slot.equippable 1 iron_horse_armor");
-        helper.assertTrue(Platform.horseArmourOf(horse).is(Items.IRON_HORSE_ARMOR),
-            "slot.equippable 1 did not put armour on the horse: " + Platform.horseArmourOf(horse));
+        helper.assertTrue(PlatformMobs.horseArmourOf(horse).is(Items.IRON_HORSE_ARMOR),
+            "slot.equippable 1 did not put armour on the horse: " + PlatformMobs.horseArmourOf(horse));
 
         if (!PlatformCommands.testsSlots()) {
             helper.succeed();
             return;
         }
         BedrockLines.run(helper, "replaceitem entity " + uuid + " slot.equippable 1 keep golden_horse_armor");
-        helper.assertTrue(Platform.horseArmourOf(horse).is(Items.IRON_HORSE_ARMOR),
+        helper.assertTrue(PlatformMobs.horseArmourOf(horse).is(Items.IRON_HORSE_ARMOR),
             "keep replaced the armour the horse already wore.");
 
         LivingEntity stand = (LivingEntity) place(helper, "minecraft:armor_stand", STAND.offset(3, 0, 3));
@@ -955,11 +956,11 @@ public final class BedrockCommandGameTests {
 
     private static Entity place(GameTestHelper helper, String bedrock, BlockPos relative) {
         ServerLevel level = helper.getLevel();
-        Entity entity = Platform.createMob(AddonEntities.typeOf(bedrock), level);
+        Entity entity = PlatformMobs.createMob(AddonEntities.typeOf(bedrock), level);
         helper.assertTrue(entity != null, bedrock + " could not be created.");
 
         BlockPos where = helper.absolutePos(relative);
-        Platform.placeAt(entity, where.getX() + 0.5, where.getY(), where.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(entity, where.getX() + 0.5, where.getY(), where.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(entity);
         return entity;
     }

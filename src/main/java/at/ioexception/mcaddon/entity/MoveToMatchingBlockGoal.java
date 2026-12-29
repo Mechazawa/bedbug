@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -174,7 +174,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
         List<BlockPos> found = new ArrayList<>();
         for (BlockPos at : BlockPos.betweenClosed(from.offset(-range, -height, -range),
             from.offset(range, height, range))) {
-            if (Platform.withinHome(mob, at) && isValidTarget(mob.level(), at)) found.add(at.immutable());
+            if (PlatformMobs.withinHome(mob, at) && isValidTarget(mob.level(), at)) found.add(at.immutable());
         }
         if (found.isEmpty()) return false;
 
@@ -191,7 +191,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
             at.setWithOffset(from, mob.getRandom().nextIntBetweenInclusive(-range, range),
                 mob.getRandom().nextIntBetweenInclusive(-height, height),
                 mob.getRandom().nextIntBetweenInclusive(-range, range));
-            if (!Platform.withinHome(mob, at) || !isValidTarget(mob.level(), at)) continue;
+            if (!PlatformMobs.withinHome(mob, at) || !isValidTarget(mob.level(), at)) continue;
 
             blockPos = at.immutable();
             return true;
@@ -375,7 +375,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
             for (long i = 0; i < looks; i++) {
                 BlockPos at = from.offset(order.get(cursor));
                 cursor = (cursor + 1) % order.size();
-                if (Platform.withinHome(mob, at) && isValidTarget(mob.level(), at)) {
+                if (PlatformMobs.withinHome(mob, at) && isValidTarget(mob.level(), at)) {
                     blockPos = at;
                     cursor = 0;
                     return true;
@@ -560,9 +560,9 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
     private static void bonemeal(ServerLevel level, BlockPos at, PathfinderMob mob) {
         BlockState state = level.getBlockState(at);
         if (!(state.getBlock() instanceof BonemealableBlock crop)) return;
-        if (!Platform.canBonemeal(crop, level, at, state)) return;
+        if (!PlatformMobs.canBonemeal(crop, level, at, state)) return;
 
-        Platform.bonemeal(crop, level, mob.getRandom(), at, state);
+        PlatformMobs.bonemeal(crop, level, mob.getRandom(), at, state);
     }
 
     /** The blocks a component lists under one key, as the question the goal asks of a state. */

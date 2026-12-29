@@ -8,7 +8,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -175,10 +175,10 @@ public final class Seats {
 
     private void carry(ServerLevel level, String named, String spawnEvent) {
         EntityType<?> type = named == null ? null : AddonEntities.typeOf(named);
-        Entity rider = type == null ? null : Platform.createMob(type, level);
+        Entity rider = type == null ? null : PlatformMobs.createMob(type, level);
         if (rider == null || !admits(rider)) return;
 
-        Platform.placeAt(rider, mount.getX(), mount.getY(), mount.getZ(), mount.getYRot(), 0f);
+        PlatformMobs.placeAt(rider, mount.getX(), mount.getY(), mount.getZ(), mount.getYRot(), 0f);
         level.addFreshEntity(rider);
         rider.startRiding(mount);
         if (spawnEvent != null) EntityEvents.trigger(rider, spawnEvent, mount);

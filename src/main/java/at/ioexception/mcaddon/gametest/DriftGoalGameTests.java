@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -311,7 +312,7 @@ public final class DriftGoalGameTests {
     private static ServerPlayer holding(GameTestHelper helper, AddonEntity drifter, int away) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SNOWBALL));
-        Platform.placeAt(player, drifter.getX() + away, drifter.getY(), drifter.getZ() + away, 0f, 0f);
+        PlatformMobs.placeAt(player, drifter.getX() + away, drifter.getY(), drifter.getZ() + away, 0f, 0f);
         return player;
     }
 
@@ -460,7 +461,7 @@ public final class DriftGoalGameTests {
             .thenWaitUntil(() -> helper.assertTrue(following(drifter), DRIFTER + " does not follow the pig."))
             .thenExecute(() -> {
                 BlockPos at = helper.absolutePos(ashore);
-                Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+                PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
                 movedAt[0] = helper.getTick();
             })
             .thenWaitUntil(() -> {
@@ -488,10 +489,10 @@ public final class DriftGoalGameTests {
 
     /** A pig carrying the tag the escorting group's `entity_types` asks for, standing where it is put. */
     private static Mob escorted(GameTestHelper helper, BlockPos where, float facing) {
-        Mob pig = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Mob pig = (Mob) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "pig")).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, facing, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, facing, 0f);
         pig.setYHeadRot(facing);
         pig.setNoAi(true);
         pig.addTag("tp_escorted");

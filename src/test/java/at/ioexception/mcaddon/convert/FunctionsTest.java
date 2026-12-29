@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
@@ -189,7 +189,7 @@ class FunctionsTest {
     /** A saddle moved off the horse in 26, so which slot it is has to be asked for. */
     @Test
     void putsASaddleInTheSlotThisVersionOfJavaKeepsItIn() throws IOException {
-        assertEquals("item replace entity @s " + Platform.saddleSlot() + " with minecraft:saddle",
+        assertEquals("item replace entity @s " + PlatformMobs.saddleSlot() + " with minecraft:saddle",
             only("replaceitem entity @s slot.saddle 0 saddle"));
     }
 

@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -133,17 +134,17 @@ public final class ComponentGameTests {
             return;
         }
 
-        helper.assertTrue(Platform.damagingMalus(ember) == 0,
+        helper.assertTrue(PlatformMobs.damagingMalus(ember) == 0,
             EMBER + " never asked to avoid damaging blocks and its pathfinder prices them at "
-                + Platform.damagingMalus(ember) + ".");
-        helper.assertTrue(Platform.lavaMalus(ember) < 0, EMBER + " never asked to cross lava and may.");
-        helper.assertTrue(Platform.waterMalus(ember) == 0, EMBER + " never asked to avoid water and does.");
+                + PlatformMobs.damagingMalus(ember) + ".");
+        helper.assertTrue(PlatformMobs.lavaMalus(ember) < 0, EMBER + " never asked to cross lava and may.");
+        helper.assertTrue(PlatformMobs.waterMalus(ember) == 0, EMBER + " never asked to avoid water and does.");
 
         EntityEvents.trigger(ember, "tp:ember_wade", null);
-        helper.assertTrue(Platform.damagingMalus(ember) != 0,
+        helper.assertTrue(PlatformMobs.damagingMalus(ember) != 0,
             EMBER + " asked to avoid damaging blocks and its pathfinder still walks through them.");
-        helper.assertTrue(Platform.lavaMalus(ember) == 0, EMBER + " asked to cross lava and may not.");
-        helper.assertTrue(Platform.waterMalus(ember) > 0, EMBER + " asked to avoid water and wades in.");
+        helper.assertTrue(PlatformMobs.lavaMalus(ember) == 0, EMBER + " asked to cross lava and may not.");
+        helper.assertTrue(PlatformMobs.waterMalus(ember) > 0, EMBER + " asked to avoid water and wades in.");
         helper.succeed();
     }
 
@@ -258,7 +259,7 @@ public final class ComponentGameTests {
     /** A player standing at the entity with a stack of the item in hand. */
     private static Player holding(GameTestHelper helper, AddonEntity entity, Item item) {
         Player player = Platform.mockPlayer(helper);
-        Platform.placeAt(player, entity.getX(), entity.getY(), entity.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(player, entity.getX(), entity.getY(), entity.getZ(), 0f, 0f);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, 16));
         return player;
     }
@@ -280,7 +281,7 @@ public final class ComponentGameTests {
 
         net.minecraft.server.level.ServerPlayer owner = helper.makeMockServerPlayerInLevel();
         BlockPos far = helper.absolutePos(STAND).east(FAR_AHEAD);
-        Platform.placeAt(owner, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(owner, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0f, 0f);
         ember.setOwner(owner);
         EntityEvents.trigger(ember, "tp:ember_befriend", null);
         ember.setNoAi(false);
@@ -315,7 +316,7 @@ public final class ComponentGameTests {
 
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos near = helper.absolutePos(STAND).east(1);
-        Platform.placeAt(player, near.getX() + 0.5, near.getY(), near.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(player, near.getX() + 0.5, near.getY(), near.getZ() + 0.5, 0f, 0f);
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
 
         EntityEvents.trigger(ember, "tp:ember_hunt", null);
@@ -343,15 +344,15 @@ public final class ComponentGameTests {
         EntityEvents.trigger(ember, "tp:ember_avenge", null);
         ember.setNoAi(false);
 
-        Platform.hurt(ember, helper.getLevel(), ember.damageSources().playerAttack(player), 0.5f);
+        PlatformMobs.hurt(ember, helper.getLevel(), ember.damageSources().playerAttack(player), 0.5f);
         helper.startSequence()
             .thenExecuteAfter(SEARCH_TICKS, () -> {
                 helper.assertTrue(ember.getTarget() == null,
                     EMBER + " answers only the wisp's family and turned on the player who hit it.");
 
                 // Out of the moment after a blow in which Java ignores the next one.
-                Platform.setInvulnerableTime(ember, 0);
-                Platform.hurt(ember, helper.getLevel(), ember.damageSources().mobAttack(wisp), 0.5f);
+                PlatformMobs.setInvulnerableTime(ember, 0);
+                PlatformMobs.hurt(ember, helper.getLevel(), ember.damageSources().mobAttack(wisp), 0.5f);
             })
             .thenWaitUntil(() -> helper.assertTrue(ember.getTarget() == wisp,
                 EMBER + " was hit by the wisp its entries name and set its sights on " + ember.getTarget() + "."))
@@ -384,7 +385,7 @@ public final class ComponentGameTests {
 
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos near = helper.absolutePos(STAND).east(2);
-        Platform.placeAt(player, near.getX() + 0.5, near.getY(), near.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(player, near.getX() + 0.5, near.getY(), near.getZ() + 0.5, 0f, 0f);
         EntityEvents.trigger(ember, "tp:ember_watch", null);
         ember.setNoAi(false);
 
@@ -587,8 +588,8 @@ public final class ComponentGameTests {
         EntityEvents.trigger(hauler, "tp:ember_load", null);
         hoarder.stock().slots().setItem(0, new ItemStack(Items.DIAMOND));
         hauler.stock().slots().setItem(0, new ItemStack(Items.EMERALD));
-        Platform.kill(hoarder, helper.getLevel());
-        Platform.kill(hauler, helper.getLevel());
+        PlatformMobs.kill(hoarder, helper.getLevel());
+        PlatformMobs.kill(hauler, helper.getLevel());
 
         helper.assertTrue(dropped(helper, hauler, Items.EMERALD),
             EMBER + " died hauling an emerald in an inventory nobody called private and left nothing.");
@@ -621,13 +622,13 @@ public final class ComponentGameTests {
 
         EntityEvents.trigger(ember, "tp:ember_load", null);
         //? if >=26 {
-        Platform.leashTo(ember, post);
+        PlatformMobs.leashTo(ember, post);
         helper.assertTrue(ember.leashSnapDistance() == POST_SNAP && ember.leashElasticDistance() == POST_PULL,
             EMBER + " is tied to a post and breaks at " + ember.leashSnapDistance() + ", pulling past "
                 + ember.leashElasticDistance() + ".");
         helper.assertTrue(ember.supportQuadLeash(), EMBER + " is tied by four springs and hangs from one.");
 
-        Platform.leashTo(ember, wisp);
+        PlatformMobs.leashTo(ember, wisp);
         helper.assertTrue(ember.leashSnapDistance() == WISP_SNAP,
             EMBER + " is held by a wisp and breaks at " + ember.leashSnapDistance() + ".");
         //?}
@@ -658,8 +659,8 @@ public final class ComponentGameTests {
         }
 
         EntityEvents.trigger(ember, "tp:ember_anchor", null);
-        Platform.placeAt(wisp, ember.getX() + BUMP, ember.getY(), ember.getZ(), 0f, 0f);
-        Platform.placeAt(kin, ember.getX() - BUMP, ember.getY(), ember.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(wisp, ember.getX() + BUMP, ember.getY(), ember.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(kin, ember.getX() - BUMP, ember.getY(), ember.getZ(), 0f, 0f);
         ember.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         kin.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
 
@@ -703,7 +704,7 @@ public final class ComponentGameTests {
         // Its random stroll runs at a lower priority and would carry it into reach during the first stretch.
         ember.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
 
-        Platform.placeAt(player, ember.getX() + FAR_ACROSS, ember.getY(), ember.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(player, ember.getX() + FAR_ACROSS, ember.getY(), ember.getZ(), 0f, 0f);
         boolean[] early = {false};
         boolean[] moved = {false};
         helper.onEachTick(() -> early[0] |= !moved[0] && tempted(ember));
@@ -711,7 +712,7 @@ public final class ComponentGameTests {
             .thenExecuteAfter(TEMPT_TICKS, () -> {
                 helper.assertFalse(early[0], EMBER + " is tempted three blocks off and followed wheat five away.");
                 moved[0] = true;
-                Platform.placeAt(player, ember.getX() + NEAR_ACROSS, ember.getY() + HIGH_UP, ember.getZ(), 0f, 0f);
+                PlatformMobs.placeAt(player, ember.getX() + NEAR_ACROSS, ember.getY() + HIGH_UP, ember.getZ(), 0f, 0f);
             })
             .thenWaitUntil(() -> helper.assertTrue(tempted(ember),
                 EMBER + " is tempted across rather than up and ignored wheat two across and six up."))
@@ -735,7 +736,7 @@ public final class ComponentGameTests {
         EntityEvents.trigger(ember, "tp:ember_greed", null);
         ember.setNoAi(false);
         ember.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
-        Platform.placeAt(player, ember.getX() + DEFAULT_TEMPT_TEST, ember.getY(), ember.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(player, ember.getX() + DEFAULT_TEMPT_TEST, ember.getY(), ember.getZ(), 0f, 0f);
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(tempted(ember),
                 EMBER + " states no reach and ignored wheat " + DEFAULT_TEMPT_TEST + " blocks across."))
@@ -801,9 +802,9 @@ public final class ComponentGameTests {
 
         EntityEvents.trigger(remembering, "tp:ember_remember", null);
         EntityEvents.trigger(nesting, "tp:ember_nest", null);
-        helper.assertFalse(Platform.hasHome(remembering),
+        helper.assertFalse(PlatformMobs.hasHome(remembering),
             EMBER + " has a home that restricts nothing and is held to it.");
-        helper.assertTrue(Platform.hasHome(nesting),
+        helper.assertTrue(PlatformMobs.hasHome(nesting),
             EMBER + " has a home that restricts its wandering and wanders freely.");
         helper.succeed();
     }
@@ -952,12 +953,12 @@ public final class ComponentGameTests {
         ItemStack tag = new ItemStack(Items.NAME_TAG);
         Platform.setCustomName(tag, "Cinder");
         player.setItemInHand(InteractionHand.MAIN_HAND, tag);
-        Platform.interactOn(player, ember, InteractionHand.MAIN_HAND);
+        PlatformMobs.interactOn(player, ember, InteractionHand.MAIN_HAND);
         helper.assertTrue(ember.getCustomName() == null, EMBER + " is not nameable and took a name tag's name.");
 
         EntityEvents.trigger(ember, "tp:ember_make_nameable", null);
         player.setItemInHand(InteractionHand.MAIN_HAND, tag.copy());
-        Platform.interactOn(player, ember, InteractionHand.MAIN_HAND);
+        PlatformMobs.interactOn(player, ember, InteractionHand.MAIN_HAND);
         helper.assertTrue(ember.getCustomName() != null && "Cinder".equals(ember.getCustomName().getString()),
             EMBER + " is nameable and refused the name tag.");
         helper.assertTrue("cinder".equals(ember.value("tp:named")),

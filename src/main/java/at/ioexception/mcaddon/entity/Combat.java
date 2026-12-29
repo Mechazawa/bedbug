@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockPotions;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
@@ -78,7 +78,7 @@ final class Combat {
             ? MobEffectInstance.INFINITE_DURATION
             : Goals.ticks(attack, "effect_duration", 0);
         if (ticks == 0) return;
-        Platform.addEffect(struck, effect, ticks, (int) Json.number(attack, "effect_amplifier", 0), false, true);
+        PlatformMobs.addEffect(struck, effect, ticks, (int) Json.number(attack, "effect_amplifier", 0), false, true);
     }
 
     /**
@@ -135,11 +135,11 @@ final class Combat {
         if (Json.flag(chosen, "lose_target", false)) attacker.setTarget(null);
         String named = Json.text(chosen, "def", null);
         EntityType<?> type = AddonEntities.typeOf(named == null ? "minecraft:arrow" : named);
-        Entity shot = type == null ? null : Platform.createMob(type, level);
+        Entity shot = type == null ? null : PlatformMobs.createMob(type, level);
         if (shot instanceof AddonEntity own && own.fireAt(attacker, target)) return;
         if (!(shot instanceof Projectile projectile)) return;
 
-        Platform.placeAt(projectile, attacker.getX(), attacker.getEyeY() - 0.1, attacker.getZ(),
+        PlatformMobs.placeAt(projectile, attacker.getX(), attacker.getEyeY() - 0.1, attacker.getZ(),
             attacker.getYRot(), attacker.getXRot());
         projectile.setOwner(attacker);
 

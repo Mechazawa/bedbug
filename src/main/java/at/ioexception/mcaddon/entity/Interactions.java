@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.server.EntityEvents;
@@ -62,11 +62,11 @@ final class Interactions {
         String egg = BuiltInRegistries.ITEM.getKey(held.getItem()).getPath();
         if (!egg.endsWith("_spawn_egg")) return false;
 
-        Entity child = Platform.createMob(mob.getType(), level);
+        Entity child = PlatformMobs.createMob(mob.getType(), level);
         if (child == null) return false;
 
         if (!player.getAbilities().instabuild) held.shrink(1);
-        Platform.placeAt(child, mob.getX(), mob.getY(), mob.getZ(), mob.getYRot(), 0f);
+        PlatformMobs.placeAt(child, mob.getX(), mob.getY(), mob.getZ(), mob.getYRot(), 0f);
         if (child instanceof AddonEntity young) {
             young.beBorn();
             young.inherit(mob, mob);
@@ -249,7 +249,7 @@ final class Interactions {
             ItemStack held = player.getItemInHand(hand);
             double cooldown = Json.number(interaction, "cooldown", 0);
             if (cooldown > 0) interactReadyAt = mob.tickCount + (long) (cooldown * 20);
-            if (Json.flag(interaction, "swing", false)) Platform.swing(player, hand, false);
+            if (Json.flag(interaction, "swing", false)) PlatformMobs.swing(player, hand, false);
             soundsOf(interaction.get("play_sounds")).forEach(sound -> mob.playSound(sound, 1f, 1f));
             if (!player.getAbilities().instabuild) {
                 if (Json.flag(interaction, "use_item", false)) held.shrink(1);

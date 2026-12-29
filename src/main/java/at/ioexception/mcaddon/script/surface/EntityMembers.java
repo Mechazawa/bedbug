@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.script.surface;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.script.ScriptCoverage;
@@ -92,7 +92,7 @@ public final class EntityMembers extends Surface {
         Entity entity = entity(id);
         if (entity == null) return;
         entity.setDeltaMovement(forceX, verticalStrength, forceZ);
-        Platform.syncVelocity(entity);
+        PlatformMobs.syncVelocity(entity);
     }
 
     @HostAccess.Export
@@ -441,7 +441,7 @@ public final class EntityMembers extends Surface {
     /** Who is holding this entity on a lead, or null when nobody is. */
     @HostAccess.Export
     public String leashHolder(String id) {
-        Entity holder = Platform.leashHolder(entity(id));
+        Entity holder = PlatformMobs.leashHolder(entity(id));
         return holder == null ? null : holder.getStringUUID();
     }
 
@@ -450,13 +450,13 @@ public final class EntityMembers extends Surface {
     public boolean leashTo(String id, String holderId) {
         Entity entity = entity(id);
         Entity holder = entity(holderId);
-        return entity != null && holder != null && Platform.leashTo(entity, holder);
+        return entity != null && holder != null && PlatformMobs.leashTo(entity, holder);
     }
 
     @HostAccess.Export
     public boolean unleash(String id) {
         Entity entity = entity(id);
-        return entity != null && Platform.unleash(entity);
+        return entity != null && PlatformMobs.unleash(entity);
     }
 
     // Attributes
@@ -577,7 +577,7 @@ public final class EntityMembers extends Surface {
     @HostAccess.Export
     public String owner(String id) {
         Entity found = entity(id);
-        UUID tamer = found == null ? null : Platform.ownerOf(found);
+        UUID tamer = found == null ? null : PlatformMobs.ownerOf(found);
         return tamer == null ? null : tamer.toString();
     }
 

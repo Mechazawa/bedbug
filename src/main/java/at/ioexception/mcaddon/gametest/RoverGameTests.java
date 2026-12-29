@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -67,11 +68,11 @@ public final class RoverGameTests {
             return;
         }
         AddonEntity bare = rover(helper, "tp:rover_make_home_listed", STAND.south(3));
-        helper.assertTrue(Platform.hasHome(webbed), ROVER + " standing in the cobweb its home lists is not held.");
-        helper.assertFalse(Platform.hasHome(bare), ROVER + " standing where its home lists no block is held.");
+        helper.assertTrue(PlatformMobs.hasHome(webbed), ROVER + " standing in the cobweb its home lists is not held.");
+        helper.assertFalse(PlatformMobs.hasHome(bare), ROVER + " standing where its home lists no block is held.");
 
         helper.setBlock(STAND, Blocks.AIR);
-        helper.succeedWhen(() -> helper.assertFalse(Platform.hasHome(webbed),
+        helper.succeedWhen(() -> helper.assertFalse(PlatformMobs.hasHome(webbed),
             ROVER + " is still held to a home whose cobweb is gone."));
     }
 
@@ -418,10 +419,10 @@ public final class RoverGameTests {
     }
 
     private static Mob still(GameTestHelper helper, String kind, BlockPos where) {
-        Mob pig = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Mob pig = (Mob) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", kind)).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         pig.setNoAi(true);
         helper.getLevel().addFreshEntity(pig);
         return pig;

@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.entity.Travelled;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
@@ -397,7 +398,7 @@ public sealed interface Filter {
         }
 
         private Boolean creakingHeart(Entity entity) {
-            Boolean bound = Platform.boundToCreakingHeart(entity);
+            Boolean bound = PlatformMobs.boundToCreakingHeart(entity);
             return bound == null ? null : flag(bound);
         }
 
@@ -454,7 +455,7 @@ public sealed interface Filter {
 
         private boolean effect(Entity entity) {
             Identifier id = Identifier.tryParse(text().contains(":") ? text() : "minecraft:" + text());
-            return id != null && entity instanceof LivingEntity living && Platform.hasEffect(living, id);
+            return id != null && entity instanceof LivingEntity living && PlatformMobs.hasEffect(living, id);
         }
 
         /**
@@ -588,7 +589,7 @@ public sealed interface Filter {
         private static Entity ownerOf(Entity entity) {
             if (!(entity instanceof TamableAnimal animal)) return null;
 
-            UUID owner = Platform.ownerOf(animal);
+            UUID owner = PlatformMobs.ownerOf(animal);
             if (owner == null || !(entity.level() instanceof ServerLevel server)) return null;
             return Platform.entityByUuid(server, owner);
         }
@@ -599,7 +600,7 @@ public sealed interface Filter {
         }
 
         private boolean homeDistance(Entity entity) {
-            BlockPos home = entity instanceof Mob mob ? Platform.homeOf(mob) : null;
+            BlockPos home = entity instanceof Mob mob ? PlatformMobs.homeOf(mob) : null;
             if (home == null) return false;
 
             return compare(Math.sqrt(

@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -36,13 +36,13 @@ final class Leash {
      */
     final void releaseWhatAGroupTook() {
         JsonObject leashable = mob.components().live("minecraft:leashable");
-        if (leashable == null && releases(heldLeashable) && mob.isLeashed()) Platform.unleash(mob);
+        if (leashable == null && releases(heldLeashable) && mob.isLeashed()) PlatformMobs.unleash(mob);
         heldLeashable = leashable;
 
         JsonObject leashableTo = mob.components().live("minecraft:leashable_to");
         if (leashableTo == null && releases(heldLeashableTo)) {
             mob.level().getEntities(mob, mob.getBoundingBox().inflate(LEASH_REACH),
-                other -> Platform.leashHolder(other) == mob).forEach(Platform::unleash);
+                other -> PlatformMobs.leashHolder(other) == mob).forEach(PlatformMobs::unleash);
         }
         heldLeashableTo = leashableTo;
     }
@@ -77,7 +77,7 @@ final class Leash {
      * and breaks past `max_distance`, which it defaults to the twelve Java breaks at as well.
      */
     private JsonObject preset() {
-        Entity holder = Platform.leashHolder(mob);
+        Entity holder = PlatformMobs.leashHolder(mob);
         return mob.components().list("minecraft:leashable", "presets").stream()
             .filter(JsonElement::isJsonObject)
             .map(JsonElement::getAsJsonObject)
@@ -114,7 +114,7 @@ final class Leash {
      * Java lets nobody take a mob that is already tied, which is the answer a pack saying no wants.
      */
     final boolean stolenBy(Entity holder) {
-        boolean stealing = holder instanceof Player && mob.isLeashed() && Platform.leashHolder(mob) != holder;
+        boolean stealing = holder instanceof Player && mob.isLeashed() && PlatformMobs.leashHolder(mob) != holder;
         return stealing && !mob.components().flag("minecraft:leashable", "can_be_stolen", true);
     }
 }

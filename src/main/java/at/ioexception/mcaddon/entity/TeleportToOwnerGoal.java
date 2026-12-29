@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -61,7 +61,7 @@ public final class TeleportToOwnerGoal extends Goal {
                 continue;
             }
 
-            Platform.placeAt(mob, x, y, z, mob.getYRot(), mob.getXRot());
+            PlatformMobs.placeAt(mob, x, y, z, mob.getYRot(), mob.getXRot());
             mob.getNavigation().stop();
             return;
         }

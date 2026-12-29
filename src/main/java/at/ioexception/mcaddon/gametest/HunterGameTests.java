@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -192,7 +193,7 @@ public final class HunterGameTests {
         BlockPos away = helper.absolutePos(STAND.east(6));
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(hunter.getTarget() == pig, HUNTER + " never defended."))
-            .thenExecute(() -> Platform.placeAt(pig, away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 0f, 0f))
+            .thenExecute(() -> PlatformMobs.placeAt(pig, away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 0f, 0f))
             .thenExecuteAfter(PERSISTED_TICKS, () -> helper.assertTrue(hunter.getTarget() == pig,
                 HUNTER + " gave up a pig outside its radius before its two seconds of persistence."))
             .thenWaitUntil(() -> helper.assertTrue(hunter.getTarget() == null,
@@ -213,10 +214,10 @@ public final class HunterGameTests {
     }
 
     private static Mob quarry(GameTestHelper helper, String tag, BlockPos where) {
-        Mob pig = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Mob pig = (Mob) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "pig")).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         pig.setNoAi(true);
         pig.addTag(tag);
         helper.getLevel().addFreshEntity(pig);
@@ -226,7 +227,7 @@ public final class HunterGameTests {
     private static ServerPlayer owner(GameTestHelper helper, AddonEntity hunter) {
         ServerPlayer owner = helper.makeMockServerPlayerInLevel();
         BlockPos at = helper.absolutePos(STAND.south(3));
-        Platform.placeAt(owner, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(owner, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         hunter.setOwner(owner);
         return owner;
     }

@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.item.ItemLock;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -184,7 +185,7 @@ public final class ScriptGameTests {
         Entity from = placed(helper, "minecart", STAND);
         Entity to = placed(helper, "minecart", STAND.east(2));
         Entity pig = placed(helper, "pig", STAND);
-        helper.assertTrue(Platform.mount(pig, from), "A pig could not board a minecart.");
+        helper.assertTrue(PlatformMobs.mount(pig, from), "A pig could not board a minecart.");
 
         BedrockLines.run(helper, PlatformCommands.commandSourceOf(pig, helper.getLevel()), "scriptevent tp:reseat");
         helper.runAfterDelay(DELIVERED, () -> {
@@ -208,7 +209,7 @@ public final class ScriptGameTests {
         }
         Entity cart = placed(helper, "minecart", STAND);
         Entity pig = placed(helper, "pig", STAND);
-        helper.assertTrue(Platform.mount(pig, cart), "A pig could not board a minecart.");
+        helper.assertTrue(PlatformMobs.mount(pig, cart), "A pig could not board a minecart.");
 
         BedrockLines.run(helper, PlatformCommands.commandSourceOf(pig, helper.getLevel()), "scriptevent tp:hold");
         helper.runAfterDelay(DELIVERED, () -> {
@@ -219,10 +220,10 @@ public final class ScriptGameTests {
     }
 
     private static Entity placed(GameTestHelper helper, String name, BlockPos where) {
-        Entity entity = Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Entity entity = PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", name)).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(entity, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(entity, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         helper.getLevel().addFreshEntity(entity);
         return entity;
     }
@@ -288,7 +289,7 @@ public final class ScriptGameTests {
 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos stand = helper.absolutePos(STAND);
-        Platform.placeAt(player, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(player, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0f, 0f);
         BedrockLines.run(helper, PlatformCommands.commandSourceOf(player, helper.getLevel()),
             "scriptevent tp:carry_store");
         helper.runAfterDelay(DELIVERED, () -> {
@@ -650,9 +651,9 @@ public final class ScriptGameTests {
 
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "villager")).orElseThrow();
-        Villager villager = (Villager) Platform.createMob(type, helper.getLevel());
+        Villager villager = (Villager) PlatformMobs.createMob(type, helper.getLevel());
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         villager.setNoAi(true);
         helper.getLevel().addFreshEntity(villager);
 
@@ -680,9 +681,9 @@ public final class ScriptGameTests {
 
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "villager")).orElseThrow();
-        Villager parent = (Villager) Platform.createMob(type, helper.getLevel());
+        Villager parent = (Villager) PlatformMobs.createMob(type, helper.getLevel());
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(parent, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(parent, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         parent.setNoAi(true);
         helper.getLevel().addFreshEntity(parent);
 
@@ -690,7 +691,7 @@ public final class ScriptGameTests {
         Villager young = parent.getBreedOffspring(helper.getLevel(), parent);
         young.setBaby(true);
         young.setNoAi(true);
-        Platform.placeAt(young, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(young, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         helper.getLevel().addFreshEntity(young);
 
         helper.runAfterDelay(DELIVERED, () -> {
@@ -851,9 +852,9 @@ public final class ScriptGameTests {
         net.minecraft.resources.ResourceKey<VillagerProfession> profession) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "zombie_villager")).orElseThrow();
-        ZombieVillager zombie = (ZombieVillager) Platform.createMob(type, helper.getLevel());
+        ZombieVillager zombie = (ZombieVillager) PlatformMobs.createMob(type, helper.getLevel());
         BlockPos at = helper.absolutePos(relative);
-        Platform.placeAt(zombie, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(zombie, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         zombie.setPersistenceRequired();
         zombie.setVillagerData(withProfession(zombie, helper.getLevel(), profession)
             .withType(helper.getLevel().registryAccess(), VillagerType.SNOW));
@@ -887,9 +888,9 @@ public final class ScriptGameTests {
     private static <T extends Entity> T villager(GameTestHelper helper, String name, BlockPos relative) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", name)).orElseThrow();
         @SuppressWarnings("unchecked")
-        T villager = (T) Platform.createMob(type, helper.getLevel());
+        T villager = (T) PlatformMobs.createMob(type, helper.getLevel());
         BlockPos at = helper.absolutePos(relative);
-        Platform.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         ((Mob) villager).setNoAi(true);
         // A mock player in a far test counts as the nearest player, which despawns a monster by distance.
         ((Mob) villager).setPersistenceRequired();
@@ -936,10 +937,10 @@ public final class ScriptGameTests {
 
     private static AgeableMob youngster(GameTestHelper helper, String name, BlockPos where) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", name)).orElseThrow();
-        AgeableMob mob = (AgeableMob) Platform.createMob(type,
+        AgeableMob mob = (AgeableMob) PlatformMobs.createMob(type,
             helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         mob.setNoAi(true);
         mob.setAge(-3);
         helper.getLevel().addFreshEntity(mob);
@@ -959,9 +960,9 @@ public final class ScriptGameTests {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "wolf")).orElseThrow();
         ServerLevel level = helper.getLevel();
-        Entity wolf = Platform.createMob(type, level);
+        Entity wolf = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(wolf, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(wolf, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(wolf);
         return (TamableAnimal) wolf;
     }
@@ -981,7 +982,7 @@ public final class ScriptGameTests {
 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(player, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(player, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         try {
             BedrockLines.run(helper, PlatformCommands.commandSourceOf(player, helper.getLevel()),
                 "scriptevent " + id + (message.isEmpty() ? "" : " " + message));
@@ -1113,9 +1114,9 @@ public final class ScriptGameTests {
             return;
         }
 
-        Entity ember = Platform.createMob(type, helper.getLevel());
+        Entity ember = PlatformMobs.createMob(type, helper.getLevel());
         BlockPos spot = helper.absolutePos(STAND);
-        Platform.placeAt(ember, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(ember, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
         helper.getLevel().addFreshEntity(ember);
         helper.runAfterDelay(1, () -> at.ioexception.mcaddon.server.EntityEvents.trigger(
             ember, "tp:ember_saddle", null));
@@ -1247,7 +1248,7 @@ public final class ScriptGameTests {
             server.getPlayerList()
                 .placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
             BlockPos spot = helper.absolutePos(at);
-            Platform.placeAt(player, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
+            PlatformMobs.placeAt(player, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
             player.setGameMode(GameType.SPECTATOR);
             LocatorBarViewer viewer = new LocatorBarViewer(player, channel, new HashMap<>());
             helper.onEachTick(viewer::drain);

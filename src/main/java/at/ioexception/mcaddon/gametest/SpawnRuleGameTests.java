@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -98,7 +98,7 @@ public final class SpawnRuleGameTests {
 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos stand = helper.absolutePos(new BlockPos(5, 1, 5));
-        Platform.placeAt(player, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0, 0);
+        PlatformMobs.placeAt(player, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0, 0);
         helper.assertTrue(allowed(idler), "the idler was refused with no village near.");
 
         BlockPos bell = new BlockPos(6, 1, 6);
@@ -119,7 +119,7 @@ public final class SpawnRuleGameTests {
         helper.setBlock(SPOT.below(), under);
         Entity created = type.create(helper.getLevel(), EntitySpawnReason.NATURAL);
         BlockPos at = helper.absolutePos(SPOT);
-        Platform.placeAt(created, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        PlatformMobs.placeAt(created, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         return (Mob) created;
     }
 

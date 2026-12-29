@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Entity;
@@ -108,7 +108,7 @@ public final class FollowKinGoal extends Goal {
     public boolean canUse() {
         if (grownOnly && !mob.isBaby()) return false;
         // A leashed entity heads its caravan rather than joining one.
-        if (caravan != null && Platform.leashHolder(mob) != null) return false;
+        if (caravan != null && PlatformMobs.leashHolder(mob) != null) return false;
         long now = mob.level().getGameTime();
         if (givenUp || now < searchAt) return false;
 
@@ -178,7 +178,7 @@ public final class FollowKinGoal extends Goal {
 
     /** Whether a caravan can grow behind this one: it is leashed, or it follows in a caravan itself. */
     private static boolean inLine(Entity entity) {
-        return Platform.leashHolder(entity) != null
+        return PlatformMobs.leashHolder(entity) != null
             || entity instanceof AddonEntity follower && follower.caravanHead() != null;
     }
 

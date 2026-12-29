@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.mixin.JumpingAccessor;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -275,7 +276,7 @@ public final class WorldEvents {
 
     private static Map<String, Object> describe(net.minecraft.world.effect.MobEffectInstance effect) {
         Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("typeId", Platform.effectId(effect));
+        fields.put("typeId", PlatformMobs.effectId(effect));
         fields.put("duration", effect.getDuration());
         fields.put("amplifier", effect.getAmplifier());
         return fields;
@@ -1013,7 +1014,7 @@ public final class WorldEvents {
             gameMode = PlatformCommands.gameMode(player);
             dimension = player.level().dimension();
             location = player.position();
-            hotbarSlot = Platform.selectedSlot(player);
+            hotbarSlot = PlatformMobs.selectedSlot(player);
             sneaking = player.isShiftKeyDown();
             jumping = ((JumpingAccessor) player).mcaddon$jumping();
             snapshot(player);
@@ -1030,7 +1031,7 @@ public final class WorldEvents {
         }
 
         private void hotbarChanged(ServerPlayer player, ScriptHost scripts) {
-            int current = Platform.selectedSlot(player);
+            int current = PlatformMobs.selectedSlot(player);
             if (current == hotbarSlot) return;
 
             Map<String, Object> fields = new LinkedHashMap<>();

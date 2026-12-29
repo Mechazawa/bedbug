@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
@@ -81,7 +81,7 @@ public final class StompEggGoal extends RemoveBlockGoal {
             at.setWithOffset(from, mob.getRandom().nextIntBetweenInclusive(-searchRange, searchRange),
                 mob.getRandom().nextIntBetweenInclusive(-searchHeight, searchHeight) - 1,
                 mob.getRandom().nextIntBetweenInclusive(-searchRange, searchRange));
-            if (Platform.withinHome(mob, at) && isValidTarget(mob.level(), at)) {
+            if (PlatformMobs.withinHome(mob, at) && isValidTarget(mob.level(), at)) {
                 blockPos = at.immutable();
                 return true;
             }
@@ -101,7 +101,7 @@ public final class StompEggGoal extends RemoveBlockGoal {
                 for (int dx = 0; dx <= ring; dx = dx > 0 ? -dx : 1 - dx) {
                     for (int dz = dx < ring && dx > -ring ? ring : 0; dz <= ring; dz = dz > 0 ? -dz : 1 - dz) {
                         at.setWithOffset(from, dx, dy - 1, dz);
-                        if (Platform.withinHome(mob, at) && isValidTarget(mob.level(), at)) {
+                        if (PlatformMobs.withinHome(mob, at) && isValidTarget(mob.level(), at)) {
                             blockPos = at.immutable();
                             return true;
                         }

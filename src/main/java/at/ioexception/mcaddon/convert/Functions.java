@@ -7,7 +7,7 @@ import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.item.ItemLock;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.BedrockRules;
@@ -1046,11 +1046,11 @@ public final class Functions {
 
         return switch (bedrock) {
             case "slot.armor" -> armourSlot(index);
-            case "slot.saddle" -> Platform.saddleSlot();
-            case "slot.armor.body" -> Platform.bodyArmourSlot();
+            case "slot.saddle" -> PlatformMobs.saddleSlot();
+            case "slot.armor.body" -> PlatformMobs.bodyArmourSlot();
             case "slot.equippable" -> switch (index) {
-                case "0" -> Platform.saddleSlot();
-                case "1" -> Platform.horseArmourSlot();
+                case "0" -> PlatformMobs.saddleSlot();
+                case "1" -> PlatformMobs.horseArmourSlot();
                 default -> null;
             };
             default -> null;

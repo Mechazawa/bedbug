@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -271,10 +272,10 @@ public final class DiverGameTests {
 
     /** A pig standing still, carrying the tag the divers' `leader_filters` ask for where asked. */
     private static Mob pig(GameTestHelper helper, BlockPos where, boolean leads) {
-        Mob pig = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Mob pig = (Mob) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "pig")).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         pig.setNoAi(true);
         if (leads) pig.addTag("tp_diver_leader");
         helper.getLevel().addFreshEntity(pig);

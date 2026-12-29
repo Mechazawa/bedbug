@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -375,12 +376,12 @@ public final class IdleGoalGameTests {
     }
 
     private static Mob mobAt(GameTestHelper helper, String name, BlockPos where, boolean floating) {
-        Entity created = Platform.createMob(
+        Entity created = PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", name)).orElseThrow(),
             helper.getLevel());
         Mob pig = (Mob) created;
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         pig.setNoAi(floating);
         pig.setNoGravity(floating);
         if (!floating) pig.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);

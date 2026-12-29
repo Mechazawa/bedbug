@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -208,10 +209,10 @@ public final class GameTests extends Surface {
         EntityType<?> type = typeId == null ? null : AddonEntities.typeOf(typeId);
         if (level == null || type == null) return null;
 
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         if (spawned == null) return null;
 
-        Platform.placeAt(spawned, x, y, z, 0, 0);
+        PlatformMobs.placeAt(spawned, x, y, z, 0, 0);
         if (spawned instanceof Mob mob) mob.setNoAi(true);
         if (!level.addFreshEntity(spawned)) return null;
 

@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -257,7 +258,7 @@ public final class RoamGoalGameTests {
         // A sleeper whose bed is gone wakes on its next tick.
         NapperGameTests.bed(helper, new BlockPos(7, 1, 4));
         BlockPos bed = helper.absolutePos(new BlockPos(7, 1, 4));
-        Platform.placeAt(owner, bed.getX() + 0.5, bed.getY(), bed.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(owner, bed.getX() + 0.5, bed.getY(), bed.getZ() + 0.5, 0f, 0f);
         owner.startSleeping(bed);
         pet.setOwner(owner);
         helper.succeedWhen(() -> {
@@ -683,13 +684,13 @@ public final class RoamGoalGameTests {
     /** One of the game's own mobs, with no goals of its own, where the test puts it. */
     private static Mob standing(GameTestHelper helper, String kind, BlockPos where) {
         ServerLevel level = helper.getLevel();
-        Entity created = Platform.createMob(
+        Entity created = PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", kind)).orElseThrow(), level);
         helper.assertTrue(created instanceof Mob, "A " + kind + " could not be made.");
 
         Mob mob = (Mob) created;
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         mob.setNoAi(true);
         level.addFreshEntity(mob);
         return mob;

@@ -11,6 +11,7 @@ import at.ioexception.mcaddon.bedrock.input.ControlScheme;
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.convert.BedrockParticles;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
@@ -90,7 +91,7 @@ public final class Players extends Surface {
             unsupported("Player.setSpawnPoint(" + dimension + ")");
             return;
         }
-        Platform.respawnAt(player, level, new BlockPos(x, y, z));
+        PlatformMobs.respawnAt(player, level, new BlockPos(x, y, z));
     }
 
     // Item cooldowns

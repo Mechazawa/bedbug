@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -94,10 +95,10 @@ public final class SensorGameTests {
     }
 
     private static Mob pigOn(GameTestHelper helper, Entity cart) {
-        Mob pig = (Mob) Platform.createMob(
+        Mob pig = (Mob) PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "pig")).orElseThrow(),
             helper.getLevel());
-        Platform.placeAt(pig, cart.getX(), cart.getY(), cart.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(pig, cart.getX(), cart.getY(), cart.getZ(), 0f, 0f);
         pig.setNoAi(true);
         helper.getLevel().addFreshEntity(pig);
         helper.assertTrue(pig.startRiding(cart), "The pig could not mount " + cart.getType() + ".");

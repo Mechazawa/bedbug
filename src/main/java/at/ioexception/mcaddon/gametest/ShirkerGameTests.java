@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -106,7 +107,7 @@ public final class ShirkerGameTests {
                 fled[0] = true;
             } else if (fled[0] && calmAt[0] < 0) {
                 calmAt[0] = helper.getTick();
-                Platform.placeAt(pig, shirker.getX() + 2, shirker.getY(), shirker.getZ(), 0f, 0f);
+                PlatformMobs.placeAt(pig, shirker.getX() + 2, shirker.getY(), shirker.getZ(), 0f, 0f);
             }
         });
         helper.succeedWhen(() -> helper.assertTrue(calmAt[0] >= 0 && helper.getTick() - calmAt[0] >= 40,
@@ -180,10 +181,10 @@ public final class ShirkerGameTests {
     }
 
     private static Mob still(GameTestHelper helper, String kind, BlockPos where) {
-        Mob mob = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Mob mob = (Mob) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", kind)).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         mob.setNoAi(true);
         helper.getLevel().addFreshEntity(mob);
         return mob;

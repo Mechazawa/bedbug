@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -111,6 +112,6 @@ final class Teleporting {
     private boolean jumpTo(double x, double y, double z) {
         BlockPos inside = BlockPos.containing(x, y, z);
         double landing = Platform.blocksMotion(owner.level().getBlockState(inside)) ? inside.getY() + 1 : y;
-        return Platform.randomTeleport(owner, x, landing, z);
+        return PlatformMobs.randomTeleport(owner, x, landing, z);
     }
 }

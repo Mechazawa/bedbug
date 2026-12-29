@@ -5956,7 +5956,7 @@ the gain, the pitch, the state and the offset of its OpenAL source after each co
 - `weather_at_position` reads `Level.precipitationAt`, which needs sky above the entity. A game test places its entity above the test box, whose ceiling shelters everything inside it.
 - A sound definition's `min_distance` is the OpenAL reference distance of the source it plays on. Java's channel sets the linear distance model with a reference distance of 0 and the attenuation distance as the greatest, so `SoundEngineMixin` sets the reference after Java's setup: full volume within `min_distance`, a linear fade to the greatest distance, which is the Bedrock wiki's reading ("the distance from the sound source after which sound volume is attenuated", default 0). Mojang publishes nothing on a `min_distance` at or past the greatest distance; the wiki says such a sound stays at full volume as far as it carries, so the reference is held 1/16 block inside it, because the unclamped linear model turns the fade round past that point. `AddonSounds.readRanges` reads the values from the active packs' `sound_definitions.json` as a set activates. `SoundRangeClientGameTest` reads the source back.
 - A `sounds.json` moment states its own `volume` and `pitch` (`EntitySounds.momentVolume`, `momentPitch`). An empty `sound` silences the moment for add-on entities too.
-- Bedrock effect ids differ from Java's in `NameMap.EFFECTS`; `Platform.addEffect`, `hasEffect` and `removeEffect` translate, and a script sees Bedrock's id.
+- Bedrock effect ids differ from Java's in `NameMap.EFFECTS`; `PlatformMobs.addEffect`, `hasEffect` and `removeEffect` translate, and a script sees Bedrock's id.
 - A script's `playSound` resolves a name through `BedrockSoundNames.played`: the id as written, then the pack's own definitions, then Bedrock's name (`mob.x.y` falls back to `entity.x.y`). While several add-ons ship a script the bridge has no namespace, so the pack's own definitions are skipped.
 - The census scripts need `scratchpad/bedrock` in the worktree and run without `python -I`, because they import each other.
 - A script's `addRider` asks only the vehicle (`Rides.hasRoom`) and then seats the rider by force, as `/ride` does. Java's own boarding refuses a rider for three seconds after it last got off, and Villager News takes each new villager off its vehicle, seats it on an entity of its own and puts it back in one tick. `ScriptGameTests.aScriptMovesAPigFromOneMinecartToAnotherAtOnce` holds it.
@@ -6125,7 +6125,7 @@ the test pack's `blocks.js`.
 those tags for any block, so the game's wool answers as well. A block in neither tag has no such
 component. `Dimension.spawnXp` is Java's `ExperienceOrb.award`, which splits the amount into orbs
 the way a mob's reward is split, and an amount outside 1 to 12000 raises `ArgumentOutOfBoundsError`.
-`minecraft:is_tamed` is on a Java mob while it has an owner (`Platform.ownerOf`: a tame
+`minecraft:is_tamed` is on a Java mob while it has an owner (`PlatformMobs.ownerOf`: a tame
 `TamableAnimal`, and from 26 any `OwnableEntity`, so a horse too) and on an add-on entity while its
 live set carries it. `tamedToPlayer` names that owner when it is a player.
 
@@ -7359,7 +7359,7 @@ lists only falling, with a pig.
 - `minecraft:behavior.drink_potion` is `DrinkPotionGoal`, Java's wandering trader's `UseItemGoal`
   shape: the potion is put in the main hand and used for its use duration, its effects land through
   `LivingEntity.completeUsingItem`, and what the hand held before comes back. `speed_modifier` is
-  added to the movement speed while drinking (`Platform.drinkingSlowdown`), as Java's witch adds
+  added to the movement speed while drinking (`PlatformMobs.drinkingSlowdown`), as Java's witch adds
   -0.25 while it drinks, and Mojang's witch states the same -0.25. The goal holds only the controls
   `control_flags` names, as `drink_milk` does. A per tick `chance` is weighed over the two ticks the
   selector waits between asks.

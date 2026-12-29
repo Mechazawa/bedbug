@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.server.EntityEvents;
@@ -27,9 +28,9 @@ public final class InteractGameTests {
         EntityType<?> type = AddonEntities.typeOf(WOOLY);
         if (type == null) return null;
 
-        AddonEntity wooly = (AddonEntity) Platform.createMob(type, helper.getLevel());
+        AddonEntity wooly = (AddonEntity) PlatformMobs.createMob(type, helper.getLevel());
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(wooly, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(wooly, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         wooly.setNoAi(true);
         helper.getLevel().addFreshEntity(wooly);
         return wooly;
@@ -61,25 +62,25 @@ public final class InteractGameTests {
 
         ItemStack shears = new ItemStack(Items.SHEARS);
         ServerPlayer player = survivor(helper, shears);
-        helper.runAfterDelay(1, () -> Platform.interactOn(player, wooly, InteractionHand.MAIN_HAND));
+        helper.runAfterDelay(1, () -> PlatformMobs.interactOn(player, wooly, InteractionHand.MAIN_HAND));
         helper.runAfterDelay(3, () -> {
             helper.assertTrue(shears.getDamageValue() == 1, "The shears took " + shears.getDamageValue() + " damage.");
             helper.assertTrue(fleece(helper) == 2, "It dropped " + fleece(helper) + " stacks of its table.");
             helper.assertTrue(Platform.tagsOf(wooly).contains("tp_wooly_sheared"), "Its event did not run.");
-            Platform.interactOn(player, wooly, InteractionHand.MAIN_HAND);
+            PlatformMobs.interactOn(player, wooly, InteractionHand.MAIN_HAND);
         });
         helper.runAfterDelay(5, () -> {
             helper.assertTrue(shears.getDamageValue() == 1, "A second click inside the cooldown wore the shears.");
         });
         helper.runAfterDelay(20, () -> {
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT, 3));
-            Platform.interactOn(player, wooly, InteractionHand.MAIN_HAND);
+            PlatformMobs.interactOn(player, wooly, InteractionHand.MAIN_HAND);
         });
         helper.runAfterDelay(22, () -> {
             helper.assertTrue(player.getMainHandItem().getCount() == 2,
                 "use_item left " + player.getMainHandItem().getCount() + " of three wheat.");
             player.setItemInHand(InteractionHand.MAIN_HAND, shears);
-            Platform.interactOn(player, wooly, InteractionHand.MAIN_HAND);
+            PlatformMobs.interactOn(player, wooly, InteractionHand.MAIN_HAND);
         });
         helper.runAfterDelay(25, () -> {
             helper.assertTrue(shears.getDamageValue() == 2, "The cooldown never ended.");

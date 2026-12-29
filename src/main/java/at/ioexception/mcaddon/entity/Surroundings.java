@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -96,7 +96,7 @@ final class Surroundings {
         Filter filter = Goals.filter(live, "entity_filter");
         boolean ambient = Json.flag(live, "ambient", false);
         long given = nearby(range, filter).stream()
-            .filter(nearby -> Platform.addEffect(nearby, id, seconds * 20, 0, ambient, true))
+            .filter(nearby -> PlatformMobs.addEffect(nearby, id, seconds * 20, 0, ambient, true))
             .count();
         if (given > 0) effectReadyAt = mob.tickCount + Goals.ticks(live, "cooldown_time", 0);
     }
@@ -126,7 +126,7 @@ final class Surroundings {
                 ? new DamageSource(type, mob, mob)
                 : new DamageSource(type),
             Json.text(attack, "death_message_override", null));
-        struck.forEach(nearby -> Platform.hurt(nearby, level, dealt, damage));
+        struck.forEach(nearby -> PlatformMobs.hurt(nearby, level, dealt, damage));
         if (!struck.isEmpty()) areaAttackReadyAt = mob.tickCount + Goals.ticks(attack, "damage_cooldown", 0);
     }
 
@@ -194,9 +194,9 @@ final class Surroundings {
         BlockPos at = mob.blockPosition();
         BlockState state = level.getBlockState(at);
         if (!(state.getBlock() instanceof BonemealableBlock crop)) return;
-        if (!Platform.canBonemeal(crop, level, at, state)) return;
+        if (!PlatformMobs.canBonemeal(crop, level, at, state)) return;
 
-        Platform.bonemeal(crop, level, mob.getRandom(), at, state);
+        PlatformMobs.bonemeal(crop, level, mob.getRandom(), at, state);
         cropCharges--;
     }
 }

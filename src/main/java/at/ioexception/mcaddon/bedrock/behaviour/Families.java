@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
 import net.minecraft.world.entity.Entity;
@@ -174,7 +174,7 @@ public final class Families {
         Set<String> families = VANILLA.getOrDefault(identifier, Set.of());
         if (!(entity instanceof VillagerDataHolder holder)) return families;
 
-        String profession = Platform.villagerProfession(holder.getVillagerData());
+        String profession = PlatformMobs.villagerProfession(holder.getVillagerData());
         Map<String, Set<String>> byJob = VILLAGERS.computeIfAbsent(identifier, type -> new ConcurrentHashMap<>());
         return byJob.computeIfAbsent(profession, job -> {
             Set<String> all = new HashSet<>(families);

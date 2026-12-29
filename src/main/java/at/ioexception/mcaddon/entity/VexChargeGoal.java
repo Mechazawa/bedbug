@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
@@ -88,7 +88,7 @@ public final class VexChargeGoal extends Goal {
 
         if (mob.getBoundingBox().intersects(target.getBoundingBox())) {
             if (mob.level() instanceof ServerLevel level) {
-                Platform.hurt(target, level, mob.damageSources().mobAttack(mob),
+                PlatformMobs.hurt(target, level, mob.damageSources().mobAttack(mob),
                     (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE));
             }
             charging = false;

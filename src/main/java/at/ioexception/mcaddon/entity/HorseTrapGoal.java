@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
@@ -65,10 +65,10 @@ public final class HorseTrapGoal extends Goal {
 
         strikeLightning(level);
         for (int i = 0; i < COMPANIONS; i++) {
-            Entity joining = Platform.createMob(mob.getType(), level);
+            Entity joining = PlatformMobs.createMob(mob.getType(), level);
             if (joining == null) continue;
 
-            Platform.placeAt(joining, mob.getX() + scatter(), mob.getY(), mob.getZ() + scatter(),
+            PlatformMobs.placeAt(joining, mob.getX() + scatter(), mob.getY(), mob.getZ() + scatter(),
                 mob.getYRot(), 0);
             level.addFreshEntity(joining);
         }
@@ -77,13 +77,13 @@ public final class HorseTrapGoal extends Goal {
     private void strikeLightning(ServerLevel level) {
         // 26.2 moved the vanilla entity types out of the class that builds them.
         //? if >=26.2 {
-        Entity bolt = Platform.createMob(net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT, level);
+        Entity bolt = PlatformMobs.createMob(net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT, level);
         //?} else {
-        /*Entity bolt = Platform.createMob(net.minecraft.world.entity.EntityType.LIGHTNING_BOLT, level);
+        /*Entity bolt = PlatformMobs.createMob(net.minecraft.world.entity.EntityType.LIGHTNING_BOLT, level);
         *///?}
         if (bolt == null) return;
 
-        Platform.placeAt(bolt, mob.getX(), mob.getY(), mob.getZ(), 0, 0);
+        PlatformMobs.placeAt(bolt, mob.getX(), mob.getY(), mob.getZ(), 0, 0);
         level.addFreshEntity(bolt);
     }
 

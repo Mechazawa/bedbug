@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -303,10 +303,10 @@ public final class Projectiles {
 
         net.minecraft.world.entity.EntityType<?> type = at.ioexception.mcaddon.registry.AddonEntities
             .typeOf("minecraft:lightning_bolt");
-        Entity bolt = type == null ? null : Platform.createMob(type, level);
+        Entity bolt = type == null ? null : PlatformMobs.createMob(type, level);
         if (!(bolt instanceof net.minecraft.world.entity.LightningBolt lightning)) return;
 
-        Platform.placeAt(lightning, target.getX(), target.getY(), target.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(lightning, target.getX(), target.getY(), target.getZ(), 0f, 0f);
         if (shooter instanceof net.minecraft.server.level.ServerPlayer player) lightning.setCause(player);
         level.addFreshEntity(lightning);
     }
@@ -380,7 +380,7 @@ public final class Projectiles {
         double high = Goals.high(damage, "damage", low);
         float dealt = (float) (low + mob.getRandom().nextDouble() * Math.max(0, high - low)
             + Json.number(damage, "power_multiplier", 0) * mob.getDeltaMovement().length());
-        if (!Platform.hurt(struck, (ServerLevel) mob.level(),
+        if (!PlatformMobs.hurt(struck, (ServerLevel) mob.level(),
             mob.level().damageSources().mobProjectile(mob, shooter), dealt)) {
             return false;
         }
@@ -407,7 +407,7 @@ public final class Projectiles {
             named.contains(":") ? named : "minecraft:" + named);
         if (id == null) return;
 
-        Platform.addEffect(struck, id, (int) Json.number(effect, "durationnormal", 0),
+        PlatformMobs.addEffect(struck, id, (int) Json.number(effect, "durationnormal", 0),
             (int) Json.number(effect, "amplifier", 0), false, true);
     }
 

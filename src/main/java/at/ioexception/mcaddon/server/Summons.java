@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -120,7 +120,7 @@ public final class Summons {
 
     /** Turns an entity's body, head and view together, which is how Bedrock states a spawn rotation. */
     static void turn(Entity entity, float yaw, float pitch) {
-        Platform.placeAt(entity, entity.getX(), entity.getY(), entity.getZ(), yaw, pitch);
+        PlatformMobs.placeAt(entity, entity.getX(), entity.getY(), entity.getZ(), yaw, pitch);
         entity.setYHeadRot(yaw);
         if (entity instanceof LivingEntity living) living.setYBodyRot(yaw);
     }

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.script.ScriptCoverage;
@@ -78,11 +79,11 @@ public final class StructureGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         helper.assertTrue(spawned != null, "tp:ember could not be created.");
 
         BlockPos at = helper.absolutePos(ABOVE_FLOOR);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         keep(spawned);
         level.addFreshEntity(spawned);
 
@@ -140,9 +141,9 @@ public final class StructureGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(new BlockPos(4, FLOOR + 1, 4));
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         keep(spawned);
         level.addFreshEntity(spawned);
 

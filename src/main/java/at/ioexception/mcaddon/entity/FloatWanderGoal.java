@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -151,7 +151,9 @@ final class FloatWanderGoal extends Goal {
     private boolean allowed(Vec3 at) {
         var box = mob.getBoundingBox().move(at.subtract(mob.position()));
         if (!mob.level().noCollision(mob, buffered ? box.inflate(1) : box)) return false;
-        if (homeBound && Platform.hasHome(mob) && !Platform.withinHome(mob, BlockPos.containing(at))) return false;
+        if (homeBound && PlatformMobs.hasHome(mob) && !PlatformMobs.withinHome(mob, BlockPos.containing(at))) {
+            return false;
+        }
 
         return throughLiquids || dryLine(at);
     }

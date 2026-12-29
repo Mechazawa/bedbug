@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.InteractionHand;
@@ -170,6 +170,6 @@ public final class RangedGoal extends Goal {
 
     private void shoot(float pull) {
         mob.performRangedAttack(target, Math.max(0.1f, Math.min(1f, pull)));
-        if (swing) Platform.swing(mob, InteractionHand.MAIN_HAND, true);
+        if (swing) PlatformMobs.swing(mob, InteractionHand.MAIN_HAND, true);
     }
 }

@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.util.Json;
@@ -93,9 +93,9 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
          * draws the offers of that level alone, which is how Java's own villager grows its shop.
          */
         public List<MerchantOffer> offers(ServerLevel level, int tier) {
-            Entity lender = Platform.createMob(kind, level);
+            Entity lender = PlatformMobs.createMob(kind, level);
             if (profession != null && lender instanceof Villager villager) {
-                villager.setVillagerData(Platform.villagerData(villager.getVillagerData(),
+                villager.setVillagerData(PlatformMobs.villagerData(villager.getVillagerData(),
                     level.registryAccess(), profession, tier));
             }
             return lender instanceof Merchant merchant

@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.entity.AvoidBlockGoal;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -339,18 +340,18 @@ public final class NapperGameTests {
         BlockPos at = stored.blockPosition();
         stored.discard();
         ServerLevel level = helper.getLevel();
-        Entity fresh = Platform.createMob(type, level);
+        Entity fresh = PlatformMobs.createMob(type, level);
         fresh.setUUID(id);
-        Platform.placeAt(fresh, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(fresh, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(fresh);
         ((AddonEntity) fresh).getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
         return (AddonEntity) fresh;
     }
 
     private static Entity boat(GameTestHelper helper, BlockPos where) {
-        Entity boat = Platform.createMob(named("oak_boat"), helper.getLevel());
+        Entity boat = PlatformMobs.createMob(named("oak_boat"), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(boat, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(boat, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         helper.getLevel().addFreshEntity(boat);
         return boat;
     }
@@ -361,9 +362,9 @@ public final class NapperGameTests {
     }
 
     private static Mob pig(GameTestHelper helper, BlockPos where) {
-        Mob pig = (Mob) Platform.createMob(named("pig"), helper.getLevel());
+        Mob pig = (Mob) PlatformMobs.createMob(named("pig"), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         pig.setNoAi(true);
         helper.getLevel().addFreshEntity(pig);
         return pig;

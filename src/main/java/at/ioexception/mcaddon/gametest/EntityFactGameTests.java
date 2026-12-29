@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -197,11 +198,11 @@ public final class EntityFactGameTests {
     }
 
     private static Mob mob(GameTestHelper helper, String name, BlockPos where) {
-        Mob mob = (Mob) Platform.createMob(
+        Mob mob = (Mob) PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", name)).orElseThrow(),
             helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         mob.setNoAi(true);
         helper.getLevel().addFreshEntity(mob);
         return mob;

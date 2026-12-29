@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.aim.AimAssistCategory;
 import at.ioexception.mcaddon.bedrock.aim.AimAssistPreset;
 import at.ioexception.mcaddon.pack.PackSettings;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonAimAssist;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -454,11 +455,11 @@ public final class Worlds extends Surface {
         EntityType<?> type = AddonEntities.typeOf(name);
         if (type == null) return null;
 
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         if (spawned == null) return null;
 
         Double facing = number(options, "initialRotation");
-        Platform.placeAt(spawned, x, y, z, facing == null ? 0 : facing.floatValue(), 0);
+        PlatformMobs.placeAt(spawned, x, y, z, facing == null ? 0 : facing.floatValue(), 0);
         if (Json.bool(options, "initialPersistence", false) && spawned instanceof Mob mob) mob.setPersistenceRequired();
         if (!level.addFreshEntity(spawned)) return null;
 

@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
@@ -85,11 +86,11 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         helper.assertTrue(spawned instanceof AddonEntity, ENTITY + " is not an add-on entity.");
 
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         AddonEntity pet = (AddonEntity) spawned;
@@ -142,11 +143,11 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         helper.assertTrue(spawned instanceof AddonEntity, ENTITY + " is not an add-on entity.");
 
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         EntityType<?> mealType = AddonEntities.typeOf(YOUNG_ENTITY);
@@ -160,7 +161,7 @@ public final class BehaviourGameTests {
         helper.assertTrue(PlatformLoot.rollLoot(level, table, hunter).isEmpty(),
             "A table conditioned on a meal dropped something before anything was eaten.");
 
-        hunter.setKilled(Platform.createMob(mealType, level));
+        hunter.setKilled(PlatformMobs.createMob(mealType, level));
         List<ItemStack> rolled = PlatformLoot.rollLoot(level, table, hunter);
         helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.PORKCHOP)),
             "The pool the swallowed " + YOUNG_ENTITY + " unlocks dropped nothing.");
@@ -375,9 +376,9 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         helper.assertTrue(spawned instanceof net.minecraft.world.entity.Mob dressed
@@ -403,9 +404,9 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         helper.assertTrue(spawned instanceof AddonEntity young && young.isBaby(),
@@ -429,9 +430,9 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity warden = Platform.createMob(type, level);
+        Entity warden = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(warden, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(warden, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(warden);
 
         net.minecraft.world.entity.item.ItemEntity dropped = new net.minecraft.world.entity.item.ItemEntity(
@@ -460,13 +461,13 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         helper.runAfterDelay(2, () -> {
-            BlockPos home = Platform.homeOf((net.minecraft.world.entity.Mob) spawned);
+            BlockPos home = PlatformMobs.homeOf((net.minecraft.world.entity.Mob) spawned);
             helper.assertTrue(at.equals(home), DWELLER + " was placed at " + at.toShortString()
                 + " and is held near " + (home == null ? "nowhere" : home.toShortString()) + ".");
             helper.succeed();
@@ -489,9 +490,9 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         helper.assertTrue(Math.abs(spawned.getBbWidth() - YOUNG_WIDTH) < 0.001f
@@ -519,9 +520,9 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
         helper.assertTrue(spawned instanceof AddonEntity, ENTITY + " is not an add-on entity.");
         AddonEntity ember = (AddonEntity) spawned;
@@ -557,9 +558,9 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
         helper.assertTrue(spawned instanceof AddonEntity, ENTITY + " is not an add-on entity.");
         AddonEntity ember = (AddonEntity) spawned;
@@ -593,16 +594,16 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
         helper.assertTrue(spawned instanceof AddonEntity, ENTITY + " is not an add-on entity.");
         AddonEntity ember = (AddonEntity) spawned;
 
         EntityEvents.trigger(ember, "tp:ember_saddle", null);
         // What a chunk load leaves behind: the stored properties, and an entity with no group on.
-        AddonEntity loaded = (AddonEntity) Platform.createMob(type, level);
+        AddonEntity loaded = (AddonEntity) PlatformMobs.createMob(type, level);
         loaded.setUUID(ember.getUUID());
         loaded.restoreGroups();
         helper.assertTrue(loaded.components().has("minecraft:is_saddled"),
@@ -628,9 +629,9 @@ public final class BehaviourGameTests {
         ServerLevel level = helper.getLevel();
         java.util.List<AddonEntity> embers = java.util.stream.Stream.of(STAND, STAND.east())
             .map(where -> {
-                AddonEntity ember = (AddonEntity) Platform.createMob(type, level);
+                AddonEntity ember = (AddonEntity) PlatformMobs.createMob(type, level);
                 BlockPos at = helper.absolutePos(where);
-                Platform.placeAt(ember, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+                PlatformMobs.placeAt(ember, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
                 level.addFreshEntity(ember);
                 return ember;
             })
@@ -670,9 +671,9 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
         helper.assertTrue(spawned instanceof AddonEntity, ENTITY + " is not an add-on entity.");
         AddonEntity ember = (AddonEntity) spawned;
@@ -743,11 +744,11 @@ public final class BehaviourGameTests {
 
     /** Above the test box, whose ceiling would shelter the entity from any precipitation. */
     private static net.minecraft.world.entity.Mob pigAboveTheBox(GameTestHelper helper, String biome) {
-        net.minecraft.world.entity.Mob pig = (net.minecraft.world.entity.Mob) Platform.createMob(
+        net.minecraft.world.entity.Mob pig = (net.minecraft.world.entity.Mob) PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "pig")).orElseThrow(),
             helper.getLevel());
         BlockPos at = helper.absolutePos(STAND).above(WEATHER_HEIGHT);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         pig.setNoAi(true);
         pig.setNoGravity(true);
         helper.getLevel().addFreshEntity(pig);
@@ -887,7 +888,7 @@ public final class BehaviourGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(STAND);
         Player archer = Platform.mockPlayer(helper);
-        Platform.placeAt(archer, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, -20f);
+        PlatformMobs.placeAt(archer, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, -20f);
         // The hand is a slot of the inventory, so the bow has to be held before the ammunition is
         // handed over or it lands in the same slot and is thrown away again.
         archer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(bow));
@@ -926,9 +927,9 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         List<ItemStack> results = new java.util.ArrayList<>();
@@ -980,9 +981,9 @@ public final class BehaviourGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         for (int tick = 0; tick < KINDLE_TICKS; tick++) {
@@ -1252,8 +1253,8 @@ public final class BehaviourGameTests {
 
         EntityEvents.trigger(ember, "tp:ember_mature", null);
         Player killer = Platform.mockPlayer(helper);
-        Platform.placeAt(killer, ember.getX(), ember.getY(), ember.getZ(), 0f, 0f);
-        Platform.hurt(ember, helper.getLevel(),
+        PlatformMobs.placeAt(killer, ember.getX(), ember.getY(), ember.getZ(), 0f, 0f);
+        PlatformMobs.hurt(ember, helper.getLevel(),
             helper.getLevel().damageSources().playerAttack(killer), KILLING_BLOW);
 
         helper.assertTrue(!ember.isAlive(), ENTITY + " survived a killing blow.");
@@ -1464,10 +1465,10 @@ public final class BehaviourGameTests {
         }
 
         Player player = besideOf(helper, ember);
-        helper.assertFalse(Platform.acceptsLead(ember, player),
+        helper.assertFalse(PlatformMobs.acceptsLead(ember, player),
             ENTITY + " carries no minecraft:leashable and accepts a lead.");
         EntityEvents.trigger(ember, "tp:ember_load", null);
-        helper.assertTrue(Platform.acceptsLead(ember, player),
+        helper.assertTrue(PlatformMobs.acceptsLead(ember, player),
             ENTITY + " gained minecraft:leashable from a group and refuses a lead.");
         helper.succeed();
     }
@@ -1491,12 +1492,12 @@ public final class BehaviourGameTests {
 
         Player player = besideOf(helper, ember);
         EntityEvents.trigger(ember, "tp:ember_load", null);
-        Platform.leashTo(ember, post);
-        Platform.leashTo(wisp, post);
-        helper.assertFalse(Platform.acceptsLead(ember, player),
+        PlatformMobs.leashTo(ember, post);
+        PlatformMobs.leashTo(wisp, post);
+        helper.assertFalse(PlatformMobs.acceptsLead(ember, player),
             ENTITY + " says it may not be stolen and a player took it off the post.");
         //? if >=26 {
-        helper.assertTrue(Platform.acceptsLead(wisp, player),
+        helper.assertTrue(PlatformMobs.acceptsLead(wisp, player),
             "tp:wisp says it may be stolen and a player could not take it off the post.");
         //?}
         helper.succeed();
@@ -1521,15 +1522,15 @@ public final class BehaviourGameTests {
         }
 
         EntityEvents.trigger(ember, "tp:ember_load", null);
-        Platform.leashTo(ember, post);
-        Platform.leashTo(tied, ember);
-        helper.assertTrue(Platform.leashHolder(ember) == post, ENTITY + " could not be tied to a post.");
-        helper.assertTrue(Platform.leashHolder(tied) == ember, "Nothing could be tied to " + ENTITY + ".");
+        PlatformMobs.leashTo(ember, post);
+        PlatformMobs.leashTo(tied, ember);
+        helper.assertTrue(PlatformMobs.leashHolder(ember) == post, ENTITY + " could not be tied to a post.");
+        helper.assertTrue(PlatformMobs.leashHolder(tied) == ember, "Nothing could be tied to " + ENTITY + ".");
 
         EntityEvents.trigger(ember, "tp:ember_unload", null);
-        helper.assertTrue(Platform.leashHolder(ember) == null,
+        helper.assertTrue(PlatformMobs.leashHolder(ember) == null,
             ENTITY + " lost the group carrying minecraft:leashable and is still tied.");
-        helper.assertTrue(Platform.leashHolder(tied) == null,
+        helper.assertTrue(PlatformMobs.leashHolder(tied) == null,
             ENTITY + " lost the group carrying minecraft:leashable_to and still holds a lead.");
         helper.succeed();
     }
@@ -1582,8 +1583,8 @@ public final class BehaviourGameTests {
 
         EntityEvents.trigger(thawing, "tp:ember_thaw", null);
         ServerLevel level = helper.getLevel();
-        Platform.hurt(plain, level, level.damageSources().freeze(), CHILL);
-        Platform.hurt(thawing, level, level.damageSources().freeze(), CHILL);
+        PlatformMobs.hurt(plain, level, level.damageSources().freeze(), CHILL);
+        PlatformMobs.hurt(thawing, level, level.damageSources().freeze(), CHILL);
         float plainLoss = plain.getMaxHealth() - plain.getHealth();
         float thawingLoss = thawing.getMaxHealth() - thawing.getHealth();
         helper.assertTrue(Math.abs(plainLoss - CHILL) < 0.001f,
@@ -1953,15 +1954,15 @@ public final class BehaviourGameTests {
             return;
         }
 
-        helper.assertFalse(Platform.hasHome(ember),
+        helper.assertFalse(PlatformMobs.hasHome(ember),
             ENTITY + " is held somewhere before any group said it belonged there.");
 
         EntityEvents.trigger(ember, "tp:ember_load", null);
-        helper.assertTrue(Platform.hasHome(ember),
+        helper.assertTrue(PlatformMobs.hasHome(ember),
             ENTITY + " gained minecraft:dweller from a group and wanders as freely as before.");
 
         EntityEvents.trigger(ember, "tp:ember_unload", null);
-        helper.assertFalse(Platform.hasHome(ember),
+        helper.assertFalse(PlatformMobs.hasHome(ember),
             ENTITY + " lost the group carrying minecraft:dweller and is still held to the place.");
         helper.succeed();
     }
@@ -1983,7 +1984,7 @@ public final class BehaviourGameTests {
         }
 
         Player rider = Platform.mockPlayer(helper);
-        Platform.placeAt(rider, ember.getX(), ember.getY(), ember.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(rider, ember.getX(), ember.getY(), ember.getZ(), 0f, 0f);
         rider.startRiding(ember);
         helper.assertTrue(ember.getPassengers().contains(rider), ENTITY + " could not be ridden.");
         helper.assertTrue(ember.getControllingPassenger() != rider,
@@ -2096,17 +2097,17 @@ public final class BehaviourGameTests {
      * its own as it spawned is one Java would hold back from boarding for three seconds.
      */
     private static void seat(GameTestHelper helper, Villager rider, AddonEntity seat) {
-        helper.assertTrue(Rides.hasRoom(seat, rider) && Platform.mount(rider, seat),
+        helper.assertTrue(Rides.hasRoom(seat, rider) && PlatformMobs.mount(rider, seat),
             AddonEntities.identifierOf(seat.getType()) + " would not seat a villager.");
     }
 
     /** A still villager where the seat tests put their seat, a journeyman farmer when asked. */
     private static Villager standingVillager(GameTestHelper helper, boolean journeyman) {
         ServerLevel level = helper.getLevel();
-        Villager villager = (Villager) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Villager villager = (Villager) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "villager")).orElseThrow(), level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         villager.setNoAi(true);
         if (journeyman) villager.setVillagerData(journeyman(villager, level));
         level.addFreshEntity(villager);
@@ -2234,7 +2235,7 @@ public final class BehaviourGameTests {
         }
 
         Player owner = Platform.mockPlayer(helper);
-        Platform.placeAt(owner, ember.getX(), ember.getY(), ember.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(owner, ember.getX(), ember.getY(), ember.getZ(), 0f, 0f);
         owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 
         ember.mobInteract(owner, InteractionHand.MAIN_HAND);
@@ -2268,7 +2269,7 @@ public final class BehaviourGameTests {
 
         EntityEvents.trigger(ember, "tp:ember_ward_on", null);
         float whole = ember.getHealth();
-        Platform.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), SCRATCH);
+        PlatformMobs.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), SCRATCH);
 
         helper.assertTrue(Boolean.TRUE.equals(ember.value("tp:scratched")),
             ENTITY + " was hurt carrying a minecraft:damage_sensor and never ran its event.");
@@ -2307,9 +2308,9 @@ public final class BehaviourGameTests {
 
         blows.forEach((felt, blow) -> {
             ember.setValue("tp:felt", "nothing");
-            Platform.setInvulnerableTime(ember, 0);
+            PlatformMobs.setInvulnerableTime(ember, 0);
             float before = ember.getHealth();
-            Platform.hurt(ember, helper.getLevel(), blow, SCRATCH);
+            PlatformMobs.hurt(ember, helper.getLevel(), blow, SCRATCH);
             helper.assertTrue(felt.equals(ember.value("tp:felt")), ENTITY + " was hurt by "
                 + blow.getMsgId() + " and its sensor heard " + ember.value("tp:felt") + ", not " + felt);
             boolean refused = !felt.equals("attack") && !felt.equals("nothing");
@@ -2336,14 +2337,14 @@ public final class BehaviourGameTests {
 
         EntityEvents.trigger(ember, "tp:ember_mortal_on", null);
         float whole = ember.getHealth();
-        Platform.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), SCRATCH);
+        PlatformMobs.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), SCRATCH);
         helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:spared")),
             ENTITY + " took " + SCRATCH + " of " + whole + " health and its sensor called it fatal.");
         helper.assertTrue(ember.getHealth() == whole - SCRATCH,
             ENTITY + " refused a blow its sensor refuses only when fatal.");
 
-        Platform.setInvulnerableTime(ember, 0);
-        Platform.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), whole);
+        PlatformMobs.setInvulnerableTime(ember, 0);
+        PlatformMobs.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), whole);
         helper.assertTrue(Boolean.TRUE.equals(ember.value("tp:spared")),
             ENTITY + " was dealt a fatal blow and its sensor never called it fatal.");
         helper.assertTrue(ember.isAlive() && ember.getHealth() == whole - SCRATCH,
@@ -2366,7 +2367,7 @@ public final class BehaviourGameTests {
 
         EntityEvents.trigger(ember, "tp:ember_mortal_on", null);
         ember.setHealth(3.5f);
-        Platform.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), 3.9f);
+        PlatformMobs.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), 3.9f);
         helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:spared")),
             ENTITY + " took 3.9 of 3.5 health and its sensor called it fatal, where 3 is under 4.");
         helper.assertTrue(!ember.isAlive(), ENTITY + " was dealt 3.9 of 3.5 health and lived.");
@@ -2390,7 +2391,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        Platform.placeAt(bystander, ember.getX() + 1, ember.getY(), ember.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(bystander, ember.getX() + 1, ember.getY(), ember.getZ(), 0f, 0f);
         helper.assertTrue(ember.value("fuse_time") == null,
             ENTITY + " names a fuse before any group primed it.");
 
@@ -2400,7 +2401,7 @@ public final class BehaviourGameTests {
             ENTITY + " was primed by a group and names the fuse " + ember.value("fuse_time") + ".");
 
         float whole = bystander.getHealth();
-        Platform.hurt(ember, helper.getLevel(),
+        PlatformMobs.hurt(ember, helper.getLevel(),
             helper.getLevel().damageSources().generic(), KILLING_BLOW);
         helper.assertTrue(bystander.getHealth() < whole || !bystander.isAlive(),
             ENTITY + " died carrying minecraft:explode from a group and nothing beside it was hurt.");
@@ -2673,13 +2674,13 @@ public final class BehaviourGameTests {
             return;
         }
 
-        float born = Platform.stepHeight(ember);
+        float born = PlatformMobs.stepHeight(ember);
         EntityEvents.trigger(ember, "tp:ember_shoe", null);
-        helper.assertTrue(Platform.stepHeight(ember) > born,
+        helper.assertTrue(PlatformMobs.stepHeight(ember) > born,
             ENTITY + " gained minecraft:variable_max_auto_step from a group and steps no higher.");
 
         EntityEvents.trigger(ember, "tp:ember_unshoe", null);
-        helper.assertTrue(Platform.stepHeight(ember) == born,
+        helper.assertTrue(PlatformMobs.stepHeight(ember) == born,
             ENTITY + " lost the group raising its step and kept the taller one.");
         helper.succeed();
     }
@@ -2699,15 +2700,15 @@ public final class BehaviourGameTests {
             return;
         }
 
-        helper.assertTrue(Platform.waterMalus(ember) == 0,
+        helper.assertTrue(PlatformMobs.waterMalus(ember) == 0,
             ENTITY + " avoids water before any group said it kept to a path.");
 
         EntityEvents.trigger(ember, "tp:ember_shoe", null);
-        helper.assertTrue(Platform.waterMalus(ember) > 0,
+        helper.assertTrue(PlatformMobs.waterMalus(ember) > 0,
             ENTITY + " gained minecraft:preferred_path from a group and wades as freely as before.");
 
         EntityEvents.trigger(ember, "tp:ember_unshoe", null);
-        helper.assertTrue(Platform.waterMalus(ember) == 0,
+        helper.assertTrue(PlatformMobs.waterMalus(ember) == 0,
             ENTITY + " lost the group carrying minecraft:preferred_path and still avoids water.");
         helper.succeed();
     }
@@ -2748,12 +2749,12 @@ public final class BehaviourGameTests {
         }
 
         Identifier poison = Platform.id("minecraft", "poison");
-        helper.assertTrue(Platform.addEffect(ember, poison, IMMUNITY_TICKS, 0, false, false),
+        helper.assertTrue(PlatformMobs.addEffect(ember, poison, IMMUNITY_TICKS, 0, false, false),
             ENTITY + " refused poison before any group said it was immune.");
-        Platform.removeEffect(ember, poison);
+        PlatformMobs.removeEffect(ember, poison);
 
         EntityEvents.trigger(ember, "tp:ember_shoe", null);
-        helper.assertTrue(!Platform.addEffect(ember, poison, IMMUNITY_TICKS, 0, false, false),
+        helper.assertTrue(!PlatformMobs.addEffect(ember, poison, IMMUNITY_TICKS, 0, false, false),
             ENTITY + " gained minecraft:mob_effect_immunity from a group and took the effect anyway.");
         helper.succeed();
     }
@@ -2780,7 +2781,7 @@ public final class BehaviourGameTests {
 
         Player customer = Platform.mockPlayer(helper);
         BlockPos beside = helper.absolutePos(COUNTER.east());
-        Platform.placeAt(customer, beside.getX() + 0.5, beside.getY(), beside.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(customer, beside.getX() + 0.5, beside.getY(), beside.getZ() + 0.5, 0f, 0f);
         pedlar.setTradingPlayer(customer);
         pedlar.setNoAi(false);
         net.minecraft.world.phys.Vec3 counter = pedlar.position();
@@ -2923,9 +2924,9 @@ public final class BehaviourGameTests {
             return;
         }
 
-        Villager mason = (Villager) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Villager mason = (Villager) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "villager")).orElseThrow(), helper.getLevel());
-        mason.setVillagerData(Platform.villagerData(mason.getVillagerData(),
+        mason.setVillagerData(PlatformMobs.villagerData(mason.getVillagerData(),
             helper.getLevel().registryAccess(), "mason", 1));
         List<String> javas = sold(mason.getOffers()).stream().sorted().toList();
 
@@ -3006,7 +3007,7 @@ public final class BehaviourGameTests {
         ember.stock().slots().setItem(0, new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, 3));
         ember.saveTrading();
 
-        AddonEntity copy = (AddonEntity) Platform.createMob(ember.getType(), helper.getLevel());
+        AddonEntity copy = (AddonEntity) PlatformMobs.createMob(ember.getType(), helper.getLevel());
         copy.setUUID(ember.getUUID());
         copy.restoreGroups();
 
@@ -3038,7 +3039,7 @@ public final class BehaviourGameTests {
 
         var held = helper.getLevel().getEntitiesOfClass(AddonEntity.class, trader.getBoundingBox().inflate(4));
         helper.assertTrue(held.size() == before + 1
-            && held.stream().anyMatch(other -> other != trader && Platform.leashHolder(other) == trader),
+            && held.stream().anyMatch(other -> other != trader && PlatformMobs.leashHolder(other) == trader),
             "The mob a spawn_entity produced with should_leash is not leashed to its producer.");
         helper.succeed();
     }
@@ -3079,7 +3080,7 @@ public final class BehaviourGameTests {
     /** A player standing where the entity is, inside the reach Java gives a lead. */
     private static Player besideOf(GameTestHelper helper, Entity entity) {
         Player player = Platform.mockPlayer(helper);
-        Platform.placeAt(player, entity.getX(), entity.getY(), entity.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(player, entity.getX(), entity.getY(), entity.getZ(), 0f, 0f);
         return player;
     }
 
@@ -3093,9 +3094,9 @@ public final class BehaviourGameTests {
         if (type == null) return null;
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         helper.assertTrue(spawned instanceof AddonEntity, identifier + " is not an add-on entity.");
         // A mob is made facing a random way, and placing it turns only its yaw, not its head or body.
         ((AddonEntity) spawned).setYHeadRot(0f);
@@ -3108,10 +3109,10 @@ public final class BehaviourGameTests {
 
     /** An entity of the same type and uuid as one that was saved and removed, added where it stood. */
     static AddonEntity readBack(GameTestHelper helper, AddonEntity saved, BlockPos where) {
-        AddonEntity copy = (AddonEntity) Platform.createMob(saved.getType(), helper.getLevel());
+        AddonEntity copy = (AddonEntity) PlatformMobs.createMob(saved.getType(), helper.getLevel());
         copy.setUUID(saved.getUUID());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(copy, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(copy, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         copy.setNoAi(saved.isNoAi());
         helper.getLevel().addFreshEntity(copy);
         return copy;

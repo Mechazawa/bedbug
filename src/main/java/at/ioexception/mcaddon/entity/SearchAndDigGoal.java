@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.util.Json;
@@ -99,7 +99,7 @@ public final class SearchAndDigGoal extends Goal {
         }
         for (int i = 0; i < tries; i++) {
             BlockPos drawn = mob.blockPosition().offset(between(rangeXz), between(rangeY), between(rangeXz));
-            if (!diggable(drawn) || !Platform.withinHome(mob, drawn)) continue;
+            if (!diggable(drawn) || !PlatformMobs.withinHome(mob, drawn)) continue;
 
             Path towards = mob.getNavigation().createPath(drawn, 0);
             if (towards == null || !towards.canReach()) continue;

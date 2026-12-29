@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 //? if >=26 {
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.RecipeMenu;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -165,7 +166,7 @@ public final class CraftGameTests {
     private static ServerPlayer standing(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos stand = helper.absolutePos(STAND);
-        Platform.placeAt(player, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(player, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0f, 0f);
         return player;
     }
 

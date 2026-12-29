@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import com.google.gson.JsonObject;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -54,7 +54,7 @@ final class MemoryMeleeGoal extends Goal {
         }
 
         readyAt = attacker.tickCount + COOLDOWN;
-        Platform.swing(attacker, InteractionHand.MAIN_HAND, true);
+        PlatformMobs.swing(attacker, InteractionHand.MAIN_HAND, true);
         //? if >=26 {
         boolean hit = attacker.doHurtTarget(getServerLevel(attacker), target);
         //?} else {

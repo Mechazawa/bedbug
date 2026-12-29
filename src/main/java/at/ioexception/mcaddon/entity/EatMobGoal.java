@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
@@ -89,7 +89,7 @@ public final class EatMobGoal extends Goal {
 
         mob.makeNoise(eatSound);
         mob.setKilled(meal);
-        Platform.kill(meal, level);
+        PlatformMobs.kill(meal, level);
         dropMeal(level);
         meal = null;
     }

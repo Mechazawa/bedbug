@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.script.surface;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -82,7 +82,7 @@ public final class SimulatedPlayers extends Surface {
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         EmbeddedChannel channel = new EmbeddedChannel(connection);
         server.getPlayerList().placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
-        Platform.placeAt(player, x, y, z, 0f, 0f);
+        PlatformMobs.placeAt(player, x, y, z, 0f, 0f);
         player.setGameMode(GameType.byName(gameMode.toLowerCase(java.util.Locale.ROOT), GameType.SURVIVAL));
         players.put(player.getUUID(), new Simulated(player, channel));
         return player.getStringUUID();
@@ -673,7 +673,7 @@ public final class SimulatedPlayers extends Surface {
             if (player.getAttackStrengthScale(0.5f) < 1f) return false;
 
             player.attack(target);
-            Platform.swing(player, InteractionHand.MAIN_HAND, true);
+            PlatformMobs.swing(player, InteractionHand.MAIN_HAND, true);
             return true;
         }
 

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -121,7 +121,7 @@ final class FollowOwnerGoal extends Goal {
                 continue;
             }
 
-            Platform.placeAt(mob, x, y, z, mob.getYRot(), mob.getXRot());
+            PlatformMobs.placeAt(mob, x, y, z, mob.getYRot(), mob.getXRot());
             mob.getNavigation().stop();
             return true;
         }
