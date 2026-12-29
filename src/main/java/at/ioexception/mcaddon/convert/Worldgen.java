@@ -261,7 +261,7 @@ public final class Worldgen {
         if (biome.partiallyFrozen()) json.addProperty("temperature_modifier", "frozen");
         json.addProperty("downfall", biome.downfall());
 
-        PlatformWorldgen.biomeEffects(json, colours.tinted(biome.grassColour(), biome.foliageColour()));
+        BiomeEffects.write(json, colours.tinted(biome.grassColour(), biome.foliageColour()));
         if (biome.grassNoise()) json.getAsJsonObject("effects").addProperty("grass_color_modifier", "swamp");
         if (biome.humid() != null) PlatformWorldgen.fireBurnout(json, biome.humid());
 
