@@ -2,10 +2,14 @@ package at.ioexception.mcaddon.client.screen;
 
 import at.ioexception.mcaddon.client.AddonSession;
 import at.ioexception.mcaddon.convert.ConvertedPack;
+import at.ioexception.mcaddon.pack.PackManifest;
+import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.report.Compatibility;
+import net.minecraft.network.chat.Component;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
@@ -67,6 +71,27 @@ record AddonEntry(ConvertedPack converted, boolean active) {
         net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
         return Compatibility.of(converted, client.getConnection() != null ? ActiveAddons.active() : null,
             client.getSingleplayerServer());
+    }
+
+    /**
+     * Each pack by kind, name and version with its modules under it, the lines the Compatibility
+     * screen's details start with.
+     */
+    List<String> packLines() {
+        return converted.packs().stream().flatMap(pack -> Stream.concat(
+                Stream.of(Component.translatable(pack.role() == PackRole.RESOURCE ? "mcaddon.addons.pack.resources"
+                    : "mcaddon.addons.pack.behaviour", pack.displayName() + " " + pack.manifest().version())
+                    .getString()),
+                pack.manifest().modules().stream().flatMap(AddonEntry::moduleLines)))
+            .toList();
+    }
+
+    private static Stream<String> moduleLines(PackManifest.Module module) {
+        String type = module.type().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        String version = module.version() == null ? "" : module.version().toString();
+        String line = Component.translatable("mcaddon.addons.module", type, version).getString().stripTrailing();
+        return module.description() == null || module.description().isBlank() ? Stream.of(line)
+            : Stream.of(line, module.description());
     }
 
     boolean hasSettings() {

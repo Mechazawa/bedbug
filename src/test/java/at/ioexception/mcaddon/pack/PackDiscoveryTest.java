@@ -48,8 +48,8 @@ class PackDiscoveryTest {
             pack("Mobs.mcaddon", BEHAVIOUR, "data", "1, 0, 0")), problems);
 
         assertEquals(List.of("Mobs (2).mcaddon"), kept.stream().map(BedrockPack::origin).toList());
-        assertEquals(List.of("Mobs.mcaddon is a second copy of Mobs 1.0.0, which Mobs (2).mcaddon holds, "
-            + "and is ignored."),
+        assertEquals(List.of("Mobs.mcaddon is a second copy of Mobs 1.0.0, which is also in Mobs (2).mcaddon. "
+            + "Bedbug ignores the second copy. Delete one of the two files."),
             problems.stream().map(LangText::english).toList());
     }
 

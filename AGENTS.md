@@ -4718,8 +4718,10 @@ is written into it. `EditWorldScreenMixin` adds an Add-Ons button above Save and
 `AddonsScreen.forWorld`: the world's list with every installed add-on it does not name added as off
 (`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated, which
 a yellow line over the rows says, since Edit World's own Cancel does not undo a switch. A
-row whose add-on is off there and whose converted pack holds a dimension
-(`ConvertedPack.addsDimension`) carries a warning that the world may not open without it.
+row whose add-on the world played, is off there and whose converted pack holds a dimension
+(`ConvertedPack.addsDimension`) carries a warning that the world may not open while a player is in
+that dimension. A world that never played the add-on holds nothing of it, so its row warns of
+nothing, the first-open list's newcomers included.
 
 `CreateWorldAddonsClientGameTest` switches `tp` off in Create World, finds the screen's data packs
 reloaded without its recipes, creates the world and finds the server without them and the world's
@@ -4946,11 +4948,17 @@ World and finds the tour active and its guide book in the inventory. It saves th
 
 Each add-on is one `AddonRow` widget: the pack's `pack.png` (a `DynamicTexture` per converted root,
 loaded when first needed and released in `removed()`, with the game's `unknown_pack.png` as the
-fallback), name and version over one truncated description line, an On/Off label, and two
-`IconButton`s laid over the row's right edge (gear for `PackSettingsScreen`, disabled with a tooltip
-when no pack has settings; info for `AddonReportScreen`). A click on the row body opens it to the full
-descriptions, authors, both packs and each pack's modules with their version and description;
-the screen keeps which roots are open and rebuilds, so the column learns the new height.
+fallback), name and version over one truncated description line, a state label or an On/Off switch,
+and two `IconButton`s laid over the row's right edge (gear for `PackSettingsScreen`, disabled with a
+tooltip when no pack has settings; info for `AddonReportScreen`). With no switch the label is On or
+Off on a server the client does not host, and outside a world On in new worlds or Off in new worlds
+(`ConvertedPack.onInNewWorlds`), in grey at the end of the description line so the name keeps its
+version, since a bare On or Off there named the set the title
+screen holds and gave the player nothing to switch. A click on the row body, which a closed row's
+tooltip offers, opens it to the full descriptions, the authors and a `Contains:` line naming the
+kinds of pack; the screen keeps which roots are open and rebuilds, so the column learns the new
+height. Each pack with its version and its modules with theirs are the first lines of the
+Compatibility screen's Show details (`AddonEntry.packLines`), which a report a server sent has none of.
 **A screen hands a click only to the first of its children under the pointer** (`getChildAt` in
 `ContainerEventHandler.mouseClicked`), and the row is added before the buttons over it, so
 `AddonRow.isMouseOver` answers false over their corner; otherwise the row takes their clicks. A test
@@ -5017,7 +5025,10 @@ pause menu throws away what the player asked for and buys nothing.
   `addons/`, and given a verdict. `McAddonPaths.free` adds ` (2)` where an entry, or another file of
   the same drop, holds the name: before an archive's extension, and after a folder's whole name.
   `AddonDropScreen.confirm` lists each add-on, its packs, the verdict and its warnings, with Install
-  and Cancel. Java's own screen asks before it reads; this one reads first so the question can say
+  and Cancel. Install names how many add-ons it installs or stages (`Install 1 Add-On`), reads Update
+  when each of them is an update, and with none it is greyed out and the question says none of the
+  files can be installed. A copy the drop leaves out names the version of the newer copy that
+  installs. A card whose message names the file leaves out the title line, which would repeat it. Java's own screen asks before it reads; this one reads first so the question can say
   what each file does.
 - **Verdicts.** `NEW` installs. `AFTER_RESTART` is a new add-on `AddonRegistry.conflict` finds
   redefining a registered object, copied into `addons/` only. `.mcworld`, `.mctemplate`, a file of
@@ -5090,7 +5101,8 @@ pause menu throws away what the player asked for and buys nothing.
   verdict or outcome in `DroppedAddon.Verdict.colour()`: green installs, yellow waits for a restart,
   red is refused. An outcome's verdict is `AddonInstall.Result.became`, which is `REFUSED` where the
   install failed. A card is red for a refusal, and **Turn on in this world** sits in the card of the
-  add-on it turns on. `AddonDropClientGameTest` reads the colours back through `Card.colourOf`.
+  add-on it turns on, which leaves the card once pressed, the outcome line then saying to reopen the
+  world. `AddonDropClientGameTest` reads the colours back through `Card.colourOf`.
 
 **What could not be loaded is one sentence per file.** `PackDiscovery.read` never throws: a file
 that is no archive Java can read, an archive or folder with no `manifest.json`, a `.mcworld`, a

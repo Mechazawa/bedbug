@@ -70,7 +70,7 @@ class PackOrderTest {
 
         assertEquals(List.of("Alpha", "Zulu"), names(set));
         assertEquals(1, problems.size());
-        assertTrue(problems.get(0).english().startsWith("Dependency cycle between [Alpha, Zulu]"),
+        assertTrue(problems.get(0).english().equals("Alpha, Zulu need each other. Bedbug loads them in name order."),
             problems.get(0).english());
     }
 
@@ -79,7 +79,8 @@ class PackOrderTest {
         PackSet set = PackOrder.sort(List.of(pack("Alpha", ONE, "resources", ABSENT)), problems);
 
         assertEquals(List.of("Alpha"), names(set));
-        assertEquals(List.of("Alpha needs a pack that is not installed (uuid " + ABSENT + ", version 1.0.0)."),
+        assertEquals(List.of("Alpha needs another pack that is not installed. Ask the author of the add-on which pack "
+            + "it needs (ID " + ABSENT + ", version 1.0.0)."),
             problems.stream().map(LangText::english).toList());
     }
 
@@ -92,8 +93,8 @@ class PackOrderTest {
             """)), problems);
 
         assertEquals(List.of("Alpha"), names(set));
-        assertEquals(List.of("Alpha needs the script module @minecraft/server-net, which Bedbug does not provide. "
-            + "Its script may not load."),
+        assertEquals(List.of("The script of Alpha needs @minecraft/server-net, which Bedbug does not have yet. "
+            + "Parts of the add-on may not work."),
             problems.stream().map(LangText::english).toList());
     }
 

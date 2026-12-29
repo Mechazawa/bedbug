@@ -36,7 +36,7 @@ import java.util.List;
  */
 public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest {
     private static final String NAMESPACE = "tp";
-    private static final String NOTE = "This world has not used these add-ons before.";
+    private static final String NOTE = "New add-ons are installed.";
     private static final String ALL_ON = "Turn All On";
     private static final int PATIENCE = 1200;
 
@@ -72,14 +72,14 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
             List<AbstractWidget> widgets = Platform.currentScreen().children().stream()
                 .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList();
             List<AbstractWidget> buttons = widgets.stream()
-                .filter(widget -> widget.getMessage().getString().equals("Add-Ons")).toList();
+                .filter(widget -> widget.getMessage().getString().equals("Add-Ons...")).toList();
             AbstractWidget search = widgets.stream().filter(EditBox.class::isInstance).findFirst().orElseThrow();
             return buttons.size() == 1 && buttons.getFirst().getX() >= search.getX() + search.getWidth()
                 && buttons.getFirst().getX() + buttons.getFirst().getWidth() <= 320;
         }), "The world list does not have one Add-Ons button beside its search box.");
         context.runOnClient(client -> Platform.currentScreen()
             .resize(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
-        AddonRows.click(context, "Add-Ons");
+        AddonRows.click(context, "Add-Ons...");
         context.waitForScreen(AddonsScreen.class);
         AddonRows.click(context, "Done");
         context.waitForScreen(SelectWorldScreen.class);

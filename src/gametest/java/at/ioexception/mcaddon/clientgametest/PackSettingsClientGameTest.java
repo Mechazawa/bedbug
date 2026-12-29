@@ -47,7 +47,7 @@ import java.util.Set;
 public final class PackSettingsClientGameTest implements FabricClientGameTest {
     private static final String ADDON = "Test Add-On";
     private static final int PATIENCE = 200;
-    private static final String IN_WORLD_HINT = "A switch changes this world's add-ons";
+    private static final String IN_WORLD_HINT = "Changes apply the next time this world opens.";
     private static final String BEHAVIOUR_DESCRIPTION =
         "Behaviour half of the add-on the verify harness runs against.";
     private static final String RESOURCE_DESCRIPTION =
@@ -63,7 +63,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Platform.setScreen(new AddonOptionsScreen(null)));
             context.waitForScreen(AddonOptionsScreen.class);
             context.runOnClient(client -> nested(Platform.currentScreen(),
-                    net.minecraft.network.chat.Component.translatable("mcaddon.addons.open").getString())
+                    net.minecraft.network.chat.Component.translatable("mcaddon.addons.button").getString())
                 .onPress(new net.minecraft.client.input.MouseButtonInfo(0, 0)));
             context.waitForScreen(AddonsScreen.class);
 
@@ -94,6 +94,12 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
 
         clickOnRow(context, "Compatibility");
         context.waitForScreen(AddonReportScreen.class);
+        context.clickScreenButton("mcaddon.report.details.show");
+        Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).containsAll(List.of(
+                "Behavior pack: " + ADDON + " 1.0.0", "Resource pack: " + ADDON + " 1.0.0", "Module: script 1.0.0"))
+                && shown(Platform.currentScreen()).contains("Textures, models and the controllers drawing them."),
+            PATIENCE, () -> "Expected Show details to list both packs and their modules, and found "
+                + shown(Platform.currentScreen()));
         context.runOnClient(client -> Platform.currentScreen().onClose());
         context.waitForScreen(AddonsScreen.class);
 
@@ -143,12 +149,9 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         Assert.that(behaviour >= 0 && text.indexOf(RESOURCE_DESCRIPTION) > behaviour,
             "Expected the behaviour pack's description and then the resource pack's, which says something else,"
                 + " and found " + listed);
-        Assert.that(listed.contains("By Bedbug")
-                && listed.contains("Behavior pack: " + ADDON + " (active)")
-                && listed.contains("Resource pack: " + ADDON + " (active)")
-                && listed.contains("  Module: script 1.0.0")
-                && text.contains("Textures, models and the controllers drawing them."),
-            "Expected the open row to list the author, both packs and their modules, and found " + listed);
+        Assert.that(listed.contains("By Bedbug") && listed.contains("Contains: behavior pack, resource pack")
+                && listed.stream().noneMatch(line -> line.contains("Module")),
+            "Expected the open row to list the author and the kinds of pack, with no modules, and found " + listed);
 
         clickRow(context);
         Worlds.waitForClient(context, client -> !addonRow().expanded(), PATIENCE,
