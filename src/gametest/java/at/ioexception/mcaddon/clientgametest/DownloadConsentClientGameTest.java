@@ -12,7 +12,7 @@ import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
 import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.pack.McAddonPaths;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.resource.BlockMaterials;
 import at.ioexception.mcaddon.resource.DefaultVisuals;
 import com.sun.net.httpserver.HttpServer;
@@ -94,7 +94,7 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
                     && !MojangDownload.MATERIALS.option.get() && DownloadConsent.asked()),
                 "Not now left a download option on, or the question unrecorded.");
 
-            context.runOnClient(client -> DownloadConsent.ask(Platform.currentScreen()));
+            context.runOnClient(client -> DownloadConsent.ask(PlatformClient.currentScreen()));
             context.waitForScreen(DownloadConsentScreen.class);
             context.takeScreenshot("download-consent");
             press(context, DownloadConsentScreen.DOWNLOAD);
@@ -125,7 +125,8 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
                 Assert.that(listed.missing(folder).isEmpty(), "The default visuals are not all in the cache.");
                 boolean iris = VibrantPack.irisLoaded();
                 context.clickScreenButton(iris ? DownloadProgressScreen.VIBRANT : DownloadProgressScreen.DONE);
-                Worlds.waitForClient(context, client -> !(Platform.currentScreen() instanceof DownloadProgressScreen)
+                Worlds.waitForClient(context,
+                    client -> !(PlatformClient.currentScreen() instanceof DownloadProgressScreen)
                         && Worlds.overlay(client) == null
                         && client.getResourcePackRepository().getSelectedIds().contains(LOWEST), PATIENCE,
                     () -> "Turn On Vibrant Visuals did not put the block materials into the resources.");
@@ -269,7 +270,7 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
         server.stop(0);
         context.runOnClient(client -> {
             MojangDownload.VISUALS.agree();
-            Platform.setScreen(new DownloadProgressScreen(new TitleScreen()));
+            PlatformClient.setScreen(new DownloadProgressScreen(new TitleScreen()));
         });
         Worlds.waitForClient(context, client -> MojangDownload.VISUALS.failed(), PATIENCE,
             () -> "The visual files did not fail with their source gone: " + MojangDownload.VISUALS.progress());
@@ -332,7 +333,7 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
     /** Presses the screen's button whose label is the key's text with its arguments, whatever they are. */
     private static void press(ClientGameTestContext context, String key) {
         String start = I18n.get(key, "").replace("( MB)", "").trim();
-        context.runOnClient(client -> Platform.currentScreen().children().stream()
+        context.runOnClient(client -> PlatformClient.currentScreen().children().stream()
             .filter(AbstractButton.class::isInstance)
             .map(AbstractButton.class::cast)
             .filter(button -> button.getMessage().getString().startsWith(start))
@@ -343,7 +344,7 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
     }
 
     private static DownloadProgressScreen progressScreen() {
-        return (DownloadProgressScreen) Platform.currentScreen();
+        return (DownloadProgressScreen) PlatformClient.currentScreen();
     }
 
     /** Holds each file back a little, so the download lasts long enough to be watched. */

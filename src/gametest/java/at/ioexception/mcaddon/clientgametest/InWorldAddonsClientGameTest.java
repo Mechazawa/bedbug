@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.pack.McAddonPaths;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -55,7 +55,7 @@ public final class InWorldAddonsClientGameTest implements FabricClientGameTest {
             Path root = save.getSaveDirectory();
             WorldAddonList.read(root).orElseThrow().naming(ActiveAddons.installed()).write(root);
 
-            context.runOnClient(client -> Platform.openWorld(root.getFileName().toString(), () -> { }));
+            context.runOnClient(client -> PlatformClient.openWorld(root.getFileName().toString(), () -> { }));
             ClientGameTestImpl.waitForWorldLoad(context);
             Assert.that(!ActiveAddons.isActive(TOUR), "A world naming the tour off plays it.");
 
@@ -100,7 +100,7 @@ public final class InWorldAddonsClientGameTest implements FabricClientGameTest {
             Served.waitForInstalled(context);
         } finally {
             if (context.computeOnClient(client -> client.level != null)) {
-                context.runOnClient(client -> Platform.leaveWorld());
+                context.runOnClient(client -> PlatformClient.leaveWorld());
                 context.waitFor(client -> !ThreadingImpl.isServerRunning && client.level == null, PATIENCE);
             }
             BundledAddonsClientGameTest.restore(context, before, earlier, record);
@@ -108,13 +108,13 @@ public final class InWorldAddonsClientGameTest implements FabricClientGameTest {
     }
 
     private static boolean shows(ClientGameTestContext context, String start) {
-        return context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        return context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)
             .anyMatch(widget -> ((AbstractWidget) widget).getMessage().getString().startsWith(start)));
     }
 
     private static boolean reopenActive(ClientGameTestContext context) {
-        return context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        return context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)
             .map(AbstractWidget.class::cast)
             .filter(widget -> widget.getMessage().getString().equals(REOPEN))

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -42,9 +42,9 @@ public final class IrisPackSwitch {
             use();
             return;
         }
-        Screen back = Platform.currentScreen();
-        Platform.setScreen(new ConfirmScreen(yes -> {
-            Platform.setScreen(back);
+        Screen back = PlatformClient.currentScreen();
+        PlatformClient.setScreen(new ConfirmScreen(yes -> {
+            PlatformClient.setScreen(back);
             if (yes) use();
         }, Component.translatable("mcaddon.shaderPack.switch.title"),
             Component.translatable("mcaddon.shaderPack.switch.message", other.get()),
@@ -87,7 +87,8 @@ public final class IrisPackSwitch {
             return;
         }
         reminded = true;
-        SystemToast.add(Platform.toasts(client), REMINDER, Component.translatable("mcaddon.shaderPack.reminder.title"),
+        SystemToast.add(PlatformClient.toasts(client), REMINDER,
+            Component.translatable("mcaddon.shaderPack.reminder.title"),
             Component.translatable("mcaddon.shaderPack.reminder.message"));
     }
 

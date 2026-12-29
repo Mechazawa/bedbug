@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.state.WorldAddonList;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
@@ -44,8 +44,8 @@ public final class WorldAddons {
     /** Plays `list` in `screen`: activates its add-ons and reloads the resources and the screen's data packs. */
     public static void choose(CreateWorldScreen screen, WorldAddonList list) {
         pending = list;
-        AddonSession.play(list.resolve(ActiveAddons.installed())).thenRun(() -> Platform.schedule(() -> {
-            if (Platform.currentScreen() == screen) ((DataPacks) screen).mcaddon$reapply();
+        AddonSession.play(list.resolve(ActiveAddons.installed())).thenRun(() -> PlatformClient.schedule(() -> {
+            if (PlatformClient.currentScreen() == screen) ((DataPacks) screen).mcaddon$reapply();
         }));
     }
 

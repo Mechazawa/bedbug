@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.screen;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.ComponentPath;
@@ -202,7 +202,7 @@ abstract class ColumnScreen extends Screen {
 
     @Override
     public void onClose() {
-        Platform.setScreen(parent);
+        PlatformClient.setScreen(parent);
     }
 
     /** Tab and the arrow keys move the focus to a widget the column may have scrolled out of sight. */

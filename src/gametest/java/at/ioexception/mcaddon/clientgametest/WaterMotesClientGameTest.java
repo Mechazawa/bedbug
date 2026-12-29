@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.VibrantDebug;
 import at.ioexception.mcaddon.client.render.VibrantState;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -100,7 +100,7 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
             MoteCheck near = checkedFrom(context, heading, NEAR_EYE, false);
             MoteCheck edge = checkedFrom(context, heading, NEAR_EDGE, false);
             MoteCheck side = checkedFrom(context, heading, NEAR_EDGE, true);
-            context.runOnClient(client -> Platform.setScreen(null));
+            context.runOnClient(client -> PlatformClient.setScreen(null));
             context.waitFor(client -> !client.isPaused());
             int above = movedLookingEast(context, world, FLOOR + 8, 61);
 
@@ -108,7 +108,7 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> client.pauseGame(false));
             context.waitFor(client -> client.isPaused());
             double driftedPaused = followed(context, FOLLOWED / 2);
-            context.runOnClient(client -> Platform.setScreen(null));
+            context.runOnClient(client -> PlatformClient.setScreen(null));
 
             VibrantShaders.pinnedSeconds = Float.NaN;
             world.getServer().runCommand("bedrock fog @a pop clear");

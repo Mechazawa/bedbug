@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -51,7 +51,7 @@ public final class ReopenRefusedClientGameTest implements FabricClientGameTest {
         Path root = save.getSaveDirectory();
         WorldAddonList.read(root).orElseThrow().naming(ActiveAddons.installed()).write(root);
         try {
-            context.runOnClient(client -> Platform.openWorld(root.getFileName().toString(), () -> { }));
+            context.runOnClient(client -> PlatformClient.openWorld(root.getFileName().toString(), () -> { }));
             ClientGameTestImpl.waitForWorldLoad(context);
             breakDataPacks(root);
 
@@ -67,7 +67,7 @@ public final class ReopenRefusedClientGameTest implements FabricClientGameTest {
             AddonRows.click(context, "Reopen World");
             // The reload's overlay fades over the failure screen, and the game hands no click to a
             // screen while it is drawn.
-            Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof DatapackLoadFailureScreen
+            Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof DatapackLoadFailureScreen
                     && Worlds.overlay(client) == null,
                 PATIENCE, () -> "A world whose data packs fail did not show Java's failure screen.");
             List<AddonSet> activated = context.computeOnClient(client -> List.copyOf(ACTIVATED));
@@ -75,17 +75,17 @@ public final class ReopenRefusedClientGameTest implements FabricClientGameTest {
                 "Reopen World activated " + activated.size() + " sets on the way to the world, not its own once.");
 
             AddonRows.click(context, CommonComponents.GUI_BACK.getString());
-            Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof SelectWorldScreen
+            Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof SelectWorldScreen
                     && Worlds.overlay(client) == null, PATIENCE,
-                () -> "Back on the failure screen did not go to the world list: " + Platform.currentScreen());
+                () -> "Back on the failure screen did not go to the world list: " + PlatformClient.currentScreen());
             Assert.that(ActiveAddons.isActive(TEST), "Back on the failure screen did not put the installed set back.");
         } finally {
             context.runOnClient(client -> recording = false);
             if (context.computeOnClient(client -> client.level != null)) {
-                context.runOnClient(client -> Platform.leaveWorld());
+                context.runOnClient(client -> PlatformClient.leaveWorld());
                 context.waitFor(client -> !ThreadingImpl.isServerRunning && client.level == null, PATIENCE);
             }
-            context.runOnClient(client -> Platform.setScreen(null));
+            context.runOnClient(client -> PlatformClient.setScreen(null));
             Served.waitForInstalled(context);
         }
     }

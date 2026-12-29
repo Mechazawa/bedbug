@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonRow;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -41,7 +41,7 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
     private static final int PATIENCE = 1200;
 
     private static boolean rowsAboveVanilla() {
-        List<AbstractWidget> widgets = Platform.currentScreen().children().stream()
+        List<AbstractWidget> widgets = PlatformClient.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList();
         int lastRow = widgets.stream().filter(AddonRow.class::isInstance).mapToInt(AbstractWidget::getY).max()
             .orElseThrow();
@@ -67,9 +67,9 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
 
     /** The button is there once and clear of the search box, also after the window shrinks. */
     private static void theWorldListOpensTheAddOns(ClientGameTestContext context) {
-        context.runOnClient(client -> Platform.currentScreen().resize(320, 240));
+        context.runOnClient(client -> PlatformClient.currentScreen().resize(320, 240));
         Assert.that(context.computeOnClient(client -> {
-            List<AbstractWidget> widgets = Platform.currentScreen().children().stream()
+            List<AbstractWidget> widgets = PlatformClient.currentScreen().children().stream()
                 .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList();
             List<AbstractWidget> buttons = widgets.stream()
                 .filter(widget -> widget.getMessage().getString().equals("Add-Ons...")).toList();
@@ -77,7 +77,7 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
             return buttons.size() == 1 && buttons.getFirst().getX() >= search.getX() + search.getWidth()
                 && buttons.getFirst().getX() + buttons.getFirst().getWidth() <= 320;
         }), "The world list does not have one Add-Ons button beside its search box.");
-        context.runOnClient(client -> Platform.currentScreen()
+        context.runOnClient(client -> PlatformClient.currentScreen()
             .resize(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight()));
         AddonRows.click(context, "Add-Ons...");
         context.waitForScreen(AddonsScreen.class);
@@ -86,7 +86,7 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
     }
 
     private static AbstractWidget allOnButton() {
-        return Platform.currentScreen().children().stream()
+        return PlatformClient.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
             .filter(widget -> widget.getMessage().getString().equals(ALL_ON))
             .findFirst().orElseThrow(() -> new AssertionError("The list has no " + ALL_ON + " button."));
@@ -118,7 +118,7 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
         backOnTheWorldList(context, root, "Escape");
 
         open(context, root);
-        Assert.that(context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        Assert.that(context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
                 .filter(AbstractWidget.class::isInstance)
                 .map(widget -> ((AbstractWidget) widget).getMessage().getString())
                 .anyMatch(text -> text.startsWith(NOTE))),
@@ -130,7 +130,7 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
         Assert.that(context.computeOnClient(client -> rowsAboveVanilla()),
             "The add-on rows do not come before Bedrock behaviour for vanilla.");
         AddonRows.clickInColumn(context, ALL_ON);
-        Assert.that(context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        Assert.that(context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
                 .filter(AddonRow.class::isInstance).map(AddonRow.class::cast)
                 .allMatch(row -> row.state().equals("On"))),
             "Turn All On left an add-on off.");

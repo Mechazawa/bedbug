@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.client;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.fabricmc.loader.api.FabricLoader;
@@ -51,7 +51,7 @@ public final class TrustedServers {
 
     /** Asks about a changed identity as soon as the world is up with nothing else on the screen. */
     public static void tick(Minecraft client) {
-        if (waitingKey == null || client.level == null || Platform.currentScreen() != null) return;
+        if (waitingKey == null || client.level == null || PlatformClient.currentScreen() != null) return;
         ServerData server = client.getCurrentServer();
         if (server == null || !server.ip.equals(waitingAddress)) {
             clear();
@@ -61,10 +61,10 @@ public final class TrustedServers {
         String key = waitingKey;
         waitingAddress = null;
         waitingKey = null;
-        Platform.setScreen(new ConfirmScreen(accepted -> {
+        PlatformClient.setScreen(new ConfirmScreen(accepted -> {
             if (accepted) {
                 trust(address, key);
-                Platform.setScreen(null);
+                PlatformClient.setScreen(null);
             } else if (client.getConnection() != null) {
                 client.getConnection().getConnection().disconnect(
                     Component.translatable("mcaddon.server_trust.refused"));

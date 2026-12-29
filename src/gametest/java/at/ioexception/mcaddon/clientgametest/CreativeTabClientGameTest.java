@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonItems;
 import net.fabricmc.fabric.api.client.creativetab.v1.FabricCreativeModeInventoryScreen;
@@ -62,10 +62,10 @@ public final class CreativeTabClientGameTest implements FabricClientGameTest {
 
     /** Selects the tab on the open screen and reads back the items the screen then holds. */
     private static Set<String> shown(ClientGameTestContext context, CreativeModeTab tab) {
-        context.runOnClient(client -> ((FabricCreativeModeInventoryScreen) Platform.currentScreen())
+        context.runOnClient(client -> ((FabricCreativeModeInventoryScreen) PlatformClient.currentScreen())
             .setSelectedTab(tab));
         context.waitTick();
-        return context.computeOnClient(client -> ((CreativeModeInventoryScreen) Platform.currentScreen())
+        return context.computeOnClient(client -> ((CreativeModeInventoryScreen) PlatformClient.currentScreen())
             .getMenu().items.stream()
             .map(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())
             .collect(Collectors.toCollection(TreeSet::new)));

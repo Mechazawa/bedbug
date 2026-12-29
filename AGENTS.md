@@ -2256,7 +2256,7 @@ read the easing as 0.99 to the power of a whole number of frames.
   - `lan` runs the first client with a saved world as host. A development-only handler,
     `client/LanRequests`, answers a `lan.request` file in the host's run directory: each line is a
     console command for the integrated server, and `publish` opens the world to the LAN through
-    `Platform.publishServer`, which also turns authentication off because a dev guest has no
+    `PlatformClient.publishServer`, which also turns authentication off because a dev guest has no
     session, then writes the port to `lan.port`; `open <world>` opens a saved world while none is
     open. The host is made creative and the world peaceful before anybody joins, because a zombie
     kills a survival host at night and a dead player holds no chunks. The guest is the second
@@ -4890,7 +4890,7 @@ manifest again: `addons-reshaped` holds a later release of `sv` whose crate has 
   active. It fails without `AddonRegistry.conflict` in `AddonSession.activate`.
 - `AddonSyncReloadClientGameTest` closes the connection from the server while the join's reload is
   on the screen, then again with the client in the world, and expects the installed set back both
-  times. The second close fails when the leave is queued with `Platform.schedule` from the
+  times. The second close fails when the leave is queued with `PlatformClient.schedule` from the
   disconnect event: the client drops its queued tasks as a play connection ends
   (`Minecraft.disconnect` calls `dropAllTasks` first), so the leave never runs.
 - `AddonSyncTransferClientGameTest` has the server hand out `sw` instead of `sv` and `/transfer`
@@ -4939,13 +4939,13 @@ says a switch applies the next time the world opens. The rows are compared with 
 the list the running world opened with: a row turned off that the world plays carries the removal
 warning, and a row off whose pack holds a dimension the dimension warning. Beside Done is **Reopen
 World**, active while the written list differs from the one the world opened with. Decided here: it
-reopens through the existing session machinery and nothing else. `Platform.leaveWorld` saves and
+reopens through the existing session machinery and nothing else. `PlatformClient.leaveWorld` saves and
 leaves the world as the pause menu's own button does (`Minecraft.disconnectFromWorld`, which waits
-for the integrated server to stop), and `Platform.openWorld` opens the folder through the world
+for the integrated server to stop), and `PlatformClient.openWorld` opens the folder through the world
 list's path, where `WorldOpenFlowsMixin` and `AddonSession.holdOpen` drop the leave the disconnect
 noted, activate the list's set on the `settled` chain, reload the resources once and open the world.
 Java's screens refusing a world (failed data packs, a backup question, an older version) only run the
-`onCancel` `Platform.openWorld` is given, so Reopen World's puts the installed set back and opens the
+`onCancel` `PlatformClient.openWorld` is given, so Reopen World's puts the installed set back and opens the
 world list. A LAN guest is disconnected with the host, as with any leave.
 `ReopenRefusedClientGameTest` reopens a world carrying a data pack whose biome does not decode,
 counts one activation on the way to Java's failure screen, and presses Back onto the world list
@@ -7583,7 +7583,7 @@ texture names (`resource.BlockMaterials`).
 - **Where.** `<cache>/block-materials/<commit>/resource_pack/...`, and the converted pack in
   `<cache>/block-materials/<commit>/pack/assets/minecraft/textures/block/<name>_n.png` and `_s.png`,
   written once per converter version (`PackOutput` marker). A map is drawn at the size of Java's own
-  texture (`Platform.gameResource`, the game's own pack and no other). An animated Java texture (taller
+  texture (`PlatformClient.gameResource`, the game's own pack and no other). An animated Java texture (taller
   than wide) gets maps only when every map of its set stacks as many frames the same way, and each map
   then carries a copy of the Java texture's `.mcmeta`, which Iris reads beside a map to animate it
   (`BlockMaterials.JavaTexture`): the lanterns, whose Bedrock maps stack three frames as Java's colour

@@ -8,7 +8,7 @@ import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.WorldPackSettings;
@@ -61,9 +61,9 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             Worlds.waitForChunks(world);
-            context.runOnClient(client -> Platform.setScreen(new AddonOptionsScreen(null)));
+            context.runOnClient(client -> PlatformClient.setScreen(new AddonOptionsScreen(null)));
             context.waitForScreen(AddonOptionsScreen.class);
-            context.runOnClient(client -> nested(Platform.currentScreen(),
+            context.runOnClient(client -> nested(PlatformClient.currentScreen(),
                     net.minecraft.network.chat.Component.translatable("mcaddon.addons.button").getString())
                 .onPress(new net.minecraft.client.input.MouseButtonInfo(0, 0)));
             context.waitForScreen(AddonsScreen.class);
@@ -84,7 +84,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
     }
 
     private static void openFromThePauseMenu(ClientGameTestContext context) {
-        context.runOnClient(client -> Platform.setScreen(new PauseScreen(true)));
+        context.runOnClient(client -> PlatformClient.setScreen(new PauseScreen(true)));
         context.waitForScreen(PauseScreen.class);
         context.clickScreenButton("mcaddon.addons.button");
         context.waitForScreen(AddonsScreen.class);
@@ -96,32 +96,32 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         clickOnRow(context, "Compatibility");
         context.waitForScreen(AddonReportScreen.class);
         context.clickScreenButton("mcaddon.report.details.show");
-        Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).containsAll(List.of(
+        Worlds.waitForClient(context, client -> shown(PlatformClient.currentScreen()).containsAll(List.of(
                 "Behavior pack: " + ADDON + " 1.0.0", "Resource pack: " + ADDON + " 1.0.0", "Module: script 1.0.0"))
-                && shown(Platform.currentScreen()).contains("Textures, models and the controllers drawing them."),
+                && shown(PlatformClient.currentScreen()).contains("Textures, models and the controllers drawing them."),
             PATIENCE, () -> "Expected Show details to list both packs and their modules, and found "
-                + shown(Platform.currentScreen()));
-        context.runOnClient(client -> Platform.currentScreen().onClose());
+                + shown(PlatformClient.currentScreen()));
+        context.runOnClient(client -> PlatformClient.currentScreen().onClose());
         context.waitForScreen(AddonsScreen.class);
 
         clickOnRow(context, "Settings");
-        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof PackSettingsScreen, PATIENCE,
-            () -> "Expected Settings to open the add-on's settings, and found " + Platform.currentScreen() + " "
-                + shown(Platform.currentScreen()));
-        Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).contains("Ember glows: On")
-                && widget(Platform.currentScreen(), "Ember glows: On").active, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof PackSettingsScreen, PATIENCE,
+            () -> "Expected Settings to open the add-on's settings, and found " + PlatformClient.currentScreen() + " "
+                + shown(PlatformClient.currentScreen()));
+        Worlds.waitForClient(context, client -> shown(PlatformClient.currentScreen()).contains("Ember glows: On")
+                && widget(PlatformClient.currentScreen(), "Ember glows: On").active, PATIENCE,
             () -> "Expected the host's own world settings to be changeable, and found "
-                + shown(Platform.currentScreen()));
+                + shown(PlatformClient.currentScreen()));
         Assert.that(shown(context).contains("For this world") && shown(context).contains("For you"),
             "Expected the settings headed by whom they are for, and found " + shown(context));
     }
 
     private static AddonRow addonRow() {
-        return widgets(Platform.currentScreen()).stream()
+        return widgets(PlatformClient.currentScreen()).stream()
             .filter(AddonRow.class::isInstance)
             .map(AddonRow.class::cast)
             .findFirst()
-            .orElseThrow(() -> new AssertionError("No add-on row on " + Platform.currentScreen()));
+            .orElseThrow(() -> new AssertionError("No add-on row on " + PlatformClient.currentScreen()));
     }
 
     private static void collapsedRow(ClientGameTestContext context) {
@@ -136,14 +136,14 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         boolean registered = context.computeOnClient(client ->
             at.ioexception.mcaddon.client.render.MadeImages.pixels(row.icon()) != null);
         Assert.that(registered, "Expected the test add-on's own icon registered as a texture, and found " + row.icon());
-        Assert.that(context.computeOnClient(client -> widget(Platform.currentScreen(), "Settings").active),
+        Assert.that(context.computeOnClient(client -> widget(PlatformClient.currentScreen(), "Settings").active),
             "Expected the add-on with settings to have its settings button on.");
     }
 
     private static void expandedRow(ClientGameTestContext context) {
         clickRow(context);
         Worlds.waitForClient(context, client -> addonRow().expanded(), PATIENCE,
-            () -> "Expected a click on the row to open it, and found " + shown(Platform.currentScreen()));
+            () -> "Expected a click on the row to open it, and found " + shown(PlatformClient.currentScreen()));
         List<String> listed = context.computeOnClient(client -> addonRow().details());
         String text = listed.stream().map(String::strip).collect(java.util.stream.Collectors.joining(" "));
         int behaviour = text.indexOf(BEHAVIOUR_DESCRIPTION);
@@ -156,7 +156,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
 
         clickRow(context);
         Worlds.waitForClient(context, client -> !addonRow().expanded(), PATIENCE,
-            () -> "Expected a second click to close the row, and found " + shown(Platform.currentScreen()));
+            () -> "Expected a second click to close the row, and found " + shown(PlatformClient.currentScreen()));
     }
 
     private static void clickRow(ClientGameTestContext context) {
@@ -217,7 +217,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
 
     private static void refusedWithoutOperator(ClientGameTestContext context, TestDedicatedServerContext server) {
         server.runOnServer(minecraft -> PlatformCommands.setOperator(minecraft, player(minecraft), false));
-        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
+        context.runOnClient(client -> PlatformClient.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
         Assert.that(!shown(context).contains("Turn add-ons on or off for a world in Edit World.")
                 && shown(context).stream().noneMatch(line -> line.startsWith(IN_WORLD_HINT))
@@ -225,14 +225,15 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
             "Expected the Add-Ons screen on a server to switch nothing and say nothing of switching, and found "
                 + shown(context));
         clickOnRow(context, "Settings");
-        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof PackSettingsScreen, PATIENCE,
-            () -> "Expected Settings to open the add-on's settings, and found " + Platform.currentScreen() + " "
-                + shown(Platform.currentScreen()));
-        Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).stream()
+        Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof PackSettingsScreen, PATIENCE,
+            () -> "Expected Settings to open the add-on's settings, and found " + PlatformClient.currentScreen() + " "
+                + shown(PlatformClient.currentScreen()));
+        Worlds.waitForClient(context, client -> shown(PlatformClient.currentScreen()).stream()
                 .anyMatch(line -> line.startsWith("Only an operator or the owner of the world")), PATIENCE,
             () -> "Expected a player who is no operator told they cannot change the world's settings, and found "
-                + shown(Platform.currentScreen()));
-        Assert.that(!context.computeOnClient(client -> widget(Platform.currentScreen(), "Ember glows: On").active),
+                + shown(PlatformClient.currentScreen()));
+        Assert.that(
+            !context.computeOnClient(client -> widget(PlatformClient.currentScreen(), "Ember glows: On").active),
             "Expected the world's toggle greyed out for a player who is no operator.");
 
         context.runOnClient(client -> Channels.sendRequest(WorldPackSettings.KIND,
@@ -244,15 +245,16 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
             minecraft -> "Expected a change from a player who is no operator refused, and found " + tags(minecraft));
 
         server.runOnServer(minecraft -> PlatformCommands.setOperator(minecraft, player(minecraft), true));
-        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
+        context.runOnClient(client -> PlatformClient.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
         clickOnRow(context, "Settings");
-        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof PackSettingsScreen, PATIENCE,
-            () -> "Expected Settings to open the add-on's settings, and found " + Platform.currentScreen() + " "
-                + shown(Platform.currentScreen()));
-        Worlds.waitForClient(context, client -> widget(Platform.currentScreen(), "Ember glows: On").active, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof PackSettingsScreen, PATIENCE,
+            () -> "Expected Settings to open the add-on's settings, and found " + PlatformClient.currentScreen() + " "
+                + shown(PlatformClient.currentScreen()));
+        Worlds.waitForClient(context, client -> widget(PlatformClient.currentScreen(), "Ember glows: On").active,
+            PATIENCE,
             () -> "Expected an operator able to change the world's settings, and found "
-                + shown(Platform.currentScreen()));
+                + shown(PlatformClient.currentScreen()));
         click(context, "Ember glows: On");
         Worlds.waitForServer(context, server,
             minecraft -> tags(minecraft).contains("tp:setting_heard_ember_glows_false"), PATIENCE,
@@ -278,8 +280,8 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
     }
 
     private static void waitForShown(ClientGameTestContext context, String label) {
-        Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).contains(label), PATIENCE,
-            () -> "Expected " + label + " on the settings screen, and found " + shown(Platform.currentScreen()));
+        Worlds.waitForClient(context, client -> shown(PlatformClient.currentScreen()).contains(label), PATIENCE,
+            () -> "Expected " + label + " on the settings screen, and found " + shown(PlatformClient.currentScreen()));
     }
 
     /** A button anywhere among the screen's widgets, a row of an options list included. */
@@ -305,13 +307,13 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
     private static void clickOnRow(ClientGameTestContext context, String label) {
         AddonRows.reveal(context, screen -> addonRow());
         double[] point = context.computeOnClient(client -> {
-            AddonRow row = widgets(Platform.currentScreen()).stream()
+            AddonRow row = widgets(PlatformClient.currentScreen()).stream()
                 .filter(AddonRow.class::isInstance)
                 .map(AddonRow.class::cast)
                 .filter(one -> one.title().equals(ADDON + " 1.0.0"))
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("No row for " + ADDON + " on " + Platform.currentScreen()));
-            AbstractWidget button = widgets(Platform.currentScreen()).stream()
+                .orElseThrow(() -> new AssertionError("No row for " + ADDON + " on " + PlatformClient.currentScreen()));
+            AbstractWidget button = widgets(PlatformClient.currentScreen()).stream()
                 .filter(widget -> widget.getMessage().getString().equals(label))
                 .filter(widget -> widget.getY() >= row.getY() && widget.getY() < row.getY() + row.getHeight())
                 .findFirst()
@@ -349,7 +351,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
     private static void pointAndPress(ClientGameTestContext context, String label, double along) {
         bringIntoView(context, label);
         double[] point = context.computeOnClient(client -> {
-            AbstractWidget widget = widget(Platform.currentScreen(), label);
+            AbstractWidget widget = widget(PlatformClient.currentScreen(), label);
             int inset = widget instanceof AbstractSliderButton ? 4 : 0;
             int scale = client.getWindow().getGuiScale();
             return new double[] {(widget.getX() + inset + along * (widget.getWidth() - 2 * inset)) * scale,
@@ -362,7 +364,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
     private static void bringIntoView(ClientGameTestContext context, String label) {
         for (int notch = 0; notch < PATIENCE; notch++) {
             int off = context.computeOnClient(client -> {
-                Screen screen = Platform.currentScreen();
+                Screen screen = PlatformClient.currentScreen();
                 AbstractWidget widget = widget(screen, label);
                 if (widget.getY() < VIEW_MARGIN) return 1;
                 return widget.getY() + widget.getHeight() > screen.height - VIEW_MARGIN ? -1 : 0;
@@ -389,7 +391,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
     }
 
     private static List<String> shown(ClientGameTestContext context) {
-        return context.computeOnClient(client -> shown(Platform.currentScreen()));
+        return context.computeOnClient(client -> shown(PlatformClient.currentScreen()));
     }
 
     private static List<String> shown(Screen screen) {

@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.bedrock.ui.UiPlaced;
 import at.ioexception.mcaddon.client.render.AddonClientAssets;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.FormIcon;
@@ -127,15 +127,15 @@ public final class AddonFormScreen extends Screen {
      */
     public static void receive(int formId, String description) {
         if (description.isEmpty()) {
-            Platform.setScreen(null);
+            PlatformClient.setScreen(null);
             return;
         }
 
         JsonElement parsed = JsonParser.parseString(description);
         JsonObject body = parsed.isJsonObject() ? parsed.getAsJsonObject() : new JsonObject();
         if (body.remove("update") == null) {
-            Platform.setScreen(new AddonFormScreen(formId, body));
-        } else if (Platform.currentScreen() instanceof AddonFormScreen open && open.formId == formId) {
+            PlatformClient.setScreen(new AddonFormScreen(formId, body));
+        } else if (PlatformClient.currentScreen() instanceof AddonFormScreen open && open.formId == formId) {
             open.update(body);
         }
     }
@@ -635,7 +635,7 @@ public final class AddonFormScreen extends Screen {
         }
 
         Channels.sendFormResponse(formId, response.toString());
-        if (!cancelled) Platform.setScreen(null);
+        if (!cancelled) PlatformClient.setScreen(null);
     }
 
     /**

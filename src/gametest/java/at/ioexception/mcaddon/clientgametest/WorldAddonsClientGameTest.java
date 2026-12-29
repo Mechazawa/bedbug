@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.client.screen.AddonRow;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -94,16 +95,16 @@ public final class WorldAddonsClientGameTest implements FabricClientGameTest {
 
     /** The state the pause menu's Add-Ons screen gives the test add-on's row. */
     private static String rowState(ClientGameTestContext context) {
-        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
+        context.runOnClient(client -> PlatformClient.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
-        String state = context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        String state = context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
             .filter(AddonRow.class::isInstance)
             .map(AddonRow.class::cast)
             .filter(row -> row.title().startsWith(ADDON + " "))
             .map(AddonRow::state)
             .findFirst()
             .orElse("missing"));
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> PlatformClient.setScreen(null));
         return state;
     }
 

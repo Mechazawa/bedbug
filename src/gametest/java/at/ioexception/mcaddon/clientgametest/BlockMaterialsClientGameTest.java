@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.pack.McAddonPaths;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.resource.BlockMaterials;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -47,7 +47,7 @@ public final class BlockMaterialsClientGameTest implements FabricClientGameTest 
         }
 
         context.runOnClient(client -> MojangDownload.MATERIALS.agree());
-        Worlds.waitForClient(context, client -> Platform.overlay(client) == null
+        Worlds.waitForClient(context, client -> PlatformClient.overlay(client) == null
                 && client.getResourcePackRepository().getSelectedIds().contains(LOWEST), PATIENCE,
             () -> "the block materials never entered the resources: " + MojangDownload.MATERIALS.progress());
         try (TestSingleplayerContext world = context.worldBuilder().create();
@@ -77,7 +77,7 @@ public final class BlockMaterialsClientGameTest implements FabricClientGameTest 
                 MojangDownload.MATERIALS.decline();
                 client.reloadResourcePacks();
             });
-            Worlds.waitForClient(context, client -> Platform.overlay(client) == null
+            Worlds.waitForClient(context, client -> PlatformClient.overlay(client) == null
                     && !client.getResourcePackRepository().getSelectedIds().contains(LOWEST), PATIENCE,
                 () -> "the block materials stayed in the resources once declined.");
             int copperOff = shaders.pixelAt(copper);

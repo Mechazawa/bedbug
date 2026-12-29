@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -52,16 +53,16 @@ public final class FormClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("bedrock execute as @a run scriptevent tp:handbook");
 
             context.waitForScreen(AddonFormScreen.class);
-            Screen handbook = context.computeOnClient(client -> Platform.currentScreen());
+            Screen handbook = context.computeOnClient(client -> PlatformClient.currentScreen());
             List<String> firstShown = shown(context);
             expect(firstShown.contains("Handbook, page 1 of 2"), "the first page's heading", firstShown);
             expect(firstShown.contains(FIRST_PAGE), "the first page's text", firstShown);
             expect(!firstShown.contains(SECOND_PAGE), "no text from the second page", firstShown);
 
             context.clickScreenButton("Next page");
-            context.waitFor(client -> shown(Platform.currentScreen()).contains(SECOND_PAGE));
+            context.waitFor(client -> shown(PlatformClient.currentScreen()).contains(SECOND_PAGE));
             List<String> secondShown = shown(context);
-            expect(context.computeOnClient(client -> Platform.currentScreen()) == handbook,
+            expect(context.computeOnClient(client -> PlatformClient.currentScreen()) == handbook,
                 "the same screen after a page turn", secondShown);
             expect(secondShown.contains("Handbook, page 2 of 2"), "the second page's heading", secondShown);
             expect(!secondShown.contains(FIRST_PAGE), "no text from the first page", secondShown);
@@ -116,7 +117,8 @@ public final class FormClientGameTest implements FabricClientGameTest {
             "the dropdown's description and its item's", shown(context));
         expect(hover(context, "Apply").equals("Keeps the shape"), "the button's tooltip", shown(context));
         context.clickScreenButton("Shape: Round");
-        context.waitFor(client -> hoverOn(Platform.currentScreen(), "Shape: Square").endsWith("Has four corners"));
+        context.waitFor(client ->
+            hoverOn(PlatformClient.currentScreen(), "Shape: Square").endsWith("Has four corners"));
         context.clickScreenButton("Close");
         context.waitForScreen(null);
     }
@@ -141,7 +143,7 @@ public final class FormClientGameTest implements FabricClientGameTest {
             "the sponge's item icon drawn for textures/blocks/sponge", shown(context));
 
         context.runOnClient(client -> {
-            AddonFormScreen form = (AddonFormScreen) Platform.currentScreen();
+            AddonFormScreen form = (AddonFormScreen) PlatformClient.currentScreen();
             ScreenRectangle panel = form.panel();
             ScreenRectangle window = form.window();
             List<String> shown = shown(form);
@@ -187,7 +189,7 @@ public final class FormClientGameTest implements FabricClientGameTest {
     }
 
     private static String hover(ClientGameTestContext context, String label) {
-        return context.computeOnClient(client -> hoverOn(Platform.currentScreen(), label));
+        return context.computeOnClient(client -> hoverOn(PlatformClient.currentScreen(), label));
     }
 
     /** The text of the tooltip a widget holds, read off the widget rather than off what is drawn. */
@@ -220,7 +222,7 @@ public final class FormClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("bedrock execute as @a run scriptevent tp:ledger");
             context.waitForScreen(AddonFormScreen.class);
             ScreenRectangle[] bounds = context.computeOnClient(client -> {
-                AddonFormScreen form = (AddonFormScreen) Platform.currentScreen();
+                AddonFormScreen form = (AddonFormScreen) PlatformClient.currentScreen();
                 return new ScreenRectangle[] {form.panel(), form.window()};
             });
             expect(bounds[0].right() - bounds[1].right() - (bounds[1].left() - bounds[0].left()) >= 10,
@@ -239,7 +241,7 @@ public final class FormClientGameTest implements FabricClientGameTest {
 
             int scrolledTo = top(context, SIGN);
             clickWithPointer(context, TALLY);
-            context.waitFor(client -> shown(Platform.currentScreen()).contains("Tallied 1 times"));
+            context.waitFor(client -> shown(PlatformClient.currentScreen()).contains("Tallied 1 times"));
             expect(top(context, SIGN) == scrolledTo, "the ledger scrolled where it was after the pack redrew"
                 + " it, with its last button at " + scrolledTo + " and not " + top(context, SIGN), shown(context));
 
@@ -261,12 +263,12 @@ public final class FormClientGameTest implements FabricClientGameTest {
     }
 
     private static int top(ClientGameTestContext context, String label) {
-        return context.computeOnClient(client -> widget(Platform.currentScreen(), label).getY());
+        return context.computeOnClient(client -> widget(PlatformClient.currentScreen(), label).getY());
     }
 
     private static boolean inView(ClientGameTestContext context, String label) {
         return context.computeOnClient(client -> {
-            AddonFormScreen screen = (AddonFormScreen) Platform.currentScreen();
+            AddonFormScreen screen = (AddonFormScreen) PlatformClient.currentScreen();
             AbstractWidget widget = widget(screen, label);
             return widget.getY() >= screen.window().top()
                 && widget.getY() + widget.getHeight() <= screen.window().bottom();
@@ -276,7 +278,7 @@ public final class FormClientGameTest implements FabricClientGameTest {
     /** A click placed where the widget is drawn, which reaches a widget only while it is shown. */
     private static void clickWithPointer(ClientGameTestContext context, String label) {
         double[] centre = context.computeOnClient(client -> {
-            AbstractWidget widget = widget(Platform.currentScreen(), label);
+            AbstractWidget widget = widget(PlatformClient.currentScreen(), label);
             int scale = client.getWindow().getGuiScale();
             return new double[] {(widget.getX() + widget.getWidth() / 2.0) * scale,
                 (widget.getY() + widget.getHeight() / 2.0) * scale};
@@ -304,7 +306,7 @@ public final class FormClientGameTest implements FabricClientGameTest {
     }
 
     private static List<String> shown(ClientGameTestContext context) {
-        return context.computeOnClient(client -> shown(Platform.currentScreen()));
+        return context.computeOnClient(client -> shown(PlatformClient.currentScreen()));
     }
 
     /** The text of every widget on a screen, which is how the form draws its labels and buttons. */

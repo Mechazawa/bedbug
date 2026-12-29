@@ -12,7 +12,7 @@ import at.ioexception.mcaddon.client.render.JavaModelPoses;
 import at.ioexception.mcaddon.client.render.EntityProperties;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.platform.PlatformRegistries;
 import at.ioexception.mcaddon.registry.ActiveAddons;
@@ -88,7 +88,7 @@ public final class McAddonClient implements ClientModInitializer {
                 case at.ioexception.mcaddon.bedrock.entity.LevelSeed.KIND ->
                     at.ioexception.mcaddon.bedrock.entity.LevelSeed.accept(body);
                 case at.ioexception.mcaddon.server.WorldPackSettings.KIND -> PlayerPackSettings.accept(body);
-                case at.ioexception.mcaddon.report.Compatibility.KIND -> Platform.setScreen(
+                case at.ioexception.mcaddon.report.Compatibility.KIND -> PlatformClient.setScreen(
                     new at.ioexception.mcaddon.client.screen.AddonReportScreen(null,
                         at.ioexception.mcaddon.report.Compatibility.decode(body)));
                 case at.ioexception.mcaddon.script.surface.Sounds.KIND -> PlayerSounds.accept(body);

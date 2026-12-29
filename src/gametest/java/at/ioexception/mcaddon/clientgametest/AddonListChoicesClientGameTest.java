@@ -7,7 +7,7 @@ import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackSettings;
 import at.ioexception.mcaddon.pack.PendingUpdates;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.report.Verdict;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -62,7 +62,7 @@ public final class AddonListChoicesClientGameTest implements FabricClientGameTes
             onTheTitleScreen(context, chosen);
             askedBeforeOpening(context);
         } finally {
-            context.runOnClient(client -> Platform.setScreen(null));
+            context.runOnClient(client -> PlatformClient.setScreen(null));
             write(chosen, chosenBefore);
             context.runOnClient(client -> {
                 PackSettings.CHOSEN.replace(null);
@@ -73,7 +73,7 @@ public final class AddonListChoicesClientGameTest implements FabricClientGameTes
     }
 
     private static void onTheTitleScreen(ClientGameTestContext context, Path chosen) {
-        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(new TitleScreen())));
+        context.runOnClient(client -> PlatformClient.setScreen(AddonsScreen.of(new TitleScreen())));
         context.waitForScreen(AddonsScreen.class);
         Assert.that(!ActiveAddons.isActive(SHOWCASE), "The Showcase is played with no world open.");
         Assert.that("Off in new worlds".equals(AddonRows.state(context, SHOWCASE))
@@ -84,7 +84,7 @@ public final class AddonListChoicesClientGameTest implements FabricClientGameTes
         AddonRows.clickOnRow(context, SHOWCASE, "Compatibility");
         context.waitForScreen(AddonReportScreen.class);
         Verdict.Level level = context.computeOnClient(client ->
-            ((AddonReportScreen) Platform.currentScreen()).report().verdict().level());
+            ((AddonReportScreen) PlatformClient.currentScreen()).report().verdict().level());
         Assert.that(level != Verdict.Level.OFF, "With no world open the Showcase reads off in this world.");
         AddonRows.click(context, "Done");
         context.waitForScreen(AddonsScreen.class);
@@ -110,7 +110,7 @@ public final class AddonListChoicesClientGameTest implements FabricClientGameTes
         Assert.that(PendingUpdates.removing(McAddonPaths.cache(), entry), "Remove did not queue the Showcase.");
         AddonRows.clickOnRow(context, SHOWCASE, "Keep");
         Assert.that(!PendingUpdates.removing(McAddonPaths.cache(), entry), "Keep did not take the removal back.");
-        Assert.that(context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        Assert.that(context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
                 .filter(AbstractWidget.class::isInstance)
                 .anyMatch(widget -> ((AbstractWidget) widget).getMessage().getString().equals("Remove"))),
             "After Keep the Showcase's row does not offer Remove again.");
@@ -140,7 +140,7 @@ public final class AddonListChoicesClientGameTest implements FabricClientGameTes
         WorldAddonList named = new WorldAddonList(List.of(
             new WorldAddonList.Entry(AddonRows.uuid(SHOWCASE), "Showcase", false)));
         named.write(root);
-        context.runOnClient(client -> Platform.setScreen(new SelectWorldScreen(null)));
+        context.runOnClient(client -> PlatformClient.setScreen(new SelectWorldScreen(null)));
         context.waitFor(client -> CreateWorldAddonsClientGameTest.entry(levelId) != null);
         context.runOnClient(client -> CreateWorldAddonsClientGameTest.entry(levelId).recreateWorld());
         Worlds.waitForClient(context, client -> Worlds.overlay(client) == null

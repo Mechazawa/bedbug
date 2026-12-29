@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonReportScreen;
 import at.ioexception.mcaddon.convert.ConvertedPack;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.report.Compatibility;
 import at.ioexception.mcaddon.report.Verdict;
@@ -37,32 +37,32 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
         Compatibility clean = new Compatibility("Clean Add-On 1.0.0",
             new Verdict.Facts(true, 0, null, 0, true, false).verdict(), List.of(), List.of(), List.of(),
             new Compatibility.Contents(1, 1, 1, 1, false));
-        context.runOnClient(client -> Platform.setScreen(
+        context.runOnClient(client -> PlatformClient.setScreen(
             new AddonReportScreen(null, Compatibility.decode(clean.encode()))));
         context.waitForScreen(AddonReportScreen.class);
-        List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
+        List<String> shown = context.computeOnClient(client -> shown(PlatformClient.currentScreen()));
         Assert.that(shown.equals(List.of("Clean Add-On 1.0.0 Compatibility",
                 "Works. Adds 1 mob, 1 item, 1 block and 1 sound.", "Done")),
             "A clean add-on's report shows more than its verdict and contents: " + shown);
-        context.runOnClient(client -> Platform.currentScreen().onClose());
+        context.runOnClient(client -> PlatformClient.currentScreen().onClose());
     }
 
     /** `/mcaddon report tp` opens the test pack's report, built where its script runs. */
     private static void typed(ClientGameTestContext context) {
         context.runOnClient(client -> client.player.connection.sendCommand("mcaddon report tp"));
-        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonReportScreen, PATIENCE,
-            () -> "/mcaddon report tp opened no report, and the screen is " + Platform.currentScreen());
+        Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof AddonReportScreen, PATIENCE,
+            () -> "/mcaddon report tp opened no report, and the screen is " + PlatformClient.currentScreen());
 
         Compatibility expected = context.computeOnClient(client ->
             Compatibility.of(testPack(), ActiveAddons.active(), client.getSingleplayerServer()));
         Compatibility opened = context.computeOnClient(client ->
-            ((AddonReportScreen) Platform.currentScreen()).report());
+            ((AddonReportScreen) PlatformClient.currentScreen()).report());
         Assert.that(opened.name().equals("Test Add-On 1.0.0")
                 && opened.verdict().english().equals(expected.verdict().english()),
             () -> "The report opened reads \"" + opened.name() + ": " + opened.verdict().english()
                 + "\", where the test pack's own reads \"" + expected.verdict().english() + "\".");
 
-        List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
+        List<String> shown = context.computeOnClient(client -> shown(PlatformClient.currentScreen()));
         Assert.that(shown.get(1).startsWith(opened.verdict().english()),
             "The verdict does not open the card under the title: " + shown);
         Assert.that(shown.contains("Looks"), "The test pack's report has no Looks heading: " + shown);
@@ -70,12 +70,12 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
             "The raw names are shown before Show details is pressed: " + shown);
 
         context.clickScreenButton("mcaddon.report.details.show");
-        Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).stream()
+        Worlds.waitForClient(context, client -> shown(PlatformClient.currentScreen()).stream()
                 .anyMatch(line -> line.contains("block trait minecraft:connection")), PATIENCE,
-            () -> "Show details does not list the raw names: " + shown(Platform.currentScreen()));
+            () -> "Show details does not list the raw names: " + shown(PlatformClient.currentScreen()));
         String first = opened.details().getFirst().substring(0, Math.min(20, opened.details().getFirst().length()));
         int[] place = context.computeOnClient(client -> {
-            Screen screen = Platform.currentScreen();
+            Screen screen = PlatformClient.currentScreen();
             int top = screen.children().stream().filter(AbstractWidget.class::isInstance)
                 .map(AbstractWidget.class::cast)
                 .filter(widget -> widget.getMessage().getString().startsWith(first)).mapToInt(AbstractWidget::getY)
@@ -84,7 +84,7 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
         });
         Assert.that(place[0] >= 0 && place[0] < place[1] / 2,
             "Show details left the first detail line out of view, at y " + place[0] + " of " + place[1] + ".");
-        context.runOnClient(client -> Platform.currentScreen().onClose());
+        context.runOnClient(client -> PlatformClient.currentScreen().onClose());
     }
 
     private static ConvertedPack testPack() {

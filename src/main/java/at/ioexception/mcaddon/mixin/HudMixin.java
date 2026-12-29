@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.bedrock.ui.HudPiece;
 import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.PackHudText;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import com.llamalad7.mixinextras.injector.WrapWithCondition;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -88,7 +88,7 @@ public abstract class HudMixin {
 
     @Inject(method = "extractChat", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideChat(CallbackInfo info) {
-        if (!(Platform.currentScreen() instanceof net.minecraft.client.gui.screens.ChatScreen)
+        if (!(PlatformClient.currentScreen() instanceof net.minecraft.client.gui.screens.ChatScreen)
             && PackHudText.hides(HudPiece.CHAT)) {
             info.cancel();
         }

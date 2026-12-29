@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.client;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 
@@ -52,8 +52,8 @@ public final class LanRequests {
             if (command.isEmpty()) continue;
             if (idle) {
                 if (command.startsWith("open ")) {
-                    Platform.openWorld(command.substring("open ".length()),
-                        () -> Platform.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
+                    PlatformClient.openWorld(command.substring("open ".length()),
+                        () -> PlatformClient.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
                 }
                 continue;
             }
@@ -72,7 +72,7 @@ public final class LanRequests {
             try (ServerSocket probe = new ServerSocket(0)) {
                 port = probe.getLocalPort();
             }
-            boolean opened = Platform.publishServer(server, port);
+            boolean opened = PlatformClient.publishServer(server, port);
             McAddon.LOGGER.info("LAN request answered: published={} port={}", opened, port);
             if (opened) {
                 Files.writeString(client.gameDirectory.toPath().resolve("lan.port"),

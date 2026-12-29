@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -114,7 +114,7 @@ public final class TradeClientGameTest implements FabricClientGameTest {
         int opened = world.getServer().computeOnServer(MinecraftServer::getTickCount);
         for (int tick = 0; tick < HELD_TICKS; tick++) {
             context.waitTick();
-            boolean open = context.computeOnClient(client -> Platform.currentScreen() instanceof MerchantScreen);
+            boolean open = context.computeOnClient(client -> PlatformClient.currentScreen() instanceof MerchantScreen);
             int held = world.getServer().computeOnServer(MinecraftServer::getTickCount) - opened;
             Assert.that(open, "Expected the villager's trading screen to stay open while the test add-on held the"
                 + " villager in place, and it closed " + held + " ticks after it opened.");
@@ -148,12 +148,13 @@ public final class TradeClientGameTest implements FabricClientGameTest {
     }
 
     private static List<MerchantOffer> offers(Minecraft client) {
-        return Platform.currentScreen() instanceof MerchantScreen screen ? screen.getMenu().getOffers() : List.of();
+        return PlatformClient.currentScreen() instanceof MerchantScreen screen
+            ? screen.getMenu().getOffers() : List.of();
     }
 
     /** The screen's buttons, those inside a scrolling list of them included, as 26.4 holds the offers. */
     private static List<Button> tradeButtons(Minecraft client) {
-        return Platform.currentScreen().children().stream().flatMap(TradeClientGameTest::within)
+        return PlatformClient.currentScreen().children().stream().flatMap(TradeClientGameTest::within)
             .filter(Button.class::isInstance).map(Button.class::cast).toList();
     }
 

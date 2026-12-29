@@ -9,7 +9,7 @@ import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackOrder;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.pack.ReceivedArchives;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonRegistry;
 import at.ioexception.mcaddon.resource.AddonPacks;
@@ -150,7 +150,7 @@ public final class AddonSession {
 
                     @Override
                     public void progress(Incoming.Progress progress) {
-                        Platform.schedule(() -> {
+                        PlatformClient.schedule(() -> {
                             if (!visit.closed && !visit.downloaded) downloading(progress);
                         });
                     }
@@ -267,7 +267,7 @@ public final class AddonSession {
             return null;
         }
         Incoming incoming = new Incoming(manifest, ReceivedArchives.inCache(), link,
-            whole -> Platform.schedule(() -> enter(whole, visit)));
+            whole -> PlatformClient.schedule(() -> enter(whole, visit)));
         incoming.start(installedArchives(), freeSpace());
         return incoming;
     }
@@ -311,7 +311,8 @@ public final class AddonSession {
         if (asked.isPresent()) {
             leaveIfEnded();
             registerWaiting();
-            Platform.setScreen(AddonsScreen.forFirstOpen(Platform.currentScreen(), world, asked.get(), open));
+            PlatformClient.setScreen(AddonsScreen.forFirstOpen(PlatformClient.currentScreen(), world, asked.get(),
+                open));
             return true;
         }
         AddonSet set = list.resolve(installed);
@@ -321,7 +322,7 @@ public final class AddonSession {
         registerWaiting();
         if (settled.isDone() && ActiveAddons.isActive(set)) return false;
 
-        play(set).thenRun(() -> Platform.schedule(() -> {
+        play(set).thenRun(() -> PlatformClient.schedule(() -> {
             reopening = true;
             try {
                 open.run();
@@ -515,7 +516,7 @@ public final class AddonSession {
 
     /** Writes on the connecting screen what the join is doing, where that screen is up. */
     private static void status(Component status) {
-        if (Platform.currentScreen() instanceof ConnectScreen screen) {
+        if (PlatformClient.currentScreen() instanceof ConnectScreen screen) {
             ((ConnectScreenInvoker) screen).mcaddon$updateStatus(status);
         }
     }

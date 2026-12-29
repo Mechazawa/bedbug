@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.bedrock.ui.UiPlaced;
 import at.ioexception.mcaddon.client.render.PackHudText;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.clientgametest.mixin.HudTextAccessor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -43,10 +43,11 @@ public final class JsonUiClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("bedrock execute as @a run scriptevent tp:tiles");
         context.waitForScreen(AddonFormScreen.class);
 
-        UiPlaced layout = context.computeOnClient(client -> ((AddonFormScreen) Platform.currentScreen()).packLayout());
+        UiPlaced layout = context.computeOnClient(client -> ((AddonFormScreen) PlatformClient.currentScreen())
+            .packLayout());
         if (layout == null) throw new AssertionError("The tiles form was drawn as this mod's own form");
-        int[] screen = context.computeOnClient(client -> new int[] {Platform.currentScreen().width,
-            Platform.currentScreen().height});
+        int[] screen = context.computeOnClient(client -> new int[] {PlatformClient.currentScreen().width,
+            PlatformClient.currentScreen().height});
 
         UiPlaced form = named(layout, "tp_tiles_form").get(0);
         expect(form.width() == 180 && form.height() == 120, "the form panel at 180 by 120, not "
@@ -86,7 +87,8 @@ public final class JsonUiClientGameTest implements FabricClientGameTest {
     private static void plainTiles(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("bedrock execute as @a run scriptevent tp:tiles plain");
         context.waitForScreen(AddonFormScreen.class);
-        expect(context.computeOnClient(client -> ((AddonFormScreen) Platform.currentScreen()).packLayout()) == null,
+        expect(context.computeOnClient(client -> ((AddonFormScreen) PlatformClient.currentScreen())
+            .packLayout()) == null,
             "a form whose title the pack does not route drawn as this mod's own");
         expect(javaButtons(context).contains("Tile 2"), "Java buttons for the plain form, not "
             + javaButtons(context));
@@ -164,7 +166,7 @@ public final class JsonUiClientGameTest implements FabricClientGameTest {
     }
 
     private static List<String> labels(ClientGameTestContext context) {
-        return context.computeOnClient(client -> widgets(Platform.currentScreen()).stream()
+        return context.computeOnClient(client -> widgets(PlatformClient.currentScreen()).stream()
             .filter(StringWidget.class::isInstance)
             .map(widget -> widget.getMessage().getString())
             .toList());
@@ -172,7 +174,7 @@ public final class JsonUiClientGameTest implements FabricClientGameTest {
 
     /** The labels of every Java button with a label, which the pack's unseen tile buttons have not. */
     private static List<String> javaButtons(ClientGameTestContext context) {
-        return context.computeOnClient(client -> widgets(Platform.currentScreen()).stream()
+        return context.computeOnClient(client -> widgets(PlatformClient.currentScreen()).stream()
             .filter(Button.class::isInstance)
             .map(widget -> widget.getMessage().getString())
             .filter(label -> !label.isEmpty())

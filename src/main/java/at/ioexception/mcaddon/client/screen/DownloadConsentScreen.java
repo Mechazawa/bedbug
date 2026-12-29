@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.client.screen;
 import at.ioexception.mcaddon.client.download.DownloadConsent;
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -131,6 +131,6 @@ public final class DownloadConsentScreen extends Screen {
     /** Records the answer first, so the screen shown next does not ask again, then shows the downloads. */
     private void answer(boolean visuals, boolean materials) {
         DownloadConsent.answer(visuals, materials);
-        Platform.setScreen(visuals || materials ? new DownloadProgressScreen(parent) : parent);
+        PlatformClient.setScreen(visuals || materials ? new DownloadProgressScreen(parent) : parent);
     }
 }

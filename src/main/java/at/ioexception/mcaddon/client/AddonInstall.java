@@ -9,7 +9,7 @@ import at.ioexception.mcaddon.pack.PackDiscovery;
 import at.ioexception.mcaddon.pack.PackOrder;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.pack.PendingUpdates;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonPacks;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -81,30 +81,30 @@ public final class AddonInstall {
     public static void drop(Screen back, List<Path> files) {
         Minecraft client = Minecraft.getInstance();
         if (client.getConnection() != null && !client.hasSingleplayerServer()) {
-            Platform.setScreen(new AlertScreen(() -> Platform.setScreen(back),
+            PlatformClient.setScreen(new AlertScreen(() -> PlatformClient.setScreen(back),
                 Component.translatable("mcaddon.drop.title"), Component.translatable("mcaddon.drop.on_server")));
             return;
         }
         ProgressScreen progress = new ProgressScreen(false);
-        Platform.setScreen(progress);
+        PlatformClient.setScreen(progress);
         progress.progressStartNoAbort(Component.translatable("mcaddon.drop.reading"));
         CompletableFuture.supplyAsync(() -> DroppedAddon.read(files), WORKER).whenComplete((read, failure) ->
-            Platform.schedule(() -> Platform.setScreen(failure == null ? AddonDropScreen.confirm(back, read)
+            PlatformClient.schedule(() -> PlatformClient.setScreen(failure == null ? AddonDropScreen.confirm(back, read)
                 : failed(back, failure))));
     }
 
     /** Installs every add-on of `dropped` whose verdict allows it, then shows what became of each. */
     public static void install(Screen back, List<DroppedAddon> dropped) {
         ProgressScreen progress = new ProgressScreen(false);
-        Platform.setScreen(progress);
+        PlatformClient.setScreen(progress);
         progress.progressStartNoAbort(Component.translatable("mcaddon.drop.installing"));
-        Consumer<Component> stage = text -> Platform.schedule(() -> progress.progressStage(text));
+        Consumer<Component> stage = text -> PlatformClient.schedule(() -> progress.progressStage(text));
         AddonSet installed = ActiveAddons.installed();
         Path world = openWorld();
 
         CompletableFuture.supplyAsync(() -> place(dropped, installed, stage), WORKER)
-            .thenComposeAsync(placed -> register(placed, world), Platform::schedule)
-            .whenComplete((outcome, failure) -> Platform.schedule(() -> Platform.setScreen(failure == null
+            .thenComposeAsync(placed -> register(placed, world), PlatformClient::schedule)
+            .whenComplete((outcome, failure) -> PlatformClient.schedule(() -> PlatformClient.setScreen(failure == null
                 ? AddonDropScreen.outcome(back, outcome) : failed(back, failure))));
     }
 
@@ -221,7 +221,7 @@ public final class AddonInstall {
             && cause.getCause() != null) {
             cause = cause.getCause();
         }
-        return new AlertScreen(() -> Platform.setScreen(back), Component.translatable("mcaddon.drop.title"),
+        return new AlertScreen(() -> PlatformClient.setScreen(back), Component.translatable("mcaddon.drop.title"),
             Component.translatable("mcaddon.drop.done.failed", String.valueOf(cause.getMessage())));
     }
 }

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.worldselection.EditWorldScreen;
@@ -41,7 +41,7 @@ public abstract class EditWorldScreenMixin {
         EditWorldScreen screen = (EditWorldScreen) (Object) this;
         Path world = levelAccess.getLevelPath(LevelResource.ROOT);
         layout.addChild(Button.builder(Component.translatable("mcaddon.addons.button"),
-                button -> Platform.setScreen(AddonsScreen.forWorld(screen, world)))
+                button -> PlatformClient.setScreen(AddonsScreen.forWorld(screen, world)))
             .width(BUTTON_WIDTH).build());
     }
 

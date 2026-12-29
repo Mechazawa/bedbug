@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.client;
 
 import at.ioexception.mcaddon.bedrock.aim.AimAssistTargeting;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.minecraft.client.CameraType;
@@ -66,7 +66,7 @@ public final class PlayerAimAssist {
         AABB box = target instanceof EntityHitResult hit ? hit.getEntity().getBoundingBox() : null;
         Vec3 nearest = box == null ? target.getLocation() : new Vec3(Math.clamp(eye.x, box.minX, box.maxX),
             Math.clamp(eye.y, box.minY, box.maxY), Math.clamp(eye.z, box.minZ, box.maxZ));
-        if (nearest.distanceTo(eye) > Platform.interactionRange(client.player, box != null)) return;
+        if (nearest.distanceTo(eye) > PlatformClient.interactionRange(client.player, box != null)) return;
 
         client.hitResult = target;
         client.crosshairPickEntity = target instanceof EntityHitResult hit ? hit.getEntity() : null;

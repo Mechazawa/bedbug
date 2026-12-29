@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PendingUpdates;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -129,12 +130,12 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 screenshot(context, "outcome-in-world");
                 AddonRows.click(context, "Done");
                 context.waitForScreen(AddonsScreen.class);
-                Assert.that(context.computeOnClient(client -> Platform.currentScreen().children().stream()
+                Assert.that(context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
                         .anyMatch(widget -> widget instanceof AddonRow row
                             && row.title().startsWith("Second Test Add-On 1.0.0"))),
                     "The world's Add-Ons screen has no row for the add-on waiting for the world to close.");
 
-                context.runOnClient(client -> Platform.currentScreen().onFilesDrop(List.of(second)));
+                context.runOnClient(client -> PlatformClient.currentScreen().onFilesDrop(List.of(second)));
                 context.waitForScreen(AddonDropScreen.class);
                 String again = text(context);
                 Assert.that(again.contains("this add-on is installed already")
@@ -221,16 +222,16 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
     }
 
     private static void drop(ClientGameTestContext context, Supplier<AddonsScreen> screen, List<Path> files) {
-        context.runOnClient(client -> Platform.setScreen(screen.get()));
+        context.runOnClient(client -> PlatformClient.setScreen(screen.get()));
         context.waitForScreen(AddonsScreen.class);
-        context.runOnClient(client -> Platform.currentScreen().onFilesDrop(files));
+        context.runOnClient(client -> PlatformClient.currentScreen().onFilesDrop(files));
         context.waitForScreen(AddonDropScreen.class);
     }
 
     /** Presses Install and waits for the screen saying what became of each add-on. */
     private static void install(ClientGameTestContext context, String label) {
         AddonRows.click(context, label);
-        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonDropScreen screen
+        Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof AddonDropScreen screen
                 && screen.children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
                     && button.getMessage().getString().equals("Done"))
                 && Worlds.overlay(client) == null, PATIENCE,
@@ -251,11 +252,11 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
     private static void scrollWhole(ClientGameTestContext context) {
         for (int notch = 0; notch < NOTCHES; notch++) {
             boolean whole = context.computeOnClient(client -> {
-                Card last = Platform.currentScreen().children().stream()
+                Card last = PlatformClient.currentScreen().children().stream()
                     .filter(Card.class::isInstance).map(Card.class::cast)
                     .max(java.util.Comparator.comparingInt(Card::getY)).orElseThrow();
                 return last.getY() >= COLUMN_MARGIN
-                    && last.getY() + last.getHeight() <= Platform.currentScreen().height - COLUMN_MARGIN;
+                    && last.getY() + last.getHeight() <= PlatformClient.currentScreen().height - COLUMN_MARGIN;
             });
             if (whole) return;
             context.getInput().setCursorPos(context.computeOnClient(client -> client.getWindow().getWidth() / 2.0),
@@ -267,16 +268,16 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
     }
 
     private static Card card(String title) {
-        return Platform.currentScreen().children().stream()
+        return PlatformClient.currentScreen().children().stream()
             .filter(Card.class::isInstance)
             .map(Card.class::cast)
             .filter(card -> card.getMessage().getString().contains(title))
             .findFirst()
-            .orElseThrow(() -> new AssertionError("No card for " + title + " on " + Platform.currentScreen()));
+            .orElseThrow(() -> new AssertionError("No card for " + title + " on " + PlatformClient.currentScreen()));
     }
 
     private static AbstractWidget labelled(String label) {
-        return Platform.currentScreen().children().stream()
+        return PlatformClient.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)
             .map(AbstractWidget.class::cast)
             .filter(widget -> widget.getMessage().getString().equals(label))
@@ -286,7 +287,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
 
     /** Every line of the open screen, joined with spaces, which puts a wrapped sentence back together. */
     private static String text(ClientGameTestContext context) {
-        return context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        return context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)
             .map(widget -> ((AbstractWidget) widget).getMessage().getString())
             .collect(Collectors.joining(" ")));
@@ -344,6 +345,6 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             throw new UncheckedIOException(failure);
         }
         context.waitFor(client -> Worlds.overlay(client) == null);
-        context.runOnClient(client -> Platform.setScreen(new TitleScreen()));
+        context.runOnClient(client -> PlatformClient.setScreen(new TitleScreen()));
     }
 }

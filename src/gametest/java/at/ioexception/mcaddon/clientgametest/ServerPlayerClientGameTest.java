@@ -8,7 +8,7 @@ import at.ioexception.mcaddon.client.render.Submitted;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.server.PlayerCameras;
 import at.ioexception.mcaddon.server.PlayerFogs;
@@ -75,7 +75,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Bystander bystander) {
         server.runCommand("bedrock execute as " + Bystander.NAME + " run scriptevent tp:handbook");
         waitForSent(context, server, bystander, FORM, 1);
-        quiet(context, client -> !(Platform.currentScreen() instanceof AddonFormScreen),
+        quiet(context, client -> !(PlatformClient.currentScreen() instanceof AddonFormScreen),
             "a form shown to " + Bystander.NAME + " opened on the client");
 
         int theirs = (int) Bystander.field(server.computeOnServer(minecraft -> bystander.sent(FORM)).get(0), "formId");
@@ -83,15 +83,15 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
             "{\"canceled\":true,\"values\":{},\"cancelationReason\":\"UserClosed\"}"));
 
         server.runCommand("bedrock execute as " + player + " run scriptevent tp:handbook");
-        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonFormScreen, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof AddonFormScreen, PATIENCE,
             () -> "Expected the handbook shown to " + player + " to open on the client and found "
-                + Platform.currentScreen() + ".");
+                + PlatformClient.currentScreen() + ".");
         stillSent(server, bystander, FORM, "the handbook shown to " + player);
 
         context.clickScreenButton("Next page");
-        Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).contains(SECOND_PAGE), PATIENCE,
+        Worlds.waitForClient(context, client -> shown(PlatformClient.currentScreen()).contains(SECOND_PAGE), PATIENCE,
             () -> "Expected the press on Next page to come back as the second page and found "
-                + shown(Platform.currentScreen()) + ".");
+                + shown(PlatformClient.currentScreen()) + ".");
         context.clickScreenButton("Put the book away");
         context.waitForScreen(null);
         Worlds.waitForServer(context, server, minecraft -> client(minecraft).entityTags()
@@ -108,9 +108,10 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
     private static void catalogue(ClientGameTestContext context, TestServerContext server, String player) {
         server.runCommand("bedrock execute as " + player + " run scriptevent tp:catalogue");
         Worlds.waitForClient(context,
-            client -> shown(Platform.currentScreen()).contains("Ware 800 of the catalogue"), PATIENCE,
+            client -> shown(PlatformClient.currentScreen()).contains("Ware 800 of the catalogue"), PATIENCE,
             () -> "Expected the eight hundred buttons of the catalogue on the client and found the screen "
-                + Platform.currentScreen() + " showing " + shown(Platform.currentScreen()).size() + " widgets.");
+                + PlatformClient.currentScreen() + " showing "
+                + shown(PlatformClient.currentScreen()).size() + " widgets.");
 
         context.clickScreenButton("Ware 1 of the catalogue");
         Worlds.waitForServer(context, server, minecraft -> client(minecraft).entityTags()
