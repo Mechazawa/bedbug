@@ -3,6 +3,43 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.14.0
+
+### Performance
+- Bedbug Vibrant draws about four times as fast. On an RTX 3060 at 1080p a forest at noon went from
+  9 to 40 frames a second, a cave from 10 to 27 and the view under water from 4 to 20. The fog in the
+  air and under water is worked out once per block of 8 by 8 pixels, as Bedrock does.
+- Add-on mobs cost less on the client and the server. With 100 villagers of an add-on that redraws
+  them, a frame takes about 20 ms where it took 35 to 41 ms.
+
+### Add-ons
+- Animations play at an even pace. Before, a clip moved in uneven steps between frames.
+- The Add-Ons list outside a world says "On in new worlds" or "Off in new worlds". A red line at the
+  top says when files in the add-ons folder have problems, and leads to them.
+- Dropping files to install them says "Ready to install", counts the add-ons on the button and says
+  "Update" when every file is an update. A file that cannot install says why.
+- An update that holds only part of an installed add-on is refused, so it can no longer remove the
+  rest. Two updates with the same file name no longer replace each other, and an update stays whole if
+  the game closes while it is put in place.
+- Reopen World asks first and lists the add-ons it turns on and off. If the world does not open, Back
+  returns to the world list.
+- The settings of an add-on that is off in a world are kept. Keep takes back a queued removal.
+- The compatibility screen counts "differences from Bedrock", shows "Works" in green and scrolls to
+  the details.
+- A hunt celebration cheers once per `sound_interval`.
+- Another mod's effect with the same name as a Bedrock effect keeps its own name.
+
+### Joining a server
+- A server whose add-ons are all off lets a Bedbug player join with no reload.
+- A player without Bedbug is told that the server needs it. The reasons a join is refused are
+  translated.
+- The allow-cheats setting belongs to one server, so a dedicated server no longer turns cheats off in a
+  single player world in the same game.
+
+### Downloads
+- Not now and Cancel on the download screen are saved, so the next start does not download without
+  asking. Turning Block Materials off stops drawing them.
+
 ## v1.13.0
 
 ### Joining a server
