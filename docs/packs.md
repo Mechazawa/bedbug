@@ -6,7 +6,8 @@
 - Bedbug orders packs by their dependencies and reports problems.
 - When two files hold the same add-on (the same header uuid), Bedbug loads the higher version once
   and ignores the other copy. Of two copies of one version, it loads the first by file name.
-- The **Add-Ons** screen lists, at the top, each file it could not load and why, in one sentence:
+- When a file could not load, a red line at the top of the **Add-Ons** screen counts the problems.
+  Click it to go to the card that names each file and the reason, in one sentence:
   a file that is not a valid add-on (for example a web page saved as `.mcaddon`, or a broken
   download), a Bedrock world or world template, a pack that needs another pack that is not
   installed, a script module Bedbug does not provide, and an ignored copy. The log has the same
@@ -27,7 +28,8 @@ screen, the world list or an **Add-Ons** screen. Bedbug reads them and shows a c
 the add-on's icon, name, version and packs, and what installing it does. Green means it installs,
 yellow means it waits for a restart or has a warning, and red means it is not installed, with the
 reason. The **Install** button names how many add-ons it installs, and is grayed out when none of the
-files can be installed. Press it to install, or press **Cancel**.
+files can be installed. Press it to install, or press **Cancel**. When every file is an update of an
+installed add-on, the screen is **Update Add-Ons** and the button says **Update**.
 
 - A new add-on is copied into `addons/`, converted and loaded at once, with no restart. A progress
   screen shows while it converts.
@@ -111,7 +113,8 @@ when an add-on is installed, so a game with no add-ons leaves its worlds as they
 
 The Add-Ons screen in the pause menu of a single player world has an **On** or **Off** switch on
 each row. A change is saved in the world at once and applies the next time the world opens. Press
-**Reopen World** to save, leave and open the world again at once with the change. On a server you do
+**Reopen World** to save, leave and open the world again at once with the change. It asks first,
+and names the add-ons that it turns on and off. On a server you do
 not host, the screen only shows which add-ons the server plays. Yours come back when you leave.
 
 When a file in `addons/` could not be loaded, a notice on the title screen says so, and the Add-Ons
