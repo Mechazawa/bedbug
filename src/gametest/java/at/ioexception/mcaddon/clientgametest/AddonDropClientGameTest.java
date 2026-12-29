@@ -172,8 +172,14 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             colour(context, "Test Add-On 8.0.0", "version 9.0.0 of this add-on is also among these files", Card.RED);
             Assert.that(context.computeOnClient(client -> labelled("Update 1 Add-On").active),
                 "Install does not read Update when the one add-on it installs is an update.");
+            Assert.that(asked.contains("Do you want to update these add-ons?"),
+                "A drop installing only an update does not ask whether to update: " + asked);
+            Assert.that(heading(context).equals("Update Add-Ons"),
+                "A drop installing only an update is headed " + heading(context));
             install(context, "Update 1 Add-On");
             screenshot(context, "outcome-title");
+            Assert.that(heading(context).equals("Update Add-Ons"),
+                "The outcome of an update alone is headed " + heading(context));
             colour(context, "Test Add-On 9.0.0", "The update is ready. Restart the game to finish.", Card.YELLOW);
             Assert.that(text(context).contains("The update is ready. Restart the game to finish."),
                 "The outcome does not say the update waits for the next start.");
@@ -190,14 +196,15 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 "The Add-Ons screen does not name a web page saved as an add-on: " + listed);
             Assert.that(listed.contains("World.mcworld is a Bedrock world, not an add-on."),
                 "The Add-Ons screen does not name a Bedrock world in the addons folder: " + listed);
-            colour(context, "Broken Download.mcaddon", "Bedbug could not load these files from", Card.RED);
+            colour(context, "Broken Download.mcaddon", "Bedbug could not load these files.", Card.RED);
+            colour(context, "Broken Download.mcaddon", "Folder: ", Card.GREY);
             Path home = Path.of(System.getProperty("user.home")).toAbsolutePath();
             if (game.toAbsolutePath().startsWith(home)) {
-                Assert.that(listed.contains("Bedbug could not load these files from ~/"),
+                Assert.that(listed.contains("Folder: ~/"),
                     "The Add-Ons screen does not write the home folder as ~: " + listed);
             }
             screenshot(context, "addons-title");
-            scrollWhole(context);
+            showWhy(context);
             screenshot(context, "addons-title-end");
             remove(context);
             AddonRows.click(context, "Done");
@@ -206,6 +213,30 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
         } finally {
             restore(context, before, game);
         }
+    }
+
+    /**
+     * The red line at the top of the list names how many files could not be loaded, and a click on it
+     * brings the card telling why whole into the column, however far down the list it is.
+     */
+    private static void showWhy(ClientGameTestContext context) {
+        Assert.that(!problemsCardWhole(context), "The card of files that could not load is in view before "
+            + "the red line at the top is clicked, so the window is too tall to test the line.");
+        AddonRows.click(context, "Bedbug could not load 2 files. Show why");
+        Assert.that(problemsCardWhole(context), "Clicking the red line at the top of the list did not bring "
+            + "the card of files that could not load into view.");
+    }
+
+    private static boolean problemsCardWhole(ClientGameTestContext context) {
+        return context.computeOnClient(client -> {
+            Card problems = card("Broken Download.mcaddon");
+            return problems.getY() >= COLUMN_MARGIN
+                && problems.getY() + problems.getHeight() <= PlatformClient.currentScreen().height - COLUMN_MARGIN;
+        });
+    }
+
+    private static String heading(ClientGameTestContext context) {
+        return context.computeOnClient(client -> PlatformClient.currentScreen().getTitle().getString());
     }
 
     private static void remove(ClientGameTestContext context) {

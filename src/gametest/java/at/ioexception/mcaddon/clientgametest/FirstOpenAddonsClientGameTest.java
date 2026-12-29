@@ -55,6 +55,7 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
         context.runOnClient(client -> client.createWorldOpenFlows()
             .openWorld(root.getFileName().toString(), () -> { }));
         context.waitForScreen(AddonsScreen.class);
+        ScreenPictures.save(context, "first-open");
     }
 
     private static void backOnTheWorldList(ClientGameTestContext context, Path root, String left) {

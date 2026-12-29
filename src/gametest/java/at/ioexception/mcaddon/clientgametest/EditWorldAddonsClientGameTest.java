@@ -57,6 +57,7 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
         Assert.that("[]".equals(outside), "Edit World with its Add-Ons button puts " + outside + " off the screen.");
         AddonRows.click(context, "Add-Ons...");
         context.waitForScreen(AddonsScreen.class);
+        ScreenPictures.save(context, "edit-world");
         Assert.that(!AddonRows.shows(context, HINT),
             "Edit World's Add-Ons screen says add-ons are switched elsewhere.");
         Assert.that(AddonRows.showsLineStarting(context, SAVED_HINT),
@@ -100,6 +101,7 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
             "An add-on the world played and Edit World turned off does not say its content leaves the world.");
         Assert.that(AddonRows.warning(context, NAMESPACE).contains(DIMENSION),
             "An add-on with a dimension the world played and Edit World turned off does not warn of it.");
+        ScreenPictures.save(context, "edit-world-off");
         AddonRows.turn(context, NAMESPACE);
         Assert.that(AddonRows.warning(context, NAMESPACE).isEmpty(),
             "An add-on turned on again still warns: " + AddonRows.warning(context, NAMESPACE));
