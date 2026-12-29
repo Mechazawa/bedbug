@@ -32,17 +32,7 @@ layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 translucent;
 layout(location = 2) out vec4 translucentDistance;
 
-// The light `lit`, linear, at `alpha`: into the translucent layer with the eye out of water, else
-// blended into the frame.
-void layOn(vec3 lit, float alpha) {
-    if (isEyeInWater != 0) {
-        colour = vec4(encodeSrgb(lit), alpha);
-        return;
-    }
-    colour = vec4(0.0);
-    translucent = vec4(lit, alpha);
-    translucentDistance = vec4(length(viewPosition), 0.0, 0.0, alpha);
-}
+#include "/lib/translucent_layer.glsl"
 
 void main() {
     vec4 albedo = texture(gtexture, uv) * tint;
@@ -50,7 +40,7 @@ void main() {
     translucent = vec4(0.0);
     translucentDistance = vec4(0.0);
     if (!bedrockLight()) {
-        layOn(decodeSrgb(albedo.rgb * texture(lightmap, lightCoord).rgb), albedo.a);
+        layOn(decodeSrgb(albedo.rgb * texture(lightmap, lightCoord).rgb), albedo.a, length(viewPosition));
         return;
     }
     // `_s` alpha as gbuffer_fragment.glsl reads it: 255 is no emission.
@@ -59,5 +49,5 @@ void main() {
     vec3 linearAlbedo = decodeGamma(albedo.rgb);
     vec3 lit = linearAlbedo * bedrockAmbient(lightCoord)
         + surface_emission(linearAlbedo, emissive, emissiveDesaturation());
-    layOn(max(lit, 0.0), albedo.a);
+    layOn(max(lit, 0.0), albedo.a, length(viewPosition));
 }
