@@ -16,7 +16,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * Every control the resource packs' `ui/` files define, merged the way Bedrock merges them.
@@ -184,7 +183,7 @@ public final class UiDefinitions {
     }
 
     /**
-     * Hands each thing the packs asked of the UI and this mod does not do to the consumer, once.
+     * Each thing the packs asked of the UI and this mod does not do, named once.
      *
      * Only an action form, a message form and the heads-up display's title, subtitle and action bar
      * are drawn from a pack's JSON UI, and a piece of the display Java draws itself is hidden where a
@@ -194,7 +193,7 @@ public final class UiDefinitions {
      * is Mojang's and is not shipped, so each file changing one is named with its namespace. Inside
      * what is drawn, a control type, an animation and a font size this layout does not draw are named.
      */
-    public void report(Consumer<String> consumer) {
+    public List<String> gaps() {
         Set<String> reached = reached();
         Map<String, Set<String>> unreached = new java.util.TreeMap<>();
         definitions.forEach((name, definition) -> {
@@ -222,7 +221,7 @@ public final class UiDefinitions {
         unreached.forEach((file, namespaces) -> notes.add(file + " changes the Bedrock client's own "
             + String.join(", ", namespaces) + " controls, a screen Java draws with classes of its own; "
             + "the change applies to Bedrock's definition of that screen, which is Mojang's and not shipped"));
-        notes.forEach(note -> consumer.accept("ui " + note));
+        return notes.stream().map(note -> "ui " + note).toList();
     }
 
     /** The piece of the display a definition of Bedrock's draws, or a key naming a control inside it. */

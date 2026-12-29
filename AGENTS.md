@@ -4292,7 +4292,7 @@ and factories, both pure, so they read the same on every version.
   `setSubtitle` and `setOverlayMessage` to `client/render/PackHudText`, which drops Java's own when a
   pack hides Bedrock's for that text. It is a mixin of its own beside `HudMixin`, and the pack's
   controls are drawn by a layer added through `Platform.drawOverHud`.
-- **What is not drawn is reported by file or control** through `UiDefinitions.report`, called from
+- **What is not drawn is reported by file or control** through `UiDefinitions.gaps`, called from
   `PackFiles.report`: a file changing a screen outside `server_form` and `hud` (followed through every
   name they mention), an undrawn control type, `anims`, a font size and a `custom_form` layout.
 
@@ -4323,7 +4323,7 @@ answer per title state; the session's `PlayerHud.hides` asks it beside `/hud`, a
 bars, the sidebar, the vignette and the chat, which stays drawn while the chat screen is open because
 Bedrock's chat screen is a screen of its own. `PlayerRules` leaves out the coordinates and the day
 count a pack hides. Any other change to a piece's own definition (a texture, a shadow, an offset) is
-reported by `UiDefinitions.report`, because Java draws the piece with its own sprites.
+reported by `UiDefinitions.gaps`, because Java draws the piece with its own sprites.
 
 The other screens stay reported. Java draws its inventory, chest, pause, title, settings and chat
 screens with widget classes of their own, laid out by code, whose widgets do not stand for the
@@ -6465,8 +6465,8 @@ the `CommandReport`.
 
 No reader takes a callback to report through. A resolver whose callers name what it could not read
 under labels of their own hands it back instead: `BedrockBlockNames.state` keeps each state no Java
-property answers in `Resolved.unread`, and `McStructure.gaps()` lists what a structure holds that Java
-cannot build. `AddonBlocks.stateOf` names the unread states in `GapReport.current()` unlabelled.
+property answers in `Resolved.unread`, `McStructure.gaps()` lists what a structure holds that Java
+cannot build, and `UiDefinitions.gaps()` what a pack's JSON UI asks that is not drawn. `AddonBlocks.stateOf` names the unread states in `GapReport.current()` unlabelled.
 
 These stay in `SHARED`, because nothing ties them to one add-on: a line typed after `/bedrock` and a
 `bedrock` line in a function file (`BedrockTree` reads it with no namespace), a function a ticking area
