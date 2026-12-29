@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
@@ -105,7 +104,7 @@ public final class Rails {
      * `check_block_types` is set.
      */
     private void sense(BlockState rail, JsonObject sensor) {
-        if (rail == null && !ServerEntityDefinition.flag(sensor, "check_block_types", false)) {
+        if (rail == null && !Json.flag(sensor, "check_block_types", false)) {
             powered = null;
             return;
         }
@@ -118,8 +117,8 @@ public final class Rails {
         String event = live ? Goals.event(sensor, "on_activate") : Goals.event(sensor, "on_deactivate");
         if (event != null) EntityEvents.trigger(mob, event, null);
 
-        boolean ejects = live ? ServerEntityDefinition.flag(sensor, "eject_on_activate", true)
-            : ServerEntityDefinition.flag(sensor, "eject_on_deactivate", false);
+        boolean ejects = live ? Json.flag(sensor, "eject_on_activate", true)
+            : Json.flag(sensor, "eject_on_deactivate", false);
         if (ejects) mob.getPassengers().forEach(Entity::stopRiding);
     }
 }

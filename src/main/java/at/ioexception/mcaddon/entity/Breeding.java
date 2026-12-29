@@ -81,11 +81,11 @@ public final class Breeding {
      */
     private boolean willing(JsonObject breedable, Player feeder) {
         if (owner.tickCount < readyAt) return false;
-        if (Goals.flag(breedable, "require_tame", true) && owner.ownerUuid() == null) return false;
-        if (Goals.flag(breedable, "require_full_health", false) && owner.getHealth() < owner.getMaxHealth()) {
+        if (Json.flag(breedable, "require_tame", true) && owner.ownerUuid() == null) return false;
+        if (Json.flag(breedable, "require_full_health", false) && owner.getHealth() < owner.getMaxHealth()) {
             return false;
         }
-        if (!Goals.flag(breedable, "allow_sitting", false) && owner.getPose() == Pose.SITTING) {
+        if (!Json.flag(breedable, "allow_sitting", false) && owner.getPose() == Pose.SITTING) {
             return false;
         }
         return Goals.filter(breedable, "love_filters")
@@ -136,9 +136,9 @@ public final class Breeding {
         String event = entry == null || !entry.isJsonObject() ? null
             : entry.getAsJsonObject().has("breed_event")
                 ? Goals.event(entry.getAsJsonObject(), "breed_event")
-                : Goals.text(entry.getAsJsonObject(), "event");
-        owner.raiseEvent(event);
-        return !Goals.flag(breedable, "causes_pregnancy", false);
+                : Json.text(entry.getAsJsonObject(), "event", null);
+        owner.fire(event);
+        return !Json.flag(breedable, "causes_pregnancy", false);
     }
 
     /** Leaves the mood and waits out `breed_cooldown`, whose seconds Bedrock defaults to sixty. */
@@ -159,7 +159,7 @@ public final class Breeding {
         }
         return Json.list(breedable, "breeds_with").stream()
             .filter(JsonElement::isJsonObject)
-            .filter(entry -> kind.equals(Goals.text(entry.getAsJsonObject(), "mate_type")))
+            .filter(entry -> kind.equals(Json.text(entry.getAsJsonObject(), "mate_type", null)))
             .findFirst()
             .orElse(null);
     }

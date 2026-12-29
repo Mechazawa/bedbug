@@ -33,8 +33,8 @@ public final class LeapGoal extends Goal {
     public LeapGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
         this.rise = goal.has("yd") ? Json.number(goal, "yd", 0) : Json.number(goal, "target_dist", 0);
-        this.fromGround = Goals.flag(goal, "must_be_on_ground", true);
-        this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
+        this.fromGround = Json.flag(goal, "must_be_on_ground", true);
+        this.persistsOnPlayers = Json.flag(goal, "set_persistent", false);
         setFlags(EnumSet.of(Goal.Flag.JUMP, Goal.Flag.MOVE));
     }
 

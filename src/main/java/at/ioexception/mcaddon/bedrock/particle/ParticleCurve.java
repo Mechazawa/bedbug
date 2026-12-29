@@ -133,11 +133,7 @@ public record ParticleCurve(Kind kind, MolangExpression input, MolangExpression 
     /** How far along the nodes an input lands, measured against the range and kept inside it. */
     private float along(float read, MolangEnvironment environment) {
         float range = horizontalRange.asFloat(environment);
-        return clamp(read / (range == 0 ? 1 : range));
-    }
-
-    private static float clamp(float along) {
-        return Math.clamp(along, 0f, 1f);
+        return Math.clamp(read / (range == 0 ? 1 : range), 0f, 1f);
     }
 
     private float value(MolangEnvironment environment, int index) {

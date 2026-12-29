@@ -82,7 +82,7 @@ public final class JumpAroundGoal extends Goal {
         this.headroom = (int) Json.number(goal, "required_vertical_space", 4);
         this.snapRange = (int) Json.number(goal, "snap_to_surface_block_range", 10);
         this.sightOver = Json.number(goal, "line_of_sight_obstruction_height_ignore", 4);
-        this.collides = Goals.flag(goal, "check_collision", false);
+        this.collides = Json.flag(goal, "check_collision", false);
         this.boxScale = (float) Json.number(goal, "entity_bounding_box_scale", 0.7);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK, Goal.Flag.JUMP));
     }

@@ -20,7 +20,7 @@ final class StayAfloatGoal extends Goal {
     StayAfloatGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
         this.chance = (float) Json.number(goal, "chance_per_tick_to_float", 0.8);
-        this.sinksLaden = Goals.flag(goal, "sink_with_passengers", false);
+        this.sinksLaden = Json.flag(goal, "sink_with_passengers", false);
         this.dismountAfter = Goals.ticks(goal, "time_under_water_to_dismount_passengers", 0);
         setFlags(Goals.controls(goal));
         mob.getNavigation().setCanFloat(true);

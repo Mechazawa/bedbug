@@ -80,7 +80,7 @@ public final class KnockbackRoarGoal extends Goal {
     public void tick() {
         held--;
         if (held == strikesAt && mob.level() instanceof ServerLevel level) strike(level);
-        if (held == 0 && onEnd != null) mob.raiseEvent(onEnd);
+        if (held == 0) mob.fire(onEnd);
     }
 
     /**

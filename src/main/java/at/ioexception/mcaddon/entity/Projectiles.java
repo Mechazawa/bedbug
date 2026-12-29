@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
@@ -96,7 +95,7 @@ public final class Projectiles {
 
     /** Whether the shot is aimed at what the shooter is hunting rather than straight ahead. */
     public boolean aimsAtTarget() {
-        return ServerEntityDefinition.flag(body(), "shoot_target", true);
+        return Json.flag(body(), "shoot_target", true);
     }
 
     /**
@@ -135,14 +134,14 @@ public final class Projectiles {
         if (stuck || mob.isRemoved()) return;
 
         Vec3 movement = mob.getDeltaMovement();
-        if (ServerEntityDefinition.flag(body(), "homing", false) && mob.getTarget() != null) {
+        if (Json.flag(body(), "homing", false) && mob.getTarget() != null) {
             movement = movement.add(mob.getTarget().getEyePosition().subtract(mob.position())
                 .normalize().scale(HOMING_PULL * movement.length()));
         }
         // `isolated_physics` keeps the arc off the path every other entity moves along. Turned
         // off, the projectile is moved the way Java moves any entity: stopped by what it collides
         // with and slowed by the blocks that hold back whatever is inside them, such as a cobweb.
-        if (ServerEntityDefinition.flag(body(), "isolated_physics", true)) {
+        if (Json.flag(body(), "isolated_physics", true)) {
             mob.setPos(mob.position().add(movement));
         } else {
             mob.move(net.minecraft.world.entity.MoverType.SELF, movement);
@@ -159,7 +158,7 @@ public final class Projectiles {
      * nothing nearer, and it stops there as one stuck in the ground does.
      */
     private HitResult water(ServerLevel level, HitResult ray) {
-        if (!ServerEntityDefinition.flag(body(), "hit_water", false)) return ray;
+        if (!Json.flag(body(), "hit_water", false)) return ray;
 
         Vec3 from = mob.position();
         BlockHitResult surface = level.clip(new net.minecraft.world.level.ClipContext(from,
@@ -226,21 +225,21 @@ public final class Projectiles {
         JsonObject live = mob.components().live("minecraft:projectile");
         if (live == null || !(mob.level() instanceof ServerLevel level)) return false;
 
-        if (ServerEntityDefinition.flag(live, "crit_particle_on_hurt", false)) {
+        if (Json.flag(live, "crit_particle_on_hurt", false)) {
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, mob.getX(), mob.getY(0.5),
                 mob.getZ(), HURT_SPARKS, 0.1, 0.1, 0.1, 0);
         }
-        if (ServerEntityDefinition.flag(live, "destroy_on_hurt", false)) {
+        if (Json.flag(live, "destroy_on_hurt", false)) {
             mob.discard();
             return true;
         }
-        if (ServerEntityDefinition.flag(live, "stop_on_hurt", false)) {
+        if (Json.flag(live, "stop_on_hurt", false)) {
             mob.setDeltaMovement(Vec3.ZERO);
             return true;
         }
 
         Entity attacker = source.getEntity();
-        if (attacker == null || !ServerEntityDefinition.flag(live, "reflect_on_hurt", false)) return false;
+        if (attacker == null || !Json.flag(live, "reflect_on_hurt", false)) return false;
         if (flownFor < Json.number(live, "reflect_immunity", 0) * Goals.TICKS_PER_SECOND) {
             return false;
         }
@@ -281,7 +280,7 @@ public final class Projectiles {
      */
     private HitResult passengerStruck(HitResult hit) {
         if (!(hit instanceof EntityHitResult on) || !on.getEntity().isVehicle()
-            || !ServerEntityDefinition.flag(body(), "hit_nearest_passenger", false)) {
+            || !Json.flag(body(), "hit_nearest_passenger", false)) {
             return hit;
         }
 
@@ -297,7 +296,7 @@ public final class Projectiles {
      * under the open sky, as Java's channeling trident does.
      */
     private void channel(ServerLevel level, LivingEntity target) {
-        if (!ServerEntityDefinition.flag(body(), "lightning", false) || !level.isThundering()
+        if (!Json.flag(body(), "lightning", false) || !level.isThundering()
             || !level.canSeeSky(target.blockPosition())) {
             return;
         }
@@ -347,10 +346,10 @@ public final class Projectiles {
         JsonObject damage = onHit().getAsJsonObject("impact_damage");
         boolean hurt = damage != null && damaged(damage, struck);
         if (damage == null || hurt) {
-            burn(struck, ServerEntityDefinition.flag(body(), "catch_fire", false) || onHit().has("catch_fire")
-                || hurt && ServerEntityDefinition.flag(damage, "catch_fire", false));
+            burn(struck, Json.flag(body(), "catch_fire", false) || onHit().has("catch_fire")
+                || hurt && Json.flag(damage, "catch_fire", false));
         }
-        if (hurt && ServerEntityDefinition.flag(damage, "destroy_on_hit", false)) {
+        if (hurt && Json.flag(damage, "destroy_on_hit", false)) {
             mob.discard();
             return;
         }
@@ -360,7 +359,7 @@ public final class Projectiles {
         if ("if_no_damage_dealt".equals(bounce) && !hurt
             || "if_invulnerable".equals(bounce) && struck.isInvulnerable()) {
             mob.setDeltaMovement(mob.getDeltaMovement().scale(BOUNCE));
-        } else if (!ServerEntityDefinition.flag(live, "multiple_targets", false)) {
+        } else if (!Json.flag(live, "multiple_targets", false)) {
             mob.setDeltaMovement(mob.getDeltaMovement().multiply(DROP));
         }
     }
@@ -385,7 +384,7 @@ public final class Projectiles {
             mob.level().damageSources().mobProjectile(mob, shooter), dealt)) {
             return false;
         }
-        if (ServerEntityDefinition.flag(damage, "knockback", false)) {
+        if (Json.flag(damage, "knockback", false)) {
             Vec3 away = mob.getDeltaMovement().normalize();
             struck.push(away.x, 0.1, away.z);
         }
@@ -461,7 +460,7 @@ public final class Projectiles {
 
     private void hitBlock(BlockHitResult where) {
         play(Json.text(body(), "hit_ground_sound", Json.text(body(), "hit_sound", null)));
-        boolean water = ServerEntityDefinition.flag(body(), "hit_water", false) && inWater(where);
+        boolean water = Json.flag(body(), "hit_water", false) && inWater(where);
         if (!water && !onHit().has("stick_in_ground")) return;
 
         stuck = true;
@@ -477,7 +476,7 @@ public final class Projectiles {
     private void scatterParticles(ServerLevel level, HitResult hit, boolean onEntity) {
         JsonObject particles = onHit().getAsJsonObject("particle_on_hit");
         if (particles == null) return;
-        if (!ServerEntityDefinition.flag(particles, onEntity ? "on_entity_hit" : "on_other_hit", false)) return;
+        if (!Json.flag(particles, onEntity ? "on_entity_hit" : "on_other_hit", false)) return;
 
         Vec3 at = hit.getLocation();
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, at.x, at.y, at.z,
@@ -502,13 +501,13 @@ public final class Projectiles {
         if (event == null) return;
 
         Entity struck = hit instanceof EntityHitResult on ? on.getEntity() : null;
-        if (ServerEntityDefinition.flag(definition, "affect_projectile", false)) {
+        if (Json.flag(definition, "affect_projectile", false)) {
             EntityEvents.trigger(mob, event, struck);
         }
-        if (ServerEntityDefinition.flag(definition, "affect_target", false) && struck != null) {
+        if (Json.flag(definition, "affect_target", false) && struck != null) {
             EntityEvents.trigger(struck, event, mob);
         }
-        if (ServerEntityDefinition.flag(definition, "affect_shooter", false) && shooter != null) {
+        if (Json.flag(definition, "affect_shooter", false) && shooter != null) {
             EntityEvents.trigger(shooter, event, mob);
         }
     }

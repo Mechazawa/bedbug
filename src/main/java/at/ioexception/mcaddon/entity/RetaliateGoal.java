@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -21,8 +22,8 @@ final class RetaliateGoal extends HurtByTargetGoal {
         super(mob);
         this.mob = mob;
         this.selection = selection;
-        this.hurtsOwner = Goals.flag(goal, "hurt_owner", false);
-        if (Goals.flag(goal, "alert_same_type", false)) setAlertOthers();
+        this.hurtsOwner = Json.flag(goal, "hurt_owner", false);
+        if (Json.flag(goal, "alert_same_type", false)) setAlertOthers();
     }
 
     @Override

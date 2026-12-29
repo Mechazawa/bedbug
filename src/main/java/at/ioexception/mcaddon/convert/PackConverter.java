@@ -1190,7 +1190,7 @@ public final class PackConverter {
 
                 String state = stateNames.get(index);
                 chosen.put(state, options.get(at));
-                key.add(javaStateName(state) + "=" + (AddonBlock.isBoolean(options)
+                key.add(AddonBlock.javaName(state) + "=" + (AddonBlock.isBoolean(options)
                     ? options.get(at).getAsString() : String.valueOf(at)));
             }
 
@@ -1466,11 +1466,6 @@ public final class PackConverter {
         if (rotation[0] != 0) variant.addProperty("x", rotation[0]);
         if (rotation[1] != 0) variant.addProperty("y", rotation[1]);
         return variant;
-    }
-
-    /** A Bedrock state name is namespaced; a Java property name is not allowed to be. */
-    private static String javaStateName(String bedrock) {
-        return Names.sanitise(bedrock).replace(':', '_').replace('.', '_').replace('/', '_');
     }
 
     /** Null when the block names no geometry the pack ships. */

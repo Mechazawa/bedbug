@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.client.download;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.client.render.VibrantOptions;
 import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
 import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.client.render.VibrantPack;
@@ -109,9 +108,5 @@ public final class DownloadConsent {
 
     private static void save() {
         Minecraft.getInstance().options.save();
-    }
-
-    static void refreshOptions() {
-        VibrantOptions.refreshScreen();
     }
 }

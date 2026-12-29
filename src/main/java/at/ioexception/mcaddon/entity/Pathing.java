@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Descriptor;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -43,24 +44,24 @@ final class Pathing {
     private final boolean followsDoorAnnotations;
 
     private Pathing(JsonObject body) {
-        this.swims = Goals.flag(body, "can_swim", false);
-        this.walks = Goals.flag(body, "can_walk", true);
-        this.breaches = Goals.flag(body, "can_breach", false);
-        this.floats = Goals.flag(body, "can_path_over_water", false) || Goals.flag(body, "can_float", false)
-            || swims || !Goals.flag(body, "can_sink", true);
-        this.avoidsWater = Goals.flag(body, "avoid_water", false);
-        this.avoidsDamage = Goals.flag(body, "avoid_damage_blocks", false);
-        this.avoidsSun = Goals.flag(body, "avoid_sun", false);
-        this.opensDoors = Goals.flag(body, "can_open_doors", false) || Goals.flag(body, "can_break_doors", false);
-        this.passesDoors = Goals.flag(body, "can_pass_doors", true);
-        this.crossesLava = Goals.flag(body, "can_path_over_lava", false)
-            || Goals.flag(body, "can_walk_in_lava", false);
-        this.jumps = Goals.flag(body, "can_jump", true);
-        this.amphibious = Goals.flag(body, "is_amphibious", false);
-        this.avoidsPortals = Goals.flag(body, "avoid_portals", false);
+        this.swims = Json.flag(body, "can_swim", false);
+        this.walks = Json.flag(body, "can_walk", true);
+        this.breaches = Json.flag(body, "can_breach", false);
+        this.floats = Json.flag(body, "can_path_over_water", false) || Json.flag(body, "can_float", false)
+            || swims || !Json.flag(body, "can_sink", true);
+        this.avoidsWater = Json.flag(body, "avoid_water", false);
+        this.avoidsDamage = Json.flag(body, "avoid_damage_blocks", false);
+        this.avoidsSun = Json.flag(body, "avoid_sun", false);
+        this.opensDoors = Json.flag(body, "can_open_doors", false) || Json.flag(body, "can_break_doors", false);
+        this.passesDoors = Json.flag(body, "can_pass_doors", true);
+        this.crossesLava = Json.flag(body, "can_path_over_lava", false)
+            || Json.flag(body, "can_walk_in_lava", false);
+        this.jumps = Json.flag(body, "can_jump", true);
+        this.amphibious = Json.flag(body, "is_amphibious", false);
+        this.avoidsPortals = Json.flag(body, "avoid_portals", false);
         this.avoidedBlocks = Descriptor.listed(body, "blocks_to_avoid");
-        this.startsInAir = Goals.flag(body, "can_path_from_air", false);
-        this.followsDoorAnnotations = Goals.flag(body, "using_door_annotation", true);
+        this.startsInAir = Json.flag(body, "can_path_from_air", false);
+        this.followsDoorAnnotations = Json.flag(body, "using_door_annotation", true);
     }
 
     /** The allowances a navigation component states, or Bedrock's defaults where the entity has none. */

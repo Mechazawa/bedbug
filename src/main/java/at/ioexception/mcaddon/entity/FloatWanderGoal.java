@@ -58,15 +58,15 @@ final class FloatWanderGoal extends Goal {
         this.offset = Json.number(goal, "y_offset", 0);
         this.shortest = Goals.ticksLow(goal, "float_duration", 0);
         this.longest = Goals.ticksHigh(goal, "float_duration", 0);
-        this.reselects = Goals.flag(goal, "random_reselect", false);
-        this.homeBound = Goals.flag(goal, "use_home_position_restriction", true);
-        this.mustReach = Goals.flag(goal, "must_reach", false);
-        this.aroundSurface = Goals.flag(goal, "navigate_around_surface", false);
+        this.reselects = Json.flag(goal, "random_reselect", false);
+        this.homeBound = Json.flag(goal, "use_home_position_restriction", true);
+        this.mustReach = Json.flag(goal, "must_reach", false);
+        this.aroundSurface = Json.flag(goal, "navigate_around_surface", false);
         this.surfaceAcross = (int) Json.number(goal, "surface_xz_dist", 8);
         this.surfaceUpDown = (int) Json.number(goal, "surface_y_dist", 8);
-        this.throughLiquids = Goals.flag(goal, "allow_navigating_through_liquids", false);
-        this.buffered = Goals.flag(goal, "additional_collision_buffer", false);
-        setFlags(Goals.flag(goal, "float_wander_has_move_control", true)
+        this.throughLiquids = Json.flag(goal, "allow_navigating_through_liquids", false);
+        this.buffered = Json.flag(goal, "additional_collision_buffer", false);
+        setFlags(Json.flag(goal, "float_wander_has_move_control", true)
             ? EnumSet.of(Goal.Flag.MOVE) : EnumSet.noneOf(Goal.Flag.class));
     }
 

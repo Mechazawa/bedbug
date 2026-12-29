@@ -121,7 +121,7 @@ public record ServerEntityDefinition(
     }
 
     public boolean flag(String component, String field, boolean fallback) {
-        return flag(components.get(component), field, fallback);
+        return Json.flag(components.get(component), field, fallback);
     }
 
     public String text(String component, String field, String fallback) {
@@ -141,13 +141,6 @@ public record ServerEntityDefinition(
         if (value == null) return null;
         if (value.isJsonPrimitive()) return value.getAsString();
         return value.isJsonObject() ? Json.text(value.getAsJsonObject(), "event", null) : null;
-    }
-
-    public static boolean flag(JsonObject body, String field, boolean fallback) {
-        JsonElement value = body == null ? null : body.get(field);
-        if (value == null || !value.isJsonPrimitive()) return fallback;
-        if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean();
-        return Json.number(value, fallback ? 1 : 0) != 0;
     }
 
     public static List<ServerEntityDefinition> readAll(BedrockPack pack) {

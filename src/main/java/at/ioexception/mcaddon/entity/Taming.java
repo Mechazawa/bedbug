@@ -72,7 +72,7 @@ public final class Taming {
         JsonObject food = Json.list(mount, "feed_items").stream()
             .filter(JsonElement::isJsonObject)
             .map(JsonElement::getAsJsonObject)
-            .filter(entry -> AddonEntity.names(Goals.text(entry, "item"), id))
+            .filter(entry -> AddonEntity.names(Json.text(entry, "item", null), id))
             .findFirst()
             .orElse(null);
         if (food == null) return false;
@@ -140,6 +140,6 @@ public final class Taming {
         return Json.list(component, key).stream()
             .anyMatch(element -> element.isJsonPrimitive() ? AddonEntity.names(element.getAsString(), offered)
                 : element.isJsonObject()
-                    && AddonEntity.names(Goals.text(element.getAsJsonObject(), "item"), offered));
+                    && AddonEntity.names(Json.text(element.getAsJsonObject(), "item", null), offered));
     }
 }

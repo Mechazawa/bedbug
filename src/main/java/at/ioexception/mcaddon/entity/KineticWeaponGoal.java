@@ -53,7 +53,7 @@ public final class KineticWeaponGoal extends Goal {
         this.base = base;
         this.reachMultiplier = Json.number(component, "weapon_reach_multiplier", 1);
         this.minSpeed = Json.number(component, "weapon_min_speed_multiplier", 0);
-        this.movesTheMount = Goals.flag(component, "hijack_mount_navigation", false);
+        this.movesTheMount = Json.flag(component, "hijack_mount_navigation", false);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 

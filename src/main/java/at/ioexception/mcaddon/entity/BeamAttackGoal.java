@@ -111,7 +111,7 @@ public final class BeamAttackGoal extends Goal {
             Json.number(component, "knockback_horizontal_strength", 2.5),
             Json.number(component, "knockback_vertical_strength", 0.5),
             Json.number(component, "knockback_height_cap", 0.5),
-            null, null, Goals.text(component, "charge_sound"), Goals.text(component, "attack_sound"));
+            null, null, Json.text(component, "charge_sound", null), Json.text(component, "attack_sound", null));
     }
 
     @Override

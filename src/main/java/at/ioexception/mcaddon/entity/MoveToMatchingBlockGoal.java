@@ -528,10 +528,10 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
     private void arrive(AddonEntity addon) {
         if (!announced) {
             announced = true;
-            if (visit.onReach() != null) addon.raiseEvent(visit.onReach());
+            addon.fire(visit.onReach());
             return;
         }
-        if (++stayed == visit.stay() && visit.onStayed() != null) addon.raiseEvent(visit.onStayed());
+        if (++stayed == visit.stay()) addon.fire(visit.onStayed());
     }
 
     @Override

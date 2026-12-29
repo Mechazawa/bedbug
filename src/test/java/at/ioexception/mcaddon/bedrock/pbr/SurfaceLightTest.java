@@ -21,7 +21,8 @@ class SurfaceLightTest {
     private static final float DELTA = 1e-5f;
     private static final Vector3f OUT = new Vector3f(0, 0, 1);
     private static final SurfaceLight.Scattering NONE = SurfaceLight.Scattering.NONE;
-    private static final SurfaceLight.Light OPEN = SurfaceLight.Light.open(new Vector3f(1), new Vector3f());
+    private static final SurfaceLight.Light OPEN = new SurfaceLight.Light(new Vector3f(1), new Vector3f(1), 1,
+        new Vector3f(), new Vector3f(), new Vector3f(), 128, SurfaceLight.Ambient.VANILLA);
 
     /**
      * The probe keeps the whole sky upward and at the horizon, a quarter straight down, and between them

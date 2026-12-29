@@ -77,13 +77,13 @@ class ComponentFieldsTest {
             "minecraft:navigation.walk": {"can_float": 1, "avoid_water": false, "can_swim": true}
             """);
 
-        assertTrue(ServerEntityDefinition.flag(
+        assertTrue(Json.flag(
             entity.component("minecraft:navigation.walk"), "can_float", false));
-        assertTrue(ServerEntityDefinition.flag(
+        assertTrue(Json.flag(
             entity.component("minecraft:navigation.walk"), "can_swim", false));
-        assertFalse(ServerEntityDefinition.flag(
+        assertFalse(Json.flag(
             entity.component("minecraft:navigation.walk"), "avoid_water", true));
-        assertTrue(ServerEntityDefinition.flag(
+        assertTrue(Json.flag(
             entity.component("minecraft:navigation.walk"), "not_written", true));
     }
 

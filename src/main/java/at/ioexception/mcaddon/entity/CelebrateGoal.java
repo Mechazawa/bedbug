@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.EntityEvents;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
@@ -44,7 +45,7 @@ public final class CelebrateGoal extends Goal {
         this.duration = Goals.ticks(component, "duration", 30);
         this.jumpLow = Goals.ticksLow(component, "jump_interval", 1);
         this.jumpHigh = Goals.ticksHigh(component, "jump_interval", 3.5);
-        String named = Goals.text(component, "celebration_sound");
+        String named = Json.text(component, "celebration_sound", null);
         this.sound = named == null ? "celebrate" : named;
         this.soundLow = Goals.ticksLow(component, "sound_interval", 2);
         this.soundHigh = Goals.ticksHigh(component, "sound_interval", 7);

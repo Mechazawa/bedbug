@@ -149,7 +149,9 @@ public final class StructureCommand {
             template = Platform.templateOf(saved);
         }
         Platform.storeTemplate(manager, id, template);
-        if (typed(command, "disk") && !manager.save(id)) return failed(command, "The structure could not be written.");
+        if (BedrockCommands.given(command, "disk") && !manager.save(id)) {
+            return failed(command, "The structure could not be written.");
+        }
 
         command.getSource().sendSuccess(() -> Component.literal("Saved the structure " + id + "."), true);
         return 1;
@@ -162,7 +164,7 @@ public final class StructureCommand {
         if (template.isEmpty()) return failed(command, "There is no structure called " + id + ".");
 
         Rotation rotation = picked(command, ROTATIONS, Rotation.NONE);
-        if (typed(command, "xz")) rotation = rotation.getRotated(Rotation.CLOCKWISE_180);
+        if (BedrockCommands.given(command, "xz")) rotation = rotation.getRotated(Rotation.CLOCKWISE_180);
         StructurePlacement placement = new StructurePlacement(rotation, picked(command, MIRRORS, Mirror.NONE),
             flag(command, "includeEntities", true), flag(command, "includeBlocks", true),
             flag(command, "waterlogged", false),
@@ -226,10 +228,6 @@ public final class StructureCommand {
             if (value != null) return value;
         }
         return otherwise;
-    }
-
-    private static boolean typed(CommandContext<CommandSourceStack> command, String literal) {
-        return BedrockCommands.given(command, literal);
     }
 
     private static int failed(CommandContext<CommandSourceStack> command, String why) {

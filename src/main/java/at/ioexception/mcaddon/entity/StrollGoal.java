@@ -72,9 +72,9 @@ final class StrollGoal extends RandomStrollGoal {
         this.highest = Goals.high(goal, "hover_height", Double.NaN);
         this.shortestWander = shortest;
         this.longestWander = longest;
-        this.reselects = Goals.flag(goal, "random_reselect", false);
+        this.reselects = Json.flag(goal, "random_reselect", false);
         this.belowTheSurface = belowTheSurface;
-        this.avoidsDamage = Goals.flag(goal, "avoid_damage_blocks", false);
+        this.avoidsDamage = Json.flag(goal, "avoid_damage_blocks", false);
     }
 
     /** `minecraft:behavior.random_stroll`: somewhere on dry land where there is any. */
@@ -85,7 +85,7 @@ final class StrollGoal extends RandomStrollGoal {
     /** `minecraft:behavior.random_swim`: somewhere in the water, under its surface unless `avoid_surface` says no. */
     static StrollGoal swimming(PathfinderMob mob, JsonObject goal) {
         return new StrollGoal(mob, goal, oneIn(goal), Medium.WATER, Integer.MAX_VALUE, Integer.MAX_VALUE,
-            Goals.flag(goal, "avoid_surface", true));
+            Json.flag(goal, "avoid_surface", true));
     }
 
     /**
@@ -116,7 +116,7 @@ final class StrollGoal extends RandomStrollGoal {
      */
     static StrollGoal flyingAbout(PathfinderMob mob, JsonObject goal) {
         StrollGoal flight = flying(mob, goal);
-        flight.landsOnTrees = Goals.flag(goal, "can_land_on_trees", true);
+        flight.landsOnTrees = Json.flag(goal, "can_land_on_trees", true);
         return flight;
     }
 

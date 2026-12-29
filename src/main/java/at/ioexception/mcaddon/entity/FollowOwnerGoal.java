@@ -46,10 +46,10 @@ final class FollowOwnerGoal extends Goal {
         this.speed = Json.number(component, "speed_multiplier", 1);
         this.startDistance = Json.number(component, "start_distance", 10);
         this.stopDistance = Json.number(component, "stop_distance", 2);
-        this.canTeleport = Goals.flag(component, "can_teleport", true);
+        this.canTeleport = Json.flag(component, "can_teleport", true);
         this.maxDistance = Json.number(component, "max_distance", 60);
         this.postTeleportDistance = Json.number(component, "post_teleport_distance", stopDistance + 1);
-        this.minds = !Goals.flag(component, "ignore_vibration", true);
+        this.minds = !Json.flag(component, "ignore_vibration", true);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 
