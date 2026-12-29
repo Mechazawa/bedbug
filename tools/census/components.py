@@ -16,9 +16,10 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
+from mojang import SAMPLES, lenient
+
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
 
 GOAL_PREFIXES = ("minecraft:behavior.", "minecraft:annotation.")
 
@@ -80,49 +81,6 @@ class Surface:
 
 def text(path):
     return path.read_text(encoding="utf-8")
-
-
-def lenient(path):
-    """One of Mojang's JSON files, whose comments and trailing commas `json` alone refuses.
-
-    Half of the vanilla entity files carry a `//` comment beside a value or a comma before a
-    closing brace. The game reads them, so a census that skipped them would measure a smaller
-    vocabulary than the one Mojang ships.
-    """
-    return lenient_text(text(path))
-
-
-def lenient_text(body, **options):
-    """The same reader, for JSON that arrived as text rather than as a file of its own.
-
-    `options` go to `json.loads`, such as `parse_float` to keep a number as it was written.
-    """
-    out = []
-    index = 0
-    while index < len(body):
-        character = body[index]
-        if character == '"':
-            end = index + 1
-            while end < len(body):
-                if body[end] == "\\":
-                    end += 2
-                    continue
-                if body[end] == '"':
-                    break
-                end += 1
-            out.append(body[index:end + 1])
-            index = end + 1
-        elif body.startswith("//", index):
-            index = body.find("\n", index)
-            if index < 0:
-                break
-        elif body.startswith("/*", index):
-            index = body.find("*/", index) + 2
-        else:
-            out.append(character)
-            index += 1
-
-    return json.loads(re.sub(r",\s*([}\]])", r"\1", "".join(out)), **options)
 
 
 def balanced(body, start):
@@ -396,7 +354,7 @@ def print_names(title, names):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero when anything is missing without a decision naming it")

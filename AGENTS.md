@@ -2757,8 +2757,8 @@ some 150 components that read none of them.
 
   **Three things Mojang's own material hides, each closed by how it is read.** Half of the vanilla
   entity and item files carry a `//` comment or a comma before a closing brace, which `json` refuses,
-  so they are read through `lenient`, the same tolerant reader `data.py` uses. `Entity component
-  definitions.json` is the master property list and leaves three of Mojang's own component schemas
+  so they are read through `lenient` in `mojang.py`, the one tolerant reader every census uses.
+  `Entity component definitions.json` is the master property list and leaves three of Mojang's own component schemas
   out of it, so a `minecraft_*.json` schema file no other schema points at with `$ref` counts as a
   component in its own right; one another schema does point at is a piece of some component's body
   and does not. And Mojang publishes every `query.` name and no list at all of the `context.` ones,
@@ -6902,6 +6902,7 @@ tools/census/declaration.py  Where a pack declares a component, against where th
 tools/census/ids.py          Which item and block ids Bedrock writes resolve to a Java one
 tools/checkall.sh            Every check, in the order that fails fastest
 tools/census/script.py       How much of the published script API this mod offers
+tools/census/mojang.py       The bedrock-samples paths and the reader of Mojang's lenient JSON
 tools/scene/scene.py         Scenes run inside the game, with nobody at the keyboard
 tools/scene/zoom.py          One piece of a scene's picture, scaled up to look at
 tools/capture/capture.py     Vibrant Visuals pictures before a rendering release, and what moved

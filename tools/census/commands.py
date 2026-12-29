@@ -58,6 +58,8 @@ import re
 import sys
 from pathlib import Path
 
+from mojang import SAMPLES
+
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 FUNCTIONS = JAVA / "convert/Functions.java"
@@ -78,7 +80,6 @@ REGISTRATIONS = (JAVA / "server/BedrockCommands.java", JAVA / "server/Dialogues.
                  JAVA / "server/ServerIdentity.java",
                  JAVA / "bedrock/camera/CameraView.java", JAVA / "bedrock/hud/HudElement.java",
                  JAVA / "bedrock/input/InputPermission.java", JAVA / "bedrock/input/ControlScheme.java")
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
 
 # Beyond this an enum is a vocabulary of blocks, items, entities or biomes rather than grammar.
 KEYWORD_ENUM_LIMIT = 16
@@ -328,7 +329,7 @@ def print_names(title, names):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero when anything is missing without a decision naming it")

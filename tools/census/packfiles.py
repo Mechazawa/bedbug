@@ -27,12 +27,11 @@ import sys
 from pathlib import Path
 
 from components import balanced, literal_set, print_names, text
-from data import lenient
+from mojang import SAMPLES, lenient
 
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 PACK_FILES = JAVA / "pack/PackFiles.java"
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
 
 # Mojang's own pair, by the role each half plays.
 VANILLA = {"behaviour": "behavior_pack", "resource": "resource_pack"}
@@ -259,7 +258,7 @@ def print_counted(title, names, counts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero while a pack kind is neither read nor reported")

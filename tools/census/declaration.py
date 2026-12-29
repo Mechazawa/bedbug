@@ -36,7 +36,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from components import DEFAULT_SAMPLES, JAVA, ROOT, lenient, text  # noqa: E402
+from components import JAVA, ROOT, text  # noqa: E402
+from mojang import SAMPLES, lenient  # noqa: E402
 
 SOURCES = (JAVA, ROOT / "src/gametest/java/at/ioexception/mcaddon")
 SKIPPED = ("registry/", "convert/", "entity/EntityComponents.java")
@@ -134,7 +135,7 @@ def grouped_counts(samples):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES)
+    parser.add_argument("--samples", type=Path, default=SAMPLES)
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero while a narrow read has no reason, or a reason no read")
     arguments = parser.parse_args()

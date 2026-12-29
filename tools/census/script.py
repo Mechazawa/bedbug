@@ -33,9 +33,10 @@ import pathlib
 import re
 import sys
 
+from mojang import PACKAGES
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODULES = ROOT / "src" / "main" / "resources" / "assets" / "mcaddon" / "script"
-DEFINITIONS = ROOT / "scratchpad" / "mcapi"
 
 # The file each published module is served from, and the name of its type definitions.
 SERVED = {
@@ -187,15 +188,15 @@ def main() -> int:
     parser.add_argument("--list", action="store_true", help="name everything that is missing")
     arguments = parser.parse_args()
 
-    if not DEFINITIONS.is_dir():
-        print(f"no type definitions under {DEFINITIONS}; see this file's docstring", file=sys.stderr)
+    if not PACKAGES.is_dir():
+        print(f"no type definitions under {PACKAGES}; see this file's docstring", file=sys.stderr)
         return 2
 
     total_offered = 0
     total_published = 0
     everything = []
     for module, filename in SERVED.items():
-        definitions = DEFINITIONS / f"{module}.d.ts"
+        definitions = PACKAGES / f"{module}.d.ts"
         source = MODULES / filename
         if not definitions.is_file() or not source.is_file():
             print(f"{module:<16} no type definitions saved")

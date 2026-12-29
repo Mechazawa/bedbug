@@ -32,8 +32,9 @@ import json
 import pathlib
 import re
 
+from mojang import SAMPLES, lenient
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SAMPLES = ROOT / "scratchpad" / "bedrock" / "bedrock-samples"
 SOURCES = ROOT / "src" / "main" / "java"
 IMPLEMENTED_LIST = SOURCES / "at" / "ioexception" / "mcaddon" / "registry" / "AddonEntities.java"
 
@@ -210,52 +211,6 @@ HELPER_DEPTH = 2
 ARM = re.compile(r"\b(?:case\b([^;{}]*?)|default\s*)->")
 
 
-def lenient(text: str) -> str:
-    """Mojang's own JSON carries line comments and trailing commas, which `json` refuses."""
-    out = []
-    index = 0
-    inside = False
-    while index < len(text):
-        letter = text[index]
-        if inside:
-            out.append(letter)
-            if letter == "\\":
-                index += 1
-                if index < len(text):
-                    out.append(text[index])
-            elif letter == '"':
-                inside = False
-            index += 1
-            continue
-        if letter == '"':
-            inside = True
-            out.append(letter)
-        elif text.startswith("//", index):
-            index = text.find("\n", index)
-            if index < 0:
-                break
-            continue
-        elif text.startswith("/*", index):
-            index = text.find("*/", index)
-            if index < 0:
-                break
-            index += 2
-            continue
-        else:
-            out.append(letter)
-        index += 1
-    joined = "".join(out)
-    return re.sub(r",(\s*[}\]])", r"\1", joined)
-
-
-def read_json(path: pathlib.Path) -> dict:
-    raw = path.read_text(encoding="utf-8-sig")
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError:
-        return json.loads(lenient(raw))
-
-
 def published(samples: pathlib.Path) -> tuple[dict[str, set[str]], set[str]]:
     """Every field each component's schema declares, and the components that have a schema at all.
 
@@ -267,7 +222,7 @@ def published(samples: pathlib.Path) -> tuple[dict[str, set[str]], set[str]]:
 
     root = samples / "metadata" / "json_schemas" / "server" / "entity"
     for index in sorted(root.glob("*/" + INDEX)):
-        for name, body in read_json(index).get("properties", {}).items():
+        for name, body in lenient(index).get("properties", {}).items():
             fields.setdefault(name, set())
             reference = body.get("$ref") if isinstance(body, dict) else None
             if not reference:
@@ -277,7 +232,7 @@ def published(samples: pathlib.Path) -> tuple[dict[str, set[str]], set[str]]:
             if not target.is_file():
                 continue
             described.add(name)
-            fields[name].update(read_json(target).get("properties", {}).keys())
+            fields[name].update(lenient(target).get("properties", {}).keys())
     return fields, described
 
 
@@ -292,7 +247,7 @@ def declared(samples: pathlib.Path) -> tuple[dict[tuple[str, str], int], dict[st
     per_component: collections.Counter = collections.Counter()
 
     for path in sorted((samples / "behavior_pack" / "entities").glob("*.json")):
-        body = read_json(path).get("minecraft:entity")
+        body = lenient(path).get("minecraft:entity")
         if not isinstance(body, dict):
             continue
 

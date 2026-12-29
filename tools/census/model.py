@@ -26,9 +26,10 @@ import re
 import sys
 from pathlib import Path
 
+from mojang import SAMPLES, lenient
+
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
-DEFAULT_SAMPLES = ROOT / "scratchpad/bedrock/bedrock-samples"
 
 GEOMETRY = JAVA / "bedrock/model/GeometryParser.java"
 ASSETS = JAVA / "bedrock/BedrockAssets.java"
@@ -126,45 +127,10 @@ def fields(*readers):
 
 # --- the published side: the fields Mojang's own resource pack declares ---------------------------
 
-def read(path):
-    """Reads a pack file in the JSON dialect Bedrock allows, with comments and trailing commas."""
-    text = path.read_text(encoding="utf-8-sig")
-    out = []
-    index = 0
-    in_string = False
-    while index < len(text):
-        character = text[index]
-        if in_string:
-            out.append(character)
-            if character == "\\":
-                out.append(text[index + 1])
-                index += 2
-                continue
-            in_string = character != '"'
-            index += 1
-            continue
-        if character == '"':
-            in_string = True
-            out.append(character)
-            index += 1
-            continue
-        if text.startswith("//", index):
-            while index < len(text) and text[index] not in "\r\n":
-                index += 1
-            continue
-        if text.startswith("/*", index):
-            end = text.find("*/", index + 2)
-            index = len(text) if end < 0 else end + 2
-            continue
-        out.append(character)
-        index += 1
-    return json.loads(re.sub(r",(\s*[}\]])", r"\1", "".join(out)))
-
-
 def files(samples, directory):
     for path in sorted((samples / "resource_pack" / directory).rglob("*.json")):
         try:
-            body = read(path)
+            body = lenient(path)
         except (ValueError, OSError) as error:
             print(f"could not read {path.name}: {error}", file=sys.stderr)
             continue
@@ -378,7 +344,7 @@ def print_unpublished(surface):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--samples", type=Path, default=DEFAULT_SAMPLES,
+    parser.add_argument("--samples", type=Path, default=SAMPLES,
                         help="a bedrock-samples checkout (default: %(default)s)")
     parser.add_argument("--strict", action="store_true",
                         help="exit non-zero when a published field is dropped without a report")
