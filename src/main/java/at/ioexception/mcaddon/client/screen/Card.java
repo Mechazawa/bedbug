@@ -29,13 +29,22 @@ public final class Card extends AbstractWidget {
     private static final int ICON_GAP = 6;
     private static final int LINE = 12;
     private static final int ROOM_GAP = 4;
+    private static final int PARAGRAPH_GAP = 4;
     private static final int ALERT_FACE = 0xFF3C1C1C;
 
-    /** A line of the card before it is wrapped, drawn in `colour` where its own style names none. */
-    public record Line(Component text, int colour) {
+    /**
+     * A line of the card before it is wrapped, drawn in `colour` where its own style names none.
+     *
+     * @param apart whether a little room separates it from the line before it, as a new paragraph
+     */
+    public record Line(Component text, int colour, boolean apart) {
+        public Line(Component text, int colour) {
+            this(text, colour, false);
+        }
     }
 
-    private record Drawn(FormattedCharSequence text, int colour) {
+    /** A wrapped line, `top` pixels under the first. */
+    private record Drawn(FormattedCharSequence text, int colour, int top) {
     }
 
     private final Identifier icon;
@@ -55,9 +64,15 @@ public final class Card extends AbstractWidget {
         this.icon = icon;
         this.lines = List.copyOf(lines);
         this.face = alert ? ALERT_FACE : Panels.FACE;
-        lines.forEach(line -> wrapped(font, line.text(), width - textLeft() - INSET)
-            .forEach(part -> drawn.add(new Drawn(part, line.colour()))));
-        this.textHeight = drawn.size() * LINE;
+        int top = 0;
+        for (Line line : lines) {
+            if (line.apart() && !drawn.isEmpty()) top += PARAGRAPH_GAP;
+            for (FormattedCharSequence part : wrapped(font, line.text(), width - textLeft() - INSET)) {
+                drawn.add(new Drawn(part, line.colour(), top));
+                top += LINE;
+            }
+        }
+        this.textHeight = top;
         this.active = false;
         setHeight(roomTop() + (room > 0 ? room : -ROOM_GAP) + INSET);
     }
@@ -110,9 +125,7 @@ public final class Card extends AbstractWidget {
             Panels.framed(painter, left, top, left + width, top + height, face);
             if (icon != null) painter.image(icon, left + INSET, top + INSET, ICON, ICON);
             int textTop = top + INSET + (icon != null && textHeight < ICON ? (ICON - textHeight) / 2 : 0);
-            for (int i = 0; i < drawn.size(); i++) {
-                painter.text(drawn.get(i).text(), left + textLeft(), textTop + i * LINE, drawn.get(i).colour());
-            }
+            drawn.forEach(line -> painter.text(line.text(), left + textLeft(), textTop + line.top(), line.colour()));
         });
     }
 

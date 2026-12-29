@@ -17,6 +17,7 @@ import net.fabricmc.fabric.impl.client.gametest.world.TestWorldSaveImpl;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.server.MinecraftServer;
 
@@ -28,8 +29,9 @@ import java.util.Set;
  * Vibrant Visuals Tour, which a world made earlier names off, is turned On with the pointer: the list
  * is written at once, the world plays on without it and the screen says the switch applies when the
  * world opens again. The test add-on turned off warns that its content leaves the world, and turned
- * on again warns of nothing. Reopen World saves, leaves and opens the world, which then plays the tour
- * and gives the player its guide book.
+ * on again warns of nothing. Reopen World asks first, naming the tour as the one add-on it turns on,
+ * and Cancel stays in the world. Confirmed, it saves, leaves and opens the world, which then plays the
+ * tour and gives the player its guide book.
  */
 public final class InWorldAddonsClientGameTest implements FabricClientGameTest {
     private static final String TOUR = "vvtour";
@@ -85,6 +87,20 @@ public final class InWorldAddonsClientGameTest implements FabricClientGameTest {
             AddonRows.turn(context, TEST);
             Assert.that(AddonRows.warning(context, TEST).isEmpty(), "The test add-on turned on again still warns.");
 
+            AddonRows.click(context, REOPEN);
+            context.waitForScreen(ConfirmScreen.class);
+            BundledAddonsClientGameTest.screenshot(context, shots.resolve("reopen-confirm.png"));
+            String asked = context.computeOnClient(client -> ((ConfirmScreen) PlatformClient.currentScreen())
+                .getNarrationMessage().getString());
+            String tour = AddonRows.installed(TOUR).displayName();
+            Assert.that(asked.contains("Turns on: " + tour) && !asked.contains("Turns off"),
+                "Reopen World does not ask first, naming the tour as the one change: " + asked);
+            AddonRows.click(context, "Cancel");
+            context.waitForScreen(AddonsScreen.class);
+            Assert.that(context.computeOnClient(client -> client.level != null) && !ActiveAddons.isActive(TOUR),
+                "Cancel on the question left the world or played the tour.");
+            AddonRows.click(context, REOPEN);
+            context.waitForScreen(ConfirmScreen.class);
             AddonRows.click(context, REOPEN);
             Worlds.waitForClient(context, client -> client.player != null && client.getSingleplayerServer() != null
                     && ActiveAddons.isActive(TOUR), PATIENCE,

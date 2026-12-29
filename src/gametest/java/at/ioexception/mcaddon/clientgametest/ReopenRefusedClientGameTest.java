@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.fabric.impl.client.gametest.threading.ThreadingImpl;
 import net.fabricmc.fabric.impl.client.gametest.util.ClientGameTestImpl;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.DatapackLoadFailureScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
@@ -64,6 +65,8 @@ public final class ReopenRefusedClientGameTest implements FabricClientGameTest {
                 ACTIVATED.clear();
                 recording = true;
             });
+            AddonRows.click(context, "Reopen World");
+            context.waitForScreen(ConfirmScreen.class);
             AddonRows.click(context, "Reopen World");
             // The reload's overlay fades over the failure screen, and the game hands no click to a
             // screen while it is drawn.

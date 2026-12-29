@@ -44,6 +44,7 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
         Assert.that(shown.equals(List.of("Clean Add-On 1.0.0 Compatibility",
                 "Works. Adds 1 mob, 1 item, 1 block and 1 sound.", "Done")),
             "A clean add-on's report shows more than its verdict and contents: " + shown);
+        ScreenPictures.save(context, "report-clean");
         context.runOnClient(client -> PlatformClient.currentScreen().onClose());
     }
 
@@ -66,6 +67,7 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
         Assert.that(shown.get(1).startsWith(opened.verdict().english()),
             "The verdict does not open the card under the title: " + shown);
         Assert.that(shown.contains("Looks"), "The test pack's report has no Looks heading: " + shown);
+        ScreenPictures.save(context, "report-test-pack");
         Assert.that(shown.contains("Show details") && shown.stream().noneMatch(line -> line.contains("x1")),
             "The raw names are shown before Show details is pressed: " + shown);
 

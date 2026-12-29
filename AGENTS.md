@@ -4943,11 +4943,13 @@ read where it is and `ServedArchives` copies an installed archive from `addons/`
 **In a single player world the client hosts, the pause menu's list switches that world's list.** `of`
 reads the world's `WorldAddonList` (every installed add-on named, unnamed ones off) and writes each
 switch into it at once, as Edit World does. Nothing is activated while the world runs, because the
-registries and the data packs a world plays are chosen as it opens, so a yellow line over the rows
+registries and the data packs a world plays are chosen as it opens, so a yellow note over the rows
 says a switch applies the next time the world opens. The rows are compared with `ActiveAddons.world()`,
 the list the running world opened with: a row turned off that the world plays carries the removal
 warning, and a row off whose pack holds a dimension the dimension warning. Beside Done is **Reopen
-World**, active while the written list differs from the one the world opened with. Decided here: it
+World**, active while the written list differs from the one the world opened with. It asks first on a
+`ConfirmScreen` naming the add-ons the switches turn on and off and the Bedrock behavior for vanilla
+where it changed, since leaving a world is not undone with Cancel. Decided here: it
 reopens through the existing session machinery and nothing else. `PlatformClient.leaveWorld` saves and
 leaves the world as the pause menu's own button does (`Minecraft.disconnectFromWorld`, which waits
 for the integrated server to stop), and `PlatformClient.openWorld` opens the folder through the world
@@ -4961,8 +4963,12 @@ counts one activation on the way to Java's failure screen, and presses Back onto
 with the installed set active. `InWorldAddonsClientGameTest` turns the
 Vibrant Visuals Tour on from the pause menu of a world that names it off, reads the list written and
 the tour still inactive, turns the test add-on off and on again reading the warning, presses Reopen
-World and finds the tour active and its guide book in the inventory. It saves the screen to
-`inworld-screenshots/` in its run directory.
+World, reads the question naming the tour, cancels it and stays in the world, then confirms and finds
+the tour active and its guide book in the inventory. It saves the screen to
+`inworld-screenshots/` in its run directory. The other client tests of these screens (Edit World,
+Create World, the first-open list, the report and the settings) save theirs to `screen-pictures/`
+through `ScreenPictures.save`, each at the window's GUI scale and at scale 1, as a large window lays
+them out, for a person to look over.
 
 Each add-on is one `AddonRow` widget: the pack's `pack.png` (a `DynamicTexture` per converted root,
 loaded when first needed and released in `removed()`, with the game's `unknown_pack.png` as the
@@ -4970,8 +4976,8 @@ fallback), name and version over one truncated description line, a state label o
 and two `IconButton`s laid over the row's right edge (gear for `PackSettingsScreen`, disabled with a
 tooltip when no pack has settings; info for `AddonReportScreen`). With no switch the label is On or
 Off on a server the client does not host, and outside a world On in new worlds or Off in new worlds
-(`ConvertedPack.onInNewWorlds`), in grey at the end of the description line so the name keeps its
-version, since a bare On or Off there named the set the title
+(`ConvertedPack.onInNewWorlds`), on a black label at the end of the description line, green for on
+and grey for off, so it does not read as part of the description, and the name keeps its version, since a bare On or Off there named the set the title
 screen holds and gave the player nothing to switch. A click on the row body, which a closed row's
 tooltip offers, opens it to the full descriptions, the authors and a `Contains:` line naming the
 kinds of pack; the screen keeps which roots are open and rebuilds, so the column learns the new
@@ -4989,15 +4995,20 @@ draws through `Painter.paint`, and the gear and info pictures are this mod's own
 and later only. `AddonReportScreen` shows a `report.Compatibility`; see "The compatibility report".
 
 Under the rows, in every mode, is a framed `Card` with the drop hint and the Open the Add-Ons Folder
-button, and a red one listing what `PackSet.problems()` holds for the addons folder: the folder through
-`McAddonPaths.shown` (the home folder as `~`), then a line per problem, the name of the `addons/`
-entry it starts with in bold. `ColumnScreen.wrap` breaks a line at a space or after a `/`, so a path
+button, and a red one listing what `PackSet.problems()` holds for the addons folder: a heading, the
+folder in grey through `McAddonPaths.shown` (the home folder as `~`), then a paragraph per problem
+(`Card.Line.apart`, a little room before it), the name of the `addons/` entry it starts with in bold.
+While there are problems, an `AlertLink` at the top of the list counts them and a click scrolls the
+column to that card, which a small window shows only after scrolling. `ColumnScreen.wrap` breaks a line at a space or after a `/`, so a path
 breaks between folders; a `Card` line in one style is wrapped that way, and a line mixing styles by
 the game's splitter. The rows come first so a small window shows them without scrolling; the
 first-open list puts its note and **Turn All On** over them. Every list with switches puts Bedrock
 behaviour for vanilla between the rows and the install card.
 A row Edit World or the in-world list turned off from the list the world plays carries a red line saying its
-content is removed the next time the world opens (`RemovedAddons`). An open row draws its details
+content is removed the next time the world opens (`RemovedAddons`). A row draws its warnings on a dark
+band with a bar in each warning's colour, the advice over the rows is a `Card` of its own, and
+`ColumnScreen` lays a dark band behind the whole column, so red, yellow and grey read over the bright
+sky of a world behind the pause menu. An open row draws its details
 where its summary line stood. The line naming Edit World is left out on a server the client does not
 host. `PackIcons` loads and releases the pack icons of a screen.
 
@@ -5120,7 +5131,8 @@ pause menu throws away what the player asked for and buys nothing.
   red is refused. An outcome's verdict is `AddonInstall.Result.became`, which is `REFUSED` where the
   install failed. A card is red for a refusal, and **Turn on in this world** sits in the card of the
   add-on it turns on, which leaves the card once pressed, the outcome line then saying to reopen the
-  world. `AddonDropClientGameTest` reads the colours back through `Card.colourOf`.
+  world. Where every add-on installed is an update, the heading, the question and the button say
+  Update in place of Install. `AddonDropClientGameTest` reads the colours back through `Card.colourOf`.
 
 **What could not be loaded is one sentence per file.** `PackDiscovery.read` never throws: a file
 that is no archive Java can read, an archive or folder with no `manifest.json`, a `.mcworld`, a
