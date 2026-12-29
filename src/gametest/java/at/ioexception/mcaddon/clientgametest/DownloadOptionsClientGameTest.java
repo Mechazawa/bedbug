@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.client.render.VibrantOptions;
 import at.ioexception.mcaddon.client.screen.AddonOptionsScreen;
 import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.pack.McAddonPaths;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.resource.BlockMaterials;
 import at.ioexception.mcaddon.resource.DefaultVisuals;
 import com.sun.net.httpserver.HttpServer;
@@ -108,7 +108,7 @@ public final class DownloadOptionsClientGameTest implements FabricClientGameTest
     private static void escapeUsesWhatFinished(ClientGameTestContext context) {
         context.runOnClient(client -> {
             MojangDownload.MATERIALS.agree();
-            Platform.setScreen(new DownloadProgressScreen(
+            PlatformClient.setScreen(new DownloadProgressScreen(
                 new ConfirmScreen(yes -> { }, Component.literal("behind"), Component.empty())));
         });
         Worlds.waitForClient(context, client -> MojangDownload.MATERIALS.progress().phase()
@@ -131,7 +131,7 @@ public final class DownloadOptionsClientGameTest implements FabricClientGameTest
         context.runOnClient(client -> {
             MojangDownload.VISUALS.agree();
             client.options.save();
-            Platform.setScreen(new DownloadProgressScreen(new TitleScreen()));
+            PlatformClient.setScreen(new DownloadProgressScreen(new TitleScreen()));
         });
         Worlds.waitForClient(context, client -> requests.get() > 0, PATIENCE,
             () -> "The visual files were never asked for.");

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.state.PropertyVector;
 import at.ioexception.mcaddon.util.Json;
 import net.minecraft.core.BlockPos;
@@ -58,13 +58,13 @@ public final class Home {
             component = null;
         }
         if (component == null) {
-            Platform.clearHome(owner);
+            PlatformMobs.clearHome(owner);
             return;
         }
-        if (Platform.hasHome(owner)) return;
+        if (PlatformMobs.hasHome(owner)) return;
 
         BlockPos centre = component.equals("minecraft:home") ? position() : owner.blockPosition();
-        Platform.setHome(owner, centre, Math.max(1, (int) components.number(component, "restriction_radius", 16)));
+        PlatformMobs.setHome(owner, centre, Math.max(1, (int) components.number(component, "restriction_radius", 16)));
     }
 
     /**

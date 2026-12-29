@@ -8,7 +8,8 @@ import at.ioexception.mcaddon.client.render.Submitted;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.server.PlayerCameras;
 import at.ioexception.mcaddon.server.PlayerFogs;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -74,7 +75,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Bystander bystander) {
         server.runCommand("bedrock execute as " + Bystander.NAME + " run scriptevent tp:handbook");
         waitForSent(context, server, bystander, FORM, 1);
-        quiet(context, client -> !(Platform.currentScreen() instanceof AddonFormScreen),
+        quiet(context, client -> !(PlatformClient.currentScreen() instanceof AddonFormScreen),
             "a form shown to " + Bystander.NAME + " opened on the client");
 
         int theirs = (int) Bystander.field(server.computeOnServer(minecraft -> bystander.sent(FORM)).get(0), "formId");
@@ -82,15 +83,15 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
             "{\"canceled\":true,\"values\":{},\"cancelationReason\":\"UserClosed\"}"));
 
         server.runCommand("bedrock execute as " + player + " run scriptevent tp:handbook");
-        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonFormScreen, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof AddonFormScreen, PATIENCE,
             () -> "Expected the handbook shown to " + player + " to open on the client and found "
-                + Platform.currentScreen() + ".");
+                + PlatformClient.currentScreen() + ".");
         stillSent(server, bystander, FORM, "the handbook shown to " + player);
 
         context.clickScreenButton("Next page");
-        Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).contains(SECOND_PAGE), PATIENCE,
+        Worlds.waitForClient(context, client -> shown(PlatformClient.currentScreen()).contains(SECOND_PAGE), PATIENCE,
             () -> "Expected the press on Next page to come back as the second page and found "
-                + shown(Platform.currentScreen()) + ".");
+                + shown(PlatformClient.currentScreen()) + ".");
         context.clickScreenButton("Put the book away");
         context.waitForScreen(null);
         Worlds.waitForServer(context, server, minecraft -> client(minecraft).entityTags()
@@ -107,9 +108,10 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
     private static void catalogue(ClientGameTestContext context, TestServerContext server, String player) {
         server.runCommand("bedrock execute as " + player + " run scriptevent tp:catalogue");
         Worlds.waitForClient(context,
-            client -> shown(Platform.currentScreen()).contains("Ware 800 of the catalogue"), PATIENCE,
+            client -> shown(PlatformClient.currentScreen()).contains("Ware 800 of the catalogue"), PATIENCE,
             () -> "Expected the eight hundred buttons of the catalogue on the client and found the screen "
-                + Platform.currentScreen() + " showing " + shown(Platform.currentScreen()).size() + " widgets.");
+                + PlatformClient.currentScreen() + " showing "
+                + shown(PlatformClient.currentScreen()).size() + " widgets.");
 
         context.clickScreenButton("Ware 1 of the catalogue");
         Worlds.waitForServer(context, server, minecraft -> client(minecraft).entityTags()
@@ -130,24 +132,24 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Vec3 above = server.computeOnServer(minecraft -> client(minecraft).position().add(0, 10, 0));
         server.runCommand("bedrock camera " + player + " set minecraft:free pos " + above.x + " " + above.y + " "
             + above.z + " rot 30 60");
-        Worlds.waitForClient(context, client -> Platform.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformRender.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
             () -> "Expected /camera set with pos " + above + " to put the client's camera there and found it at "
-                + Platform.cameraPosition() + ".");
+                + PlatformRender.cameraPosition() + ".");
         stillSent(server, bystander, PlayerCameras.KIND, "the camera set for " + player);
 
         server.runCommand("bedrock camerashake add " + Bystander.NAME + " 4 10");
         waitForSent(context, server, bystander, PlayerCameras.SHAKE, 1);
-        quiet(context, client -> Platform.cameraPosition().distanceTo(above) < TOLERANCE,
+        quiet(context, client -> PlatformRender.cameraPosition().distanceTo(above) < TOLERANCE,
             "a camera shake for " + Bystander.NAME + " moved the client's camera off " + above);
 
         server.runCommand("bedrock camerashake add " + player + " 4 10");
-        Worlds.waitForClient(context, client -> Platform.cameraPosition().distanceTo(above) > 0.05, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformRender.cameraPosition().distanceTo(above) > 0.05, PATIENCE,
             () -> "Expected a camera shake for " + player + " to move the client's camera off " + above
-                + " and found it at " + Platform.cameraPosition() + ".");
+                + " and found it at " + PlatformRender.cameraPosition() + ".");
         server.runCommand("bedrock camerashake stop " + player);
-        Worlds.waitForClient(context, client -> Platform.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformRender.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
             () -> "Expected /camerashake stop to put the client's camera back at " + above + " and found it at "
-                + Platform.cameraPosition() + ".");
+                + PlatformRender.cameraPosition() + ".");
         stillSent(server, bystander, PlayerCameras.SHAKE, "the shakes for " + player);
 
         server.runCommand("bedrock camera " + player + " clear");
@@ -191,9 +193,9 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Worlds.waitForClient(context, client -> Boolean.TRUE.equals(settled(id)), PATIENCE,
             () -> "Expected the client to be told tp:wisp settled and found " + settled(id) + ".");
         RenderType calm = context.computeOnClient(client ->
-            Platform.renderType(PackTextures.of("tp:wisp", "textures/entity/ember"), false, false, false));
+            PlatformRender.renderType(PackTextures.of("tp:wisp", "textures/entity/ember"), false, false, false));
         RenderType restless = context.computeOnClient(client ->
-            Platform.renderType(PackTextures.of("tp:wisp", "textures/entity/tailor_base"), false, false, false));
+            PlatformRender.renderType(PackTextures.of("tp:wisp", "textures/entity/tailor_base"), false, false, false));
         Frames.waitFor(context, wisp, frame -> drawnWith(frame, calm),
             last -> "Expected a settled tp:wisp drawn with Texture.default and found " + drawn(last) + ".");
 

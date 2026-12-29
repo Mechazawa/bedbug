@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonRow;
 import at.ioexception.mcaddon.convert.ConvertedPack;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -38,7 +38,7 @@ final class AddonRows {
 
     static AddonRow row(String namespace) {
         String title = installed(namespace).displayName() + " ";
-        return Platform.currentScreen().children().stream()
+        return PlatformClient.currentScreen().children().stream()
             .filter(AddonRow.class::isInstance)
             .map(AddonRow.class::cast)
             .filter(row -> row.title().startsWith(title))
@@ -90,14 +90,14 @@ final class AddonRows {
     }
 
     static boolean shows(ClientGameTestContext context, String text) {
-        return context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        return context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)
             .anyMatch(widget -> ((AbstractWidget) widget).getMessage().getString().equals(text)));
     }
 
     /** Whether a line of the open screen starts with `start`, as a wrapped paragraph's first line does. */
     static boolean showsLineStarting(ClientGameTestContext context, String start) {
-        return context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        return context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)
             .anyMatch(widget -> ((AbstractWidget) widget).getMessage().getString().startsWith(start)));
     }
@@ -134,7 +134,7 @@ final class AddonRows {
     static void reveal(ClientGameTestContext context, Function<Screen, AbstractWidget> find) {
         for (int notch = 0; notch < PATIENCE; notch++) {
             int off = context.computeOnClient(client -> {
-                Screen screen = Platform.currentScreen();
+                Screen screen = PlatformClient.currentScreen();
                 AbstractWidget widget = find.apply(screen);
                 if (widget.getY() < COLUMN_MARGIN) return 1;
                 return widget.getY() + Math.min(widget.getHeight(), ROW_HEADER) > screen.height - COLUMN_MARGIN
@@ -151,7 +151,7 @@ final class AddonRows {
 
     private static void press(ClientGameTestContext context, Function<Screen, AbstractWidget> find) {
         double[] point = context.computeOnClient(client -> {
-            AbstractWidget widget = find.apply(Platform.currentScreen());
+            AbstractWidget widget = find.apply(PlatformClient.currentScreen());
             int scale = client.getWindow().getGuiScale();
             return new double[] {(widget.getX() + widget.getWidth() / 2.0) * scale,
                 (widget.getY() + widget.getHeight() / 2.0) * scale};

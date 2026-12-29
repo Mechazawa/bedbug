@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -45,7 +45,7 @@ public final class MetalHighlightClientGameTest implements FabricClientGameTest 
             world.getServer().runCommand("time set 4000");
             CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 client.options.cloudStatus().set(CloudStatus.OFF);
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
@@ -71,7 +71,7 @@ public final class MetalHighlightClientGameTest implements FabricClientGameTest 
                 VibrantParts.set(VibrantVisuals.PBR, false);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 client.options.cloudStatus().set(clouds);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("tick unfreeze");
             Assert.that((brightest >> 16 & 0xFF) - (brightest >> 8 & 0xFF) >= LEAST_RED_OVER_GREEN,

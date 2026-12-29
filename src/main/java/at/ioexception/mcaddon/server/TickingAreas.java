@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -48,7 +49,7 @@ public final class TickingAreas {
 
     private final List<Area> areas = new ArrayList<>();
 
-    private static final Platform.ChunkHold HELD = new Platform.ChunkHold("mcaddon_command_ticking_area");
+    private static final ChunkHold HELD = new ChunkHold("mcaddon_command_ticking_area");
 
     /**
      * One area: the chunks it holds in one dimension, the corners or the circle it was added as, which
@@ -134,7 +135,7 @@ public final class TickingAreas {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("tickingarea")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("add")
                 .then(named(BedrockTree.argument("from", BlockPosArgument.blockPos())
                     .then(named(BedrockTree.argument("to", BlockPosArgument.blockPos())))))

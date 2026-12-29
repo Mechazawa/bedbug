@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.convert;
 import at.ioexception.mcaddon.bedrock.behaviour.ItemDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.RecipeDefinition;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonBrewing;
 import at.ioexception.mcaddon.registry.RecipeRules;
 import com.google.gson.JsonArray;
@@ -131,7 +131,7 @@ public final class JavaRecipes {
 
         for (int i = 0; i < unlock.size(); i++) {
             JsonArray items = new JsonArray();
-            items.add(Platform.heldItem(unlock.get(i)));
+            items.add(PlatformLoot.heldItem(unlock.get(i)));
             JsonObject conditions = new JsonObject();
             conditions.add("items", items);
 
@@ -163,7 +163,7 @@ public final class JavaRecipes {
     }
 
     private static JsonObject shaped(RecipeDefinition recipe) {
-        boolean bare = Platform.bareRecipeIngredients();
+        boolean bare = PlatformLoot.bareRecipeIngredients();
         JsonObject json = new JsonObject();
         json.addProperty("type", "minecraft:crafting_shaped");
 
@@ -178,7 +178,7 @@ public final class JavaRecipes {
     }
 
     private static JsonObject shapeless(RecipeDefinition recipe) {
-        boolean bare = Platform.bareRecipeIngredients();
+        boolean bare = PlatformLoot.bareRecipeIngredients();
         JsonObject json = new JsonObject();
         json.addProperty("type", "minecraft:crafting_shapeless");
 
@@ -195,10 +195,10 @@ public final class JavaRecipes {
     private static JsonObject cooking(RecipeDefinition recipe, String type) {
         JsonObject json = new JsonObject();
         json.addProperty("type", type);
-        json.add("ingredient", ingredient(recipe.firstIngredient(), Platform.bareRecipeIngredients()));
+        json.add("ingredient", ingredient(recipe.firstIngredient(), PlatformLoot.bareRecipeIngredients()));
         json.addProperty("experience", 0.1);
         json.addProperty("cookingtime", cookingTicks(type));
-        Platform.simpleResult(json, recipe.result(), 1, recipe.resultComponents());
+        PlatformLoot.simpleResult(json, recipe.result(), 1, recipe.resultComponents());
         return json;
     }
 
@@ -214,14 +214,14 @@ public final class JavaRecipes {
     private static JsonObject stonecutting(RecipeDefinition recipe) {
         JsonObject json = new JsonObject();
         json.addProperty("type", "minecraft:stonecutting");
-        json.add("ingredient", ingredient(recipe.firstIngredient(), Platform.bareRecipeIngredients()));
-        Platform.simpleResult(json, recipe.result(), Math.max(1, recipe.resultCount()),
+        json.add("ingredient", ingredient(recipe.firstIngredient(), PlatformLoot.bareRecipeIngredients()));
+        PlatformLoot.simpleResult(json, recipe.result(), Math.max(1, recipe.resultCount()),
             recipe.resultComponents());
         return json;
     }
 
     private static JsonObject smithingTransform(RecipeDefinition recipe) {
-        boolean bare = Platform.bareRecipeIngredients();
+        boolean bare = PlatformLoot.bareRecipeIngredients();
         JsonObject json = new JsonObject();
         json.addProperty("type", "minecraft:smithing_transform");
         json.add("template", ingredient(recipe.smithing().template(), bare));
@@ -242,10 +242,10 @@ public final class JavaRecipes {
      */
     private static Map<String, JsonObject> smithingTrims(RecipeDefinition recipe) {
         String template = recipe.smithing().template();
-        if (!Platform.trimRecipeNamesPattern()) return Map.of("", smithingTrim(recipe, template, null));
+        if (!PlatformLoot.trimRecipeNamesPattern()) return Map.of("", smithingTrim(recipe, template, null));
         if (template.equals("#minecraft:" + TRIM_TEMPLATES)) {
             Map<String, JsonObject> each = new TreeMap<>();
-            for (String pattern : Platform.trimPatterns()) {
+            for (String pattern : PlatformLoot.trimPatterns()) {
                 each.put("_" + pattern,
                     smithingTrim(recipe, "minecraft:" + pattern + TRIM_TEMPLATE_SUFFIX, pattern));
             }
@@ -255,7 +255,7 @@ public final class JavaRecipes {
         String pattern = template.startsWith("minecraft:") && template.endsWith(TRIM_TEMPLATE_SUFFIX)
             ? template.substring("minecraft:".length(), template.length() - TRIM_TEMPLATE_SUFFIX.length())
             : null;
-        if (pattern == null || !Platform.trimPatterns().contains(pattern)) {
+        if (pattern == null || !PlatformLoot.trimPatterns().contains(pattern)) {
             GapReport.current().unsupported("recipe smithing trim pattern of " + template);
             return Map.of();
         }
@@ -266,7 +266,7 @@ public final class JavaRecipes {
     private static final String TRIM_TEMPLATE_SUFFIX = "_armor_trim_smithing_template";
 
     private static JsonObject smithingTrim(RecipeDefinition recipe, String template, String pattern) {
-        boolean bare = Platform.bareRecipeIngredients();
+        boolean bare = PlatformLoot.bareRecipeIngredients();
         JsonObject json = new JsonObject();
         json.addProperty("type", "minecraft:smithing_trim");
         json.add("template", ingredient(template, bare));
@@ -280,7 +280,7 @@ public final class JavaRecipes {
 
     private static JsonObject craftingResult(JsonObject json, RecipeDefinition recipe) {
         JsonObject result = new JsonObject();
-        result.addProperty(Platform.recipeResultKey(), recipe.result());
+        result.addProperty(PlatformLoot.recipeResultKey(), recipe.result());
         result.addProperty("count", Math.max(1, recipe.resultCount()));
         if (recipe.resultComponents() != null) result.add("components", recipe.resultComponents());
         json.add("result", result);
@@ -303,7 +303,7 @@ public final class JavaRecipes {
      * only the colour it carries.
      */
     public static void writeDyeRecipes(PackOutput out, List<ItemDefinition> items) throws IOException {
-        if (!Platform.dyeingIsARecipe()) return;
+        if (!PlatformLoot.dyeingIsARecipe()) return;
 
         for (ItemDefinition item : items) {
             if (item.dyeColour() < 0) continue;
@@ -316,7 +316,7 @@ public final class JavaRecipes {
             json.addProperty("dye", "#minecraft:dyes");
             json.addProperty("target", name);
             JsonObject result = new JsonObject();
-            result.addProperty(Platform.recipeResultKey(), name);
+            result.addProperty(PlatformLoot.recipeResultKey(), name);
             json.add("result", result);
 
             out.json(DataFolder.RECIPE, new Names.Identifier(id.namespace(), id.path() + "_dyed"), json);

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -40,7 +40,7 @@ public final class LeafFacesClientGameTest implements FabricClientGameTest {
                 world.getServer().runCommand("fill -6 " + (eye - 4) + " " + (LEAF_Z + 3) + " 6 " + (eye + 4) + " "
                     + (LEAF_Z + 3) + " red_concrete");
                 world.getServer().runCommand("setblock 0 " + eye + " " + LEAF_Z + " oak_leaves[persistent=true]");
-                context.runOnClient(client -> Platform.hideHud(client, true));
+                context.runOnClient(client -> PlatformRender.hideHud(client, true));
                 Worlds.waitForChunks(world);
                 Stage.lookAt(context, new Vec3(0.5, eye + 0.5, LEAF_Z));
                 context.waitTicks(20);
@@ -49,7 +49,7 @@ public final class LeafFacesClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             context.waitTicks(20);
             double culled = redShare(context, Stage.FLOOR + 2);
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
             System.out.println("Leaf holes with Bedbug Vibrant " + both + ", without it " + culled);
 
             Assert.that(culled >= JAVA_LEAST, () -> "Java shows " + culled + " of a leaf as concrete through its "
@@ -64,7 +64,7 @@ public final class LeafFacesClientGameTest implements FabricClientGameTest {
         AtomicReference<double[]> counts = new AtomicReference<>();
         double fov = context.computeOnClient(client -> (double) client.options.fov().get());
         double distance = context.computeOnClient(client -> LEAF_Z - client.player.getEyePosition().z);
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 double side = image.getHeight() / (2 * Math.tan(Math.toRadians(fov / 2)) * distance);
                 int half = (int) (READ * side);

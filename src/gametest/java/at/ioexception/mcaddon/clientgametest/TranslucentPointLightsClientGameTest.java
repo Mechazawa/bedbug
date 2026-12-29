@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.BlockLightQuality;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -38,7 +38,7 @@ public final class TranslucentPointLightsClientGameTest implements FabricClientG
             Stage.build(context, world, "creative");
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("time set noon");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
 
             int floor = Stage.FLOOR + 1;
             world.getServer().runCommand("fill -5 " + floor + " -5 5 " + (floor + 6) + " 5"
@@ -59,7 +59,7 @@ public final class TranslucentPointLightsClientGameTest implements FabricClientG
             int[] lit = shaders.pixelsAt(between, points);
             context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD));
             world.getServer().runCommand("fill -5 " + floor + " -5 5 " + (floor + 6) + " 5 minecraft:air");
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
 
             double rise = share(lit) / Math.max(share(standard), 1e-3);

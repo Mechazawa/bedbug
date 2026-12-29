@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.convert.Functions;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
@@ -102,15 +102,15 @@ public final class PackCommand {
      */
     public int run(CommandSourceStack source, CommandReport report) {
         Heard heard = new Heard(false);
-        Platform.ReadLine read;
+        ReadLine read;
         try {
-            read = read(Platform.withFunctionPermission(source).withSource(heard), report);
+            read = read(PlatformCommands.withFunctionPermission(source).withSource(heard), report);
         } catch (CommandSyntaxException reported) {
             return 0;
         }
 
         try {
-            int returned = Platform.runToEnd(read);
+            int returned = read.runToEnd();
             if (heard.failure != null) report.declined(java, heard.failure);
             return returned;
         } catch (CommandSyntaxException declined) {
@@ -129,7 +129,7 @@ public final class PackCommand {
      */
     public Said said(CommandSourceStack source) {
         Heard heard = new Heard(true);
-        Platform.ReadLine read;
+        ReadLine read;
         try {
             read = read(source.withSource(heard), CommandReport.NONE);
         } catch (CommandSyntaxException unreadable) {
@@ -137,7 +137,7 @@ public final class PackCommand {
         }
 
         try {
-            Platform.runToEnd(read);
+            read.runToEnd();
             return heard.failure != null ? new Said(true, true, heard.failure)
                 : new Said(true, false, heard.success == null ? "" : heard.success);
         } catch (CommandSyntaxException declined) {
@@ -158,7 +158,8 @@ public final class PackCommand {
      * What could not be translated or read is reported and thrown, so a source that typed the line
      * is told why nothing ran.
      */
-    public Platform.ReadLine read(CommandSourceStack source, CommandReport report) throws CommandSyntaxException {
+    public ReadLine read(CommandSourceStack source, CommandReport report)
+        throws CommandSyntaxException {
         untranslatable.forEach(report::untranslatable);
         if (java == null) throw UNTRANSLATABLE.create(String.join(", ", untranslatable));
 
@@ -179,13 +180,34 @@ public final class PackCommand {
         }
 
         if (tags != null) tags.tag(source.getServer());
-        return new Read(parsed, source, line, tags);
+        return new ReadLine(parsed, source, line, tags);
     }
 
-    private record Read(ParseResults<CommandSourceStack> parsed, CommandSourceStack source, String line,
-        SelectorTags tags)
-        implements Platform.ReadLine {
-        @Override
+    /**
+     * A line read against the Bedrock tree, with the source it runs as kept beside it: from 26.4 the
+     * parsed context holds what the line was parsed for rather than the source.
+     */
+    public record ReadLine(ParseResults<CommandSourceStack> parsed, CommandSourceStack source, String line,
+        SelectorTags tags) {
+        //? if >=1.21 {
+        /** The line as one chain of contexts, the shape an execution queues. */
+        com.mojang.brigadier.context.ContextChain<CommandSourceStack> chain() throws CommandSyntaxException {
+            return com.mojang.brigadier.context.ContextChain.tryFlatten(parsed.getContext().build(line))
+                .orElseThrow(() -> CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand()
+                    .createWithContext(parsed.getReader()));
+        }
+        //?}
+
+        /** Runs the line to its end before returning, functions it calls included, and answers what it returned. */
+        public int runToEnd() throws CommandSyntaxException {
+            //? if >=1.21 {
+            return PlatformCommands.runToEnd(chain(), line, source);
+            //?} else {
+            /*return source.getServer().getCommands().getDispatcher().execute(parsed);
+            *///?}
+        }
+
+        /** Asked once the line, and everything it started, has run. */
         public void finish() {
             if (tags != null) tags.finish();
         }

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
@@ -167,7 +167,7 @@ public final class DragonFlightGoal extends Goal {
     private Vec3 anchor() {
         if (anchor != null) return anchor;
 
-        BlockPos home = Platform.homeOf(mob);
+        BlockPos home = PlatformMobs.homeOf(mob);
         return home == null ? mob.position() : Vec3.atCenterOf(home);
     }
 }

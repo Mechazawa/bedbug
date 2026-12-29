@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.WorldAddons;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.state.WorldAddonList;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -83,7 +84,7 @@ public final class CreateWorldAddonsClientGameTest implements FabricClientGameTe
 
     private static void recreate(ClientGameTestContext context, Path save) {
         String levelId = save.getFileName().toString();
-        context.runOnClient(client -> Platform.setScreen(new SelectWorldScreen(null)));
+        context.runOnClient(client -> PlatformClient.setScreen(new SelectWorldScreen(null)));
         context.waitFor(client -> entry(levelId) != null);
         context.runOnClient(client -> entry(levelId).recreateWorld());
         Worlds.waitForClient(context, client -> Worlds.overlay(client) == null
@@ -98,7 +99,8 @@ public final class CreateWorldAddonsClientGameTest implements FabricClientGameTe
     }
 
     static WorldSelectionList.WorldListEntry entry(String levelId) {
-        WorldSelectionList list = (WorldSelectionList) field(SelectWorldScreen.class, "list", Platform.currentScreen());
+        WorldSelectionList list = (WorldSelectionList) field(SelectWorldScreen.class, "list",
+            PlatformClient.currentScreen());
         return list.children().stream()
             .filter(WorldSelectionList.WorldListEntry.class::isInstance)
             .map(WorldSelectionList.WorldListEntry.class::cast)
@@ -115,11 +117,11 @@ public final class CreateWorldAddonsClientGameTest implements FabricClientGameTe
         Assert.that(WorldAddons.chosen().isEmpty(), "Cancelling Create World left its add-on choice in place.");
         Assert.that(context.computeOnClient(client -> Served.offered(client, NAMESPACE)),
             "Cancelling Create World did not reload the resources with the test add-on.");
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> PlatformClient.setScreen(null));
     }
 
     private static void openCreateWorld(ClientGameTestContext context) {
-        context.runOnClient(client -> CreateWorldScreen.openFresh(client, () -> Platform.setScreen(null)));
+        context.runOnClient(client -> CreateWorldScreen.openFresh(client, () -> PlatformClient.setScreen(null)));
         context.waitForScreen(CreateWorldScreen.class);
         context.runOnClient(client -> ((TabNavigationBar)
             field(CreateWorldScreen.class, "tabNavigationBar", createScreen(client))).selectTab(MORE_TAB, true));

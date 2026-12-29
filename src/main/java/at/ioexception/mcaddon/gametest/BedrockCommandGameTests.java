@@ -1,6 +1,12 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
+import at.ioexception.mcaddon.server.ChunkHold;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformLoot;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.Cheats;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.TickingAreas;
@@ -183,15 +189,15 @@ public final class BedrockCommandGameTests {
         BedrockLines.run(helper, "replaceitem entity " + uuid + " slot.equippable 0 saddle");
         helper.assertTrue(horse.isSaddled(), "slot.equippable 0 did not saddle the horse.");
         BedrockLines.run(helper, "replaceitem entity " + uuid + " slot.equippable 1 iron_horse_armor");
-        helper.assertTrue(Platform.horseArmourOf(horse).is(Items.IRON_HORSE_ARMOR),
-            "slot.equippable 1 did not put armour on the horse: " + Platform.horseArmourOf(horse));
+        helper.assertTrue(PlatformMobs.horseArmourOf(horse).is(Items.IRON_HORSE_ARMOR),
+            "slot.equippable 1 did not put armour on the horse: " + PlatformMobs.horseArmourOf(horse));
 
-        if (!Platform.testsSlots()) {
+        if (!PlatformCommands.testsSlots()) {
             helper.succeed();
             return;
         }
         BedrockLines.run(helper, "replaceitem entity " + uuid + " slot.equippable 1 keep golden_horse_armor");
-        helper.assertTrue(Platform.horseArmourOf(horse).is(Items.IRON_HORSE_ARMOR),
+        helper.assertTrue(PlatformMobs.horseArmourOf(horse).is(Items.IRON_HORSE_ARMOR),
             "keep replaced the armour the horse already wore.");
 
         LivingEntity stand = (LivingEntity) place(helper, "minecraft:armor_stand", STAND.offset(3, 0, 3));
@@ -229,10 +235,12 @@ public final class BedrockCommandGameTests {
         BedrockLines.run(helper, "structure save " + name + "_disk " + at(helper, source) + " "
             + at(helper, source.offset(2, 1, 1)) + " disk");
         MinecraftServer server = helper.getLevel().getServer();
-        StructureTemplateManager templates = Platform.structureTemplates(server);
-        helper.assertFalse(Files.exists(Platform.savedStructureFile(templates, Platform.id("mystructure", name))),
+        StructureTemplateManager templates = PlatformWorldgen.structureTemplates(server);
+        helper.assertFalse(
+            Files.exists(PlatformWorldgen.savedStructureFile(templates, Platform.id("mystructure", name))),
             "a structure saved to memory was written to disk.");
-        java.nio.file.Path disk = Platform.savedStructureFile(templates, Platform.id("mystructure", name + "_disk"));
+        java.nio.file.Path disk =
+            PlatformWorldgen.savedStructureFile(templates, Platform.id("mystructure", name + "_disk"));
         helper.assertTrue(Files.exists(disk), "a structure saved to disk was not written to " + disk.toAbsolutePath());
         BedrockLines.run(helper, "structure delete " + name + "_disk");
         helper.assertFalse(Files.exists(disk) || templates.get(Platform.id("mystructure", name + "_disk")).isPresent(),
@@ -287,13 +295,13 @@ public final class BedrockCommandGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos here = helper.absolutePos(BlockPos.ZERO);
         ChunkPos chunk = new ChunkPos(here.getX() >> 4, here.getZ() >> 4);
-        Platform.HELD.hold(level, chunk);
-        Platform.HELD.hold(level, chunk);
-        Platform.HELD.release(level, chunk);
-        boolean heldByOne = Platform.HELD.holds(level, chunk);
-        Platform.HELD.release(level, chunk);
+        ChunkHold.HELD.hold(level, chunk);
+        ChunkHold.HELD.hold(level, chunk);
+        ChunkHold.HELD.release(level, chunk);
+        boolean heldByOne = ChunkHold.HELD.holds(level, chunk);
+        ChunkHold.HELD.release(level, chunk);
         helper.assertTrue(heldByOne, "letting go once let go of a chunk held twice.");
-        helper.assertFalse(Platform.HELD.holds(level, chunk), "a chunk both let go of is still held.");
+        helper.assertFalse(ChunkHold.HELD.holds(level, chunk), "a chunk both let go of is still held.");
         helper.succeed();
     }
 
@@ -405,13 +413,13 @@ public final class BedrockCommandGameTests {
         try {
             player.addTag("t_permission");
             typed(helper, "permission set @a[tag=t_permission] operator");
-            helper.assertTrue(Platform.isOperator(server, player), "permission set operator made no operator.");
+            helper.assertTrue(PlatformCommands.isOperator(server, player), "permission set operator made no operator.");
             helper.assertFalse(typed(helper, "ops list").stream().anyMatch(line -> line.startsWith("0 operator")),
                 "ops list named no operator.");
             typed(helper, "ops set @a[tag=t_permission] member");
-            helper.assertFalse(Platform.isOperator(server, player), "permission set member left an operator.");
+            helper.assertFalse(PlatformCommands.isOperator(server, player), "permission set member left an operator.");
         } finally {
-            Platform.setOperator(server, player, false);
+            PlatformCommands.setOperator(server, player, false);
             server.getPlayerList().remove(player);
         }
         helper.succeed();
@@ -423,7 +431,7 @@ public final class BedrockCommandGameTests {
      */
     @GameTest()
     public void aFeatureRuleIsPlacedByItsName(GameTestHelper helper) {
-        if (AddonEntities.typeOf("tp:ember") == null || !Platform.convertsWorldgen()) {
+        if (AddonEntities.typeOf("tp:ember") == null || !PlatformWorldgen.convertsWorldgen()) {
             helper.succeed();
             return;
         }
@@ -463,7 +471,7 @@ public final class BedrockCommandGameTests {
 
         // Java lowers a jigsaw's start piece by its ground level delta, one block, below the position named.
         BlockPos dry = helper.absolutePos(new BlockPos(2, 3, 2));
-        if (Platform.placesJigsawsDry()) {
+        if (PlatformWorldgen.placesJigsawsDry()) {
             List<String> heard = typed(helper, "place jigsaw mcaddon:gametest/fence mcaddon:start 1 " + dry.getX()
                 + " " + dry.getY() + " " + dry.getZ() + " true true ignore_waterlogging");
             helper.assertTrue(level.getBlockState(dry.below()).is(Blocks.JIGSAW),
@@ -548,7 +556,7 @@ public final class BedrockCommandGameTests {
             level.setBlock(water, Blocks.WATER.defaultBlockState(), 2);
         }
 
-        if (Platform.placesJigsawsDry()) {
+        if (PlatformWorldgen.placesJigsawsDry()) {
             BlockPos dry = helper.absolutePos(new BlockPos(2, 3, 2));
             List<String> heard = typed(helper, structureLine(dry, "true true true ignore_waterlogging"));
             helper.assertFalse(fenceBeside(helper, dry.below()).getValue(BlockStateProperties.WATERLOGGED),
@@ -645,7 +653,7 @@ public final class BedrockCommandGameTests {
     @GameTest()
     public void mobEventsHoldBackTheDragonAndThePatrols(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        String patrols = Platform.patrolSpawningRule();
+        String patrols = JavaGameRules.patrolSpawningRule();
         try {
             BedrockLines.run(helper, "mobevent minecraft:pillager_patrols_event false");
             helper.assertFalse(ruleIsOn(server, patrols), "the patrol event's rule stayed on.");
@@ -702,7 +710,7 @@ public final class BedrockCommandGameTests {
 
     private static boolean ruleIsOn(MinecraftServer server, String rule) {
         try {
-            return Platform.runJava(server, "gamerule " + rule,
+            return PlatformCommands.runJava(server, "gamerule " + rule,
                 server.createCommandSourceStack().withSuppressedOutput()) != 0;
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException unknown) {
             throw new IllegalStateException(rule + " is no rule.", unknown);
@@ -725,11 +733,11 @@ public final class BedrockCommandGameTests {
                 server.createCommandSourceStack().withSuppressedOutput(),
                 "advancement grant @a[tag=t_rules] only minecraft:recipes/" + recipe);
             grant.accept("building_blocks/stone_slab");
-            helper.assertFalse(Platform.knowsRecipe(player, Platform.id("minecraft", "stone_slab")),
+            helper.assertFalse(PlatformLoot.knowsRecipe(player, Platform.id("minecraft", "stone_slab")),
                 "an advancement unlocked a recipe with recipesunlock off.");
             BedrockLines.run(helper, "gamerule recipesunlock true");
             grant.accept("building_blocks/stone_bricks");
-            helper.assertTrue(Platform.knowsRecipe(player, Platform.id("minecraft", "stone_bricks")),
+            helper.assertTrue(PlatformLoot.knowsRecipe(player, Platform.id("minecraft", "stone_bricks")),
                 "an advancement unlocked no recipe with recipesunlock on.");
 
             ServerLevel nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
@@ -808,7 +816,7 @@ public final class BedrockCommandGameTests {
                 "/list, which needs no cheats, did not answer: " + listed);
 
             typed(server.createCommandSourceStack(), "execute as " + player.getStringUUID() + " run " + giveDiamond);
-            BedrockLines.run(helper, Platform.commandSourceOf(player, helper.getLevel()), giveDiamond);
+            BedrockLines.run(helper, PlatformCommands.commandSourceOf(player, helper.getLevel()), giveDiamond);
             helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 2,
                 "the console and a pack's line did not both give a diamond while cheats were off: "
                 + player.getInventory().countItem(Items.DIAMOND));
@@ -920,7 +928,7 @@ public final class BedrockCommandGameTests {
     private static int loadedCount(GameTestHelper helper) {
         net.minecraft.world.scores.Scoreboard scores = helper.getLevel().getServer().getScoreboard();
         net.minecraft.world.scores.Objective objective = scores.getObjective("tp_loaded");
-        Integer score = objective == null ? null : Platform.score(scores, objective, "area");
+        Integer score = objective == null ? null : PlatformCommands.score(scores, objective, "area");
         return score == null ? 0 : score;
     }
 
@@ -950,11 +958,11 @@ public final class BedrockCommandGameTests {
 
     private static Entity place(GameTestHelper helper, String bedrock, BlockPos relative) {
         ServerLevel level = helper.getLevel();
-        Entity entity = Platform.createMob(AddonEntities.typeOf(bedrock), level);
+        Entity entity = PlatformMobs.createMob(AddonEntities.typeOf(bedrock), level);
         helper.assertTrue(entity != null, bedrock + " could not be created.");
 
         BlockPos where = helper.absolutePos(relative);
-        Platform.placeAt(entity, where.getX() + 0.5, where.getY(), where.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(entity, where.getX() + 0.5, where.getY(), where.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(entity);
         return entity;
     }

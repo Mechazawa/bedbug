@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
@@ -439,11 +440,11 @@ public final class CommandGameTests {
 
     private static Entity place(GameTestHelper helper, EntityType<?> type, BlockPos relative) {
         ServerLevel level = helper.getLevel();
-        Entity entity = Platform.createMob(type, level);
+        Entity entity = PlatformMobs.createMob(type, level);
         helper.assertTrue(entity != null, type + " could not be created.");
 
         BlockPos where = helper.absolutePos(relative);
-        Platform.placeAt(entity, where.getX() + 0.5, where.getY(), where.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(entity, where.getX() + 0.5, where.getY(), where.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(entity);
         return entity;
     }

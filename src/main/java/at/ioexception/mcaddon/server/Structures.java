@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.JigsawSettings;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -34,7 +34,7 @@ public final class Structures {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("place")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("structure")
                 //? if >=26.4 {
                 /*.then(BedrockTree.argument("structure", ResourceArgument.resource(Registries.STRUCTURE))
@@ -43,7 +43,7 @@ public final class Structures {
                 //?}
                     .then(BedrockTree.argument("pos", BlockPosArgument.blockPos())
                         .then(BedrockTree.argument("ignoreStartHeight", BoolArgumentType.bool())
-                            .requires(Platform.requiring(2))
+                            .requires(PlatformCommands.requiring(2))
                             .executes(command -> place(command, JigsawSettings.BEDROCK))
                             .then(PlacementWords.keepJigsaws(Structures::place)))))));
     }
@@ -63,7 +63,7 @@ public final class Structures {
         }
 
         boolean ignoreStartHeight = BoolArgumentType.getBool(command, "ignoreStartHeight");
-        if (!Platform.placeStructure(command.getSource().getLevel(), jigsaw, at, ignoreStartHeight, settings)) {
+        if (!settings.placeStructure(command.getSource().getLevel(), jigsaw, at, ignoreStartHeight)) {
             command.getSource().sendFailure(
                 Component.literal("The structure found nothing to place at " + at.toShortString() + "."));
             return 0;

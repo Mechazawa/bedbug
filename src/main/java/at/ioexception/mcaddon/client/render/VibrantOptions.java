@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.mixin.OptionsSubScreenAccessor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -143,7 +143,7 @@ public final class VibrantOptions {
         }
         if (extras.retry()) {
             list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS),
-                button -> DownloadProgressScreen.retryFailed(Platform.currentScreen())).build()));
+                button -> DownloadProgressScreen.retryFailed(PlatformClient.currentScreen())).build()));
         }
     }
 
@@ -154,7 +154,7 @@ public final class VibrantOptions {
      * built again.
      */
     public static void refreshScreen() {
-        if (!(Platform.currentScreen() instanceof OptionsSubScreen screen)) return;
+        if (!(PlatformClient.currentScreen() instanceof OptionsSubScreen screen)) return;
         OptionsList list = ((OptionsSubScreenAccessor) screen).mcaddon$list();
         if (list == null) return;
         rows().forEach(row -> {
@@ -166,8 +166,8 @@ public final class VibrantOptions {
         });
         if (!Extras.now().equals(extras) && rows().anyMatch(row -> list.findOption(row.option()) != null)) {
             // Built again after the click or the download that changed them has finished with the old list.
-            Platform.schedule(() -> {
-                if (Platform.currentScreen() == screen && !Extras.now().equals(extras)) {
+            PlatformClient.schedule(() -> {
+                if (PlatformClient.currentScreen() == screen && !Extras.now().equals(extras)) {
                     ((at.ioexception.mcaddon.mixin.ScreenAccessor) screen).mcaddon$rebuildWidgets();
                 }
             });

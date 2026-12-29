@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.client.ClientSession;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import at.ioexception.mcaddon.server.BedrockRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
@@ -18,7 +18,7 @@ import net.minecraft.util.RandomSource;
  * most 0.016 blocks a second.
  */
 public final class BorderDust {
-    private static final DustParticleOptions RED = Platform.dust(0xC81414, 1.0F);
+    private static final DustParticleOptions RED = PlatformRegistries.dust(0xC81414, 1.0F);
 
     private BorderDust() {
     }

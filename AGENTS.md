@@ -86,7 +86,14 @@ Two traps:
 - **Switching the active version dirties the tree and switching back does not restore it.** Run
   `git checkout -- src/` afterwards and check `git status` is clean.
 
-Anything whose spelling differs between versions belongs in `platform/Platform.java`. A whole class
+A call whose spelling differs between versions belongs in the `platform/` package, one class per
+theme: `PlatformCommands` (commands, permissions, the scoreboard), `PlatformWorldgen` (worldgen
+data, structures, templates), `PlatformLoot` (recipes, loot, trades, enchantments),
+`PlatformRegistries` (building items, blocks, entity types and packs), `PlatformMobs` (entities, mobs
+and goals), `PlatformRender` (drawing) and `PlatformClient` (screens, worlds, client resources), with
+`Platform` for ids, clocks, chunks and what fits no theme. A `Platform*` method stays a shim: logic
+with a version branch in it lives on the type that owns it and carries its own branches
+(`PackCommand.ReadLine`, `Painter`, `ChunkHold`, `JigsawSettings`, `JavaGameRules`). A whole class
 that differs (the entity renderer, the network channels) carries two bodies instead.
 
 **A branch must not start a line with `?`.** Commented, it reads `/*?`, which Stonecutter takes for
@@ -146,11 +153,11 @@ its property is empty. Nothing the mod calls changed between `26.4-rc-1` and the
   `CommandDispatcher` once it has built its command set: it converts the tree into a `ParseBox` and
   a `SuggestionBox`. `server.BedrockTree` converts its own tree the same way, keeping the Bedrock
   suggestions, is tied to the command set by `CommandsMixin` as that is built, and hands back
-  `ParseResults` whose source is the `ParseContext`, so `Platform.ReadLine` carries the real source.
-  `Platform.runJava` runs a line on Java's own tree. `Commands.performCommand` is static and takes
+  `ParseResults` whose source is the `ParseContext`, so `PackCommand.ReadLine` carries the real source.
+  `PlatformCommands.runJava` runs a line on Java's own tree. `Commands.performCommand` is static and takes
   the source, the parsed line and the text.
 - **A node's requirement must be a `PermissionProviderCheck`**, so every `requires` is
-  `Platform.requiring(level)` on all versions.
+  `PlatformCommands.requiring(level)` on all versions.
 - **Java's argument builder refuses an argument it cannot send a client.** Brigadier's own types are
   refused through `Commands.argument` (Fabric checks), and 26.4 has its own `StringArgument`,
   `IntegerArgument` and the rest. `/bedrock` takes `StringArgument.greedyString()` and its
@@ -181,7 +188,7 @@ its property is empty. Nothing the mod calls changed between `26.4-rc-1` and the
   chunk it places in.
 - Structure templates are made by reading (`StructureTemplate.load`, static) or capturing
   (`createFromWorld`) and kept with `StructureTemplateManager.store`; `getOrCreate` is gone
-  (`Platform.templateOf`, `captured`, `storeTemplate`).
+  (`PlatformWorldgen.templateOf`, `captured`, `storeTemplate`).
 - `Mth.clamp` is gone; every clamp is `Math.clamp`, which throws on bounds given the wrong way round,
   so the clamps whose bounds come from a pack use `min` and `max`.
 - Flowing water and lava are the same fluid as the source (`Fluids.FLOWING_*` is gone), a `Slot`
@@ -199,10 +206,10 @@ its property is empty. Nothing the mod calls changed between `26.4-rc-1` and the
   (`RenderPassLayouts.COLOR_ONLY`), and `getCompiledPipeline` takes the pass's `activeSubpass()`.
 - Entity renderers and particle providers are client registries (`BuiltInClientRegistries`), frozen
   once the client has started. Fabric's `EntityRendererRegistry` is gone
-  (`Platform.registerEntityRenderer`). A late add-on writes into them through
+  (`PlatformRender.registerEntityRenderer`). A late add-on writes into them through
   `RegistryEdits.adding`. One provider value cannot be registered under two names.
 - `Renderable`, `extractWidgetRenderState` and `extractContents` take only the graphics, and the
-  pointer is `graphics.mouseX()`. `Screen.addRenderableOnly` is gone (`Platform.addRenderable`),
+  pointer is `graphics.mouseX()`. `Screen.addRenderableOnly` is gone (`PlatformRender.addRenderable`),
   and so is `isHoveredOrFocused`. Fabric's HUD element has no delta. `GridLayoutTab` has no title
   constructor. `extractEntityInInventoryFollowsMouse` moved to `EntityPortraitWidget` and reads the
   pointer only, so the paper doll works out its turns itself.
@@ -372,7 +379,7 @@ These are the checks it runs, and what each one catches:
   anything letting go of a forced chunk that is not its own leaves the test beside it waiting for
   good while the server ticks on. `/tickingarea` once released its chunks that way, which stopped a
   CI run in a batch with 50 tests left. The areas now hold a ticket of their own
-  (`Platform.ChunkHold`), and nothing in this mod may call `setChunkForced(..., false)` on a chunk
+  (`ChunkHold`), and nothing in this mod may call `setChunkForced(..., false)` on a chunk
   it did not force.
 
   **Hunting a flaky game test.** The whole suite takes about forty seconds, so repeat it. A single
@@ -578,7 +585,7 @@ These are the checks it runs, and what each one catches:
   it. **No test calls the test API's `context.takeScreenshot` while a world is open.** It draws a
   frame of its own, and on 26.1.2 Sodium refuses that frame with `Global terrain uniforms have not
   been updated`, which ends the whole shard. A test that needs the frame's pixels reads them through
-  `Screenshot.takeScreenshot(Platform.mainRenderTarget(client), ...)`, as
+  `Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), ...)`, as
   `ColourGradingClientGameTest` does.
 
   **The drawing side is read back through what it hands the frame.** Four helpers in the same
@@ -1304,11 +1311,11 @@ These are the checks it runs, and what each one catches:
   and pivot half a block on X and Z. The lamp's geometry is written in Bedrock's frame (its post at
   `[-2, 0, -2]`), and `ItemAndBlockClientGameTest` reads the drawn model's extent back. The same test
   draws `tp:ember_spawn_egg`, which states only two colours: from 1.21.5 Java has no grey egg to
-  paint, so `Platform.spawnEggTemplate` names `mcaddon:item/template_spawn_egg`, whose two textures
+  paint, so `PlatformRegistries.spawnEggTemplate` names `mcaddon:item/template_spawn_egg`, whose two textures
   are drawn for this mod. It also reads the particle texture of the totem, which names `*` and
   `north` and breaks into its `down` face as Bedrock does, and of the lamp, whose
   `minecraft:destruction_particles` names `lamp_on`, and the name of the lamp's item, which from
-  1.21.2 is the block's only because `Platform.blockItemProperties` asks for the block's key.
+  1.21.2 is the block's only because `PlatformRegistries.blockItemProperties` asks for the block's key.
 
   The worldgen side is five biomes, five features and two rules. The overworld biome, `tp:glade`,
   carries the components a Java biome has a field for and three it has none of, so both halves of the
@@ -1575,7 +1582,7 @@ These are the checks it runs, and what each one catches:
   `place structure` is tested against `mcaddon:gametest/post`, a jigsaw structure (start height 150)
   over a pool of one piece, a template like the fence plus an armor stand. One test per word
   (`ignoreStartHeight`, `keepJigsaws`, `includeEntities`, the liquid setting) reads the blocks and the
-  armor stand back, and one asks that an igloo refuses the words. `Platform.placeStructure` runs the
+  armor stand back, and one asks that an igloo refuses the words. `JigsawSettings.placeStructure` runs the
   structure's own pool through `JigsawPlacement.addPieces` with the fields it reads through
   `JigsawStructureAccessor`, because `Structure.generate` takes no override. `includeEntities` false
   discards the entities that were not in the area before the pieces were placed, since a piece always
@@ -1604,7 +1611,7 @@ These are the checks it runs, and what each one catches:
   at, and the Bedrock tree asks each command for its Bedrock level plus one, so `place featurerule`,
   Bedrock's words after a jigsaw's position, `save`, `setmaxplayers` and `permission` parse only for
   an operator typing `/bedrock`. `/bedrock` itself needs no level, so every command registered into
-  the Bedrock tree states its own `Platform.requiring` (Any 0, GameDirectors 1, Admin 2, Host 3,
+  the Bedrock tree states its own `PlatformCommands.requiring` (Any 0, GameDirectors 1, Admin 2, Host 3,
   Owner 4, from Bedrock's command metadata), and a node with no `requires` is open to every player.
   Java's commands held in the tree keep their own requirements. `/mcaddon` asks GameDirectors. Java's own `place` forms keep the level Java asks for them. A test of one of
   those types it through Java's own tree instead of through `BedrockLines`.
@@ -1632,7 +1639,7 @@ These are the checks it runs, and what each one catches:
   the game the player runs, so it reaches what that machine reaches and outlives the world.
   `server.WebSockets` only sends the player's client the address, and only for a line the player
   typed: the `/bedrock` command's executor calls `WebSockets.connectTyped`, which accepts a line
-  when `Platform.LineReader`'s `topLevel` is true (frame depth 0, so not a function line), the
+  when `BedrockTree`'s line reader is told `topLevel` (frame depth 0, so not a function line), the
   Java input begins `bedrock ` (so not `execute ... run bedrock`) and the entity is a player. The
   Bedrock tree's own `wsserver`/`connect` always refuse, which covers `PackCommand` (scripts,
   events, timelines, dialogue, functions, WebSocket-run lines), a Bedrock `execute` and the
@@ -1692,7 +1699,7 @@ These are the checks it runs, and what each one catches:
   `GuiGraphicsExtractorMixin`, counts into `Drawn`: a hidden piece's sprite stops being drawn while
   another piece's goes on. The bystander's display is hidden first and has to leave the client's
   alone, and nothing the client is told may reach the bystander. The paper doll is this mod's own
-  layer, `client.render.PaperDoll`, drawn through `Platform.Painter.entity` with the inventory's
+  layer, `client.render.PaperDoll`, drawn through `Painter.entity` with the inventory's
   own helper for a mob that follows the pointer, so the mixin counts it at `GuiGraphicsExtractor.entity`:
   the test puts the player in a boat with `/ride` and finds no doll while the option is as the game
   started, presses the doll's button in the video settings on, hides and resets the doll, reads it
@@ -2086,7 +2093,7 @@ read the easing as 0.99 to the power of a whole number of frames.
   - **A mod's own `data/`** (this mod's, or the test mod's `src/gametest/resources/data/mcaddon/`)
     is safe. Fabric gives every mod pack a `KnownPack`, so a `jukebox_song`, a `test_instance` and a `test_environment` shipped there all
     leave the world stable.
-  - **A converted add-on pack** is safe too, because `Platform.directoryPack` gives it a name of its
+  - **A converted add-on pack** is safe too, because `PlatformRegistries.directoryPack` gives it a name of its
     own: `KnownPack("mcaddon", <the manifest header uuid>, <the pack version> + "+" + <the first
     eight hex digits of the archive's sha256> + "+" + McAddon.VERSION)`, the digest left out for a
     pack read from a directory. The uuid is what two installations of one add-on share; the version
@@ -2108,7 +2115,7 @@ read the easing as 0.99 to the power of a whole number of frames.
   26 it is `keys.containsAll(BUILTIN_ORDER)`, so a world holding the three dimensions the game ships
   stays stable however many a pack adds. Before that it is `list.size() == VANILLA_DIMENSION_COUNT`,
   so a fourth dimension makes the world experimental whatever pack it came from and whatever
-  `KnownPack` that pack carries. `Platform.convertsDimensions` therefore writes a pack's dimensions
+  `KnownPack` that pack carries. `PlatformWorldgen.convertsDimensions` therefore writes a pack's dimensions
   from 26 on and reports them below it, and `verify.py run` asks only the 26 versions for a level.
   A dedicated server is unaffected either way, because it never asks the question, so a red 1.21.1
   client beside a green 1.21.1 server is what this looks like rather than a fault in the pack.
@@ -2256,7 +2263,7 @@ read the easing as 0.99 to the power of a whole number of frames.
   - `lan` runs the first client with a saved world as host. A development-only handler,
     `client/LanRequests`, answers a `lan.request` file in the host's run directory: each line is a
     console command for the integrated server, and `publish` opens the world to the LAN through
-    `Platform.publishServer`, which also turns authentication off because a dev guest has no
+    `PlatformClient.publishServer`, which also turns authentication off because a dev guest has no
     session, then writes the port to `lan.port`; `open <world>` opens a saved world while none is
     open. The host is made creative and the world peaceful before anybody joins, because a zombie
     kills a survival host at night and a dead player holds no chunks. The guest is the second
@@ -3068,7 +3075,7 @@ over the graded wall and no fire over the top edge, finds the pixels of a held b
 unchanged by the fire, and reads a burning pig's fire in a dark room past 40 lux.
 Before 26 the grade still runs after `renderLevel`. The pass copies the main target's colour aside and draws one triangle back over it through
 `assets/mcaddon/shaders/post/colour_grade.fsh`, a pipeline registered with `RenderPipelines.register`
-as the client starts so the shader manager compiles it with the game's own. `Platform.screenPipeline`,
+as the client starts so the shader manager compiles it with the game's own. `PlatformRender.screenPipeline`,
 `screenPass` and `drawScreenTriangle` hold what 26.1.2 and 26.2 spell differently. Before 26 the pass
 draws nothing and the conversion names every grading file. The arithmetic is Bedrock's
 `ColorPostProcessing` fragment shader (veka0/mcbe-shader-codebase) with the average luminance at its
@@ -4267,7 +4274,7 @@ wiki's form pictures and the Minecraft Wiki's NPC page):
   label and the lines under it dimmer, as Bedrock's `long_form` draws a button's second line. Every
   line is cut to the button's width.
 - A scene's description carries the NPC's entity id as `npc` (`Dialogues.show`); the screen draws a
-  living NPC in a portrait box left of the column through `Platform.Painter.entity`.
+  living NPC in a portrait box left of the column through `Painter.entity`.
 
 `FormClientGameTest.seeTheIcons` reads the icons back through the test source set's
 `GuiGraphicsExtractorMixin` (`blit` of a whole texture and `item`) and the panel, window and title
@@ -4300,7 +4307,7 @@ and factories, both pure, so they read the same on every version.
 - **The title and action bar are taken as they arrive.** `HudTextMixin` hands each `setTitle`,
   `setSubtitle` and `setOverlayMessage` to `client/render/PackHudText`, which drops Java's own when a
   pack hides Bedrock's for that text. It is a mixin of its own beside `HudMixin`, and the pack's
-  controls are drawn by a layer added through `Platform.drawOverHud`.
+  controls are drawn by a layer added through `Painter.drawOverHud`.
 - **What is not drawn is reported by file or control** through `UiDefinitions.gaps`, called from
   `PackFiles.report`: a file changing a screen outside `server_form` and `hud` (followed through every
   name they mention), an undrawn control type, `anims`, a font size and a `custom_form` layout.
@@ -4538,7 +4545,7 @@ A frame rate is read as 30 one-second samples of `Minecraft.getFps()` under `cpu
 frames a second after a minute.
 
 `GraphicsMode.describe` adds `options.mcaddon.graphicsMode.tooltip.vulkan` while
-`Platform.drawsWithOpenGlBesideVulkan` and `VibrantPack.irisRunsOnVulkan` hold, which
+`PlatformRender.drawsWithOpenGlBesideVulkan` and `VibrantPack.irisRunsOnVulkan` hold, which
 `SettingsClientGameTest` reads against Iris's version. The README and the Modrinth page recommend
 Vulkan on 26.3.
 
@@ -4635,7 +4642,7 @@ the process and resolve as every world builds its nether and end, failing with `
 registry ... worldgen/biome` for a dormant add-on. A replacement finds its biome through the
 world's own registry and so places nothing for an add-on outside the active set. An add-on item's component naming an entry of the add-on's data pack is built so
 it is left off when the entry is missing: from 26 every component is built again on each data
-load, and a lookup that throws ends the load. `Platform.jukeboxPlayable` is the one such component
+load, and a lookup that throws ends the load. `PlatformRegistries.jukeboxPlayable` is the one such component
 today. `InactiveAddonClientGameTest` opens a world with the test pack inactive and finds none of
 its biomes, no script and no ore, then the same world settings with it active and finds all three.
 
@@ -4890,7 +4897,7 @@ manifest again: `addons-reshaped` holds a later release of `sv` whose crate has 
   active. It fails without `AddonRegistry.conflict` in `AddonSession.activate`.
 - `AddonSyncReloadClientGameTest` closes the connection from the server while the join's reload is
   on the screen, then again with the client in the world, and expects the installed set back both
-  times. The second close fails when the leave is queued with `Platform.schedule` from the
+  times. The second close fails when the leave is queued with `PlatformClient.schedule` from the
   disconnect event: the client drops its queued tasks as a play connection ends
   (`Minecraft.disconnect` calls `dropAllTasks` first), so the leave never runs.
 - `AddonSyncTransferClientGameTest` has the server hand out `sw` instead of `sv` and `/transfer`
@@ -4939,13 +4946,13 @@ says a switch applies the next time the world opens. The rows are compared with 
 the list the running world opened with: a row turned off that the world plays carries the removal
 warning, and a row off whose pack holds a dimension the dimension warning. Beside Done is **Reopen
 World**, active while the written list differs from the one the world opened with. Decided here: it
-reopens through the existing session machinery and nothing else. `Platform.leaveWorld` saves and
+reopens through the existing session machinery and nothing else. `PlatformClient.leaveWorld` saves and
 leaves the world as the pause menu's own button does (`Minecraft.disconnectFromWorld`, which waits
-for the integrated server to stop), and `Platform.openWorld` opens the folder through the world
+for the integrated server to stop), and `PlatformClient.openWorld` opens the folder through the world
 list's path, where `WorldOpenFlowsMixin` and `AddonSession.holdOpen` drop the leave the disconnect
 noted, activate the list's set on the `settled` chain, reload the resources once and open the world.
 Java's screens refusing a world (failed data packs, a backup question, an older version) only run the
-`onCancel` `Platform.openWorld` is given, so Reopen World's puts the installed set back and opens the
+`onCancel` `PlatformClient.openWorld` is given, so Reopen World's puts the installed set back and opens the
 world list. A LAN guest is disconnected with the host, as with any leave.
 `ReopenRefusedClientGameTest` reopens a world carrying a data pack whose biome does not decode,
 counts one activation on the way to Java's failure screen, and presses Back onto the world list
@@ -4975,7 +4982,7 @@ presses these buttons with the pointer (`AddonRows.turn` and `click`), because `
 by. Java's Edit World fills a window 240 high with 6 pixels to spare, so `EditWorldScreenMixin`
 shrinks the gap over Save and Cancel to nothing to make room for its button, and
 `EditWorldAddonsClientGameTest` asks that every widget stays on the screen. The row
-draws through `Platform.paint`, and the gear and info pictures are this mod's own
+draws through `Painter.paint`, and the gear and info pictures are this mod's own
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
 and later only. `AddonReportScreen` shows a `report.Compatibility`; see "The compatibility report".
 
@@ -5315,7 +5322,7 @@ A material instance's `tint_method` is `bedrock.behaviour.MaterialTint`, read on
 the textures are. The converter gives every face of a tinted instance a Java `tintindex`, the method's
 place in `MaterialTint.Method`, and writes a plain cube with a tint as its own element under
 `minecraft:block/block`, since `cube` and `cube_all` carry no tint index. On the client
-`Platform.registerBlockTints` (26 and later) gives each block `AddonBlocks.tinted()` names one list of
+`PlatformRender.registerBlockTints` (26 and later) gives each block `AddonBlocks.tinted()` names one list of
 Java's `BlockTintSource`s in that order, through Fabric's `BlockColorRegistry`, and the block's item
 model names Java's defaults as its `tints`. A name Mojang does not list is reported. Decided here,
 since Mojang says only that the methods read the biome's rain and temperature: `grass` is Java's
@@ -5430,7 +5437,7 @@ What a pack can do, and what each becomes:
 - `JavaRecipes.smithingTrims`: from 26 a Java trim recipe names its pattern. A template
   `minecraft:<pattern>_armor_trim_smithing_template` gives that pattern, and the template tag
   `minecraft:trim_templates` (Mojang's own `smithing_armor_trim` names it) gives one recipe per
-  pattern `Platform.trimPatterns()` ships, `<id>_<pattern>`. Java 26 has no `trim_templates` item tag.
+  pattern `PlatformLoot.trimPatterns()` ships, `<id>_<pattern>`. Java 26 has no `trim_templates` item tag.
 - `writeItemTags` writes a Bedrock tag under the Java name `BedrockItemTags.javaName` gives, so a
   pack item tagged `minecraft:trimmable_armors` is in Java's `trimmable_armor` and takes the game's
   own trim recipes. Every other renamed tag (`minecraft:is_meat`, `minecraft:boat`) follows.
@@ -5956,7 +5963,7 @@ the gain, the pitch, the state and the offset of its OpenAL source after each co
 - `weather_at_position` reads `Level.precipitationAt`, which needs sky above the entity. A game test places its entity above the test box, whose ceiling shelters everything inside it.
 - A sound definition's `min_distance` is the OpenAL reference distance of the source it plays on. Java's channel sets the linear distance model with a reference distance of 0 and the attenuation distance as the greatest, so `SoundEngineMixin` sets the reference after Java's setup: full volume within `min_distance`, a linear fade to the greatest distance, which is the Bedrock wiki's reading ("the distance from the sound source after which sound volume is attenuated", default 0). Mojang publishes nothing on a `min_distance` at or past the greatest distance; the wiki says such a sound stays at full volume as far as it carries, so the reference is held 1/16 block inside it, because the unclamped linear model turns the fade round past that point. `AddonSounds.readRanges` reads the values from the active packs' `sound_definitions.json` as a set activates. `SoundRangeClientGameTest` reads the source back.
 - A `sounds.json` moment states its own `volume` and `pitch` (`EntitySounds.momentVolume`, `momentPitch`). An empty `sound` silences the moment for add-on entities too.
-- Bedrock effect ids differ from Java's in `NameMap.EFFECTS`; `Platform.addEffect`, `hasEffect` and `removeEffect` translate, and a script sees Bedrock's id.
+- Bedrock effect ids differ from Java's in `NameMap.EFFECTS`; `PlatformMobs.addEffect`, `hasEffect` and `removeEffect` translate, and a script sees Bedrock's id.
 - A script's `playSound` resolves a name through `BedrockSoundNames.played`: the id as written, then the pack's own definitions, then Bedrock's name (`mob.x.y` falls back to `entity.x.y`). While several add-ons ship a script the bridge has no namespace, so the pack's own definitions are skipped.
 - The census scripts need `scratchpad/bedrock` in the worktree and run without `python -I`, because they import each other.
 - A script's `addRider` asks only the vehicle (`Rides.hasRoom`) and then seats the rider by force, as `/ride` does. Java's own boarding refuses a rider for three seconds after it last got off, and Villager News takes each new villager off its vehicle, seats it on an entity of its own and puts it back in one tick. `ScriptGameTests.aScriptMovesAPigFromOneMinecartToAnotherAtOnce` holds it.
@@ -6125,7 +6132,7 @@ the test pack's `blocks.js`.
 those tags for any block, so the game's wool answers as well. A block in neither tag has no such
 component. `Dimension.spawnXp` is Java's `ExperienceOrb.award`, which splits the amount into orbs
 the way a mob's reward is split, and an amount outside 1 to 12000 raises `ArgumentOutOfBoundsError`.
-`minecraft:is_tamed` is on a Java mob while it has an owner (`Platform.ownerOf`: a tame
+`minecraft:is_tamed` is on a Java mob while it has an owner (`PlatformMobs.ownerOf`: a tame
 `TamableAnimal`, and from 26 any `OwnableEntity`, so a horse too) and on an add-on entity while its
 live set carries it. `tamedToPlayer` names that owner when it is a player.
 
@@ -6799,7 +6806,7 @@ declares; it adds no option to Java's selector and changes no command Java has, 
 pack's line means what it means without this mod. A script's command is the one exception to
 `/bedrock` being the way in, because Bedrock's players type it as `/vn:menu`: `script.CustomCommands`
 puts it into Java's tree under its namespaced name, which no command of Java's has, at the level
-`Platform.requiring` maps its `permissionLevel` to and under the same `allow-cheats` rule
+`PlatformCommands.requiring` maps its `permissionLevel` to and under the same `allow-cheats` rule
 (`Cheats.declare` on the server's session). A name another mod's command already holds stays that mod's, and the script's
 command is named among its pack's gaps and reached through `/bedrock` alone. The commands live as
 long as the scripts that declared them: `CustomCommands.rebuilt` puts them into each command set the
@@ -6985,7 +6992,7 @@ src/main/java/at/ioexception/mcaddon/
   client/render/             Renderer, attachable layer, pass resolution, what only a client answers
   client/screen/             The screen a Bedrock form becomes, the add-on list and pack settings
   mixin/                     Pack repository source, the attachable layer, the camera and the fog
-  platform/Platform.java     Every call whose spelling differs across versions
+  platform/                  Every call whose spelling differs across versions, one class per theme
   network/Channels.java      Payloads, in both the 1.21+ and the older form
 
 src/main/resources/assets/mcaddon/script/
@@ -7102,7 +7109,7 @@ that entity, such as the inventory of a mob that has none, and `any_slot_empty` 
 
 **A slot counts only where the entity can wear something in it**, for every one of those tests, so
 a zombie in full armour has no empty armour slot and a wolf with no armour has one. A slot holding
-an item always counts. An empty one counts when `Platform.wearsIn` holds: Java's
+an item always counts. An empty one counts when `PlatformRegistries.wearsIn` holds: Java's
 `LivingEntity.canUseSlot`, and for the body and the saddle slot also some registered item whose
 `Equippable` component names that slot with an allow list holding the entity's type.
 `canUseSlot` alone does not decide it, since Java answers true for every slot of a zombie and
@@ -7361,7 +7368,7 @@ lists only falling, with a pig.
 - `minecraft:behavior.drink_potion` is `DrinkPotionGoal`, Java's wandering trader's `UseItemGoal`
   shape: the potion is put in the main hand and used for its use duration, its effects land through
   `LivingEntity.completeUsingItem`, and what the hand held before comes back. `speed_modifier` is
-  added to the movement speed while drinking (`Platform.drinkingSlowdown`), as Java's witch adds
+  added to the movement speed while drinking (`PlatformMobs.drinkingSlowdown`), as Java's witch adds
   -0.25 while it drinks, and Mojang's witch states the same -0.25. The goal holds only the controls
   `control_flags` names, as `drink_milk` does. A per tick `chance` is weighed over the two ticks the
   selector waits between asks.
@@ -7585,7 +7592,7 @@ texture names (`resource.BlockMaterials`).
 - **Where.** `<cache>/block-materials/<commit>/resource_pack/...`, and the converted pack in
   `<cache>/block-materials/<commit>/pack/assets/minecraft/textures/block/<name>_n.png` and `_s.png`,
   written once per converter version (`PackOutput` marker). A map is drawn at the size of Java's own
-  texture (`Platform.gameResource`, the game's own pack and no other). An animated Java texture (taller
+  texture (`PlatformClient.gameResource`, the game's own pack and no other). An animated Java texture (taller
   than wide) gets maps only when every map of its set stacks as many frames the same way, and each map
   then carries a copy of the Java texture's `.mcmeta`, which Iris reads beside a map to animate it
   (`BlockMaterials.JavaTexture`): the lanterns, whose Bedrock maps stack three frames as Java's colour

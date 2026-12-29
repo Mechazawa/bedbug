@@ -9,7 +9,7 @@ import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -57,7 +57,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -6 112 " + WALL + " 6 132 " + WALL + " minecraft:black_concrete");
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 40 minecraft:plains");
             world.getServer().runCommand("time set noon");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
             Worlds.waitForChunks(world);
             context.waitTicks(10);
@@ -101,7 +101,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                 "tp:haze under tp:near, whose fog ends 40 blocks off");
             world.getServer().runCommand("bedrock fog @a pop near");
             world.getServer().runCommand("bedrock fog @a pop haze");
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
 
             for (int channel = 0; channel < 3; channel++) {
                 float faded = Math.abs(nearSky[channel] - clearSky[channel]);
@@ -120,12 +120,12 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
      * distance fog the pack draws.
      */
     private static Vector3f sky(Minecraft client, float[] clearSky) {
-        Camera camera = Platform.mainCamera(client);
+        Camera camera = PlatformRender.mainCamera(client);
         Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
         float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
         float up = (float) Math.toRadians(60);
         Vector3f way = new Vector3f(0, (float) Math.sin(up), (float) Math.cos(up));
-        return air.shade(new Vector3f(clearSky[0], clearSky[1], clearSky[2]), (float) Platform.cameraPosition().y,
+        return air.shade(new Vector3f(clearSky[0], clearSky[1], clearSky[2]), (float) PlatformRender.cameraPosition().y,
             way.y, Volumetric.Volume.REACH, Volumetric.Volume.REACH, way.dot(SurfaceLight.lightDirection(sunAngle)),
             CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT),
             CameraSkyLight.airAmbient(client.level, camera).mul(SurfaceLight.DIRECT), fade());
@@ -183,10 +183,10 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
      * the surfaces' share.
      */
     private static Vector3f wall(Minecraft client, float[] clear) {
-        Camera camera = Platform.mainCamera(client);
+        Camera camera = PlatformRender.mainCamera(client);
         Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
-        float eye = (float) Platform.cameraPosition().y;
-        float distance = WALL - (float) Platform.cameraPosition().z;
+        float eye = (float) PlatformRender.cameraPosition().y;
+        float distance = WALL - (float) PlatformRender.cameraPosition().z;
         float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
         Vector3f directional = CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT);
         Vector3f ambient = CameraSkyLight.airAmbient(client.level, camera).mul(SurfaceLight.DIRECT);

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.server.VanillaEvents;
@@ -79,10 +79,10 @@ final class Death {
         boolean born = "born".equals(Json.text(spawning, "spawn_method", "spawned"));
         boolean inheritsName = Json.flag(spawning, "inherit_parent_name", true) && mob.hasCustomName();
         for (int i = 0; i < amount; i++) {
-            Entity child = Platform.createMob(type, level);
+            Entity child = PlatformMobs.createMob(type, level);
             if (child == null) return;
 
-            Platform.placeAt(child, mob.getX(), mob.getY(), mob.getZ(), mob.getYRot(), 0f);
+            PlatformMobs.placeAt(child, mob.getX(), mob.getY(), mob.getZ(), mob.getYRot(), 0f);
             if (inheritsName) child.setCustomName(mob.getCustomName());
             if (born) VanillaEvents.bred(child);
             level.addFreshEntity(child);

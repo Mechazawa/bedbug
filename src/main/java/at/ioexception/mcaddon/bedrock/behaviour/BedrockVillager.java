@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
@@ -53,8 +53,8 @@ public record BedrockVillager(String profession, String type, int level, UUID id
     }
 
     public static BedrockVillager of(VillagerData data, UUID id) {
-        return new BedrockVillager(Platform.villagerProfession(data), Platform.villagerType(data),
-            Platform.villagerLevel(data), id);
+        return new BedrockVillager(PlatformMobs.villagerProfession(data), PlatformMobs.villagerType(data),
+            PlatformMobs.villagerLevel(data), id);
     }
 
     /**

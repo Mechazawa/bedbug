@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.bedrock.behaviour.Families;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -43,10 +44,10 @@ public final class LiveGroupGameTests {
 
     /** A still pig, whose type Java names differently across versions, so it is found by its id. */
     private static Mob pig(GameTestHelper helper, BlockPos where) {
-        Mob pig = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Mob pig = (Mob) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "pig")).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         pig.setNoAi(true);
         helper.getLevel().addFreshEntity(pig);
         return pig;
@@ -72,23 +73,23 @@ public final class LiveGroupGameTests {
         }
 
         ServerPlayer briber = holding(helper, new ItemStack(Items.EMERALD));
-        Platform.interactOn(briber, trailer, InteractionHand.MAIN_HAND);
+        PlatformMobs.interactOn(briber, trailer, InteractionHand.MAIN_HAND);
         helper.assertTrue(trailer.getOwner() == briber, TRAILER + " took no bribe with its bribeable group on.");
 
         trailer.setHealth(2);
         ServerPlayer feeder = holding(helper, new ItemStack(Items.APPLE));
-        Platform.interactOn(feeder, trailer, InteractionHand.MAIN_HAND);
+        PlatformMobs.interactOn(feeder, trailer, InteractionHand.MAIN_HAND);
         helper.assertTrue(trailer.getHealth() == 6,
             TRAILER + " healed to " + trailer.getHealth() + " of 6 from an apple with its healable group on.");
 
         ServerPlayer saddler = holding(helper, new ItemStack(Items.SADDLE));
-        Platform.interactOn(saddler, trailer, InteractionHand.MAIN_HAND);
+        PlatformMobs.interactOn(saddler, trailer, InteractionHand.MAIN_HAND);
         boolean saddled = java.util.Arrays.stream(EquipmentSlot.values())
             .anyMatch(slot -> trailer.getItemBySlot(slot).is(Items.SADDLE));
         helper.assertTrue(saddled, TRAILER + " took no saddle with its equippable group on.");
 
         ServerPlayer breeder = holding(helper, new ItemStack(Items.WHEAT));
-        Platform.interactOn(breeder, trailer, InteractionHand.MAIN_HAND);
+        PlatformMobs.interactOn(breeder, trailer, InteractionHand.MAIN_HAND);
         helper.runAfterDelay(2, () -> {
             helper.assertTrue(Boolean.TRUE.equals(trailer.value("is_in_love")),
                 TRAILER + " fed wheat published no is_in_love with its breedable group on.");

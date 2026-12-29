@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -46,10 +46,11 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
         AddonSet active = ActiveAddons.active();
 
         openEditWorld(context, root);
-        String outside = context.computeOnClient(client -> Platform.currentScreen().children().stream()
+        String outside = context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)
             .map(AbstractWidget.class::cast)
-            .filter(widget -> widget.getY() < 0 || widget.getY() + widget.getHeight() > Platform.currentScreen().height)
+            .filter(widget -> widget.getY() < 0
+                || widget.getY() + widget.getHeight() > PlatformClient.currentScreen().height)
             .map(widget -> widget.getMessage().getString())
             .toList()
             .toString());
@@ -106,7 +107,7 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
         AddonRows.click(context, "Done");
         context.waitForScreen(EditWorldScreen.class);
         AddonRows.click(context, "Cancel");
-        context.waitFor(client -> !(Platform.currentScreen() instanceof EditWorldScreen));
+        context.waitFor(client -> !(PlatformClient.currentScreen() instanceof EditWorldScreen));
         Assert.that(ActiveAddons.active() == active, "Leaving Edit World activated a set.");
     }
 
@@ -119,9 +120,9 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
             try {
                 LevelStorageSource.LevelStorageAccess access =
                     client.getLevelSource().validateAndCreateAccess(root.getFileName().toString());
-                Platform.setScreen(EditWorldScreen.create(client, access, changed -> {
+                PlatformClient.setScreen(EditWorldScreen.create(client, access, changed -> {
                     access.safeClose();
-                    Platform.setScreen(null);
+                    PlatformClient.setScreen(null);
                 }));
             } catch (Exception unopened) {
                 throw new AssertionError("The test world could not be opened for editing.", unopened);

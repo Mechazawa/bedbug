@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackRole;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -107,7 +107,7 @@ public final class Dialogues {
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("dialogue")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("open")
                 .then(BedrockTree.argument("npc", EntityArgument.entity())
                     .then(BedrockTree.argument("player", EntityArgument.players())
@@ -276,7 +276,7 @@ public final class Dialogues {
         for (String command : commands) {
             PackCommand line = PackCommand.tryFrom(namespace,
                 command.replace(INITIATOR, viewer.getName().getString()));
-            if (line != null) line.run(Platform.commandSourceOf(npc, level), GAPS.get(scene.tag()));
+            if (line != null) line.run(PlatformCommands.commandSourceOf(npc, level), GAPS.get(scene.tag()));
         }
     }
 }

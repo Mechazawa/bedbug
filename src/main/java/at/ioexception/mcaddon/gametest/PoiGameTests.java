@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -114,9 +116,9 @@ public final class PoiGameTests {
 
     private static void probe(GameTestHelper helper, String id, BlockPos at, Consumer<ServerPlayer> check) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        Platform.placeAt(player, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(player, at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0f, 0f);
         try {
-            BedrockLines.run(helper, Platform.commandSourceOf(player, helper.getLevel()),
+            BedrockLines.run(helper, PlatformCommands.commandSourceOf(player, helper.getLevel()),
                 "scriptevent " + id + " " + at.getX() + " " + at.getY() + " " + at.getZ());
         } catch (RuntimeException failed) {
             helper.getLevel().getServer().getPlayerList().remove(player);

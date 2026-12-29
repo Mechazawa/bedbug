@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.structure;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackRole;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.resources.Identifier;
@@ -36,7 +36,7 @@ public final class PackStructures {
     }
 
     public static void install(MinecraftServer server) {
-        StructureTemplateManager templates = Platform.structureTemplates(server);
+        StructureTemplateManager templates = PlatformWorldgen.structureTemplates(server);
         for (BedrockPack pack : ActiveAddons.active().packs().packs()) {
             if (pack.role() != PackRole.BEHAVIOUR) continue;
 
@@ -54,7 +54,7 @@ public final class PackStructures {
                     continue;
                 }
                 structure.gaps().forEach(pack.gaps()::unsupported);
-                Platform.storeTemplate(templates, id, Platform.templateOf(structure.javaTemplate()));
+                PlatformWorldgen.storeTemplate(templates, id, PlatformWorldgen.templateOf(structure.javaTemplate()));
             }
         }
     }

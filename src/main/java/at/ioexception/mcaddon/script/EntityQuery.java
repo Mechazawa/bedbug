@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.script;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
@@ -132,7 +133,7 @@ final class EntityQuery {
     }
 
     private static String modeOf(Entity entity) {
-        return entity instanceof ServerPlayer player ? Platform.gameMode(player).getName() : null;
+        return entity instanceof ServerPlayer player ? PlatformCommands.gameMode(player).getName() : null;
     }
 
     private static Integer experience(Entity entity) {

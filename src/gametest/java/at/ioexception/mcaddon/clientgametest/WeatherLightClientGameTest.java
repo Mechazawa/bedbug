@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.WeatherWeights;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -87,7 +87,7 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("weather clear");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, true);
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
             });
             Worlds.waitForChunks(world);
             context.waitTicks(20);
@@ -102,7 +102,7 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
                 float[][] texel = rainTexel(client.getResourceManager().getResource(RAIN).orElseThrow());
                 SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
                 Vector3f sky = new Vector3f(ambient.skyColour()).mul(ambient.skyStrength());
-                Vector3f directional = CameraSkyLight.directional(Platform.mainCamera(client), 1)
+                Vector3f directional = CameraSkyLight.directional(PlatformRender.mainCamera(client), 1)
                     .mul(SurfaceLight.DIRECT / SurfaceLight.PER_LUX);
                 return new float[] {
                     texel[0][0] * sky.x + texel[1][0] * directional.x,
@@ -118,7 +118,7 @@ public final class WeatherLightClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time true");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
 
             // In rain each channel of the frame is the background where no drop lies and a drop's light

@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.mixin.SettingsAccessor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -70,7 +70,7 @@ public final class PacketLimits {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("reloadpacketlimitconfig")
-            .requires(Platform.requiring(4))
+            .requires(PlatformCommands.requiring(4))
             .executes(PacketLimits::reload));
     }
 

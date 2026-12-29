@@ -12,7 +12,7 @@ import at.ioexception.mcaddon.pack.PackFiles;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.pack.TextureList;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
@@ -113,7 +113,7 @@ public final class AddonPacks {
         for (int index = offered.size() - 1; index >= 0; index--) {
             ConvertedPack pack = offered.get(index);
             try {
-                consumer.accept(Platform.directoryPack(
+                consumer.accept(PlatformRegistries.directoryPack(
                     McAddon.MOD_ID + "/" + pack.namespace(), pack.displayName(), pack.root(), type,
                     knownAs(pack), knownVersion(pack), Pack.Position.TOP));
             } catch (RuntimeException error) {
@@ -121,7 +121,8 @@ public final class AddonPacks {
             }
         }
         if (lowest != null) {
-            consumer.accept(Platform.directoryPack(McAddon.MOD_ID + "/" + LOWEST_ID, "Bedrock block materials", lowest,
+            consumer.accept(PlatformRegistries.directoryPack(McAddon.MOD_ID + "/" + LOWEST_ID,
+                "Bedrock block materials", lowest,
                 type, LOWEST_ID, lowest.getParent().getFileName().toString(), Pack.Position.BOTTOM));
         }
     }

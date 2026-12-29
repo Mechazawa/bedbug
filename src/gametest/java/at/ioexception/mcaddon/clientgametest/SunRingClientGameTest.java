@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.SkyScattering;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -50,7 +50,7 @@ public final class SunRingClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("bedrock fog @a push tp:glare glare");
             CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 client.options.cloudStatus().set(CloudStatus.OFF);
                 Arrays.stream(VibrantVisuals.values()).forEach(part -> VibrantParts.set(part, true));
             });
@@ -68,7 +68,7 @@ public final class SunRingClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 Arrays.stream(VibrantVisuals.values()).forEach(part -> VibrantParts.set(part, false));
                 client.options.cloudStatus().set(clouds);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("tick unfreeze");
             Assert.that(step.size <= STEP_LIMIT, () -> "the air round the sun steps by " + step + ", over "
@@ -119,7 +119,7 @@ public final class SunRingClientGameTest implements FabricClientGameTest {
 
     private static Frame frame(ClientGameTestContext context) {
         AtomicReference<Frame> read = new AtomicReference<>();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 int width = image.getWidth();
                 int height = image.getHeight();

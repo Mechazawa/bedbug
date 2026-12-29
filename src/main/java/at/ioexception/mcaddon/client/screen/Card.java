@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.client.screen;
 
-import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -107,7 +106,7 @@ public final class Card extends AbstractWidget {
     //?}
         int left = getX();
         int top = getY();
-        Platform.paint(graphics, painter -> {
+        Painter.paint(graphics, painter -> {
             Panels.framed(painter, left, top, left + width, top + height, face);
             if (icon != null) painter.image(icon, left + INSET, top + INSET, ICON, ICON);
             int textTop = top + INSET + (icon != null && textHeight < ICON ? (ICON - textHeight) / 2 : 0);

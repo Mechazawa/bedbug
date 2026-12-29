@@ -7,7 +7,7 @@ import at.ioexception.mcaddon.bedrock.grading.BloomPyramid;
 import at.ioexception.mcaddon.bedrock.grading.LocalExposure;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -45,7 +45,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -4 119 -4 4 125 4 minecraft:smooth_stone hollow");
             world.getServer().runCommand("setblock 0 124 0 minecraft:light[level=5]");
             world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 tp:glade");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             Worlds.waitForChunks(world);
             Frame java = settled(context);
             Assert.that(java.average() < AutoExposure.MAX_AVERAGE / 2, () -> "the closed room's frame averages "
@@ -71,7 +71,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
                 + Integer.toHexString(daylight) + ".");
 
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false));
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
         }
     }
 
@@ -120,7 +120,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
     private static Frame frame(ClientGameTestContext context) {
         context.waitTicks(2);
         AtomicReference<Frame> read = new AtomicReference<>();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 read.set(Frame.of(image));
             }

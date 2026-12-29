@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
@@ -93,7 +93,7 @@ public final class PlayDeadGoal extends Goal {
         mob.setTarget(null);
         mob.getNavigation().stop();
         if (regenerates) {
-            Platform.addEffect(mob, Identifier.tryParse("minecraft:regeneration"), duration, 0, false, true);
+            PlatformMobs.addEffect(mob, Identifier.tryParse("minecraft:regeneration"), duration, 0, false, true);
         }
     }
 

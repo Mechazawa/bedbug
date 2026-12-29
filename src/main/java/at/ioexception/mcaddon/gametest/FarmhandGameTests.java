@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -437,11 +438,11 @@ public final class FarmhandGameTests {
     }
 
     private static void villager(GameTestHelper helper, BlockPos where) {
-        Mob villager = (Mob) Platform.createMob(
+        Mob villager = (Mob) PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "villager")).orElseThrow(),
             helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         villager.setNoAi(true);
         helper.getLevel().addFreshEntity(villager);
     }

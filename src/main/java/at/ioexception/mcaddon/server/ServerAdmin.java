@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.server;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackRole;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -45,11 +45,11 @@ public final class ServerAdmin {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("save")
-            .requires(Platform.requiring(4))
+            .requires(PlatformCommands.requiring(4))
             .then(Commands.literal("query").executes(ServerAdmin::query)));
 
         dispatcher.register(Commands.literal("setmaxplayers")
-            .requires(Platform.requiring(3))
+            .requires(PlatformCommands.requiring(3))
             .then(BedrockTree.argument("maxPlayers", IntegerArgumentType.integer())
                 .executes(ServerAdmin::limitPlayers)));
 
@@ -58,7 +58,7 @@ public final class ServerAdmin {
             .then(stack("client")));
 
         LiteralCommandNode<CommandSourceStack> permission = dispatcher.register(Commands.literal("permission")
-            .requires(Platform.requiring(2))
+            .requires(PlatformCommands.requiring(2))
             .then(Commands.literal("list").executes(ServerAdmin::listOperators))
             .then(Commands.literal("reload").executes(ServerAdmin::reloadOperators))
             .then(Commands.literal("set")
@@ -67,7 +67,7 @@ public final class ServerAdmin {
                     .then(Commands.literal("member").executes(command -> setLevel(command, false, false)))
                     .then(Commands.literal("visitor").executes(command -> setLevel(command, false, true))))));
         dispatcher.register(Commands.literal("ops")
-            .requires(Platform.requiring(2))
+            .requires(PlatformCommands.requiring(2))
             .redirect(permission));
     }
 
@@ -196,7 +196,7 @@ public final class ServerAdmin {
         throws CommandSyntaxException {
         Collection<ServerPlayer> players = EntityArgument.getPlayers(command, "player");
         players.forEach(player -> {
-            Platform.setOperator(command.getSource().getServer(), player, operator);
+            PlatformCommands.setOperator(command.getSource().getServer(), player, operator);
             ServerSession.of(player).visitors.set(player, visitor);
         });
         return players.size();

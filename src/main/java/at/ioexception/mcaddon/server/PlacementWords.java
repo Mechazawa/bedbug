@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.JigsawSettings;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -26,7 +25,7 @@ final class PlacementWords {
 
     static RequiredArgumentBuilder<CommandSourceStack, Boolean> keepJigsaws(Run run) {
         return BedrockTree.argument("keepJigsaws", BoolArgumentType.bool())
-            .requires(Platform.requiring(2))
+            .requires(PlatformCommands.requiring(2))
             .executes(command -> run.place(command, new JigsawSettings(keeps(command), false, true)))
             .then(BedrockTree.argument("includeEntities", BoolArgumentType.bool())
                 .executes(command -> run.place(command, new JigsawSettings(keeps(command), includes(command), true)))

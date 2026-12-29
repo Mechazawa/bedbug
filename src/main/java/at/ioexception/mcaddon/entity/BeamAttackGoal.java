@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
@@ -169,7 +169,7 @@ public final class BeamAttackGoal extends Goal {
 
         double hurtBy = damage + (addsAttackDamage ? mob.getAttributeValue(Attributes.ATTACK_DAMAGE) : 0)
             + (level.getDifficulty() == Difficulty.HARD ? extraOnHard : 0) + (elder() ? extraForElder : 0);
-        Platform.hurt(target, level, mob.damageSources().indirectMagic(mob, mob), (float) hurtBy);
+        PlatformMobs.hurt(target, level, mob.damageSources().indirectMagic(mob, mob), (float) hurtBy);
         if (knockbackFlat <= 0 && knockbackRise <= 0) return;
 
         Vec3 away = target.position().subtract(mob.position()).normalize();

@@ -23,6 +23,7 @@ import at.ioexception.mcaddon.convert.AlphaMask;
 import at.ioexception.mcaddon.convert.AlphaTested;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -121,10 +122,10 @@ public final class AddonModels {
          * the mask's alpha is no more than the vertex colour's.
          */
         public RenderType renderType() {
-            if (mask != null) return Platform.dissolvingRenderType(texture, mask.texture());
+            if (mask != null) return PlatformRender.dissolvingRenderType(texture, mask.texture());
             boolean culls = material != null && material.culls();
 
-            return Platform.renderType(texture, material != null && material.blends(), culls,
+            return PlatformRender.renderType(texture, material != null && material.blends(), culls,
                 material != null && material.emissive());
         }
 

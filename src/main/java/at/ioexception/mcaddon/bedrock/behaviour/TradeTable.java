@@ -3,7 +3,8 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -92,9 +93,9 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
          * draws the offers of that level alone, which is how Java's own villager grows its shop.
          */
         public List<MerchantOffer> offers(ServerLevel level, int tier) {
-            Entity lender = Platform.createMob(kind, level);
+            Entity lender = PlatformMobs.createMob(kind, level);
             if (profession != null && lender instanceof Villager villager) {
-                villager.setVillagerData(Platform.villagerData(villager.getVillagerData(),
+                villager.setVillagerData(PlatformMobs.villagerData(villager.getVillagerData(),
                     level.registryAccess(), profession, tier));
             }
             return lender instanceof Merchant merchant
@@ -243,12 +244,12 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
                 stack.setCount(Math.max(1, (int) Json.number(function, "count", stack.getCount())));
                 yield built;
             }
-            case "enchant_with_levels" -> built.holding(Platform.enchant(random, stack,
+            case "enchant_with_levels" -> built.holding(PlatformLoot.enchant(random, stack,
                 (int) between(function.get("levels")), Json.bool(function, "treasure", false),
                 registries));
-            case "enchant_randomly" -> built.holding(Platform.enchant(random, stack,
+            case "enchant_randomly" -> built.holding(PlatformLoot.enchant(random, stack,
                 5 + random.nextInt(26), false, registries));
-            case "random_dye" -> built.holding(Platform.dyed(stack,
+            case "random_dye" -> built.holding(PlatformLoot.dyed(stack,
                 net.minecraft.world.item.DyeColor.byId(random.nextInt(DataValues.COLOURS))));
             case "random_aux_value" -> built.holding(
                 picked(stack, item, (int) between(function.get("values")), registries));
@@ -258,7 +259,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
                 // No tag and no structure both leave no map, which leaves no trade, and is the
                 // answer Java's own cartographer gives when it can find nowhere to point at.
                 yield built.holding(tag == null ? ItemStack.EMPTY
-                    : Platform.explorerMap(stack, trader, tag));
+                    : PlatformLoot.explorerMap(stack, trader, tag));
             }
             case "enchant_book_for_trading" -> book(function, built, random, registries);
             default -> {
@@ -296,7 +297,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
      */
     private static Built book(JsonObject function, Built built, RandomSource random,
         RegistryAccess registries) {
-        int level = Platform.enchantBook(random, built.stack(), registries);
+        int level = PlatformLoot.enchantBook(random, built.stack(), registries);
         if (level <= 0) return built;
 
         int spread = (int) Json.number(function, "base_random_cost", 0)

@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockPotions;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -63,9 +63,9 @@ public final class DrinkPotionGoal extends Goal {
     @Override
     public void start() {
         held = mob.getItemBySlot(EquipmentSlot.MAINHAND);
-        mob.setItemSlot(EquipmentSlot.MAINHAND, Platform.potionStack(chosen));
+        mob.setItemSlot(EquipmentSlot.MAINHAND, PlatformMobs.potionStack(chosen));
         mob.startUsingItem(InteractionHand.MAIN_HAND);
-        Platform.drinkingSlowdown(mob, slowdown);
+        PlatformMobs.drinkingSlowdown(mob, slowdown);
     }
 
     @Override
@@ -73,6 +73,6 @@ public final class DrinkPotionGoal extends Goal {
         mob.stopUsingItem();
         mob.setItemSlot(EquipmentSlot.MAINHAND, held);
         held = ItemStack.EMPTY;
-        Platform.drinkingSlowdown(mob, 0);
+        PlatformMobs.drinkingSlowdown(mob, 0);
     }
 }

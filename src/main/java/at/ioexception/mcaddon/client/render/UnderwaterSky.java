@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.pbr.UnderwaterAmbient;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -28,7 +29,7 @@ public final class UnderwaterSky {
             eased = new UnderwaterAmbient();
             return;
         }
-        Camera camera = Platform.mainCamera(client);
+        Camera camera = PlatformRender.mainCamera(client);
         BlockPos eye = camera.blockPosition();
         int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
         boolean inWater = inWater(camera);

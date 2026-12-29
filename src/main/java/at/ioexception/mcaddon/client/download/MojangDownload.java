@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.client.download.DownloadProgress.Phase;
 import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.resource.AddonPacks;
 import at.ioexception.mcaddon.resource.BlockMaterials;
 import at.ioexception.mcaddon.resource.DefaultVisuals;
@@ -148,8 +149,8 @@ public enum MojangDownload {
          */
         @Override
         void tick(Minecraft client) {
-            if (!waiting() || client.level != null || Platform.overlay(client) != null
-                || !(Platform.currentScreen() instanceof TitleScreen)) {
+            if (!waiting() || client.level != null || PlatformClient.overlay(client) != null
+                || !(PlatformClient.currentScreen() instanceof TitleScreen)) {
                 return;
             }
             apply(client);
@@ -441,8 +442,8 @@ public enum MojangDownload {
         if (!always && now - toastAt < TOAST_EVERY) return;
         toastAt = now;
         Minecraft.getInstance().execute(() -> {
-            if (Platform.currentScreen() instanceof DownloadProgressScreen) return;
-            SystemToast.addOrUpdate(Platform.toasts(Minecraft.getInstance()), toast, title(), line);
+            if (PlatformClient.currentScreen() instanceof DownloadProgressScreen) return;
+            SystemToast.addOrUpdate(PlatformClient.toasts(Minecraft.getInstance()), toast, title(), line);
         });
     }
 
@@ -454,7 +455,7 @@ public enum MojangDownload {
     }
 
     private static BufferedImage javaParticle(String name) {
-        var resource = Platform.gameResource(Minecraft.getInstance(),
+        var resource = PlatformClient.gameResource(Minecraft.getInstance(),
             Platform.id("minecraft", "textures/particle/" + name + ".png"));
         if (resource == null) return null;
         try (InputStream stream = resource.get()) {
@@ -466,9 +467,10 @@ public enum MojangDownload {
 
     private static BlockMaterials.JavaTexture javaTexture(String name) {
         String path = "textures/block/" + name + ".png";
-        var resource = Platform.gameResource(Minecraft.getInstance(), Platform.id("minecraft", path));
+        var resource = PlatformClient.gameResource(Minecraft.getInstance(), Platform.id("minecraft", path));
         if (resource == null) return null;
-        var animation = Platform.gameResource(Minecraft.getInstance(), Platform.id("minecraft", path + ".mcmeta"));
+        var animation =
+            PlatformClient.gameResource(Minecraft.getInstance(), Platform.id("minecraft", path + ".mcmeta"));
         try (InputStream stream = resource.get()) {
             BufferedImage colour = ImageIO.read(stream);
             if (colour == null) return null;

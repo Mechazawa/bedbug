@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -446,11 +447,11 @@ public final class ItemGoalGameTests {
     /** A pig with no goals of its own where the test puts it. */
     private static Mob pig(GameTestHelper helper, BlockPos where) {
         ServerLevel level = helper.getLevel();
-        Entity created = Platform.createMob(
+        Entity created = PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "pig")).orElseThrow(), level);
         Mob pig = (Mob) created;
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         pig.setNoAi(true);
         level.addFreshEntity(pig);
         return pig;

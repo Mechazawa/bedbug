@@ -7,7 +7,7 @@ import at.ioexception.mcaddon.client.render.ProbeSky;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.StarMap;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -73,7 +73,7 @@ public final class SkyProbeClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -8 " + Stage.FLOOR + " -8 8 " + Stage.FLOOR + " 8 tp:mirror");
             CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true);
                 Reflections.OPTION.set(Reflections.OFF);
@@ -90,7 +90,7 @@ public final class SkyProbeClientGameTest implements FabricClientGameTest {
                     client.options.cloudStatus().set(clouds);
                     VibrantParts.set(VibrantVisuals.PBR, false);
                     VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false);
-                    Platform.hideHud(client, false);
+                    PlatformRender.hideHud(client, false);
                 });
                 world.getServer().runCommand("tick unfreeze");
                 world.getServer().runCommand("gamerule advance_time true");
@@ -215,12 +215,12 @@ public final class SkyProbeClientGameTest implements FabricClientGameTest {
     }
 
     private static Vec3 eye(ClientGameTestContext context) {
-        return context.computeOnClient(client -> Platform.mainCamera(client).position());
+        return context.computeOnClient(client -> PlatformRender.mainCamera(client).position());
     }
 
     /** The way to the sun or the moon as Java draws it: turned -90 degrees about Y, then by its angle about X. */
     private static Vec3 body(Minecraft client, boolean moon) {
-        float angle = (float) Math.toRadians(Platform.mainCamera(client).attributeProbe()
+        float angle = (float) Math.toRadians(PlatformRender.mainCamera(client).attributeProbe()
             .getValue(moon ? EnvironmentAttributes.MOON_ANGLE : EnvironmentAttributes.SUN_ANGLE, 1f));
         return new Vec3(-Math.sin(angle), Math.cos(angle), 0);
     }

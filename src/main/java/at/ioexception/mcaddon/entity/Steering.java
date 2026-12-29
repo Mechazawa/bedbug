@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.mixin.JumpingAccessor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -118,7 +118,7 @@ final class Steering {
             boosting = boosted;
             // The speed itself rather than the movement it produced: scaling a velocity that the
             // next tick builds on again makes a mount that never stops getting faster.
-            Platform.scaleSpeed(mount, boosted
+            PlatformMobs.scaleSpeed(mount, boosted
                 ? components.number("minecraft:boostable", "speed_multiplier", 1.35) : 1);
         }
         if (boosted) return;

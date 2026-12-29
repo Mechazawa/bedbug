@@ -4,7 +4,8 @@ import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.GraphicsMode;
 import at.ioexception.mcaddon.client.render.VibrantPack;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -68,7 +69,7 @@ public final class DownloadProgressScreen extends Screen {
     /** Starts the failed downloads again and shows them, with `parent` to return to. */
     public static void retryFailed(Screen parent) {
         Arrays.stream(MojangDownload.values()).filter(MojangDownload::failed).forEach(MojangDownload::start);
-        Platform.setScreen(new DownloadProgressScreen(parent));
+        PlatformClient.setScreen(new DownloadProgressScreen(parent));
     }
 
     /** The downloads the screen shows: the ones the player turned on. */
@@ -106,7 +107,7 @@ public final class DownloadProgressScreen extends Screen {
         panelRight = panelLeft + panelWidth;
         panelBottom = panelTop + panelHeight;
 
-        Platform.addRenderable(this, Platform.renderable(this::draw));
+        PlatformRender.addRenderable(this, Painter.renderable(this::draw));
         int buttonTop = panelBottom - PADDING - BUTTON_HEIGHT;
         int half = (inner - GAP) / 2;
         int left = panelLeft + PADDING;
@@ -145,7 +146,7 @@ public final class DownloadProgressScreen extends Screen {
         if (stageNow() != stage) rebuildWidgets();
     }
 
-    private void draw(Platform.Painter painter) {
+    private void draw(Painter painter) {
         Panels.framed(painter, panelLeft, panelTop, panelRight, panelBottom, Panels.FACE);
         int rule = panelTop + HEADER;
         painter.fill(panelLeft + Panels.BORDER, rule - 1, panelRight - Panels.BORDER, rule, Panels.DARK);
@@ -178,7 +179,7 @@ public final class DownloadProgressScreen extends Screen {
     private void cancel() {
         shown.forEach(MojangDownload::decline);
         Minecraft.getInstance().options.save();
-        Platform.setScreen(parent);
+        PlatformClient.setScreen(parent);
     }
 
     private void turnOnVibrant() {
@@ -189,7 +190,7 @@ public final class DownloadProgressScreen extends Screen {
     }
 
     private void finish() {
-        Platform.setScreen(parent);
+        PlatformClient.setScreen(parent);
         shown.forEach(download -> download.apply(Minecraft.getInstance()));
     }
 
@@ -199,7 +200,7 @@ public final class DownloadProgressScreen extends Screen {
         if (stage == Stage.DONE) {
             finish();
         } else {
-            Platform.setScreen(parent);
+            PlatformClient.setScreen(parent);
         }
     }
 }

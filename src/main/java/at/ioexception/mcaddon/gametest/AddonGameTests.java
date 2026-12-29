@@ -5,6 +5,8 @@ import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonRegistry;
@@ -212,12 +214,12 @@ public final class AddonGameTests {
     public void aClearedSpawnPointIsGone(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         try {
-            Platform.respawnAt(player, helper.getLevel(), helper.absolutePos(STAND));
-            helper.assertTrue(Platform.respawnPosition(player) != null,
+            PlatformMobs.respawnAt(player, helper.getLevel(), helper.absolutePos(STAND));
+            helper.assertTrue(PlatformMobs.respawnPosition(player) != null,
                 "The player was given no spawn point to clear.");
             helper.assertTrue(BedrockLines.run(helper, "clearspawnpoint " + player.getScoreboardName()) == 1,
                 "/clearspawnpoint reached no player.");
-            helper.assertTrue(Platform.respawnPosition(player) == null,
+            helper.assertTrue(PlatformMobs.respawnPosition(player) == null,
                 "/clearspawnpoint left the player's spawn point where it was.");
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);
@@ -281,7 +283,7 @@ public final class AddonGameTests {
 
         decodes(helper, "dimension type",
             net.minecraft.world.level.dimension.DimensionType.DIRECT_CODEC, ops,
-            Platform.dimensionType(-64, 384));
+            PlatformWorldgen.dimensionType(-64, 384));
         decodes(helper, "dimension",
             net.minecraft.world.level.dimension.LevelStem.CODEC, ops,
             at.ioexception.mcaddon.convert.Worldgen.voidDimension("minecraft:overworld",
@@ -309,7 +311,7 @@ public final class AddonGameTests {
         boolean written = java.nio.file.Files.isRegularFile(data.resolve("dimension").resolve("grove.json"))
             && java.nio.file.Files.isRegularFile(data.resolve("dimension_type").resolve("grove.json"));
         java.util.List<String> report = ActiveAddons.gaps().gaps();
-        if (Platform.convertsDimensions()) {
+        if (PlatformWorldgen.convertsDimensions()) {
             helper.assertTrue(written, "tp:grove was not written as a dimension and its type.");
             helper.assertTrue(java.nio.file.Files.isRegularFile(data.resolve("dimension").resolve("chasm.json")),
                 "tp:chasm names the overworld's generator, which Bedrock builds empty, and was not written.");
@@ -490,11 +492,11 @@ public final class AddonGameTests {
     /** Null when the type has no entity to build, which every assertion here treats as a failure. */
     private static Entity place(GameTestHelper helper, EntityType<?> type) {
         ServerLevel level = helper.getLevel();
-        Entity entity = type == null ? null : Platform.createMob(type, level);
+        Entity entity = type == null ? null : PlatformMobs.createMob(type, level);
         if (entity == null) return null;
 
         BlockPos where = helper.absolutePos(STAND);
-        Platform.placeAt(entity, where.getX() + 0.5, where.getY(), where.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(entity, where.getX() + 0.5, where.getY(), where.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(entity);
         return entity;
     }

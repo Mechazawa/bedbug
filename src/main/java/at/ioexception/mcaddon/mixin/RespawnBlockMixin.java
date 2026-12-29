@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 //? if <26.3 {
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 //?}
 import at.ioexception.mcaddon.server.BedrockRules;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -38,7 +38,7 @@ public abstract class RespawnBlockMixin {
         CallbackInfoReturnable<InteractionResult> info) {
         if (!level.isClientSide()
             && !ServerSession.of(level.getServer()).rules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)
-            && Platform.bedExplodes(level, pos)) {
+            && PlatformCommands.bedExplodes(level, pos)) {
             info.setReturnValue(InteractionResult.SUCCESS);
         }
     }
@@ -49,7 +49,7 @@ public abstract class RespawnBlockMixin {
         net.minecraft.world.phys.BlockHitResult hit, CallbackInfoReturnable<InteractionResult> info) {
         if (!level.isClientSide()
             && !ServerSession.of(level.getServer()).rules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)
-            && Platform.bedExplodes(level, pos)) {
+            && PlatformCommands.bedExplodes(level, pos)) {
             info.setReturnValue(InteractionResult.SUCCESS);
         }
     }

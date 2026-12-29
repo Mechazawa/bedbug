@@ -9,7 +9,7 @@ import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantState;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -40,7 +40,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
              VibrantShaders _ = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "creative");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
 
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, true));
             context.waitTicks(2);
@@ -59,7 +59,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
                 floorAt + 3};
             float[][] slots = context.computeOnClient(client -> {
                 int[] state = MadeImages.pixels(VibrantState.STATE).getPixelsABGR();
-                Vector3f air = CameraSkyLight.airAmbient(client.level, Platform.mainCamera(client));
+                Vector3f air = CameraSkyLight.airAmbient(client.level, PlatformRender.mainCamera(client));
                 SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
                 float[] found = new float[read.length];
                 for (int index = 0; index < read.length; index++) {
@@ -93,7 +93,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
 
             int pixel = centre(context);
             Assert.that((pixel & 0xFFFFFF) != 0, "the frame drawn through " + VibrantPack.NAME + " is black.");
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
         }
     }
 
@@ -105,7 +105,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
     private static int centre(ClientGameTestContext context) {
         AtomicInteger pixel = new AtomicInteger();
         AtomicBoolean read = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 pixel.set(image.getPixel(image.getWidth() / 2, image.getHeight() / 2));
             }

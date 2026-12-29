@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -227,7 +227,7 @@ public final class DragonAttackGoal extends Goal {
             mob.getBoundingBox().inflate(FLAME_REACH), other -> other != mob && inCone(other, facing));
         for (LivingEntity burning : caught) {
             burning.setRemainingFireTicks(FLAME_BURN * Goals.TICKS_PER_SECOND);
-            Platform.hurt(burning, level, mob.damageSources().mobAttack(mob),
+            PlatformMobs.hurt(burning, level, mob.damageSources().mobAttack(mob),
                 (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE));
         }
     }

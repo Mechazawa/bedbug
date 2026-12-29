@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -83,7 +83,7 @@ public final class BlockAtlasMips {
      * which the game's recovery load holds as well.
      */
     private static void follow(Minecraft client) {
-        if (Platform.overlay(client) != null || built == null || follows()) return;
+        if (PlatformClient.overlay(client) != null || built == null || follows()) return;
         client.reloadResourcePacks();
     }
 }

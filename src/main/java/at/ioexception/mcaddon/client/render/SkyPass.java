@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
@@ -65,7 +65,8 @@ public final class SkyPass {
         if (client.level == null || VibrantPack.shaderPackInUse()) return false;
 
         float partialTicks = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        SkyScattering.Around around = SkyScattering.around(client.level, Platform.mainCamera(client), partialTicks);
+        SkyScattering.Around around = SkyScattering.around(client.level, PlatformRender.mainCamera(client),
+            partialTicks);
         if (around == null) return false;
         float drawn = around.painted();
         if (drawn <= 0) return false;
@@ -96,7 +97,7 @@ public final class SkyPass {
     public static void drawOverDisc() {
         if (!prepare()) return;
         pipeline.draw(RenderSystem.getDevice().createCommandEncoder(),
-            Platform.mainRenderTarget(Minecraft.getInstance()).getColorTextureView(), uniforms);
+            PlatformRender.mainRenderTarget(Minecraft.getInstance()).getColorTextureView(), uniforms);
     }
     //?}
 }

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import net.minecraft.commands.CommandSourceStack;
@@ -73,7 +73,7 @@ public final class Cheats {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("changesetting")
-            .requires(Platform.requiring(4))
+            .requires(PlatformCommands.requiring(4))
             .then(Commands.literal("allow-cheats")
                 .then(BedrockTree.argument("value", BoolArgumentType.bool())
                     .executes(command -> {

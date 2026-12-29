@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
@@ -117,18 +117,18 @@ public final class FireAtTargetGoal extends Goal {
         if (!(mob.level() instanceof ServerLevel level)) return;
 
         EntityType<?> type = AddonEntities.typeOf(projectile);
-        Entity shot = type == null ? null : Platform.createMob(type, level);
+        Entity shot = type == null ? null : PlatformMobs.createMob(type, level);
         Vec3 from = anchor(mob, ownerAnchor).add(ownerOffset);
         Vec3 aim = anchor(target, targetAnchor).add(targetOffset).subtract(from);
         if (shot instanceof AddonEntity own) {
-            Platform.placeAt(own, from.x, from.y, from.z, mob.getYRot(), mob.getXRot());
+            PlatformMobs.placeAt(own, from.x, from.y, from.z, mob.getYRot(), mob.getXRot());
             own.launchAsProjectile(mob, aim);
             level.addFreshEntity(own);
             return;
         }
         if (!(shot instanceof Projectile flying)) return;
 
-        Platform.placeAt(flying, from.x, from.y, from.z, mob.getYRot(), mob.getXRot());
+        PlatformMobs.placeAt(flying, from.x, from.y, from.z, mob.getYRot(), mob.getXRot());
         flying.setOwner(mob);
         flying.shoot(aim.x, aim.y, aim.z, 1.6f, 2f);
         level.addFreshEntity(flying);

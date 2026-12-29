@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.client.render.PackTextures;
 import at.ioexception.mcaddon.client.render.ScriptClock;
 import at.ioexception.mcaddon.client.render.Submitted;
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -221,7 +221,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
         Assert.that(first.geometry().size() == 2, "tp:prism draws one pass and its glowing layer, and "
             + first.geometry().size() + " pieces of geometry were submitted.");
         Submitted.Geometry body = first.geometry().get(0);
-        Assert.that(body.renderType() == Platform.renderType(plain, false, false, false),
+        Assert.that(body.renderType() == PlatformRender.renderType(plain, false, false, false),
             "tp:prism's variant 0 picks Texture.plain under entity_alphatest_change_color, and its pass was drawn with "
                 + body.renderType() + ".");
         Assert.near(reach(body), ROUND_REACH, TOLERANCE, "the reach of tp:prism's core as Geometry.round");
@@ -231,7 +231,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
                 + " the lower half of the sheet.");
         Assert.that(colours(body, WHITE), "tp:prism's colour is white while its variant is 0.");
         Submitted.Geometry lit = first.geometry().get(1);
-        Assert.that(lit.renderType() == Platform.renderType(glow, false, false, true),
+        Assert.that(lit.renderType() == PlatformRender.renderType(glow, false, false, true),
             "tp:prism's glowing layer was drawn with " + lit.renderType() + " instead of lit and blended.");
 
         world.getServer().runCommand("bedrock event entity @e[type=tp:prism] tp:prism_square");
@@ -240,7 +240,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
 
         world.getServer().runCommand("bedrock event entity @e[type=tp:prism] tp:prism_dye");
         Submitted dyedFrame = Frames.waitFor(context, prism,
-            frame -> frame.geometry().get(0).renderType() == Platform.renderType(dyed, false, false, false),
+            frame -> frame.geometry().get(0).renderType() == PlatformRender.renderType(dyed, false, false, false),
             "tp:prism's variant became 1 and its controller never picked Texture.dyed out of Array.skins.");
         Submitted.Geometry dyedBody = dyedFrame.geometry().get(0);
         Assert.that(everyVertex(dyedBody, vertex -> vertex.v() >= 0.5f),
@@ -260,7 +260,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
 
         world.getServer().runCommand("bedrock event entity @e[type=tp:prism] tp:prism_glaze");
         Submitted glazed = Frames.waitFor(context, prism,
-            frame -> frame.geometry().get(0).renderType() == Platform.renderType(dyed, true, false, false),
+            frame -> frame.geometry().get(0).renderType() == PlatformRender.renderType(dyed, true, false, false),
             "tp:prism's tp:prism_glassy group picks Material.glass, entity_alphablend, and its pass was never"
                 + " drawn blended.");
         Assert.that(colours(glazed.geometry().get(0), MARKED),
@@ -372,7 +372,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
         Submitted.Geometry unlaid = frame.geometry().get(2);
         Assert.that(colours(base, MARKED), "tp:shade's colour masked pass is drawn untinted under its blue"
             + " overlay, and was drawn in " + Integer.toHexString(base.vertices().get(0).colour()) + ".");
-        Assert.that(layer.renderType() == Platform.renderType(passes.get(1).texture(), true, false, false),
+        Assert.that(layer.renderType() == PlatformRender.renderType(passes.get(1).texture(), true, false, false),
             "tp:shade's tint layer is blended over the pass, and was drawn with " + layer.renderType() + ".");
         Assert.that(colours(layer, DYED_AND_MARKED), "tp:shade's tint layer carries its colour under the"
             + " overlay, and was drawn in " + Integer.toHexString(layer.vertices().get(0).colour()) + ".");
@@ -499,8 +499,8 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
             last -> "tp:charger's two passes were never submitted; " + last.geometry().size() + " were.");
         Assert.that(colours(frame.geometry().get(0), WHITE), "tp:charger's composed pass is untinted, and was"
             + " drawn in " + Integer.toHexString(frame.geometry().get(0).vertices().get(0).colour()) + ".");
-        Assert.that(frame.geometry().get(1).renderType() == Platform.renderType(passes.get(1).texture(), true, false,
-            false), "tp:charger's armour is blended over the pass, and was drawn with "
+        Assert.that(frame.geometry().get(1).renderType() == PlatformRender.renderType(passes.get(1).texture(), true,
+            false, false), "tp:charger's armour is blended over the pass, and was drawn with "
             + frame.geometry().get(1).renderType() + ".");
         Assert.that(colours(frame.geometry().get(1), CHARGER_DYE), "tp:charger's armour takes its controller's"
             + " colour without its alpha, and was drawn in "
@@ -537,7 +537,8 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
         Submitted frame = Frames.waitFor(context, wane, submitted -> submitted.geometry().size() == 1,
             last -> "tp:wane's one pass was never submitted alone; " + last.geometry().size() + " were.");
         Submitted.Geometry dissolved = frame.geometry().get(0);
-        Assert.that(dissolved.renderType() == Platform.dissolvingRenderType(drawn.texture(), drawn.mask().texture()),
+        Assert.that(dissolved.renderType() == PlatformRender.dissolvingRenderType(drawn.texture(),
+            drawn.mask().texture()),
             "tp:wane's pass is drawn with Java's dissolve, and was drawn with " + dissolved.renderType() + ".");
         Assert.that(colours(dissolved, WANE_KEPT), "tp:wane's pass keeps the mask's texels from half up, and was"
             + " drawn in " + Integer.toHexString(dissolved.vertices().get(0).colour()) + ".");
@@ -592,7 +593,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
         Assert.that(bound.getPath().contains("spruce") && bound.getPath().contains("sign"),
             "tp:placard names a vanilla sign texture and was drawn with " + bound + ".");
         //? if >=26.2 {
-        Identifier block = Platform.id("minecraft", "textures/block/spruce_sign.png");
+        Identifier block = at.ioexception.mcaddon.platform.Platform.id("minecraft", "textures/block/spruce_sign.png");
         Stream<SignTexel> front = IntStream.range(0, 24 * 12)
             .mapToObj(index -> new SignTexel(2 + index % 24, 2 + index / 24, index % 24, 2 + index / 24));
         Stream<SignTexel> post = IntStream.range(0, 2 * 14)

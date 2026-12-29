@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -38,7 +38,7 @@ public final class AlphaMaskedTintClientGameTest implements FabricClientGameTest
             world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 minecraft:plains");
             world.getServer().runCommand("setblock 0 " + (Stage.FLOOR + 1) + " 2 tp:sod");
             world.getServer().runCommand("setblock 2 " + (Stage.FLOOR + 1) + " 2 tp:bare");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             Worlds.waitForChunks(world);
 
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
@@ -48,7 +48,7 @@ public final class AlphaMaskedTintClientGameTest implements FabricClientGameTest
             Vector3f bare = BlockPbrClientGameTest.ungraded(context, new Vec3(2.5, Stage.FLOOR + 2, 2.5));
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 

@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -57,7 +58,7 @@ public final class EndSky {
     /** Whether the Bedbug Vibrant pack draws Bedrock's End sky this frame, in place of Java's. */
     public static boolean drawn(Minecraft client) {
         return client.level != null && VibrantPack.drawing()
-            && around(client.level, Platform.mainCamera(client), 1) != null;
+            && around(client.level, PlatformRender.mainCamera(client), 1) != null;
     }
 
     /**

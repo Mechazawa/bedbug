@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.script.ScriptHost;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
@@ -18,7 +18,7 @@ public final class ReloadConfig {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("reloadconfig")
-            .requires(Platform.requiring(4))
+            .requires(PlatformCommands.requiring(4))
             .executes(command -> {
                 ScriptHost scripts = ServerSession.of(command.getSource()).scripts();
                 if (scripts != null) scripts.config().reload();

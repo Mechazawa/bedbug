@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.worldgen;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -59,7 +59,7 @@ public record FossilFeature(BlockState ore, int maxEmptyCorners)
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         String shape = SHAPES.get(random.nextInt(SHAPES.size()));
         Rotation rotation = Rotation.getRandom(random);
-        StructureTemplateManager templates = Platform.structureTemplates(level.getLevel().getServer());
+        StructureTemplateManager templates = PlatformWorldgen.structureTemplates(level.getLevel().getServer());
         //? if >=26.4 {
         /*StructureTemplate bones = templates.getOrEmpty(Identifier.withDefaultNamespace("fossil/" + shape));
         StructureTemplate overlay = templates.getOrEmpty(Identifier.withDefaultNamespace("fossil/" + shape + "_coal"));

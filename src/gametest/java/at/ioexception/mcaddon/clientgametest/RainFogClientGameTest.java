@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.WeatherWeights;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -53,7 +53,7 @@ public final class RainFogClientGameTest implements FabricClientGameTest {
                 + " minecraft:black_concrete");
             world.getServer().runCommand("fill 4 " + (floor + 1) + " " + FAR + " 10 " + (floor + 4) + " " + FAR
                 + " minecraft:black_concrete");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
 
             world.getServer().runCommand("weather rain 100000");
             Worlds.waitForClient(context, client -> client.level.getRainLevel(1) >= 1, PATIENCE,
@@ -88,7 +88,7 @@ public final class RainFogClientGameTest implements FabricClientGameTest {
                 + ": what lies behind the glaze was not fogged at its own distance.");
 
             world.getServer().runCommand("weather clear");
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
     }

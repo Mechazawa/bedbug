@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantDebug;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -56,7 +56,7 @@ public final class LeafDuskClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("time set " + DUSK);
             world.getServer().runCommand("setblock 0 " + LEAVES + " 0 oak_leaves[persistent=true]");
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
                 Reflections.OPTION.set(Reflections.LOW);
@@ -81,7 +81,7 @@ public final class LeafDuskClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.PBR, false);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 Reflections.OPTION.set(Reflections.OFF);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 

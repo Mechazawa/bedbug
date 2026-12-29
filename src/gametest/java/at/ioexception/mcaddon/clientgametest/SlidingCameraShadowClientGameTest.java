@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -57,7 +57,7 @@ public final class SlidingCameraShadowClientGameTest implements FabricClientGame
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("time set " + MORNING);
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
                 ShadowTexels.OPTION.set(ShadowTexels.FOUR);
                 ShadowTexels.OVERRIDE.set(true);
@@ -109,7 +109,7 @@ public final class SlidingCameraShadowClientGameTest implements FabricClientGame
                 ShadowTexels.OVERRIDE.set(false);
                 ShadowTexels.OPTION.set(ShadowTexels.SIXTEEN);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("fill -24 " + Stage.FLOOR + " -10 24 " + (ground + LOWEST + SLAB_ROWS)
                 + " 10 minecraft:air");

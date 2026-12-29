@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.screen;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -58,9 +59,9 @@ abstract class ColumnScreen extends Screen {
 
         // A title longer than the column, such as an add-on's long name, is cut with an ellipsis.
         StringWidget heading = addRenderableWidget(new StringWidget(title, font).setMaxWidth(Math.min(width, WIDTH)));
-        Platform.addRenderable(this, column.clip());
+        PlatformRender.addRenderable(this, column.clip());
         fill();
-        Platform.addRenderable(this, column.unclip());
+        PlatformRender.addRenderable(this, column.unclip());
 
         column.place(left(), WIDTH, TOP_MARGIN, height - FOOTER, row);
         column.scrollTo(scrollAfterBuild >= 0 ? scrollAfterBuild : scrolled);
@@ -201,7 +202,7 @@ abstract class ColumnScreen extends Screen {
 
     @Override
     public void onClose() {
-        Platform.setScreen(parent);
+        PlatformClient.setScreen(parent);
     }
 
     /** Tab and the arrow keys move the focus to a widget the column may have scrolled out of sight. */

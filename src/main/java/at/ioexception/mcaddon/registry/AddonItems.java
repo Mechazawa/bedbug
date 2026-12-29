@@ -17,6 +17,7 @@ import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.Registry;
@@ -191,18 +192,18 @@ public final class AddonItems {
 
     private static Item build(AddonSet set, ItemDefinition definition, Item.Properties properties, Identifier id) {
         Block placed = placedBlock(definition);
-        if (placed != null) return Platform.buildBlockItem(placed, properties, id);
+        if (placed != null) return PlatformRegistries.buildBlockItem(placed, properties, id);
 
         EntityType<?> released = placedEntity(definition);
         if (released != null) {
             SpawnEggAppearance appearance =
                 appearanceOf(set, definition.text("minecraft:entity_placer", "entity"));
-            Item egg = Platform.spawnEgg(released, id, appearance.baseColour(), appearance.overlayColour());
+            Item egg = PlatformRegistries.spawnEgg(released, id, appearance.baseColour(), appearance.overlayColour());
             if (egg != null) return egg;
         }
 
         if (definition.components().containsKey("minecraft:record")) {
-            Item disc = Platform.buildRecord(properties, recordSound(definition, id),
+            Item disc = PlatformRegistries.buildRecord(properties, recordSound(definition, id),
                 (int) definition.number("minecraft:record", "comparator_signal", 1f),
                 Math.round(definition.number("minecraft:record", "duration", 0f)));
             if (disc != null) return disc;
@@ -212,7 +213,7 @@ public final class AddonItems {
         // component alone is enough to mean a bundle.
         if (definition.components().containsKey("minecraft:storage_item")
             || definition.components().containsKey("minecraft:bundle_interaction")) {
-            return Platform.buildStorage(properties, id);
+            return PlatformRegistries.buildStorage(properties, id);
         }
 
         Item shooter = shooter(definition, properties, id);
@@ -228,8 +229,8 @@ public final class AddonItems {
 
         EquipmentSlot worn = wornSlot(definition);
         return worn == null
-            ? Platform.buildItem(properties, id)
-            : Platform.buildWearable(properties, id, worn);
+            ? PlatformRegistries.buildItem(properties, id)
+            : PlatformRegistries.buildWearable(properties, id, worn);
     }
 
     /**
@@ -285,7 +286,7 @@ public final class AddonItems {
             if (recordSound(definition, id) == null) {
                 GapReport.current().unsupported("minecraft:record");
             } else {
-                properties = Platform.jukeboxPlayable(properties, id);
+                properties = PlatformRegistries.jukeboxPlayable(properties, id);
             }
         }
         //? if >=26.3 {
@@ -320,7 +321,7 @@ public final class AddonItems {
             if (BuiltInRegistries.ITEM.containsKey(id)) continue;
 
             SpawnEggAppearance appearance = appearanceOf(set, definition.identifier());
-            Item egg = Platform.spawnEgg(spawned, id, appearance.baseColour(), appearance.overlayColour());
+            Item egg = PlatformRegistries.spawnEgg(spawned, id, appearance.baseColour(), appearance.overlayColour());
             if (egg == null) continue;
             Registry.register(BuiltInRegistries.ITEM, id, egg);
             BY_IDENTIFIER.put(identifier, egg);
@@ -350,7 +351,7 @@ public final class AddonItems {
         if (!definition.edible()) return properties;
 
         JsonObject food = definition.components().get("minecraft:food");
-        Item.Properties eaten = Platform.food(properties,
+        Item.Properties eaten = PlatformRegistries.food(properties,
             (int) Json.number(food, "nutrition", 0),
             definition.saturation(),
             food.has("can_always_eat") && food.get("can_always_eat").getAsBoolean(),

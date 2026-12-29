@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -41,7 +41,7 @@ public final class WeatherWeights {
         }
         if (client.isPaused() && weighedIn == client.level && !settling) return;
 
-        float target = target(precipitating(client.level, Platform.mainCamera(client).blockPosition()),
+        float target = target(precipitating(client.level, PlatformRender.mainCamera(client).blockPosition()),
             client.level.getRainLevel(1));
         weight = settling ? target : advance(weighedIn == client.level ? weight : 0, target);
         settling = false;

@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.JigsawSettings;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -34,7 +33,7 @@ public final class Jigsaws {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("place")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("jigsaw")
                 //? if >=26.4 {
                 /*.then(BedrockTree.argument("pool", ResourceArgument.resource(Registries.TEMPLATE_POOL))
@@ -69,9 +68,9 @@ public final class Jigsaws {
         *///?} else {
         var pool = ResourceKeyArgument.getStructureTemplatePool(command, "pool");
         //?}
-        boolean placed = Platform.placeJigsaw(command.getSource().getLevel(), pool,
+        boolean placed = settings.placeJigsaw(command.getSource().getLevel(), pool,
             IdentifierArgument.getId(command, "target"),
-            IntegerArgumentType.getInteger(command, "max_depth"), at, settings);
+            IntegerArgumentType.getInteger(command, "max_depth"), at);
         if (!placed) {
             command.getSource().sendFailure(
                 Component.literal("The jigsaw found nothing to place at " + at.toShortString() + "."));

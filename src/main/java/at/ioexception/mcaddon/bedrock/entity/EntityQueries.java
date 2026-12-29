@@ -18,6 +18,8 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItem;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -547,7 +549,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             // Java states how many swings a second an item allows, so the time one takes is that
             // the other way up. Only the second of the two carries what acts on whoever swings.
             case "base_swing_duration" -> MolangValue.of(entity instanceof LivingEntity living
-                ? swingSeconds(Platform.baseAttackSpeed(living, worn(EquipmentSlot.MAINHAND))) : 0);
+                ? swingSeconds(PlatformMobs.baseAttackSpeed(living, worn(EquipmentSlot.MAINHAND))) : 0);
             case "modified_swing_duration" -> MolangValue.of(entity instanceof LivingEntity living
                 ? swingSeconds(living.getAttributeValue(Attributes.ATTACK_SPEED)) : 0);
 
@@ -604,10 +606,10 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "is_grazing" -> MolangValue.of(entity.getPose() == Pose.DIGGING);
 
             case "has_collision" -> MolangValue.of(!entity.noPhysics);
-            case "invulnerable_ticks" -> MolangValue.of(Platform.invulnerableTime(entity));
-            case "is_lingering" -> MolangValue.of(Platform.isLingering(entity));
+            case "invulnerable_ticks" -> MolangValue.of(PlatformMobs.invulnerableTime(entity));
+            case "is_lingering" -> MolangValue.of(PlatformMobs.isLingering(entity));
             case "shake_angle" -> MolangValue.of(entity instanceof Wolf wolf
-                ? Platform.wolfShakeAngle(wolf, partialTick) : 0);
+                ? PlatformMobs.wolfShakeAngle(wolf, partialTick) : 0);
             case "shield_blocking_bob" -> MolangValue.of(shieldBob());
             case "overlay_alpha" -> MolangValue.of(overlayAlpha());
             case "spellcolor" -> spellColour();
@@ -652,7 +654,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "total_particle_count" -> MolangValue.of(drawn.particleCount());
             case "get_level_seed_based_fraction" ->
                 MolangValue.of(entity.level() == null ? 0 : LevelSeed.fraction(entity.level()));
-            case "scoreboard" -> MolangValue.of(Platform.score(entity, text(arguments, 0)));
+            case "scoreboard" -> MolangValue.of(PlatformCommands.score(entity, text(arguments, 0)));
             case "all_tags" -> MolangValue.of(families(properties, arguments, true));
             case "any_tag" -> MolangValue.of(families(properties, arguments, false));
             case "has_biome_tag" -> MolangValue.of(biomeTags(arguments, false));
@@ -1084,7 +1086,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
         for (net.minecraft.world.effect.MobEffectInstance active : living.getActiveEffects()) {
             if (!active.isVisible()) continue;
 
-            int colour = Platform.effectColour(active);
+            int colour = PlatformMobs.effectColour(active);
             int strength = active.getAmplifier() + 1;
             red += (colour >> 16 & 255) * strength;
             green += (colour >> 8 & 255) * strength;
@@ -1142,7 +1144,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
 
         ItemStack held = worn(slot.java());
         float declared = AddonItem.tryFrom(held) instanceof AddonItem own ? own.cooldown() : 0;
-        return declared > 0 ? declared : Platform.cooldownSeconds(held);
+        return declared > 0 ? declared : PlatformMobs.cooldownSeconds(held);
     }
 
     /**
@@ -1339,7 +1341,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
     /** How much of the held item's cooldown is still to run, between nothing and one. */
     private double cooldownLeft() {
         return entity instanceof Player player
-            ? Platform.cooldownLeft(player, player.getMainHandItem()) : 0;
+            ? PlatformMobs.cooldownLeft(player, player.getMainHandItem()) : 0;
     }
 
     /** How far into the current beat the entity is, between nothing and one whole beat. */

@@ -8,6 +8,8 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackSettings;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonFogs;
@@ -109,11 +111,11 @@ public final class PackGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         helper.assertTrue(spawned != null, ENTITY + " could not be created.");
 
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         helper.assertTrue(level.addFreshEntity(spawned), ENTITY + " was refused by the world.");
 
         helper.runAfterDelay(5, () -> {
@@ -167,7 +169,7 @@ public final class PackGameTests {
             return;
         }
 
-        Entity spawned = Platform.createMob(type, helper.getLevel());
+        Entity spawned = PlatformMobs.createMob(type, helper.getLevel());
         helper.assertTrue(spawned instanceof net.minecraft.world.entity.LivingEntity,
             ENTITY + " is not something that can be hurt.");
 
@@ -196,11 +198,11 @@ public final class PackGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity shot = Platform.createMob(type, level);
+        Entity shot = PlatformMobs.createMob(type, level);
         helper.assertTrue(shot instanceof AddonEntity, PROJECTILE + " is not a pack entity.");
 
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(shot, at.getX() + 0.5, at.getY() + 3, at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(shot, at.getX() + 0.5, at.getY() + 3, at.getZ() + 0.5, 0f, 0f);
         helper.assertTrue(level.addFreshEntity(shot), PROJECTILE + " was refused by the world.");
 
         double from = shot.getZ();
@@ -230,13 +232,13 @@ public final class PackGameTests {
 
         net.minecraft.world.entity.player.Player batter = Platform.mockPlayer(helper);
         // Above the line both sparks fly along, so neither lands on the batter.
-        Platform.placeAt(batter, late.getX(), late.getY() + 3, late.getZ(), WEST, 0f);
-        Platform.hurt(early, helper.getLevel(), early.damageSources().playerAttack(batter), 1f);
+        PlatformMobs.placeAt(batter, late.getX(), late.getY() + 3, late.getZ(), WEST, 0f);
+        PlatformMobs.hurt(early, helper.getLevel(), early.damageSources().playerAttack(batter), 1f);
         helper.assertFalse(early.isAlive() && early.getDeltaMovement().x < 0,
             PROJECTILE + " was struck inside its tenth of a second of immunity and turned anyway.");
 
         helper.runAfterDelay(PAST_IMMUNITY, () -> {
-            Platform.hurt(late, helper.getLevel(), late.damageSources().playerAttack(batter), 1f);
+            PlatformMobs.hurt(late, helper.getLevel(), late.damageSources().playerAttack(batter), 1f);
             helper.assertTrue(late.isAlive(), PROJECTILE + " reflects when struck and was hurt to death.");
             helper.assertTrue(late.getDeltaMovement().x < 0,
                 PROJECTILE + " was struck by a player facing west and flies " + late.getDeltaMovement() + ".");
@@ -258,8 +260,8 @@ public final class PackGameTests {
         EntityEvents.trigger(brittle, "tp:make_brittle", null);
         EntityEvents.trigger(dull, "tp:make_dull", null);
         net.minecraft.world.entity.player.Player batter = Platform.mockPlayer(helper);
-        Platform.hurt(brittle, helper.getLevel(), brittle.damageSources().playerAttack(batter), 0.5f);
-        Platform.hurt(dull, helper.getLevel(), dull.damageSources().playerAttack(batter), 0.5f);
+        PlatformMobs.hurt(brittle, helper.getLevel(), brittle.damageSources().playerAttack(batter), 0.5f);
+        PlatformMobs.hurt(dull, helper.getLevel(), dull.damageSources().playerAttack(batter), 0.5f);
         helper.assertTrue(brittle.isRemoved(), PROJECTILE + " is destroyed when struck and flies on.");
         helper.assertTrue(dull.isAlive() && dull.getDeltaMovement().lengthSqr() == 0,
             PROJECTILE + " stops when struck and moves at " + dull.getDeltaMovement() + ".");
@@ -281,9 +283,9 @@ public final class PackGameTests {
         if (type == null) return null;
 
         ServerLevel level = helper.getLevel();
-        Entity shot = Platform.createMob(type, level);
+        Entity shot = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(shot, at.getX() + 0.5, at.getY() + 3, at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(shot, at.getX() + 0.5, at.getY() + 3, at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(shot);
         ((AddonEntity) shot).launchAsProjectile(null, new net.minecraft.world.phys.Vec3(1, 0, 0));
         return (AddonEntity) shot;
@@ -309,9 +311,9 @@ public final class PackGameTests {
                 net.minecraft.world.level.block.Blocks.COBWEB);
         }
         ServerLevel level = helper.getLevel();
-        Entity shot = Platform.createMob(type, level);
+        Entity shot = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(shot, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(shot, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         helper.assertTrue(level.addFreshEntity(shot), PROJECTILE + " was refused by the world.");
 
         double from = shot.getZ();
@@ -343,7 +345,7 @@ public final class PackGameTests {
             return;
         }
 
-        Entity shot = Platform.createMob(type, helper.getLevel());
+        Entity shot = PlatformMobs.createMob(type, helper.getLevel());
         helper.assertTrue(shot.getPickRadius() > 0,
             PROJECTILE + " declares hitboxes wider than its collision box and answers none of them.");
         // The hitbox is one tall and centred half a block up, so its top reaches 0.75 above the
@@ -371,9 +373,9 @@ public final class PackGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity dying = Platform.createMob(type, level);
+        Entity dying = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(dying, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(dying, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         helper.assertTrue(level.addFreshEntity(dying), SLOW_DYING + " was refused by the world.");
 
         net.minecraft.world.entity.LivingEntity living = (net.minecraft.world.entity.LivingEntity) dying;
@@ -406,9 +408,9 @@ public final class PackGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         EntityEvents.trigger(spawned, "minecraft:entity_spawned", null);
@@ -437,19 +439,19 @@ public final class PackGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity spawned = Platform.createMob(type, level);
+        Entity spawned = PlatformMobs.createMob(type, level);
         helper.assertTrue(spawned instanceof at.ioexception.mcaddon.entity.AddonEntity,
             ENTITY + " is not an add-on entity.");
 
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(spawned);
 
         // A vanilla table rather than a pack's own: every version ships one, and what is under test
         // is the hook that reaches a table at all, not which table a pack named.
         ((at.ioexception.mcaddon.entity.AddonEntity) spawned)
             .setLootTable(Platform.id("minecraft", "entities/cow"));
-        Platform.kill(spawned, level);
+        PlatformMobs.kill(spawned, level);
 
         helper.runAfterDelay(3, () -> {
             helper.assertFalse(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
@@ -1075,7 +1077,7 @@ public final class PackGameTests {
     @GameTest()
     public void aPackSkyLeavesTheOverworldsDayAlone(GameTestHelper helper) {
         for (ConvertedPack pack : ActiveAddons.active().converted()) {
-            int given = Platform.overworldTimelines(helper.getLevel(), pack.namespace());
+            int given = PlatformWorldgen.overworldTimelines(helper.getLevel(), pack.namespace());
             helper.assertTrue(given <= 0, "The overworld was given " + given + " timelines of "
                 + pack.namespace() + ".");
         }
@@ -1196,7 +1198,7 @@ public final class PackGameTests {
             return;
         }
 
-        Entity spawned = Platform.createMob(type, helper.getLevel());
+        Entity spawned = PlatformMobs.createMob(type, helper.getLevel());
         helper.assertTrue(spawned instanceof net.minecraft.world.entity.LivingEntity,
             HURT_ENTITY + " is not something that can be hurt.");
 
@@ -1224,7 +1226,7 @@ public final class PackGameTests {
             return;
         }
 
-        Entity spawned = Platform.createMob(type, helper.getLevel());
+        Entity spawned = PlatformMobs.createMob(type, helper.getLevel());
         helper.assertTrue(spawned instanceof AddonEntity, HURT_ENTITY + " is not an add-on entity.");
 
         // The pack gives its stroll a priority of three, which is neither the first nor the last

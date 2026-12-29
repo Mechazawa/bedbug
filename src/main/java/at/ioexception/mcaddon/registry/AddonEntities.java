@@ -18,6 +18,7 @@ import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -209,7 +210,7 @@ public final class AddonEntities {
                 return null;
             }
 
-            EntityType<AddonEntity> type = Platform.buildEntityType(EntityType.Builder.<AddonEntity>of(
+            EntityType<AddonEntity> type = PlatformRegistries.buildEntityType(EntityType.Builder.<AddonEntity>of(
                 siphoned() ? SiphonedEntity::new : AddonEntity::new, population).sized(width(), height()), id);
             count(definition, pack.gaps());
             Registry.register(BuiltInRegistries.ENTITY_TYPE, id, type);

@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.bedrock.entity.EntityQueries;
 import at.ioexception.mcaddon.bedrock.model.BakedGeometry;
 import at.ioexception.mcaddon.bedrock.model.BedrockBone;
 import at.ioexception.mcaddon.bedrock.model.BoneOrientation;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -52,7 +52,7 @@ public record DrawnModel(EntityAnimator animator, AddonModels models, int entity
 
     @Override
     public Vec3 cameraPosition() {
-        return Platform.cameraPosition();
+        return PlatformRender.cameraPosition();
     }
 
     /**
@@ -129,7 +129,7 @@ public record DrawnModel(EntityAnimator animator, AddonModels models, int entity
 
     @Override
     public Sprite groundSprite(BlockState ground) {
-        TextureAtlasSprite sprite = Platform.blockParticleSprite(ground);
+        TextureAtlasSprite sprite = PlatformRender.blockParticleSprite(ground);
         return sprite == null ? null
             : new Sprite(sprite.getX(), sprite.getY(),
                 sprite.contents().width(), sprite.contents().height());

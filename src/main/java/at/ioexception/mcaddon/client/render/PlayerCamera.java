@@ -11,7 +11,7 @@ import at.ioexception.mcaddon.bedrock.camera.CameraTarget;
 import at.ioexception.mcaddon.bedrock.camera.CameraTracking;
 import at.ioexception.mcaddon.bedrock.camera.CameraView;
 import at.ioexception.mcaddon.client.PlayerControl;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -296,7 +296,7 @@ public final class PlayerCamera {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || view.preset() != CameraView.Preset.FREE) return false;
 
-        Vec3 camera = Platform.cameraPosition();
+        Vec3 camera = PlatformRender.cameraPosition();
         double end = Math.min(PlayerFog.drawnEnd(), PlayerFog.renderDistanceBlocks());
         double reach = EXTENDED_REACHES * Math.min(end, EXTENDED_REACH_LIMIT);
         Entity root = entity.getRootVehicle();

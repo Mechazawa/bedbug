@@ -11,6 +11,8 @@ import at.ioexception.mcaddon.bedrock.input.ControlScheme;
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.convert.BedrockParticles;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
 import at.ioexception.mcaddon.registry.AddonParticles;
@@ -89,7 +91,7 @@ public final class Players extends Surface {
             unsupported("Player.setSpawnPoint(" + dimension + ")");
             return;
         }
-        Platform.respawnAt(player, level, new BlockPos(x, y, z));
+        PlatformMobs.respawnAt(player, level, new BlockPos(x, y, z));
     }
 
     // Item cooldowns
@@ -238,7 +240,7 @@ public final class Players extends Surface {
         if (player == null || !(player.level() instanceof ServerLevel level)) return 0;
 
         for (int rung = 4; rung >= 1; rung--) {
-            if (Platform.allowedAt(Platform.commandSourceOf(player, level), rung)) return rung;
+            if (PlatformCommands.allowedAt(PlatformCommands.commandSourceOf(player, level), rung)) return rung;
         }
         return 0;
     }

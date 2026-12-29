@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.PaperDoll;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.server.PlayerHuds;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -181,13 +181,13 @@ public final class HudClientGameTest implements FabricClientGameTest {
 
     /** Presses the paper doll's button in the video settings and closes them, which saves the options. */
     private static void pressPaperDollOption(ClientGameTestContext context, boolean to) {
-        context.runOnClient(client -> Platform.setScreen(new VideoSettingsScreen(null, client, client.options)));
-        context.runOnClient(client -> Platform.currentScreen().children().stream()
+        context.runOnClient(client -> PlatformClient.setScreen(new VideoSettingsScreen(null, client, client.options)));
+        context.runOnClient(client -> PlatformClient.currentScreen().children().stream()
             .filter(OptionsList.class::isInstance).map(OptionsList.class::cast).findFirst()
             .map(list -> (AbstractButton) list.findOption(PaperDoll.OPTION))
             .orElseThrow(() -> new AssertionError("Expected the video settings to list the paper doll option."))
             .onPress(new MouseButtonInfo(0, 0)));
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> PlatformClient.setScreen(null));
         Assert.that(context.computeOnClient(client -> PaperDoll.OPTION.get()) == to,
             "Expected the paper doll button to turn the option " + (to ? "on" : "off") + ".");
         String saved = context.computeOnClient(HudClientGameTest::savedOptions);

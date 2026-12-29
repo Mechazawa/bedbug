@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.shape.ShownText;
 import at.ioexception.mcaddon.client.render.PlayerShapes;
 import at.ioexception.mcaddon.client.render.Submitted;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
@@ -106,7 +106,7 @@ public final class ShapesClientGameTest implements FabricClientGameTest {
     private static void drawn(ClientGameTestContext context, Vec3 feet) {
         record Frame(Submitted submitted, Vec3 camera, Vec3 player) {
         }
-        Frame frame = context.computeOnClient(client -> new Frame(Submitted.shapes(), Platform.cameraPosition(),
+        Frame frame = context.computeOnClient(client -> new Frame(Submitted.shapes(), PlatformRender.cameraPosition(),
             client.player.position()));
 
         Submitted.Text mine = text(frame.submitted(), MINE);

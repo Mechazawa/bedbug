@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Descriptor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -100,9 +100,9 @@ final class Pathing {
         }
         if (navigation instanceof AirNavigation air) air.startsInAir = startsInAir;
 
-        Platform.priceWater(mob, avoidsWater);
-        Platform.priceDamagingBlocks(mob, avoidsDamage);
-        Platform.priceLava(mob, !crossesLava);
+        PlatformMobs.priceWater(mob, avoidsWater);
+        PlatformMobs.priceDamagingBlocks(mob, avoidsDamage);
+        PlatformMobs.priceLava(mob, !crossesLava);
     }
 
     /**

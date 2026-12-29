@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
@@ -53,18 +53,18 @@ public record ScreenPipeline(String label, RenderPipeline pipeline, String block
     private static ScreenPipeline register(String label, String shader, boolean blended, boolean sixteenBits,
         String block, String... samplers) {
         //? if >=26.3 {
-        /*return new ScreenPipeline(label, Platform.screenPipeline(McAddon.id("pipeline/" + shader),
+        /*return new ScreenPipeline(label, PlatformRender.screenPipeline(McAddon.id("pipeline/" + shader),
             McAddon.id("post/" + shader + "_spirv"), blended, sixteenBits, block, samplers), block);
         *///?} else {
         return new ScreenPipeline(label, net.minecraft.client.renderer.RenderPipelines.register(
-            Platform.screenPipeline(McAddon.id("pipeline/" + shader), McAddon.id("post/" + shader), blended,
+            PlatformRender.screenPipeline(McAddon.id("pipeline/" + shader), McAddon.id("post/" + shader), blended,
                 sixteenBits, block, samplers)), block);
         //?}
     }
 
     /** Draws into `into` in a render pass of its own. */
     public void draw(CommandEncoder encoder, GpuTextureView into, GpuBuffer uniforms, Bound... samplers) {
-        try (RenderPass pass = Platform.screenPass(encoder, () -> label, into)) {
+        try (RenderPass pass = PlatformRender.screenPass(encoder, () -> label, into)) {
             drawIn(pass, uniforms, samplers);
         }
     }
@@ -88,6 +88,6 @@ public record ScreenPipeline(String label, RenderPipeline pipeline, String block
                 RenderSystem.getSamplerCache().getClampToEdge(sampler.filter()));
             //?}
         }
-        Platform.drawScreenTriangle(pass);
+        PlatformRender.drawScreenTriangle(pass);
     }
 }

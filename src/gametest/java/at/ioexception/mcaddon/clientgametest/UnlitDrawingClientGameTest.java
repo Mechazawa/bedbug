@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -35,7 +35,7 @@ public final class UnlitDrawingClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("fill -4 " + (Stage.FLOOR + 1) + " 6 4 " + (Stage.FLOOR + 6)
                 + " 6 white_concrete");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             try {
                 lead(context, world, shaders);

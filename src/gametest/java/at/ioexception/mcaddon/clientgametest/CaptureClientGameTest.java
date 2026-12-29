@@ -10,7 +10,7 @@ import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.VolumetricFogQuality;
 import at.ioexception.mcaddon.clientgametest.mixin.LocalPlayerAccessor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -115,7 +115,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         }
         VibrantShaders.steadyLight = true;
         context.runOnClient(client -> {
-            Platform.hideHud(client, true);
+            PlatformRender.hideHud(client, true);
             client.options.particles().set(ParticleStatus.MINIMAL);
         });
         Map<String, double[]> anchors = new HashMap<>();
@@ -134,7 +134,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             }
             context.runOnClient(client -> {
                 setOptions(List.of());
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             Worlds.fabulous(context, false);
         } finally {
@@ -320,7 +320,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         });
         VibrantShaders.exposeAfresh(context);
         AtomicBoolean written = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 image.writeToFile(file);
             } catch (IOException failure) {
@@ -470,7 +470,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             for (String command : setup) {
                 if (command.equals("!reload")) {
                     context.waitTicks(settle);
-                    context.runOnClient(Platform::rebuildSections);
+                    context.runOnClient(PlatformRender::rebuildSections);
                     context.waitTicks(100);
                 } else if (command.startsWith("!wait ")) {
                     context.waitTicks(Integer.parseInt(command.substring("!wait ".length())));

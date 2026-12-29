@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.script;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.convert.NameMap;
 import at.ioexception.mcaddon.McAddon;
@@ -9,6 +10,8 @@ import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerSoundDefinition;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -296,7 +299,7 @@ public final class ScriptBridge {
     public String gameRule(String name) {
         String held = at.ioexception.mcaddon.server.ServerSession.of(server).rules.value(name);
         if (held != null) return held;
-        String value = Platform.gameRule(server,
+        String value = JavaGameRules.gameRule(server,
             at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name));
         if (value == null) unsupported("GameRules." + name);
         return value;
@@ -307,7 +310,7 @@ public final class ScriptBridge {
         if (at.ioexception.mcaddon.server.ServerSession.of(server).rules.set(server, name, String.valueOf(value))) {
             return;
         }
-        if (!Platform.setGameRule(server, at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name),
+        if (!JavaGameRules.setGameRule(server, at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name),
             String.valueOf(value))) {
             unsupported("GameRules." + name + " (write)");
         }
@@ -449,7 +452,7 @@ public final class ScriptBridge {
         entity.setDeltaMovement(x == 0 && y == 0 && z == 0
             ? Vec3.ZERO
             : entity.getDeltaMovement().add(x, y, z));
-        Platform.syncVelocity(entity);
+        PlatformMobs.syncVelocity(entity);
     }
 
     /**
@@ -492,7 +495,7 @@ public final class ScriptBridge {
         Entity placed = entity(id);
         if (placed == null) return true;
         placed.setDeltaMovement(Json.bool(options, "keepVelocity", false) ? velocity : Vec3.ZERO);
-        Platform.syncVelocity(placed);
+        PlatformMobs.syncVelocity(placed);
         return true;
     }
 
@@ -525,7 +528,7 @@ public final class ScriptBridge {
         float yaw, float pitch) {
         if (entity instanceof Merchant merchant && merchant.getTradingPlayer() != null && entity.level() == target) {
             entity.stopRiding();
-            Platform.placeAt(entity, x, y, z, yaw, pitch);
+            PlatformMobs.placeAt(entity, x, y, z, yaw, pitch);
             entity.setYHeadRot(yaw);
             return true;
         }
@@ -580,7 +583,7 @@ public final class ScriptBridge {
     public boolean killEntity(String id) {
         Entity entity = entity(id);
         if (entity == null || !(entity.level() instanceof ServerLevel level)) return false;
-        Platform.kill(entity, level);
+        PlatformMobs.kill(entity, level);
         return true;
     }
 
@@ -768,7 +771,7 @@ public final class ScriptBridge {
             case "minecraft:is_baby" -> entity instanceof LivingEntity living && living.isBaby();
             case "minecraft:item" -> entity instanceof ItemEntity;
             case "minecraft:is_tamed" -> entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon
-                ? addon.components().has(component) : Platform.ownerOf(entity) != null;
+                ? addon.components().has(component) : PlatformMobs.ownerOf(entity) != null;
             case "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id" ->
                 entityProperty(id, component.substring("minecraft:".length())) != null;
             default -> false;
@@ -810,7 +813,7 @@ public final class ScriptBridge {
     public boolean addRider(String id, String riderId) {
         Entity vehicle = entity(id);
         Entity rider = entity(riderId);
-        return vehicle != null && rider != null && Rides.hasRoom(vehicle, rider) && Platform.mount(rider, vehicle);
+        return vehicle != null && rider != null && Rides.hasRoom(vehicle, rider) && PlatformMobs.mount(rider, vehicle);
     }
 
     @HostAccess.Export
@@ -825,7 +828,7 @@ public final class ScriptBridge {
         Entity entity = entity(id);
         if (entity == null || !(entity.level() instanceof ServerLevel level)) return false;
         DamageCause named = DamageCause.named(cause);
-        return Platform.hurt(entity, level, (named == null ? DamageCause.NONE : named)
+        return PlatformMobs.hurt(entity, level, (named == null ? DamageCause.NONE : named)
             .source(level.registryAccess(), entity(sourceId)), (float) amount);
     }
 
@@ -833,7 +836,7 @@ public final class ScriptBridge {
     public boolean addEffect(String id, String effect, int duration, int amplifier, boolean particles) {
         Identifier parsed = Identifier.tryParse(effect);
         return parsed != null && entity(id) instanceof LivingEntity living
-            && Platform.addEffect(living, parsed, duration, amplifier, false, particles);
+            && PlatformMobs.addEffect(living, parsed, duration, amplifier, false, particles);
     }
 
     /** Every effect the entity is under, as the JSON a script's `Effect` objects are built from. */
@@ -844,7 +847,7 @@ public final class ScriptBridge {
 
         for (MobEffectInstance active : living.getActiveEffects()) {
             JsonObject effect = new JsonObject();
-            effect.addProperty("typeId", NameMap.EFFECTS.bedrock(Platform.effectId(active)));
+            effect.addProperty("typeId", NameMap.EFFECTS.bedrock(PlatformMobs.effectId(active)));
             effect.addProperty("duration", active.getDuration());
             effect.addProperty("amplifier", active.getAmplifier());
             effect.addProperty("displayName", Component.translatable(active.getDescriptionId()).getString());
@@ -857,7 +860,7 @@ public final class ScriptBridge {
     public boolean removeEffect(String id, String effect) {
         Identifier parsed = Identifier.tryParse(effect);
         return parsed != null && entity(id) instanceof LivingEntity living
-            && Platform.removeEffect(living, parsed);
+            && PlatformMobs.removeEffect(living, parsed);
     }
 
     @HostAccess.Export
@@ -900,14 +903,14 @@ public final class ScriptBridge {
 
     @HostAccess.Export
     public int playerSelectedSlot(String id) {
-        return entity(id) instanceof ServerPlayer player ? Platform.selectedSlot(player) : 0;
+        return entity(id) instanceof ServerPlayer player ? PlatformMobs.selectedSlot(player) : 0;
     }
 
     /** Bedrock capitalises its game mode names where Java does not, so `survival` reads `Survival`. */
     @HostAccess.Export
     public String playerGameMode(String id) {
         String name = entity(id) instanceof ServerPlayer player
-            ? Platform.gameMode(player).getName()
+            ? PlatformCommands.gameMode(player).getName()
             : GameType.SURVIVAL.getName();
         return Character.toUpperCase(name.charAt(0)) + name.substring(1);
     }
@@ -990,7 +993,7 @@ public final class ScriptBridge {
         Entity entity = entity(id);
         if (entity == null) return 0;
         if (!(entity.level() instanceof ServerLevel level)) return 0;
-        return runPacks(Platform.commandSourceOf(entity, level), command);
+        return runPacks(PlatformCommands.commandSourceOf(entity, level), command);
     }
 
     @HostAccess.Export

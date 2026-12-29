@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -113,7 +113,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
             Stage.build(context, world, "creative");
             world.getServer().runCommand("gamerule advance_time false");
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
             });
 
@@ -128,7 +128,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false);
                 VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
         }
@@ -262,7 +262,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
      */
     private static Change changes(ClientGameTestContext context, VibrantShaders shaders, int across,
         int down, double share) {
-        int width = context.computeOnClient(client -> Platform.mainRenderTarget(client).width);
+        int width = context.computeOnClient(client -> PlatformRender.mainRenderTarget(client).width);
         int[] frame = shaders.frame();
         int height = frame.length / width;
         List<Step> steps = new ArrayList<>();

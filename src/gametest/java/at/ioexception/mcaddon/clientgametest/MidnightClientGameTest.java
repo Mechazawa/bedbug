@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.StarField;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -70,7 +70,7 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
             Stage.build(context, world, "creative");
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("time set midnight");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             int floor = Stage.FLOOR + 1;
             world.getServer().runCommand("fill -1 " + Stage.FLOOR + " 2 1 " + Stage.FLOOR + " 4"
                 + " minecraft:white_concrete");
@@ -115,7 +115,7 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
             });
 
             world.getServer().runCommand("time set noon");
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
     }
@@ -142,7 +142,7 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
         UngradedFrame.Frame frame = UngradedFrame.next(context);
         float least = STAR_LEAST / 255f * MIDNIGHT_STARS / 3;
         List<Vec3> middles = context.computeOnClient(client -> {
-            Camera camera = Platform.mainCamera(client);
+            Camera camera = PlatformRender.mainCamera(client);
             Quaternionf sky = new Quaternionf().rotationY((float) Math.toRadians(-90)).rotateX((float) Math.toRadians(
                 camera.attributeProbe().getValue(EnvironmentAttributes.STAR_ANGLE, 1f)));
             return StarField.STARS.stream()

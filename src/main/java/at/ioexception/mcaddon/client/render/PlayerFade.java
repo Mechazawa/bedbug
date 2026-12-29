@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.client.screen.Painter;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.util.Mth;
@@ -63,7 +63,7 @@ public final class PlayerFade {
         return colour;
     }
 
-    public void draw(Platform.Painter painter) {
+    public void draw(Painter painter) {
         float opacity = opacity();
         if (opacity <= 0f) return;
         painter.fill(0, 0, painter.width(), painter.height(), Math.round(opacity * 255) << 24 | colour);

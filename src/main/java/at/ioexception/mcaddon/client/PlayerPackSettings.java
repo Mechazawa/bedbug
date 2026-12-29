@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackSettings;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.server.WorldPackSettings;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -89,7 +89,7 @@ public final class PlayerPackSettings {
         PackSettings.TOLD.replace(told.get("values"));
         mayChangeWorld = Json.bool(told, "mayChange", false);
         connected = true;
-        if (Platform.currentScreen() instanceof PackSettingsScreen open) open.told();
+        if (PlatformClient.currentScreen() instanceof PackSettingsScreen open) open.told();
     }
 
     public static void clear() {

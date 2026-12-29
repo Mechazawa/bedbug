@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.TrustedServers;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.server.ServerIdentity;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
@@ -43,7 +43,7 @@ public final class ServerTrustClientGameTest implements FabricClientGameTest {
                 context.waitTicks(SETTLE);
                 Assert.that(context.computeOnClient(client -> trusted(address(client))) == null,
                     "The client kept the identity of a server whose key is made for one session.");
-                Assert.that(context.computeOnClient(client -> !asking(Platform.currentScreen())),
+                Assert.that(context.computeOnClient(client -> !asking(PlatformClient.currentScreen())),
                     "The client asked about a server that presented no identity.");
             }
             server.runCommand("bedrock serveridentity save");
@@ -56,7 +56,7 @@ public final class ServerTrustClientGameTest implements FabricClientGameTest {
                 Worlds.waitForChunks(connection);
                 Worlds.waitForClient(context, client -> first.equals(trusted(address(client))), PATIENCE,
                     () -> "The client did not keep the saved identity of a server it met for the first time.");
-                Assert.that(context.computeOnClient(client -> !asking(Platform.currentScreen())),
+                Assert.that(context.computeOnClient(client -> !asking(PlatformClient.currentScreen())),
                     "The client asked about a server it had never met.");
             }
             server.runCommand("bedrock serveridentity delete");
@@ -68,20 +68,20 @@ public final class ServerTrustClientGameTest implements FabricClientGameTest {
             try (var connection = server.connect()) {
                 Worlds.waitForChunks(connection);
                 context.waitTicks(SETTLE);
-                Assert.that(context.computeOnClient(client -> !asking(Platform.currentScreen())),
+                Assert.that(context.computeOnClient(client -> !asking(PlatformClient.currentScreen())),
                     "The client asked about a server that presented no identity.");
             }
             server.runCommand("bedrock serveridentity save");
             try (var _ = server.connect()) {
-                Worlds.waitForClient(context, client -> asking(Platform.currentScreen()), PATIENCE,
+                Worlds.waitForClient(context, client -> asking(PlatformClient.currentScreen()), PATIENCE,
                     () -> "The client did not ask about a known server presenting a new identity; the screen is "
-                        + Platform.currentScreen() + ".");
+                        + PlatformClient.currentScreen() + ".");
                 String address = context.computeOnClient(ServerTrustClientGameTest::address);
                 Assert.that(first.equals(trusted(address)),
                     "The client trusted the new identity before it was accepted.");
 
                 context.clickScreenButton(TrustedServers.ACCEPT);
-                Worlds.waitForClient(context, client -> Platform.currentScreen() == null && client.player != null,
+                Worlds.waitForClient(context, client -> PlatformClient.currentScreen() == null && client.player != null,
                     PATIENCE, () -> "Accepting the new identity did not leave the player in the world.");
                 Assert.that(second.equals(trusted(address)), "Accepting did not keep the new identity.");
                 Assert.that(server.computeOnServer(minecraft -> minecraft.getPlayerCount()) == 1,

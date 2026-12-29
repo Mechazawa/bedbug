@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
@@ -142,7 +142,7 @@ public final class KineticWeaponGoal extends Goal {
     private void hit(LivingEntity target) {
         if (!(mob.level() instanceof ServerLevel level)) return;
 
-        Platform.hurt(target, level, mob.damageSources().mobAttack(mob),
+        PlatformMobs.hurt(target, level, mob.damageSources().mobAttack(mob),
             (float) (mob.getAttributeValue(Attributes.ATTACK_DAMAGE) * carryingSpeed()));
         base.landed(mob, target);
     }

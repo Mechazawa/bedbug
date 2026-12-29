@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -114,7 +114,7 @@ public final class PackerGameTests {
         packer.sensors().spend("tp:test_trigger");
         packer.saveTrading();
 
-        AddonEntity copy = (AddonEntity) Platform.createMob(packer.getType(), helper.getLevel());
+        AddonEntity copy = (AddonEntity) PlatformMobs.createMob(packer.getType(), helper.getLevel());
         copy.setUUID(packer.getUUID());
         copy.restoreGroups();
 

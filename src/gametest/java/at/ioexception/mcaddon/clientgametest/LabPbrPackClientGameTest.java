@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.resource.AddonPacks;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -55,7 +55,7 @@ public final class LabPbrPackClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("setblock 0 " + (Stage.FLOOR + 1) + " -3 minecraft:poppy");
             world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -1.5");
             context.waitFor(client -> client.player.getZ() == -1.5);
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             Worlds.waitForChunks(world);
 
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
@@ -64,7 +64,7 @@ public final class LabPbrPackClientGameTest implements FabricClientGameTest {
             Vector3f throughPoppy = BlockPbrClientGameTest.ungraded(context, new Vec3(0.5, Stage.FLOOR + 1.5, -2.5));
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 

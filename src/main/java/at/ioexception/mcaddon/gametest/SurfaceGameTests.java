@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonParticles;
 import at.ioexception.mcaddon.script.ScriptBridge;
 import at.ioexception.mcaddon.script.ScriptHost;
@@ -291,11 +292,11 @@ public final class SurfaceGameTests {
             .getOptional(Platform.id("minecraft", "pig")).orElse(null);
         helper.assertTrue(type != null, "The game has no pig to test with.");
 
-        net.minecraft.world.entity.Entity pig = Platform.createMob(type, level);
+        net.minecraft.world.entity.Entity pig = PlatformMobs.createMob(type, level);
         helper.assertTrue(pig != null, "A pig could not be created.");
 
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(pig);
         helper.runAfterDelay(2, () -> {
             helper.assertFalse(pig.isRemoved(), "A pig did not survive the tick it was spawned in.");

@@ -2,6 +2,8 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonItems;
 import com.google.gson.JsonArray;
@@ -90,13 +92,13 @@ public final class WebSockets {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralCommandNode<CommandSourceStack> wsserver = dispatcher.register(Commands.literal("wsserver")
-            .requires(Platform.requiring(2))
+            .requires(PlatformCommands.requiring(2))
             .then(BedrockTree.argument("serverUri", StringArgumentType.greedyString())
                 .executes(command -> {
                     throw TYPED_ONLY.create();
                 })));
         dispatcher.register(Commands.literal("connect")
-            .requires(Platform.requiring(2))
+            .requires(PlatformCommands.requiring(2))
             .redirect(wsserver));
     }
 
@@ -119,7 +121,7 @@ public final class WebSockets {
         if (!(typed && source.getEntity() instanceof ServerPlayer player)) {
             throw TYPED_ONLY.create();
         }
-        if (!Platform.allowedAt(source, 2)) throw NO_PERMISSION.create();
+        if (!PlatformCommands.allowedAt(source, 2)) throw NO_PERMISSION.create();
 
         Channels.sendInstruction(player, CONNECT, written.group(1));
         return true;
@@ -264,7 +266,7 @@ public final class WebSockets {
 
         JsonObject item = named(AddonItems.identifierOf(stack.getItem()));
         JsonArray enchantments = new JsonArray();
-        Platform.enchantmentsOf(stack).entrySet().stream()
+        PlatformLoot.enchantmentsOf(stack).entrySet().stream()
             .filter(enchantment -> ENCHANTMENTS.contains(enchantment.getKey()))
             .map(enchantment -> {
                 JsonObject written = new JsonObject();

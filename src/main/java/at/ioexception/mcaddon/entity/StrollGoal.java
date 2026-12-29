@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -130,7 +130,7 @@ final class StrollGoal extends RandomStrollGoal {
             Vec3 picked = landsOnTrees ? treeTop() : null;
             if (picked == null) picked = pick();
             if (picked == null) return null;
-            if (avoidsDamage && Platform.hurtsAt(mob, BlockPos.containing(picked))) continue;
+            if (avoidsDamage && PlatformMobs.hurtsAt(mob, BlockPos.containing(picked))) continue;
             if (openAhead(picked)) return picked;
         }
         return null;

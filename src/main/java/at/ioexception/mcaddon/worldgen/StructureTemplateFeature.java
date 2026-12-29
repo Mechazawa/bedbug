@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.worldgen;
 import at.ioexception.mcaddon.mixin.StructureTemplateAccessor;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -65,7 +66,8 @@ public record StructureTemplateFeature(Identifier structure, int adjustmentRadiu
 
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
-        Optional<StructureTemplate> found = Platform.structureTemplates(level.getLevel().getServer()).get(structure);
+        Optional<StructureTemplate> found = PlatformWorldgen.structureTemplates(level.getLevel().getServer())
+            .get(structure);
         if (found.isEmpty()) {
             GapReport.current().undeclared("structure " + structure);
             return false;
@@ -85,7 +87,7 @@ public record StructureTemplateFeature(Identifier structure, int adjustmentRadiu
             .setRotationPivot(pivot)
             .setBoundingBox(writable)
             .addProcessor(new BlockIgnoreProcessor(List.of(Blocks.STRUCTURE_VOID)));
-        Platform.keepLiquids(settings, false);
+        PlatformWorldgen.keepLiquids(settings, false);
 
         int ground = Math.clamp(groundLevel, 0, size.getY() - 1);
         for (BlockPos offset : searchOrder(adjustmentRadius)) {

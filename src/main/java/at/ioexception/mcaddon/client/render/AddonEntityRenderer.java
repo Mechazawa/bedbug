@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.entity.EntityAnimator;
 import at.ioexception.mcaddon.bedrock.model.BakedGeometry;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import org.joml.Vector3f;
@@ -269,9 +270,9 @@ public class AddonEntityRenderer extends EntityRenderer<AddonEntity, AddonEntity
      */
     private static void intoHand(PoseStack poseStack, HeldItems.Held held) {
         poseStack.pushPose();
-        Platform.mulPose(poseStack, held.anchor());
-        Platform.rotate(poseStack, Axis.XP.rotationDegrees(-90f));
-        Platform.rotate(poseStack, Axis.YP.rotationDegrees(180f));
+        PlatformRender.mulPose(poseStack, held.anchor());
+        PlatformRender.rotate(poseStack, Axis.XP.rotationDegrees(-90f));
+        PlatformRender.rotate(poseStack, Axis.YP.rotationDegrees(180f));
         poseStack.scale(held.scale(), held.scale(), held.scale());
     }
 
@@ -293,7 +294,7 @@ public class AddonEntityRenderer extends EntityRenderer<AddonEntity, AddonEntity
      * feet and the model stands on the ground at any size.
      */
     static void applyModelSpace(PoseStack poseStack, float bodyRotation, Vector3f scale) {
-        Platform.rotate(poseStack, Axis.YP.rotationDegrees(180f - bodyRotation));
+        PlatformRender.rotate(poseStack, Axis.YP.rotationDegrees(180f - bodyRotation));
         poseStack.scale(-1f, -1f, 1f);
         poseStack.scale(scale.x, scale.y, scale.z);
         poseStack.translate(0, -MODEL_ORIGIN_BLOCKS, 0);

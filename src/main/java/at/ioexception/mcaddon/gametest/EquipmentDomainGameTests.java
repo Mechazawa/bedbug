@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import com.google.gson.JsonObject;
@@ -49,7 +49,7 @@ public final class EquipmentDomainGameTests {
     }
 
     private static LivingEntity mob(GameTestHelper helper, String identifier) {
-        return (LivingEntity) Platform.createMob(AddonEntities.typeOf(identifier), helper.getLevel());
+        return (LivingEntity) PlatformMobs.createMob(AddonEntities.typeOf(identifier), helper.getLevel());
     }
 
     /** `hand` is both hands, and one test of a damaged item asks the slot that holds the item. */

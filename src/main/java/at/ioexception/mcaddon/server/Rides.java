@@ -1,7 +1,8 @@
 package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.mixin.PassengerInvoker;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -39,7 +40,7 @@ public final class Rides {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("ride")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("targets", EntityArgument.entities())
                 .then(Commands.literal("start_riding")
                     .then(BedrockTree.argument("ride", EntityArgument.entity())
@@ -108,9 +109,9 @@ public final class Rides {
 
             Entity before = rider.getVehicle();
             if (moveRide) {
-                Platform.placeAt(ride, rider.getX(), rider.getY(), rider.getZ(), ride.getYRot(), ride.getXRot());
+                PlatformMobs.placeAt(ride, rider.getX(), rider.getY(), rider.getZ(), ride.getYRot(), ride.getXRot());
             }
-            if (Platform.mount(rider, ride)) mounted.put(rider, before);
+            if (PlatformMobs.mount(rider, ride)) mounted.put(rider, before);
         }
 
         if (mounted.isEmpty()) return failed(command, "Nothing could ride " + ride.getName().getString() + ".");
@@ -146,11 +147,11 @@ public final class Rides {
         int seated = 0;
         for (Entity ride : EntityArgument.getEntities(command, "targets")) {
             net.minecraft.world.entity.EntityType<?> known = AddonEntities.typeOf(type);
-            Entity candidate = known == null ? null : Platform.createMob(known, command.getSource().getLevel());
+            Entity candidate = known == null ? null : PlatformMobs.createMob(known, command.getSource().getLevel());
             if (candidate != null && !hasRoom(ride, candidate)) continue;
 
             Entity rider = Summons.spawn(command.getSource(), type, ride.position(), event(command), name(command));
-            if (Platform.mount(rider, ride)) seated++;
+            if (PlatformMobs.mount(rider, ride)) seated++;
         }
         return seated == 0 ? failed(command, "None of them had room for a " + type + ".")
             : succeeded(command, "Summoned " + seated + " rider(s).", seated);
@@ -171,7 +172,7 @@ public final class Rides {
             if (rider.isPassenger()) rider.stopRiding();
 
             Entity ride = Summons.spawn(command.getSource(), type, rider.position(), event(command), name(command));
-            if (hasRoom(ride, rider) && Platform.mount(rider, ride)) ridden++;
+            if (hasRoom(ride, rider) && PlatformMobs.mount(rider, ride)) ridden++;
         }
         return ridden == 0 ? failed(command, "No summoned " + type + " could be ridden.")
             : succeeded(command, "Summoned " + ridden + " ride(s).", ridden);
@@ -187,7 +188,7 @@ public final class Rides {
     private static void putBack(Map<Entity, Entity> mounted) {
         mounted.forEach((rider, before) -> {
             rider.stopRiding();
-            if (before != null) Platform.mount(rider, before);
+            if (before != null) PlatformMobs.mount(rider, before);
         });
     }
 

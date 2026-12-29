@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.entity.Sensors;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.WorldEvents;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.HitResult;
@@ -19,6 +19,6 @@ public abstract class ProjectileMixin {
         if (self.level().isClientSide()) return;
 
         WorldEvents.projectileHit(self, self.getOwner(), hit);
-        if (Platform.isSplashWater(self)) Sensors.refillAround(self);
+        if (PlatformMobs.isSplashWater(self)) Sensors.refillAround(self);
     }
 }

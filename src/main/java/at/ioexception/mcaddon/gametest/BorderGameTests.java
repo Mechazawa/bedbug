@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.block.BorderColumns;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -47,9 +47,9 @@ public final class BorderGameTests {
     }
 
     private static Entity floating(GameTestHelper helper, double x, double y, double z) {
-        Entity pig = Platform.createMob(AddonEntities.typeOf("minecraft:pig"), helper.getLevel());
+        Entity pig = PlatformMobs.createMob(AddonEntities.typeOf("minecraft:pig"), helper.getLevel());
         helper.assertTrue(pig != null, "a pig could not be created.");
-        Platform.placeAt(pig, x, y, z, 0f, 0f);
+        PlatformMobs.placeAt(pig, x, y, z, 0f, 0f);
         pig.setNoGravity(true);
         helper.getLevel().addFreshEntity(pig);
         return pig;

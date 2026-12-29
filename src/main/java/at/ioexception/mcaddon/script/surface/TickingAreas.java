@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.script.surface;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.server.ChunkHold;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -39,7 +39,7 @@ public final class TickingAreas extends Surface {
     /** Bedrock refuses an area longer than this along either horizontal edge. */
     private static final int MAX_SIDE = 128;
 
-    private static final Platform.ChunkHold HELD = new Platform.ChunkHold("mcaddon_ticking_area");
+    private static final ChunkHold HELD = new ChunkHold("mcaddon_ticking_area");
 
     private final Map<String, Area> areas = new LinkedHashMap<>();
 

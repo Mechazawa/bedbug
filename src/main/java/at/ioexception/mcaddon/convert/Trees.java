@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.util.Json;
 import at.ioexception.mcaddon.worldgen.BedrockFeatures;
 import com.google.gson.JsonArray;
@@ -84,7 +84,7 @@ final class Trees {
         config.add("decorators", decorators(body, canopy));
         config.addProperty("ignore_vines", true);
         config.add("below_trunk_provider", base(body.get("base_block")));
-        return Platform.feature("minecraft:tree", config);
+        return PlatformWorldgen.feature("minecraft:tree", config);
     }
 
     /**
@@ -101,7 +101,9 @@ final class Trees {
         if (body.has("mega_trunk")) return mega(body.getAsJsonObject("mega_trunk"), canopyKey, canopy);
         if (body.has("cherry_trunk")) return cherry(body.getAsJsonObject("cherry_trunk"), canopyKey, canopy);
         if (body.has("mangrove_trunk")) return mangrove(body.getAsJsonObject("mangrove_trunk"));
-        if (body.has("poplar_trunk") && Platform.growsPoplars()) return poplar(body.getAsJsonObject("poplar_trunk"));
+        if (body.has("poplar_trunk") && PlatformWorldgen.growsPoplars()) {
+            return poplar(body.getAsJsonObject("poplar_trunk"));
+        }
         GapReport.current()
             .unsupported("feature " + TYPE + (body.has("poplar_trunk") ? " poplar_trunk" : " with no trunk"));
         return null;
@@ -413,7 +415,7 @@ final class Trees {
                     Math.clamp((int) Json.number(canopy, "leaf_placement_attempts", 1), 0, 256));
                 yield placer;
             }
-            case "poplar_canopy" -> Platform.growsPoplars() ? poplarCanopy(canopy) : unconverted(key);
+            case "poplar_canopy" -> PlatformWorldgen.growsPoplars() ? poplarCanopy(canopy) : unconverted(key);
             default -> unconverted(key);
         };
     }
@@ -652,7 +654,7 @@ final class Trees {
             return null;
         }
         JsonObject provider = new JsonObject();
-        provider.addProperty("type", Platform.stateProvider("weighted"));
+        provider.addProperty("type", PlatformWorldgen.stateProvider("weighted"));
         provider.add("entries", entries);
         return provider;
     }
@@ -662,7 +664,7 @@ final class Trees {
         Worldgen.BlockReference block = Worldgen.block(declared);
         if (block == null) return null;
         JsonObject provider = new JsonObject();
-        provider.addProperty("type", Platform.stateProvider("simple"));
+        provider.addProperty("type", PlatformWorldgen.stateProvider("simple"));
         provider.add("state", block.json());
         return provider;
     }
@@ -674,7 +676,7 @@ final class Trees {
      */
     private static JsonObject base(JsonElement declared) {
         JsonObject provider = new JsonObject();
-        provider.addProperty("type", Platform.stateProvider("rule_based"));
+        provider.addProperty("type", PlatformWorldgen.stateProvider("rule_based"));
         JsonArray rules = new JsonArray();
         provider.add("rules", rules);
         if (declared == null) return provider;
@@ -695,7 +697,7 @@ final class Trees {
         JsonObject rule = new JsonObject();
         rule.add("if_true", unlisted);
         JsonObject then = new JsonObject();
-        then.addProperty("type", Platform.stateProvider("simple"));
+        then.addProperty("type", PlatformWorldgen.stateProvider("simple"));
         then.add("state", blocks.getFirst().json());
         rule.add("then", then);
         rules.add(rule);
@@ -764,7 +766,7 @@ final class Trees {
         JsonObject vines = decoration(trunk, "trunk_decoration", "logs");
         if (vines != null) logDecorators.add(vines);
         config.add("log_decorators", logDecorators);
-        return Platform.feature("minecraft:fallen_tree", config);
+        return PlatformWorldgen.feature("minecraft:fallen_tree", config);
     }
 
     /**

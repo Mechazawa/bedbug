@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -58,7 +58,7 @@ public final class RayTracedEdgeClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 Reflections.OPTION.set(Reflections.RAY_TRACED);
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
             });
             Worlds.waitForChunks(world);
             context.waitTicks(10);
@@ -70,7 +70,7 @@ public final class RayTracedEdgeClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 Reflections.OPTION.set(Reflections.ULTRA);
                 VibrantParts.set(VibrantVisuals.PBR, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 

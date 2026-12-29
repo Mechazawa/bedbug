@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -51,7 +52,7 @@ public final class StrikerGameTests {
             waiting.forEach(striker -> helper.assertTrue(first.equals(pathedTo(striker)),
                 STRIKER + " never planned its first path to the pig."));
             BlockPos moved = helper.absolutePos(new BlockPos(7, 1, 7));
-            Platform.placeAt(pig, moved.getX() + 0.5, moved.getY(), moved.getZ() + 0.5, 0f, 0f);
+            PlatformMobs.placeAt(pig, moved.getX() + 0.5, moved.getY(), moved.getZ() + 0.5, 0f, 0f);
             helper.runAfterDelay(15, () -> {
                 helper.assertTrue(moved.equals(pathedTo(quick)),
                     STRIKER + " planning every tick or two has not planned to where the pig went.");
@@ -98,7 +99,7 @@ public final class StrikerGameTests {
 
     private static void moveTo(GameTestHelper helper, Mob mob, BlockPos to) {
         BlockPos at = helper.absolutePos(to);
-        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
     }
 
     /**
@@ -119,7 +120,7 @@ public final class StrikerGameTests {
         for (Mob mob : List.of(stiff, supple, stiffPig, supplePig)) mob.setNoGravity(true);
         // Raised so its box still overlaps the striker's, which puts it in reach with its eyes above.
         for (Mob pig : List.of(stiffPig, supplePig)) {
-            Platform.placeAt(pig, pig.getX(), pig.getY() + RAISED, pig.getZ(), 0f, 0f);
+            PlatformMobs.placeAt(pig, pig.getX(), pig.getY() + RAISED, pig.getZ(), 0f, 0f);
         }
         stiff.setTarget(stiffPig);
         supple.setTarget(supplePig);
@@ -247,7 +248,7 @@ public final class StrikerGameTests {
         AddonEntity close = striker(helper, "tp:striker_make_charging_close", new BlockPos(0, 1, 5));
         Mob far = still(helper, "pig", new BlockPos(3, 1, 1));
         Mob near = still(helper, "pig", new BlockPos(3, 1, 5));
-        for (Mob pig : List.of(far, near)) Platform.placeAt(pig, pig.getX() + 0.5, pig.getY(), pig.getZ(), 0f, 0f);
+        for (Mob pig : List.of(far, near)) PlatformMobs.placeAt(pig, pig.getX() + 0.5, pig.getY(), pig.getZ(), 0f, 0f);
         helper.runAfterDelay(LANDED, () -> {
             charging.setTarget(far);
             close.setTarget(near);
@@ -281,7 +282,7 @@ public final class StrikerGameTests {
         Mob pig = still(helper, "pig", new BlockPos(1, 4, 1));
         pig.setNoGravity(true);
         double side = Math.toRadians(SIDEWAYS);
-        Platform.placeAt(pig, striker.getX() - Math.sin(side) * AWAY, pig.getY(),
+        PlatformMobs.placeAt(pig, striker.getX() - Math.sin(side) * AWAY, pig.getY(),
             striker.getZ() + Math.cos(side) * AWAY, 0f, 0f);
         striker.setTarget(pig);
 
@@ -512,10 +513,10 @@ public final class StrikerGameTests {
     }
 
     private static Mob still(GameTestHelper helper, String kind, BlockPos where) {
-        Mob mob = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Mob mob = (Mob) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", kind)).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         mob.setNoAi(true);
         helper.getLevel().addFreshEntity(mob);
         return mob;

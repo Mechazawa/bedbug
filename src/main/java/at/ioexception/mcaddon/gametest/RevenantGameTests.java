@@ -1,7 +1,9 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.server.ChunkHold;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -46,19 +48,19 @@ public final class RevenantGameTests {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         helper.runAfterDelay(2,
-            () -> Platform.hurt(revenant, level, revenant.damageSources().playerAttack(player), 1f));
+            () -> PlatformMobs.hurt(revenant, level, revenant.damageSources().playerAttack(player), 1f));
         helper.runAfterDelay(2 + PAST_COOLDOWN, () -> {
             assertSeen(helper, revenant, false, false);
-            Platform.hurt(revenant, level, revenant.damageSources().magic(), 1f);
+            PlatformMobs.hurt(revenant, level, revenant.damageSources().magic(), 1f);
         });
         helper.runAfterDelay(2 + 2 * PAST_COOLDOWN, () -> {
             assertSeen(helper, revenant, false, false);
             player.addTag("tp_marked");
-            Platform.hurt(revenant, level, revenant.damageSources().playerAttack(player), 1f);
+            PlatformMobs.hurt(revenant, level, revenant.damageSources().playerAttack(player), 1f);
         });
         helper.runAfterDelay(2 + 3 * PAST_COOLDOWN, () -> {
             assertSeen(helper, revenant, false, true);
-            Platform.hurt(revenant, level, revenant.damageSources().fall(), 1f);
+            PlatformMobs.hurt(revenant, level, revenant.damageSources().fall(), 1f);
         });
         helper.runAfterDelay(2 + 4 * PAST_COOLDOWN, () -> {
             assertSeen(helper, revenant, true, true);
@@ -83,7 +85,7 @@ public final class RevenantGameTests {
         ada.setCustomName(Component.literal("Ada"));
         bob.setCustomName(Component.literal("Bob"));
         cy.setCustomName(Component.literal("Cy"));
-        List.of(ada, bob, cy).forEach(dying -> Platform.kill(dying, helper.getLevel()));
+        List.of(ada, bob, cy).forEach(dying -> PlatformMobs.kill(dying, helper.getLevel()));
 
         helper.runAfterDelay(2, () -> {
             List<AddonEntity> adas = left(helper, ada);
@@ -123,7 +125,7 @@ public final class RevenantGameTests {
         }
         ServerPlayer watcher = helper.makeMockServerPlayerInLevel();
         watcher.setNoGravity(true);
-        Platform.placeAt(watcher, keeping.getX(), keeping.getY() - WATCHER_BELOW, keeping.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(watcher, keeping.getX(), keeping.getY() - WATCHER_BELOW, keeping.getZ(), 0f, 0f);
         ChunkPos chunk = keeping.chunkPosition();
 
         helper.runAfterDelay(20, () -> {
@@ -132,13 +134,13 @@ public final class RevenantGameTests {
             helper.assertFalse(watched.isRemoved(),
                 REVENANT + " despawning past 200 blocks went with its nearest player 150 away.");
             helper.assertFalse(keeping.isRemoved(), REVENANT + " that never despawns went.");
-            helper.assertTrue(Platform.HELD.holds(helper.getLevel(), chunk),
+            helper.assertTrue(ChunkHold.HELD.holds(helper.getLevel(), chunk),
                 REVENANT + " ticking the world holds no chunk.");
             keeping.discard();
             watched.discard();
         });
         helper.runAfterDelay(22, () -> {
-            helper.assertFalse(Platform.HELD.holds(helper.getLevel(), chunk),
+            helper.assertFalse(ChunkHold.HELD.holds(helper.getLevel(), chunk),
                 REVENANT + " ticking the world still holds its chunk once it is gone.");
             helper.succeed();
         });
@@ -155,8 +157,8 @@ public final class RevenantGameTests {
         }
         Mob led = still(helper, "pig", new BlockPos(3, 0, 1));
         Mob left = still(helper, "pig", new BlockPos(3, 0, 5));
-        Platform.leashTo(led, parent);
-        Platform.leashTo(left, alone);
+        PlatformMobs.leashTo(led, parent);
+        PlatformMobs.leashTo(left, alone);
         EntityEvents.trigger(parent, "tp:revenant_make_gone_with_children", null);
         EntityEvents.trigger(alone, "tp:revenant_make_gone", null);
 
@@ -293,13 +295,13 @@ public final class RevenantGameTests {
 
     /** A still pig sitting in a boat. */
     private static Mob boated(GameTestHelper helper, BlockPos where) {
-        Entity boat = Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Entity boat = PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "oak_boat")).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(boat, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(boat, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         helper.getLevel().addFreshEntity(boat);
         Mob pig = still(helper, "pig", where);
-        Platform.mount(pig, boat);
+        PlatformMobs.mount(pig, boat);
         return pig;
     }
 
@@ -308,9 +310,9 @@ public final class RevenantGameTests {
         net.minecraft.world.entity.EntityType<?> type = AddonEntities.typeOf(QUARREL);
         if (type == null) return null;
 
-        Entity shot = Platform.createMob(type, helper.getLevel());
+        Entity shot = PlatformMobs.createMob(type, helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(shot, at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(shot, at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5, 0f, 0f);
         helper.getLevel().addFreshEntity(shot);
         AddonEntity quarrel = (AddonEntity) shot;
         if (event != null) EntityEvents.trigger(quarrel, event, null);
@@ -347,10 +349,10 @@ public final class RevenantGameTests {
     }
 
     private static Mob still(GameTestHelper helper, String kind, BlockPos where) {
-        Mob mob = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Mob mob = (Mob) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", kind)).orElseThrow(), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         mob.setNoAi(true);
         helper.getLevel().addFreshEntity(mob);
         return mob;

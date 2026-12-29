@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.network.Channels;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.loader.api.FabricLoader;
@@ -129,7 +129,7 @@ public final class ServerIdentity {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("serveridentity")
-            .requires(Platform.requiring(4))
+            .requires(PlatformCommands.requiring(4))
             .then(Commands.literal("save").executes(ServerIdentity::save))
             .then(Commands.literal("delete").executes(ServerIdentity::delete))
             .then(Commands.literal("status").executes(ServerIdentity::status)));

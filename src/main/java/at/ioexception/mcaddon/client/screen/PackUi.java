@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.client.screen;
 import at.ioexception.mcaddon.bedrock.ui.UiDefinitions;
 import at.ioexception.mcaddon.bedrock.ui.UiPlaced;
 import at.ioexception.mcaddon.convert.ConvertedPack;
-import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
 import net.minecraft.resources.Identifier;
@@ -24,7 +23,7 @@ public final class PackUi {
     }
 
     /** Draws an image control's texture over its rectangle; a texture no pack ships draws nothing. */
-    public static void drawImage(Platform.Painter painter, UiPlaced image) {
+    public static void drawImage(Painter painter, UiPlaced image) {
         Identifier texture = image.texture().isEmpty() ? null : ActiveAddons.active().texture(image.texture());
         if (texture != null) painter.image(texture, image.x(), image.y(), image.width(), image.height());
     }

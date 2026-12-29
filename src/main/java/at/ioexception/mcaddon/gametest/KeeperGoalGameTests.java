@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -569,7 +570,7 @@ public final class KeeperGoalGameTests {
             server.getPlayerList()
                 .placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
             BlockPos spot = helper.absolutePos(at);
-            Platform.placeAt(player, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
+            PlatformMobs.placeAt(player, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
             player.setGameMode(GameType.SPECTATOR);
             Listener listener = new Listener(player, channel, new HashMap<>(), new ArrayList<>(), new ArrayList<>());
             helper.onEachTick(() -> listener.drain(helper.getLevel().getGameTime()));

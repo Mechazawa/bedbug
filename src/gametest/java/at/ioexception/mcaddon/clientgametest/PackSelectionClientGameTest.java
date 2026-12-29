@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.Minecraft;
@@ -30,7 +30,7 @@ public final class PackSelectionClientGameTest implements FabricClientGameTest {
     }
 
     private static void resourcePacks(ClientGameTestContext context) {
-        context.runOnClient(client -> Platform.setScreen(options(client)));
+        context.runOnClient(client -> PlatformClient.setScreen(options(client)));
         context.waitForScreen(OptionsScreen.class);
         context.clickScreenButton("options.resourcepack");
         context.waitForScreen(PackSelectionScreen.class);
@@ -41,7 +41,7 @@ public final class PackSelectionClientGameTest implements FabricClientGameTest {
         context.clickScreenButton("gui.done");
         Assert.that(context.computeOnClient(client -> client.getResourcePackRepository().getSelectedIds())
             .contains(PACK), "Pressing Done in Resource Packs deselected the add-on's pack.");
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> PlatformClient.setScreen(null));
     }
 
     private static OptionsScreen options(Minecraft client) {
@@ -56,7 +56,8 @@ public final class PackSelectionClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> CreateWorldScreen.openFresh(client, () -> { }));
         context.waitForScreen(CreateWorldScreen.class);
         context.runOnClient(client -> ((TabNavigationBar)
-            field(CreateWorldScreen.class, "tabNavigationBar", Platform.currentScreen())).selectTab(MORE_TAB, true));
+            field(CreateWorldScreen.class, "tabNavigationBar", PlatformClient.currentScreen()))
+            .selectTab(MORE_TAB, true));
         context.waitTick();
         context.clickScreenButton("selectWorld.dataPacks");
         context.waitForScreen(PackSelectionScreen.class);
@@ -72,7 +73,7 @@ public final class PackSelectionClientGameTest implements FabricClientGameTest {
         context.waitForScreen(CreateWorldScreen.class);
         Assert.that(repository.getSelectedIds().contains(PACK),
             "Pressing Done in Data Packs deselected the add-on's pack.");
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> PlatformClient.setScreen(null));
     }
 
     private static void assertNothingListed(ClientGameTestContext context, String screen) {
@@ -85,7 +86,7 @@ public final class PackSelectionClientGameTest implements FabricClientGameTest {
     }
 
     private static PackSelectionModel model() {
-        return (PackSelectionModel) field(PackSelectionScreen.class, "model", Platform.currentScreen());
+        return (PackSelectionModel) field(PackSelectionScreen.class, "model", PlatformClient.currentScreen());
     }
 
     private static Object field(Class<?> owner, String name, Object instance) {

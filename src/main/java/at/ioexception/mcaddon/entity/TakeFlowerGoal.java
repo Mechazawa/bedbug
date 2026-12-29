@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -57,13 +57,13 @@ public final class TakeFlowerGoal extends Goal {
         if (!filters.matches(new Filter.Context(mob, null, null))) return false;
 
         AABB area = mob.getBoundingBox().inflate(searchArea[0], searchArea[1], searchArea[2]);
-        golem = mob.level().getEntities(mob, area, Platform::offersFlower).stream().findFirst().orElse(null);
+        golem = mob.level().getEntities(mob, area, PlatformMobs::offersFlower).stream().findFirst().orElse(null);
         return golem != null;
     }
 
     @Override
     public boolean canContinueToUse() {
-        return golem != null && golem.isAlive() && Platform.offersFlower(golem);
+        return golem != null && golem.isAlive() && PlatformMobs.offersFlower(golem);
     }
 
     @Override
@@ -91,7 +91,7 @@ public final class TakeFlowerGoal extends Goal {
             mob.getNavigation().moveTo(golem, speed);
             return;
         }
-        Platform.offerFlower(golem, false);
+        PlatformMobs.offerFlower(golem, false);
         mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.POPPY));
         if (takeEvent != null) EntityEvents.trigger(mob, takeEvent, null);
         golem = null;

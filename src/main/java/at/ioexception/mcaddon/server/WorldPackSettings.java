@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.server;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackSettings;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonObject;
@@ -55,7 +55,7 @@ public final class WorldPackSettings {
 
     private static boolean mayChange(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
-        return Platform.isOperator(server, player) || Platform.isHost(server, player);
+        return PlatformCommands.isOperator(server, player) || PlatformCommands.isHost(server, player);
     }
 
     private static void change(MinecraftServer server, String name, JsonObject asked) {

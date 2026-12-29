@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.InteractionHand;
@@ -112,7 +112,7 @@ public final class MeleeGoal extends MeleeAttackGoal {
         if (kind == Kind.STOMP && away > stomp * missMultiplier) return;
 
         readyAt = attacker.tickCount + cooldown;
-        Platform.swing(attacker, InteractionHand.MAIN_HAND, true);
+        PlatformMobs.swing(attacker, InteractionHand.MAIN_HAND, true);
         attacker.makeNoise(swingSound);
         if (kind == Kind.STOMP && away > stomp) return;
         if (hitDelay > 0) {

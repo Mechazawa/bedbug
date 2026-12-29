@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.shape.ShownText;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -50,7 +50,7 @@ public final class PlayerShapes {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || held.isEmpty()) return;
 
-        Vec3 camera = Platform.cameraPosition();
+        Vec3 camera = PlatformRender.cameraPosition();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         double clientReach = client.options.getEffectiveRenderDistance() * 16.0;
         for (ShownText shape : held) {
@@ -67,7 +67,7 @@ public final class PlayerShapes {
         Quaternionf turn = shape.useRotation()
             ? new Quaternionf().rotationYXZ((float) Math.toRadians(-shape.yaw()),
                 (float) Math.toRadians(shape.pitch()), (float) Math.toRadians(shape.roll()))
-            : Platform.cameraRotation();
+            : PlatformRender.cameraRotation();
         Vector3f facing = turn.transform(new Vector3f(0, 0, 1));
         boolean front = !shape.useRotation()
             || facing.dot((float) -offset.x, (float) -offset.y, (float) -offset.z) >= 0;
@@ -85,10 +85,10 @@ public final class PlayerShapes {
 
         poseStack.pushPose();
         poseStack.translate(offset.x, offset.y, offset.z);
-        Platform.rotate(poseStack, turn);
+        PlatformRender.rotate(poseStack, turn);
         poseStack.scale(size * flip, -size, size * flip);
         if (drawsPlate) {
-            Platform.submitTextBackground(collector, poseStack, -width / 2f - 1, top - 1, width / 2f + 1,
+            PlatformRender.submitTextBackground(collector, poseStack, -width / 2f - 1, top - 1, width / 2f + 1,
                 top + height, PLATE_DEPTH, shape.background(),
                 shape.depthTest() ? Font.DisplayMode.NORMAL : Font.DisplayMode.SEE_THROUGH, FULL_BRIGHT);
         }

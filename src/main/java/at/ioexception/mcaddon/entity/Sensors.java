@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -262,12 +262,12 @@ public final class Sensors {
 
         String event = Json.text(spawn, "spawn_event", null);
         for (int i = 0; i < count; i++) {
-            Entity spawned = Platform.createMob(type, level);
+            Entity spawned = PlatformMobs.createMob(type, level);
             if (spawned == null) return;
 
-            Platform.placeAt(spawned, owner.getX(), owner.getY(), owner.getZ(), owner.getYRot(), 0);
+            PlatformMobs.placeAt(spawned, owner.getX(), owner.getY(), owner.getZ(), owner.getYRot(), 0);
             level.addFreshEntity(spawned);
-            if (flag(spawn, "should_leash", false)) Platform.leashTo(spawned, owner);
+            if (flag(spawn, "should_leash", false)) PlatformMobs.leashTo(spawned, owner);
             if (event != null) EntityEvents.trigger(spawned, event, owner);
         }
     }
@@ -331,7 +331,7 @@ public final class Sensors {
         int allowed = Goals.ticks(owner.components().live("minecraft:drying_out_timer"), "total_time", 0);
         if (dryTicks < allowed) return;
 
-        Platform.hurt(owner, level, owner.damageSources().dryOut(), 1);
+        PlatformMobs.hurt(owner, level, owner.damageSources().dryOut(), 1);
     }
 
     /** Java's own reach for a splash that lands: four blocks across and two up, then four in a sphere. */
@@ -405,7 +405,7 @@ public final class Sensors {
             }
 
             DamageCause cause = DamageCause.named(Json.text(condition, "cause", "none"));
-            Platform.hurt(owner, level,
+            PlatformMobs.hurt(owner, level,
                 (cause == null ? DamageCause.NONE : cause).source(level.registryAccess(), null),
                 (float) Json.number(condition, "damage_per_tick", 1));
         }

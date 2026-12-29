@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.bedrock.StarsColour;
 import at.ioexception.mcaddon.bedrock.pbr.BrdfTable;
 import at.ioexception.mcaddon.bedrock.water.MoteDrift;
 import com.mojang.blaze3d.platform.NativeImage;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -42,7 +42,7 @@ public final class VibrantState {
         if (client.level != null && !client.isPaused()) MOTES.tick(client.level.getGameTime());
         FloatBuffer state = FloatBuffer.allocate(StateSlot.COUNT);
         StateRows.Tick tick = new StateRows.Tick(client, client.level,
-            client.level == null ? null : Platform.mainCamera(client));
+            client.level == null ? null : PlatformRender.mainCamera(client));
         ANYWHERE.forEach(rows -> rows.write(state, tick));
         if (tick.level() != null) {
             IN_WORLD.forEach(rows -> rows.write(state, tick));

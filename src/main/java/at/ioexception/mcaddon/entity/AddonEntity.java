@@ -1,11 +1,14 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.server.ChunkHold;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.behaviour.Despawn;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SpawnRuleDefinition;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonEntityType;
@@ -134,13 +137,13 @@ public sealed class AddonEntity extends PathfinderMob
             super.dropFromLootTable(level, source, playerKill);
             return;
         }
-        dropFromLootTable(level, source, playerKill, Platform.lootTableKey(lootTable));
+        dropFromLootTable(level, source, playerKill, PlatformLoot.lootTableKey(lootTable));
     }
     //?} else if >=1.21 {
     /*@Override
     protected net.minecraft.resources.ResourceKey<net.minecraft.world.level.storage.loot.LootTable>
         getDefaultLootTable() {
-        return lootTable == null ? super.getDefaultLootTable() : Platform.lootTableKey(lootTable);
+        return lootTable == null ? super.getDefaultLootTable() : PlatformLoot.lootTableKey(lootTable);
     }
     *///?} else {
     /*@Override
@@ -300,7 +303,7 @@ public sealed class AddonEntity extends PathfinderMob
     public void hide() {
         setTarget(null);
         setValue("is_hiding", true);
-        net.minecraft.core.BlockPos home = Platform.homeOf(this);
+        net.minecraft.core.BlockPos home = PlatformMobs.homeOf(this);
         if (home == null) {
             getNavigation().stop();
             return;
@@ -420,7 +423,7 @@ public sealed class AddonEntity extends PathfinderMob
 
         // `minecraft:preferred_path` is the entity keeping to the ground it was given, so water
         // costs it what Java charges a villager for it, whatever its navigation allowed.
-        if (components().has("minecraft:preferred_path")) Platform.priceWater(this, true);
+        if (components().has("minecraft:preferred_path")) PlatformMobs.priceWater(this, true);
 
         // `minecraft:variable_max_auto_step` arrives with the group that lets an entity climb what
         // it otherwise could not.
@@ -548,7 +551,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (getAirSupply() > DROWNED_AT) return;
 
         setAirSupply(0);
-        Platform.hurt(this, (net.minecraft.server.level.ServerLevel) level(), damageSources().drown(), 2f);
+        PlatformMobs.hurt(this, (net.minecraft.server.level.ServerLevel) level(), damageSources().drown(), 2f);
     }
 
     /** How far below empty Java lets a mob's air fall before drowning hurts it. */
@@ -939,7 +942,7 @@ public sealed class AddonEntity extends PathfinderMob
             ? components().number("minecraft:variable_max_auto_step", "jump_prevented_value", base)
             : getControllingPassenger() instanceof Player
             ? components().number("minecraft:variable_max_auto_step", "controlled_value", base) : base);
-        if (Platform.stepHeight(this) != step) Platform.setStepHeight(this, step);
+        if (PlatformMobs.stepHeight(this) != step) PlatformMobs.setStepHeight(this, step);
     }
 
     /**
@@ -1060,8 +1063,8 @@ public sealed class AddonEntity extends PathfinderMob
         net.minecraft.world.level.ChunkPos standing = chunkPosition();
         if (standing.equals(held)) return;
 
-        if (held != null) Platform.HELD.release(level, held);
-        Platform.HELD.hold(level, standing);
+        if (held != null) ChunkHold.HELD.release(level, held);
+        ChunkHold.HELD.hold(level, standing);
         held = standing;
     }
 
@@ -1070,7 +1073,7 @@ public sealed class AddonEntity extends PathfinderMob
     private void letGoOfTheWorld() {
         if (held == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        Platform.HELD.release(level, held);
+        ChunkHold.HELD.release(level, held);
         held = null;
     }
 
@@ -1202,7 +1205,7 @@ public sealed class AddonEntity extends PathfinderMob
         double liftUntil = components().number("minecraft:balloonable", "max_distance", 10);
 
         if (distanceTo(getLeashHolder()) > liftUntil) {
-            Platform.dropLeash(this);
+            PlatformMobs.dropLeash(this);
             return;
         }
         setDeltaMovement(getDeltaMovement().add(0, force / mass, 0));
@@ -1666,7 +1669,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (flight == null) return false;
 
         net.minecraft.world.phys.Vec3 from = flight.muzzle(shooter);
-        Platform.placeAt(this, from.x, from.y, from.z, shooter.getYRot(), shooter.getXRot());
+        PlatformMobs.placeAt(this, from.x, from.y, from.z, shooter.getYRot(), shooter.getXRot());
         launchAsProjectile(shooter, shooter.getLookAngle());
         setDeltaMovement(getDeltaMovement().scale(share));
         return true;
@@ -1681,7 +1684,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (flight == null) return false;
 
         net.minecraft.world.phys.Vec3 from = flight.muzzle(shooter);
-        Platform.placeAt(this, from.x, from.y, from.z, shooter.getYRot(), shooter.getXRot());
+        PlatformMobs.placeAt(this, from.x, from.y, from.z, shooter.getYRot(), shooter.getXRot());
         net.minecraft.world.phys.Vec3 aim = flight.aimsAtTarget()
             ? target.getEyePosition().subtract(from) : shooter.getLookAngle();
         launchAsProjectile(shooter, aim);
@@ -1867,7 +1870,7 @@ public sealed class AddonEntity extends PathfinderMob
             type.create(level, net.minecraft.world.entity.EntitySpawnReason.NATURAL);
         if (spawned == null) return;
 
-        Platform.placeAt(spawned, getX(), getY(), getZ(), getYRot(), 0);
+        PlatformMobs.placeAt(spawned, getX(), getY(), getZ(), getYRot(), 0);
         if (spawned instanceof net.minecraft.world.entity.Mob mob) {
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(blockPosition()),
                 net.minecraft.world.entity.EntitySpawnReason.NATURAL, null);
@@ -1892,7 +1895,7 @@ public sealed class AddonEntity extends PathfinderMob
         Identifier named = kind().lootTable(table, level().getServer());
         if (named == null) return;
 
-        for (net.minecraft.world.item.ItemStack rolled : Platform.rollLoot(level, named, this)) {
+        for (net.minecraft.world.item.ItemStack rolled : PlatformLoot.rollLoot(level, named, this)) {
             if (rolled.isEmpty()) continue;
             setItemSlot(getEquipmentSlotForItem(rolled), rolled);
         }
@@ -2216,14 +2219,14 @@ public sealed class AddonEntity extends PathfinderMob
         // 26.2 moved the vanilla entity types out of the class that builds them.
         //? if >=26.2 {
         net.minecraft.world.entity.Entity phantom =
-            Platform.createMob(net.minecraft.world.entity.EntityTypes.PHANTOM, level);
+            PlatformMobs.createMob(net.minecraft.world.entity.EntityTypes.PHANTOM, level);
         //?} else {
         /*net.minecraft.world.entity.Entity phantom =
-            Platform.createMob(net.minecraft.world.entity.EntityType.PHANTOM, level);
+            PlatformMobs.createMob(net.minecraft.world.entity.EntityType.PHANTOM, level);
         *///?}
         if (phantom == null) return;
 
-        Platform.placeAt(phantom, getX(), getY() + PHANTOM_HEIGHT + random.nextInt(PHANTOM_HEIGHT),
+        PlatformMobs.placeAt(phantom, getX(), getY() + PHANTOM_HEIGHT + random.nextInt(PHANTOM_HEIGHT),
             getZ(), getYRot(), 0f);
         level.addFreshEntity(phantom);
     }
@@ -2297,9 +2300,9 @@ public sealed class AddonEntity extends PathfinderMob
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
         Player nearest = level.getNearestPlayer(this, RAID_TRIGGER_RANGE);
-        if (nearest == null || Platform.hasEffect(nearest, BAD_OMEN)) return;
+        if (nearest == null || PlatformMobs.hasEffect(nearest, BAD_OMEN)) return;
 
-        Platform.addEffect(nearest, BAD_OMEN, BAD_OMEN_TICKS, 0, false, true);
+        PlatformMobs.addEffect(nearest, BAD_OMEN, BAD_OMEN_TICKS, 0, false, true);
         fire(Goals.event(components().live("minecraft:raid_trigger"), "triggered_event"));
     }
 
@@ -2612,7 +2615,7 @@ public sealed class AddonEntity extends PathfinderMob
     public void gameEvent(net.minecraft.core.Holder<net.minecraft.world.level.gameevent.GameEvent> event,
         net.minecraft.world.entity.Entity cause) {
         if (components().has("minecraft:vibration_damper")) return;
-        if (definition != null && !raisesMovement(Platform.movementEvent(event))) return;
+        if (definition != null && !raisesMovement(PlatformMobs.movementEvent(event))) return;
 
         super.gameEvent(event, cause);
     }
@@ -2621,7 +2624,7 @@ public sealed class AddonEntity extends PathfinderMob
     public void gameEvent(net.minecraft.world.level.gameevent.GameEvent event,
         net.minecraft.world.entity.Entity cause) {
         if (components().has("minecraft:vibration_damper")) return;
-        if (definition != null && !raisesMovement(Platform.movementEvent(event))) return;
+        if (definition != null && !raisesMovement(PlatformMobs.movementEvent(event))) return;
 
         super.gameEvent(event, cause);
     }
@@ -3104,7 +3107,7 @@ public sealed class AddonEntity extends PathfinderMob
             (int) Math.round(seconds * Goals.TICKS_PER_SECOND));
         if (tickCount % interval >= Sensors.INTERVAL_TICKS) return;
 
-        Platform.hurt(this, level, damageSources().magic(),
+        PlatformMobs.hurt(this, level, damageSources().magic(),
             (float) components().number("minecraft:damage_over_time", "damage_per_hurt", 1));
     }
 
@@ -3378,7 +3381,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (component == null) return super.canBeAffected(effect);
     //?}
 
-        String id = Platform.effectId(effect);
+        String id = PlatformMobs.effectId(effect);
         for (com.google.gson.JsonElement named
             : at.ioexception.mcaddon.util.Json.list(component, "mob_effects")) {
             if (!named.isJsonPrimitive()) continue;
@@ -3699,7 +3702,7 @@ public sealed class AddonEntity extends PathfinderMob
             return super.mobInteract(player, hand);
         }
         if (components().has("minecraft:bucketable")) {
-            java.util.Optional<InteractionResult> scooped = Platform.scoop(player, hand, this);
+            java.util.Optional<InteractionResult> scooped = PlatformMobs.scoop(player, hand, this);
             if (scooped.isPresent()) return scooped.get();
         }
         if (!isClientSide() && (interactions.bredBySpawnEgg(player, hand) || breeding.feed(player, hand)
@@ -3744,14 +3747,14 @@ public sealed class AddonEntity extends PathfinderMob
      */
     @Override
     public void saveToBucketTag(ItemStack bucket) {
-        Platform.saveBucketDefaults(this, bucket);
-        Platform.putBucketText(bucket, BUCKET_GROUPS, String.join(",", components().groups()));
+        PlatformMobs.saveBucketDefaults(this, bucket);
+        PlatformMobs.putBucketText(bucket, BUCKET_GROUPS, String.join(",", components().groups()));
     }
 
     @Override
     public void loadFromBucketTag(net.minecraft.nbt.CompoundTag kept) {
-        Platform.loadBucketDefaults(this, kept);
-        String groups = Platform.bucketText(kept, BUCKET_GROUPS);
+        PlatformMobs.loadBucketDefaults(this, kept);
+        String groups = PlatformMobs.bucketText(kept, BUCKET_GROUPS);
         if (groups == null) return;
         takeGroups(groups.isEmpty() ? java.util.Set.of() : java.util.Set.of(groups.split(",")));
     }

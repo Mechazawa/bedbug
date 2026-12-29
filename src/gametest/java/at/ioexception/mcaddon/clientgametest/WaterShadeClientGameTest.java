@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.WaterMedia;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -52,7 +52,7 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, true);
                 VibrantParts.set(VibrantVisuals.PBR, true);
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
             });
 
             float[] near = waterAhead(context, world, new Vec3(0.5, EYE_Y, 1.5));
@@ -69,7 +69,7 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
                 VibrantParts.set(VibrantVisuals.WATER, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 
@@ -96,7 +96,7 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
     /** The water's albedo times the sky's colour under water, green and blue, the colour it scatters in. */
     private static float[] scattered(ClientGameTestContext context) {
         return context.computeOnClient(client -> {
-            WaterOptics optics = WaterMedia.opticsAround(client.level, Platform.mainCamera(client));
+            WaterOptics optics = WaterMedia.opticsAround(client.level, PlatformRender.mainCamera(client));
             Vector3f sky = CameraSkyLight.ambient().skyColour();
             return new float[] {optics.albedo()[1] * sky.y, optics.albedo()[2] * sky.z};
         });

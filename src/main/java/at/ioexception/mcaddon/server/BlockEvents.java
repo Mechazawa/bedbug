@@ -9,6 +9,9 @@ import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformLoot;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
@@ -211,7 +214,7 @@ public final class BlockEvents {
     /** The event's commands, written by the add-on whose namespace the block carries. */
     private void runCommands(RunCommands response, ServerLevel level, BlockPos position, Entity actor) {
         CommandSourceStack source = response.onActor() && actor != null
-            ? Platform.commandSourceOf(actor, level)
+            ? PlatformCommands.commandSourceOf(actor, level)
             : level.getServer().createCommandSourceStack().withLevel(level).withPosition(Vec3.atCenterOf(position));
 
         for (String command : response.commands()) {
@@ -251,7 +254,8 @@ public final class BlockEvents {
     private static void damage(Damage response, ServerLevel level, BlockPos position, Entity actor) {
         if (actor == null || response.amount() <= 0) return;
 
-        Platform.hurt(actor, level, response.cause().source(level.registryAccess(), null), (float) response.amount());
+        PlatformMobs.hurt(actor, level, response.cause().source(level.registryAccess(), null),
+            (float) response.amount());
     }
 
     /** `add_mob_effect` and `remove_mob_effect` both act on whoever set the event off. */
@@ -259,10 +263,10 @@ public final class BlockEvents {
         if (!(actor instanceof net.minecraft.world.entity.LivingEntity living)) return;
 
         if (response.adding()) {
-            Platform.addEffect(living, response.effect(),
+            PlatformMobs.addEffect(living, response.effect(),
                 (int) (response.seconds() * 20), response.amplifier(), false, true);
         } else {
-            Platform.removeEffect(living, response.effect());
+            PlatformMobs.removeEffect(living, response.effect());
         }
     }
 
@@ -295,7 +299,7 @@ public final class BlockEvents {
     /** `swing` is the arm swing of whoever set the event off. */
     private static void swing(Entity actor) {
         if (actor instanceof net.minecraft.world.entity.LivingEntity living) {
-            Platform.swing(living, net.minecraft.world.InteractionHand.MAIN_HAND, false);
+            PlatformMobs.swing(living, net.minecraft.world.InteractionHand.MAIN_HAND, false);
         }
     }
 
@@ -314,7 +318,7 @@ public final class BlockEvents {
             if (response.avoidWater() && !level.getFluidState(landing).isEmpty()) continue;
             if (response.landOnBlock() && level.getBlockState(landing.below()).isAir()) continue;
 
-            Platform.placeAt(actor, x, y, z, actor.getYRot(), actor.getXRot());
+            PlatformMobs.placeAt(actor, x, y, z, actor.getYRot(), actor.getXRot());
             return;
         }
     }
@@ -330,7 +334,7 @@ public final class BlockEvents {
         net.minecraft.resources.Identifier table = Platform.id(namespace,
             at.ioexception.mcaddon.bedrock.behaviour.LootTableDefinition.javaPath(response.table()));
         Vec3 at = Vec3.atCenterOf(position);
-        for (net.minecraft.world.item.ItemStack stack : Platform.rollLoot(level, table, about)) {
+        for (net.minecraft.world.item.ItemStack stack : PlatformLoot.rollLoot(level, table, about)) {
             if (stack.isEmpty()) continue;
 
             level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(

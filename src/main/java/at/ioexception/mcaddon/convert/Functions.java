@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.convert;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.DataValues;
 import at.ioexception.mcaddon.bedrock.behaviour.ItemVariant;
@@ -7,7 +8,9 @@ import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.item.ItemLock;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.BedrockRules;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -733,7 +736,7 @@ public final class Functions {
 
         if (liquidAt < 0) return dropped("place", kind, unsupported);
         if (liquidAt > 0 && parts.length > liquidAt && parts[liquidAt].equalsIgnoreCase("ignore_waterlogging")
-            && !Platform.placesJigsawsDry()) {
+            && !PlatformWorldgen.placesJigsawsDry()) {
             return dropped("place", parts[liquidAt], unsupported);
         }
         if (parts.length <= Math.max(liquidAt + 1, 5)) return "place " + rest;
@@ -895,7 +898,7 @@ public final class Functions {
         if (bedrock != null && BedrockRules.heldHere(bedrock)) {
             return "gamerule " + bedrock + (parts.length > 1 ? " " + parts[1].toLowerCase(Locale.ROOT) : "");
         }
-        String java = bedrock == null ? null : Platform.gameRuleName(bedrock);
+        String java = bedrock == null ? null : JavaGameRules.gameRuleName(bedrock);
         if (java == null) {
             boolean named = BedrockRules.bedrockOnly(parts[0]);
             unsupported.add("game rule " + parts[0] + (named ? ", which Java keeps no rule for" : ""));
@@ -928,7 +931,7 @@ public final class Functions {
         }
 
         Integer radius = bedrock.equals("doFireTick")
-            ? Platform.fireSpreadRadius(Boolean.parseBoolean(value)) : null;
+            ? JavaGameRules.fireSpreadRadius(Boolean.parseBoolean(value)) : null;
         return radius == null ? value : String.valueOf(radius);
     }
 
@@ -1004,7 +1007,7 @@ public final class Functions {
 
         int item = named + 2;
         boolean keep = parts[item].equalsIgnoreCase("keep");
-        if (keep && !Platform.testsSlots()) {
+        if (keep && !PlatformCommands.testsSlots()) {
             unsupported.add("command replaceitem keep, which this version of Java has no test of a slot for");
             return null;
         }
@@ -1044,11 +1047,11 @@ public final class Functions {
 
         return switch (bedrock) {
             case "slot.armor" -> armourSlot(index);
-            case "slot.saddle" -> Platform.saddleSlot();
-            case "slot.armor.body" -> Platform.bodyArmourSlot();
+            case "slot.saddle" -> PlatformMobs.saddleSlot();
+            case "slot.armor.body" -> PlatformMobs.bodyArmourSlot();
             case "slot.equippable" -> switch (index) {
-                case "0" -> Platform.saddleSlot();
-                case "1" -> Platform.horseArmourSlot();
+                case "0" -> PlatformMobs.saddleSlot();
+                case "1" -> PlatformMobs.horseArmourSlot();
                 default -> null;
             };
             default -> null;

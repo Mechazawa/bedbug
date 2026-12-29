@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.client.WorldAddons;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PendingUpdates;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.state.WorldAddonList;
 import at.ioexception.mcaddon.util.LangText;
@@ -155,7 +156,7 @@ public final class AddonsScreen extends ColumnScreen {
             .max(Comparator.comparingInt(AbstractWidget::getY))
             .ifPresent(leave -> {
                 buttons.add(Button.builder(Component.translatable("mcaddon.addons.button"),
-                        button -> Platform.setScreen(AddonsScreen.of(screen)))
+                        button -> PlatformClient.setScreen(AddonsScreen.of(screen)))
                     .bounds(leave.getX(), leave.getY(), leave.getWidth(), BUTTON_HEIGHT)
                     .build());
                 leave.setY(leave.getY() + ROW_HEIGHT);
@@ -174,7 +175,7 @@ public final class AddonsScreen extends ColumnScreen {
                 .filter(widget -> widget instanceof Button && widget.getMessage().equals(label))
                 .findFirst()
                 .orElseGet(() -> {
-                    Button added = Button.builder(label, button -> Platform.setScreen(AddonsScreen.of(screen)))
+                    Button added = Button.builder(label, button -> PlatformClient.setScreen(AddonsScreen.of(screen)))
                         .build();
                     widgets.add(added);
                     return added;
@@ -197,7 +198,7 @@ public final class AddonsScreen extends ColumnScreen {
         int problems = ActiveAddons.installed().packs().problems().size();
         if (problemsReported || problems == 0) return;
         problemsReported = true;
-        SystemToast.add(Platform.toasts(client), PROBLEMS, Component.translatable("mcaddon.addons.title"),
+        SystemToast.add(PlatformClient.toasts(client), PROBLEMS, Component.translatable("mcaddon.addons.title"),
             problems == 1 ? Component.translatable("mcaddon.addons.problem_toast")
                 : Component.translatable("mcaddon.addons.problems_toast", problems));
     }
@@ -251,7 +252,7 @@ public final class AddonsScreen extends ColumnScreen {
     private void installing() {
         card(null, List.of(new Card.Line(Component.translatable("mcaddon.addons.drop_hint"), Card.WHITE)), false,
             List.of(Button.builder(Component.translatable("mcaddon.addons.open_folder"),
-                button -> Platform.openFolder(McAddonPaths.addons())).build()));
+                button -> PlatformClient.openFolder(McAddonPaths.addons())).build()));
         List<LangText> problems = ActiveAddons.installed().packs().problems();
         if (!problems.isEmpty()) card(null, problemLines(problems), true, List.of());
     }
@@ -332,7 +333,7 @@ public final class AddonsScreen extends ColumnScreen {
         }
 
         IconButton settings = widgetBelow(new IconButton(Component.translatable("mcaddon.addons.settings"), GEAR,
-            GEAR_OFF, () -> Platform.setScreen(new PackSettingsScreen(this, addon))), AddonRow.CONTROLS_TOP);
+            GEAR_OFF, () -> PlatformClient.setScreen(new PackSettingsScreen(this, addon))), AddonRow.CONTROLS_TOP);
         settings.setX(left() + row.iconsLeft());
         boolean waiting = addon.waiting();
         settings.active = addon.hasSettings() && !waiting;
@@ -340,7 +341,7 @@ public final class AddonsScreen extends ColumnScreen {
             : waiting && addon.hasSettings() ? "mcaddon.addons.settings.waiting" : "mcaddon.addons.settings.none")));
 
         IconButton report = widgetBelow(new IconButton(Component.translatable("mcaddon.addons.report"), INFO, INFO,
-            () -> Platform.setScreen(new AddonReportScreen(this, addon))), AddonRow.CONTROLS_TOP);
+            () -> PlatformClient.setScreen(new AddonReportScreen(this, addon))), AddonRow.CONTROLS_TOP);
         report.setX(settings.getX() + IconButton.SIZE + 2);
         report.setTooltip(Tooltip.create(Component.translatable("mcaddon.addons.report")));
 
@@ -377,7 +378,7 @@ public final class AddonsScreen extends ColumnScreen {
             message.append(" ").append(Component.translatable("mcaddon.addons.remove.also",
                 String.join(", ", others)));
         }
-        Platform.setScreen(new ConfirmScreen(yes -> {
+        PlatformClient.setScreen(new ConfirmScreen(yes -> {
             if (yes) {
                 try {
                     PendingUpdates.remove(McAddonPaths.cache(), McAddonPaths.addons(), entry);
@@ -386,7 +387,7 @@ public final class AddonsScreen extends ColumnScreen {
                     failed("mcaddon.addons.remove.failed", addon);
                 }
             }
-            Platform.setScreen(this);
+            PlatformClient.setScreen(this);
         }, Component.translatable("mcaddon.addons.remove.title"),
             Component.empty().append(Component.literal(addon.converted().displayName()).withStyle(ChatFormatting.BOLD))
                 .append("\n").append(message),
@@ -406,7 +407,7 @@ public final class AddonsScreen extends ColumnScreen {
     }
 
     private static void failed(String key, AddonEntry addon) {
-        SystemToast.add(Platform.toasts(Minecraft.getInstance()), PROBLEMS,
+        SystemToast.add(PlatformClient.toasts(Minecraft.getInstance()), PROBLEMS,
             Component.translatable(key, addon.converted().displayName()),
             Component.translatable("mcaddon.addons.see_log"));
     }
@@ -493,15 +494,15 @@ public final class AddonsScreen extends ColumnScreen {
      */
     private void reopen() {
         String levelId = world.getFileName().toString();
-        Platform.leaveWorld();
-        Platform.openWorld(levelId, () -> {
+        PlatformClient.leaveWorld();
+        PlatformClient.openWorld(levelId, () -> {
             AddonSession.leave();
-            Platform.setScreen(new SelectWorldScreen(new TitleScreen()));
+            PlatformClient.setScreen(new SelectWorldScreen(new TitleScreen()));
         });
     }
 
     private void openWorld() {
-        Platform.setScreen(parent);
+        PlatformClient.setScreen(parent);
         chosen.write(world);
         open.run();
     }
@@ -513,7 +514,8 @@ public final class AddonsScreen extends ColumnScreen {
     @Override
     public void onClose() {
         if (mode == Mode.FIRST_OPEN) {
-            Platform.setScreen(parent instanceof SelectWorldScreen ? parent : new SelectWorldScreen(new TitleScreen()));
+            PlatformClient.setScreen(
+                parent instanceof SelectWorldScreen ? parent : new SelectWorldScreen(new TitleScreen()));
             return;
         }
         super.onClose();

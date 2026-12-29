@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 
@@ -19,12 +20,12 @@ public final class VanillaLoot {
     }
 
     public static Identifier orJavasOwn(MinecraftServer server, Identifier packs, String path) {
-        if (server == null || !path.startsWith(ENTITIES) || Platform.hasLootTable(server, packs)) return packs;
+        if (server == null || !path.startsWith(ENTITIES) || PlatformLoot.hasLootTable(server, packs)) return packs;
 
         String name = path.substring(ENTITIES.length()).replaceAll("\\.json$", "");
         String javas = name.endsWith("_shear") ? "shearing/" + name.substring(0, name.length() - "_shear".length())
             : "entities/" + name.replaceAll("_sheared$", "");
         Identifier counterpart = Platform.id("minecraft", javas);
-        return Platform.hasLootTable(server, counterpart) ? counterpart : packs;
+        return PlatformLoot.hasLootTable(server, counterpart) ? counterpart : packs;
     }
 }

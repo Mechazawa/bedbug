@@ -3,7 +3,8 @@ package at.ioexception.mcaddon.client.screen;
 import at.ioexception.mcaddon.client.download.DownloadConsent;
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -80,7 +81,7 @@ public final class DownloadConsentScreen extends Screen {
         int top = panelTop + HEADER + PADDING;
         body.forEach(line -> rows.add(new Row(line.text(), line.right(), top + line.top(), line.colour())));
 
-        Platform.addRenderable(this, Platform.renderable(this::draw));
+        PlatformRender.addRenderable(this, Painter.renderable(this::draw));
         int buttonTop = top + buttons;
         String all = DownloadProgress.size(MojangDownload.VISUALS.size() + MojangDownload.MATERIALS.size());
         String visualsOnly = DownloadProgress.size(MojangDownload.VISUALS.size());
@@ -106,7 +107,7 @@ public final class DownloadConsentScreen extends Screen {
         return row + 4;
     }
 
-    private void draw(Platform.Painter painter) {
+    private void draw(Painter painter) {
         Panels.framed(painter, panelLeft, panelTop, panelRight, panelBottom, Panels.FACE);
         int rule = panelTop + HEADER;
         painter.fill(panelLeft + Panels.BORDER, rule - 1, panelRight - Panels.BORDER, rule, Panels.DARK);
@@ -130,6 +131,6 @@ public final class DownloadConsentScreen extends Screen {
     /** Records the answer first, so the screen shown next does not ask again, then shows the downloads. */
     private void answer(boolean visuals, boolean materials) {
         DownloadConsent.answer(visuals, materials);
-        Platform.setScreen(visuals || materials ? new DownloadProgressScreen(parent) : parent);
+        PlatformClient.setScreen(visuals || materials ? new DownloadProgressScreen(parent) : parent);
     }
 }

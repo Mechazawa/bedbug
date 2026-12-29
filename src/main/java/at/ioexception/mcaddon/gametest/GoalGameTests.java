@@ -1,7 +1,9 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -165,13 +167,13 @@ public final class GoalGameTests {
         }
 
         Mob pig = pig(helper, STAND.east(3), BLOWS_TO_KILL);
-        Platform.hurt(brute, helper.getLevel(), brute.damageSources().mobAttack(pig), 1f);
+        PlatformMobs.hurt(brute, helper.getLevel(), brute.damageSources().mobAttack(pig), 1f);
         helper.startSequence()
             .thenExecuteAfter(SETTLE_TICKS, () -> {
                 helper.assertFalse(brute.getNavigation().isInProgress(),
                     BRUTE + " ignores every mob's blow and ran from the pig's.");
-                Platform.setInvulnerableTime(brute, 0);
-                Platform.hurt(brute, helper.getLevel(), brute.damageSources().fall(), 1f);
+                PlatformMobs.setInvulnerableTime(brute, 0);
+                PlatformMobs.hurt(brute, helper.getLevel(), brute.damageSources().fall(), 1f);
             })
             .thenWaitUntil(() -> helper.assertTrue(brute.getNavigation().isInProgress(),
                 BRUTE + " panics at a fall and stood where it fell."))
@@ -192,7 +194,7 @@ public final class GoalGameTests {
         }
 
         Mob pig = pig(helper, STAND.east(3), BLOWS_TO_KILL);
-        Platform.hurt(brute, helper.getLevel(), brute.damageSources().mobAttack(pig), 1f);
+        PlatformMobs.hurt(brute, helper.getLevel(), brute.damageSources().mobAttack(pig), 1f);
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(brute.getNavigation().isInProgress(),
                 BRUTE + " panics at falling alone and stood still under a living pig's blow."))
@@ -246,7 +248,7 @@ public final class GoalGameTests {
 
         helper.setBlock(STAND.east(3), Blocks.WATER);
         Mob pig = pig(helper, STAND.south(3), BLOWS_TO_KILL);
-        Platform.hurt(brute, helper.getLevel(), brute.damageSources().mobAttack(pig), 1f);
+        PlatformMobs.hurt(brute, helper.getLevel(), brute.damageSources().mobAttack(pig), 1f);
         helper.succeedWhen(() -> {
             BlockPos heading = brute.getNavigation().getTargetPos();
             helper.assertTrue(heading != null
@@ -374,7 +376,7 @@ public final class GoalGameTests {
         }
 
         float health = brute.getHealth();
-        Platform.hurt(brute, helper.getLevel(), brute.damageSources().thrown(null, null), 1f);
+        PlatformMobs.hurt(brute, helper.getLevel(), brute.damageSources().thrown(null, null), 1f);
         helper.assertTrue(brute.getHealth() == health,
             BRUTE + " blinks away from projectiles and a thrown one took it from " + health + " to "
                 + brute.getHealth() + ".");
@@ -608,25 +610,25 @@ public final class GoalGameTests {
             return;
         }
 
-        Entity golem = Platform.createMob(
+        Entity golem = PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "iron_golem")).orElseThrow(),
             helper.getLevel());
         BlockPos at = helper.absolutePos(STAND.east(4));
-        Platform.placeAt(golem, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(golem, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         ((Mob) golem).setNoAi(true);
         helper.getLevel().addFreshEntity(golem);
-        Platform.offerFlower(golem, true);
+        PlatformMobs.offerFlower(golem, true);
 
         AtomicBoolean befriended = new AtomicBoolean();
         helper.runAfterDelay(FLOWER_REFUSED_FOR, () -> {
-            helper.assertTrue(Platform.offersFlower(golem),
+            helper.assertTrue(PlatformMobs.offersFlower(golem),
                 BRUTE + " took the flower while its filters said no.");
             brute.addTag("tp_flower_friend");
             befriended.set(true);
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(befriended.get(), BRUTE + " is not allowed the flower yet.");
-            helper.assertTrue(!Platform.offersFlower(golem),
+            helper.assertTrue(!PlatformMobs.offersFlower(golem),
                 BRUTE + " never took the flower once its filters allowed it.");
             helper.assertTrue(Boolean.TRUE.equals(brute.value("tp:took_flower")),
                 BRUTE + " took the flower and never raised on_take_flower.");
@@ -698,7 +700,7 @@ public final class GoalGameTests {
         }
 
         Mob quarry = pig(helper, MIDDLE, 1);
-        Platform.hurt(quarry, helper.getLevel(), quarry.damageSources().mobAttack(killer), KILLING_BLOW);
+        PlatformMobs.hurt(quarry, helper.getLevel(), quarry.damageSources().mobAttack(killer), KILLING_BLOW);
         helper.succeedWhen(() -> {
             helper.assertTrue(Boolean.TRUE.equals(killer.value("is_celebrating")),
                 BRUTE + " killed the pig and is not celebrating.");
@@ -738,7 +740,7 @@ public final class GoalGameTests {
             return;
         }
 
-        helper.runAfterDelay(1, () -> Platform.hurt(brute, helper.getLevel(), brute.damageSources().generic(), 1));
+        helper.runAfterDelay(1, () -> PlatformMobs.hurt(brute, helper.getLevel(), brute.damageSources().generic(), 1));
         helper.runAfterDelay(3, () -> brute.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
             new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT)));
         helper.onEachTick(() -> helper.assertFalse(Boolean.TRUE.equals(brute.value("is_admiring")),
@@ -756,9 +758,9 @@ public final class GoalGameTests {
         }
 
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        Platform.placeAt(player, brute.getX() + 2, brute.getY(), brute.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(player, brute.getX() + 2, brute.getY(), brute.getZ(), 0f, 0f);
         helper.runAfterDelay(HURT_WHILE_ADMIRING,
-            () -> Platform.hurt(brute, helper.getLevel(), brute.damageSources().generic(), 1));
+            () -> PlatformMobs.hurt(brute, helper.getLevel(), brute.damageSources().generic(), 1));
         helper.runAfterDelay(ADMIRE_TICKS - 10, () -> {
             helper.getLevel().getServer().getPlayerList().remove(player);
             helper.assertFalse(brute.getMainHandItem().isEmpty(),
@@ -1019,7 +1021,7 @@ public final class GoalGameTests {
         Mob pig = pig(helper, ARROW_REACH, BLOWS_TO_KILL);
         brute.setTarget(pig);
         helper.succeedWhen(() -> helper.assertTrue(pig.getActiveEffects().stream()
-                .anyMatch(active -> Platform.effectId(active).equals("minecraft:poison")),
+                .anyMatch(active -> PlatformMobs.effectId(active).equals("minecraft:poison")),
             BRUTE + " shoots arrows of poison and the pig it shot at is not poisoned."));
     }
 
@@ -1048,7 +1050,7 @@ public final class GoalGameTests {
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(pig.getActiveEffects().stream()
-                    .anyMatch(active -> Platform.effectId(active).equals("minecraft:poison")),
+                    .anyMatch(active -> PlatformMobs.effectId(active).equals("minecraft:poison")),
                 BRUTE + " picks a poisoned arrow for a pig and the pig is not poisoned.");
             helper.assertTrue(letGo.get(), BRUTE + " lets the pig go once it shoots and never did.");
         });
@@ -1079,7 +1081,7 @@ public final class GoalGameTests {
             if (charged[0] < 0 && Boolean.TRUE.equals(brute.value("is_charged"))) {
                 charged[0] = helper.getLevel().getGameTime();
             }
-            if (Platform.isSwinging(brute)) swung.set(true);
+            if (PlatformMobs.isSwinging(brute)) swung.set(true);
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(shots.size() >= BURST + 1, BRUTE + " shot " + shots.size() + " times.");
@@ -1221,10 +1223,10 @@ public final class GoalGameTests {
         Mob near = pig(helper, STAND.east(2).south(2), BLOWS_TO_KILL);
         Mob edge = pig(helper, STAND.east(2).south(3), BLOWS_TO_KILL);
         ServerLevel level = helper.getLevel();
-        AddonEntity flask = (AddonEntity) Platform.createMob(
+        AddonEntity flask = (AddonEntity) PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("tp", "flask")).orElseThrow(), level);
         BlockPos at = helper.absolutePos(STAND);
-        Platform.placeAt(flask, at.getX() + 0.5, at.getY() + PIG_MIDDLE, at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(flask, at.getX() + 0.5, at.getY() + PIG_MIDDLE, at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(flask);
         flask.launchAsProjectile(owner, new Vec3(1, 0, 0));
         helper.runAfterDelay(DART_TICKS, () -> {
@@ -1291,7 +1293,7 @@ public final class GoalGameTests {
                 brute.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),
                 BRUTE + " drinks milk while invisible and stayed invisible."))
             .thenExecute(() -> helper.assertTrue(brute.getActiveEffects().isEmpty(),
-                BRUTE + " drank milk and kept " + brute.getActiveEffects().stream().map(Platform::effectId).toList()
+                BRUTE + " drank milk and kept " + brute.getActiveEffects().stream().map(PlatformMobs::effectId).toList()
                     + "."))
             .thenSucceed();
     }
@@ -1569,8 +1571,8 @@ public final class GoalGameTests {
             if (leaps.size() > landed.size() && brute.onGround()
                 && helper.getLevel().getGameTime() > leaps.get(leaps.size() - 1) + 1) {
                 landed.add(helper.getLevel().getGameTime());
-                Platform.setInvulnerableTime(brute, 0);
-                Platform.hurt(brute, helper.getLevel(), brute.damageSources().mobAttack(pig), 0.5f);
+                PlatformMobs.setInvulnerableTime(brute, 0);
+                PlatformMobs.hurt(brute, helper.getLevel(), brute.damageSources().mobAttack(pig), 0.5f);
                 brute.setTarget(pig);
             }
         });
@@ -1676,7 +1678,7 @@ public final class GoalGameTests {
         AtomicBoolean lapsed = new AtomicBoolean();
         helper.onEachTick(() -> {
             net.minecraft.world.effect.MobEffectInstance glowing = pig.getActiveEffects().stream()
-                .filter(active -> Platform.effectId(active).equals("minecraft:glowing"))
+                .filter(active -> PlatformMobs.effectId(active).equals("minecraft:glowing"))
                 .findFirst().orElse(null);
             if (glowing != null && first[0] < 0) {
                 first[0] = helper.getLevel().getGameTime();
@@ -1805,8 +1807,8 @@ public final class GoalGameTests {
         AtomicBoolean wasSwinging = new AtomicBoolean();
         helper.onEachTick(() -> {
             long now = helper.getLevel().getGameTime();
-            if (Platform.isSwinging(brute) && !wasSwinging.get()) swings.add(now);
-            wasSwinging.set(Platform.isSwinging(brute));
+            if (PlatformMobs.isSwinging(brute) && !wasSwinging.get()) swings.add(now);
+            wasSwinging.set(PlatformMobs.isSwinging(brute));
             if (pig.getHealth() < health[0]) blows.add(now);
             health[0] = pig.getHealth();
         });
@@ -1944,10 +1946,10 @@ public final class GoalGameTests {
         }
 
         ServerLevel level = helper.getLevel();
-        Entity snowball = Platform.createMob(
+        Entity snowball = PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "snowball")).orElseThrow(), level);
         BlockPos from = helper.absolutePos(STAND.east(4));
-        Platform.placeAt(snowball, from.getX() + 0.5, from.getY() + PIG_MIDDLE, from.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(snowball, from.getX() + 0.5, from.getY() + PIG_MIDDLE, from.getZ() + 0.5, 0f, 0f);
         snowball.setNoGravity(true);
         snowball.setDeltaMovement(-THROWN, 0, 0);
         level.addFreshEntity(snowball);
@@ -1991,10 +1993,10 @@ public final class GoalGameTests {
     /** A dart fired east by nobody at a pig's middle, with the group the event names switched on. */
     private static AddonEntity dartEast(GameTestHelper helper, BlockPos where, String event) {
         ServerLevel level = helper.getLevel();
-        AddonEntity dart = (AddonEntity) Platform.createMob(
+        AddonEntity dart = (AddonEntity) PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("tp", "dart")).orElseThrow(), level);
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(dart, at.getX() + 0.5, at.getY() + PIG_MIDDLE, at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(dart, at.getX() + 0.5, at.getY() + PIG_MIDDLE, at.getZ() + 0.5, 0f, 0f);
         level.addFreshEntity(dart);
         if (event != null) EntityEvents.trigger(dart, event, null);
         dart.launchAsProjectile(null, new Vec3(1, 0, 0));
@@ -2017,7 +2019,7 @@ public final class GoalGameTests {
         }
 
         brute.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
-        Mob golem = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Mob golem = (Mob) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "iron_golem")).orElseThrow(), helper.getLevel());
         helper.assertFalse(golem.startRiding(brute),
             BRUTE + " takes riders no wider than a block and took an iron golem.");
@@ -2075,12 +2077,12 @@ public final class GoalGameTests {
         helper.setBlock(STAND.south(4), Blocks.OBSIDIAN);
 
         net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
-        String griefing = Platform.gameRule(server, "mobGriefing");
-        Platform.setGameRule(server, "mobGriefing", "false");
+        String griefing = JavaGameRules.gameRule(server, "mobGriefing");
+        JavaGameRules.setGameRule(server, "mobGriefing", "false");
         heedless.detonate();
         mindful.detonate();
         smouldering.detonate();
-        Platform.setGameRule(server, "mobGriefing", griefing);
+        JavaGameRules.setGameRule(server, "mobGriefing", griefing);
         piercing.detonate();
 
         helper.assertTrue(helper.getBlockState(STAND.south(1)).isAir(),
@@ -2188,7 +2190,7 @@ public final class GoalGameTests {
         EntityEvents.trigger(launching, "tp:brute_launch", null);
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         BlockPos above = helper.absolutePos(STAND.above(1));
-        Platform.placeAt(player, above.getX() + 0.5, above.getY(), above.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(player, above.getX() + 0.5, above.getY(), above.getZ() + 0.5, 0f, 0f);
         launching.detonate();
 
         helper.assertTrue(player.isIgnoringFallDamageFromCurrentImpulse(),
@@ -2221,7 +2223,7 @@ public final class GoalGameTests {
                 BRUTE + " drank milk while not burning."))
             .thenExecute(() -> brute.setRemainingFireTicks(BURNING))
             .thenWaitUntil(() -> {
-                List<String> effects = brute.getActiveEffects().stream().map(Platform::effectId).toList();
+                List<String> effects = brute.getActiveEffects().stream().map(PlatformMobs::effectId).toList();
                 helper.assertTrue(effects.contains("minecraft:fire_resistance"),
                     BRUTE + " drinks fire resistance while burning and holds " + effects + ".");
                 helper.assertFalse(effects.contains("minecraft:water_breathing"),
@@ -2397,7 +2399,7 @@ public final class GoalGameTests {
 
         EntityEvents.trigger(brute, "tp:brute_bristle", null);
         Mob pig = pig(helper, STAND.east(1), BLOWS_TO_KILL);
-        Platform.placeAt(pig, brute.getX() + 0.6, brute.getY(), brute.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(pig, brute.getX() + 0.6, brute.getY(), brute.getZ(), 0f, 0f);
         List<Long> hits = new ArrayList<>();
         float[] health = {pig.getHealth()};
         helper.onEachTick(() -> {
@@ -2430,11 +2432,11 @@ public final class GoalGameTests {
         EntityEvents.trigger(brute, "tp:brute_steady_up", null);
         net.minecraft.server.level.ServerPlayer rider = helper.makeMockServerPlayerInLevel();
         helper.assertTrue(rider.startRiding(brute), BRUTE + " is rideable and a player could not get on.");
-        helper.assertTrue(Math.abs(Platform.stepHeight(brute) - STEERED_STEP) < 0.01,
-            BRUTE + " steps a block and a half while steered and steps " + Platform.stepHeight(brute) + ".");
+        helper.assertTrue(Math.abs(PlatformMobs.stepHeight(brute) - STEERED_STEP) < 0.01,
+            BRUTE + " steps a block and a half while steered and steps " + PlatformMobs.stepHeight(brute) + ".");
         rider.stopRiding();
-        helper.assertTrue(Math.abs(Platform.stepHeight(brute) - LONE_STEP) < 0.01,
-            BRUTE + " steps six tenths with nobody aboard and steps " + Platform.stepHeight(brute) + ".");
+        helper.assertTrue(Math.abs(PlatformMobs.stepHeight(brute) - LONE_STEP) < 0.01,
+            BRUTE + " steps six tenths with nobody aboard and steps " + PlatformMobs.stepHeight(brute) + ".");
         helper.succeed();
     }
 
@@ -2451,8 +2453,8 @@ public final class GoalGameTests {
             return;
         }
 
-        helper.succeedWhen(() -> helper.assertTrue(Math.abs(Platform.stepHeight(brute) - HONEY_STEP) < 0.01,
-            BRUTE + " steps a quarter of a block on honey and steps " + Platform.stepHeight(brute) + "."));
+        helper.succeedWhen(() -> helper.assertTrue(Math.abs(PlatformMobs.stepHeight(brute) - HONEY_STEP) < 0.01,
+            BRUTE + " steps a quarter of a block on honey and steps " + PlatformMobs.stepHeight(brute) + "."));
     }
 
     private static final float HONEY_STEP = 0.25f;
@@ -3117,7 +3119,7 @@ public final class GoalGameTests {
         brute.setTarget(pig);
         helper.succeedWhen(() -> {
             net.minecraft.world.effect.MobEffectInstance poison = pig.getActiveEffects().stream()
-                .filter(active -> Platform.effectId(active).equals("minecraft:poison"))
+                .filter(active -> PlatformMobs.effectId(active).equals("minecraft:poison"))
                 .findFirst().orElse(null);
             helper.assertTrue(poison != null, BRUTE + " poisons what it hits and the pig is not poisoned.");
             helper.assertTrue(poison.getAmplifier() == 1,
@@ -3286,7 +3288,7 @@ public final class GoalGameTests {
         }
 
         Mob pig = standing(helper, "pig", STAND.east(3));
-        helper.assertTrue(Platform.leashTo(pig, standing(helper, "cow", STAND.east(4))), "The pig took no lead.");
+        helper.assertTrue(PlatformMobs.leashTo(pig, standing(helper, "cow", STAND.east(4))), "The pig took no lead.");
         helper.runAfterDelay(CARAVAN_TICKS, () -> {
             long following = brutes.stream().filter(brute -> brute.caravanHead() != null).count();
             helper.assertTrue(following == 2, "Two of the brutes fit in the caravan and " + following + " follow.");
@@ -3340,13 +3342,13 @@ public final class GoalGameTests {
     /** One of the game's own mobs, with no goals of its own, where the test puts it. */
     private static Mob standing(GameTestHelper helper, String kind, BlockPos where) {
         ServerLevel level = helper.getLevel();
-        Entity created = Platform.createMob(
+        Entity created = PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", kind)).orElseThrow(), level);
         helper.assertTrue(created instanceof Mob, "A " + kind + " could not be made.");
 
         Mob mob = (Mob) created;
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         mob.setNoAi(true);
         level.addFreshEntity(mob);
         return mob;

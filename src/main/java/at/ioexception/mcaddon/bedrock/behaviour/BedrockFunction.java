@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -144,7 +144,7 @@ public final class BedrockFunction implements LootItemFunction {
 
         String name = Json.text(bedrock, "function", "");
         int index = name.endsWith("set_data_from_color_index")
-            ? colour(Platform.lootSubject(context)) : context.getRandom().nextInt(choices.size());
+            ? colour(PlatformLoot.lootSubject(context)) : context.getRandom().nextInt(choices.size());
 
         JsonElement named = index >= 0 && index < choices.size() ? choices.get(index) : null;
         Item item = named != null && named.isJsonPrimitive() ? AddonItems.named(named.getAsString()) : null;
@@ -186,7 +186,7 @@ public final class BedrockFunction implements LootItemFunction {
         }
 
         Choice chosen = choices.get(random.nextInt(choices.size()));
-        return Platform.enchantedBook(stack, registries, chosen.name(), chosen.roll(random));
+        return PlatformLoot.enchantedBook(stack, registries, chosen.name(), chosen.roll(random));
     }
 
     private List<Choice> choices() {

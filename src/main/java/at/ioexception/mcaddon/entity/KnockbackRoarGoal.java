@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
@@ -91,7 +91,7 @@ public final class KnockbackRoarGoal extends Goal {
         for (LivingEntity caught : level.getEntitiesOfClass(LivingEntity.class,
             mob.getBoundingBox().inflate(range), other -> other != mob && mob.distanceTo(other) <= range)) {
             Filter.Context context = new Filter.Context(mob, caught, caught);
-            if (hurt.matches(context)) Platform.hurt(caught, level, mob.damageSources().mobAttack(mob), damage);
+            if (hurt.matches(context)) PlatformMobs.hurt(caught, level, mob.damageSources().mobAttack(mob), damage);
             if (!thrown.matches(context)) continue;
 
             double kept = 1 - caught.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
@@ -99,7 +99,7 @@ public final class KnockbackRoarGoal extends Goal {
             Vec3 was = caught.getDeltaMovement().scale(0.5);
             caught.setDeltaMovement(was.x + away.x * horizontal * kept,
                 Math.min(heightCap, was.y + vertical * kept), was.z + away.z * horizontal * kept);
-            Platform.syncVelocity(caught);
+            PlatformMobs.syncVelocity(caught);
         }
     }
 

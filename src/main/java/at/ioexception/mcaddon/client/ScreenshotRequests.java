@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.client;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 
@@ -29,15 +29,15 @@ public final class ScreenshotRequests {
         Path request = client.gameDirectory.toPath().resolve("screenshot.request");
         if (countdown < 0) {
             if (client.level == null || !Files.exists(request)) return;
-            Platform.hideHud(client, true);
+            PlatformRender.hideHud(client, true);
             countdown = SETTLE_TICKS;
             return;
         }
 
         if (countdown-- > 0) return;
-        Screenshot.grab(client.gameDirectory, Platform.mainRenderTarget(client),
+        Screenshot.grab(client.gameDirectory, PlatformRender.mainRenderTarget(client),
             message -> McAddon.LOGGER.info("Screenshot request answered: {}", message.getString()));
-        Platform.hideHud(client, false);
+        PlatformRender.hideHud(client, false);
         try {
             Files.deleteIfExists(request);
         } catch (IOException failure) {

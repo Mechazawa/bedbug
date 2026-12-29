@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -98,9 +98,9 @@ public final class DwellerRoleGameTests {
     }
 
     private static Entity mob(GameTestHelper helper, String identifier, BlockPos where) {
-        Entity mob = Platform.createMob(AddonEntities.typeOf(identifier), helper.getLevel());
+        Entity mob = PlatformMobs.createMob(AddonEntities.typeOf(identifier), helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         ((net.minecraft.world.entity.Mob) mob).setNoAi(true);
         helper.getLevel().addFreshEntity(mob);
         return mob;

@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -59,7 +60,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
             // colour a pale grey.
             ParticleStatus particles = context.computeOnClient(client -> client.options.particles().get());
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 client.options.particles().set(ParticleStatus.MINIMAL);
                 client.particleEngine.clearParticles();
             });
@@ -110,7 +111,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
 
             sky(context, world);
             context.runOnClient(client -> {
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
                 client.options.particles().set(particles);
             });
         }
@@ -179,7 +180,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("time set noon");
         context.waitTicks(2);
         AtomicReference<AutoExposureClientGameTest.Frame> read = new AtomicReference<>();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 read.set(AutoExposureClientGameTest.Frame.of(image));
             }

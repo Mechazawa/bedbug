@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.structure;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.server.ServerSession;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -77,7 +77,7 @@ public record StructurePlacement(Rotation rotation, Mirror mirror, boolean entit
             .setMirror(mirror)
             .setIgnoreEntities(!entities)
             .setRandom(RandomSource.create(seed));
-        Platform.keepLiquids(settings, waterlogged);
+        PlatformWorldgen.keepLiquids(settings, waterlogged);
         if (integrity < 1f) settings.addProcessor(new BlockRotProcessor(Math.max(0f, integrity)));
         if (!blocks) settings.addProcessor(new BlockIgnoreProcessor(everyBlock()));
         if (within != null) settings.setBoundingBox(within);

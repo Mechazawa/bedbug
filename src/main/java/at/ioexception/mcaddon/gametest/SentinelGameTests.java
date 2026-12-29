@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -52,11 +53,11 @@ public final class SentinelGameTests {
     }
 
     private static Mob pig(GameTestHelper helper, BlockPos where) {
-        Mob pig = (Mob) Platform.createMob(
+        Mob pig = (Mob) PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "pig")).orElseThrow(),
             helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         helper.getLevel().addFreshEntity(pig);
         pig.setNoAi(true);
         return pig;
@@ -107,7 +108,7 @@ public final class SentinelGameTests {
         }
 
         Player player = helper.makeMockServerPlayerInLevel();
-        Platform.placeAt(player, sentinel.getX() + across, sentinel.getY() + up, sentinel.getZ(), 0f, 0f);
+        PlatformMobs.placeAt(player, sentinel.getX() + across, sentinel.getY() + up, sentinel.getZ(), 0f, 0f);
         player.setNoGravity(true);
         helper.startSequence()
             .thenExecuteAfter(60, () -> {
@@ -150,7 +151,7 @@ public final class SentinelGameTests {
         Mob pig = pig(helper, new BlockPos(4, 0, 1));
         BlockPos at = pig.blockPosition();
         helper.onEachTick(() -> {
-            Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+            PlatformMobs.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
             pig.setDeltaMovement(0.5, 0, 0);
         });
         boolean[] dug = {false};
@@ -188,7 +189,7 @@ public final class SentinelGameTests {
 
     private static void provoke(GameTestHelper helper, AddonEntity sentinel, Mob attacker) {
         sentinel.setTarget(attacker);
-        Platform.hurt(sentinel, helper.getLevel(), sentinel.damageSources().mobAttack(attacker), 1f);
+        PlatformMobs.hurt(sentinel, helper.getLevel(), sentinel.damageSources().mobAttack(attacker), 1f);
     }
 
     /**

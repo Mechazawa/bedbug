@@ -1,7 +1,9 @@
 package at.ioexception.mcaddon.client;
 
+import at.ioexception.mcaddon.client.screen.Painter;
 import at.ioexception.mcaddon.bedrock.aim.AimAssistTargeting;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -65,7 +67,7 @@ public final class PlayerAimAssist {
         AABB box = target instanceof EntityHitResult hit ? hit.getEntity().getBoundingBox() : null;
         Vec3 nearest = box == null ? target.getLocation() : new Vec3(Math.clamp(eye.x, box.minX, box.maxX),
             Math.clamp(eye.y, box.minY, box.maxY), Math.clamp(eye.z, box.minZ, box.maxZ));
-        if (nearest.distanceTo(eye) > Platform.interactionRange(client.player, box != null)) return;
+        if (nearest.distanceTo(eye) > PlatformClient.interactionRange(client.player, box != null)) return;
 
         client.hitResult = target;
         client.crosshairPickEntity = target instanceof EntityHitResult hit ? hit.getEntity() : null;
@@ -75,7 +77,7 @@ public final class PlayerAimAssist {
      * Draws the reticle over the target's box: the active add-ons' own image where one ships it,
      * and four corner marks otherwise.
      */
-    public static void draw(Platform.Painter painter) {
+    public static void draw(Painter painter) {
         Minecraft client = Minecraft.getInstance();
         if (target == null || client.level == null) return;
 
@@ -92,7 +94,7 @@ public final class PlayerAimAssist {
         float right = -Float.MAX_VALUE;
         float bottom = -Float.MAX_VALUE;
         for (int corner = 0; corner < 8; corner++) {
-            float[] point = Platform.onScreen(new Vec3((corner & 1) == 0 ? box.minX : box.maxX,
+            float[] point = PlatformRender.onScreen(new Vec3((corner & 1) == 0 ? box.minX : box.maxX,
                 (corner & 2) == 0 ? box.minY : box.maxY, (corner & 4) == 0 ? box.minZ : box.maxZ),
                 painter.width(), painter.height());
             if (point == null) return;

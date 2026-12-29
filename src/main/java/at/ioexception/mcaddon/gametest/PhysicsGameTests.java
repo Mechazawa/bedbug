@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.server.EntityEvents;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -528,11 +529,11 @@ public final class PhysicsGameTests {
     }
 
     private static Mob pig(GameTestHelper helper, BlockPos where) {
-        Entity created = Platform.createMob(
+        Entity created = PlatformMobs.createMob(
             BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "pig")).orElseThrow(),
             helper.getLevel());
         BlockPos at = helper.absolutePos(where);
-        Platform.placeAt(created, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        PlatformMobs.placeAt(created, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         ((Mob) created).setNoAi(true);
         helper.getLevel().addFreshEntity(created);
         return (Mob) created;
@@ -550,7 +551,7 @@ public final class PhysicsGameTests {
             server.getPlayerList()
                 .placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
             BlockPos spot = helper.absolutePos(at);
-            Platform.placeAt(player, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
+            PlatformMobs.placeAt(player, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
             player.setGameMode(GameType.SPECTATOR);
             Watcher watcher = new Watcher(player, channel, new ArrayList<>());
             helper.onEachTick(watcher::drain);

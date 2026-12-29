@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -28,7 +28,7 @@ public final class SunDiscClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("weather clear");
             world.getServer().runCommand("tick freeze");
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true);
             });
             Vec3 eye = context.computeOnClient(client -> client.player.getEyePosition());
@@ -36,7 +36,7 @@ public final class SunDiscClientGameTest implements FabricClientGameTest {
             int edge = shaders.pixelAt(offTheSun(eye, 3.95));
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("tick unfreeze");
 

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
@@ -140,7 +140,7 @@ public final class BarterGoal extends Goal {
         if (named == null) return;
 
         Vec3 towards = paying.position().subtract(mob.position()).normalize();
-        for (ItemStack rolled : Platform.rollLoot(level, named, mob)) {
+        for (ItemStack rolled : PlatformLoot.rollLoot(level, named, mob)) {
             if (rolled.isEmpty()) continue;
 
             ItemEntity thrown = new ItemEntity(level, mob.getX(), mob.getEyeY(), mob.getZ(), rolled);

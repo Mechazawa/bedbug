@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -107,7 +107,7 @@ public final class AreaSchedules {
         Command<CommandSourceStack> clear = command -> ServerSession.of(command.getSource()).areaSchedules
             .clear(command);
         dispatcher.register(Commands.literal("schedule")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("on_area_loaded")
                 .then(Commands.literal("add")
                     .then(BedrockTree.argument("from", BlockPosArgument.blockPos())

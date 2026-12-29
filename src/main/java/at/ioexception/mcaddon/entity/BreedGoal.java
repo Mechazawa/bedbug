@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.particles.ParticleTypes;
@@ -82,10 +82,10 @@ public final class BreedGoal extends Goal {
         }
 
         EntityType<?> born = mob.breeding().offspringType();
-        Entity child = born == null ? null : Platform.createMob(born, level);
+        Entity child = born == null ? null : PlatformMobs.createMob(born, level);
         if (child == null) return;
 
-        Platform.placeAt(child, mob.getX(), mob.getY(), mob.getZ(), mob.getYRot(), 0f);
+        PlatformMobs.placeAt(child, mob.getX(), mob.getY(), mob.getZ(), mob.getYRot(), 0f);
         if (child instanceof AddonEntity young) {
             young.beBorn();
             young.inherit(mob, mate);

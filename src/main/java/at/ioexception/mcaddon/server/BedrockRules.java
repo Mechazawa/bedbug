@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonElement;
@@ -174,7 +175,7 @@ public final class BedrockRules {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralArgumentBuilder<CommandSourceStack> gamerule = Commands.literal("gamerule")
-            .requires(Platform.requiring(1));
+            .requires(PlatformCommands.requiring(1));
         for (String rule : DEFAULTS.keySet()) {
             gamerule.then(Commands.literal(rule)
                 .executes(command -> {

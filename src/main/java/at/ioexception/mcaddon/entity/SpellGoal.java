@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.util.Json;
@@ -108,7 +108,7 @@ public final class SpellGoal extends Goal {
 
         LivingEntity target = mob.getTarget();
         Entity around = "self".equals(step.target) || target == null ? mob : target;
-        Entity summoned = Platform.createMob(type, level);
+        Entity summoned = PlatformMobs.createMob(type, level);
         if (summoned == null) return;
 
         double x = around.getX();
@@ -124,7 +124,7 @@ public final class SpellGoal extends Goal {
             x += Math.cos(facing) * along;
             z += Math.sin(facing) * along;
         }
-        Platform.placeAt(summoned, x, around.getY(), z, mob.getYRot(), 0f);
+        PlatformMobs.placeAt(summoned, x, around.getY(), z, mob.getYRot(), 0f);
         level.addFreshEntity(summoned);
         if (step.lifespan >= 0) mob.expire(summoned, step.lifespan);
         if (step.event != null) {

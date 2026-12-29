@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.pbr.CloudLight;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.multiplayer.ClientLevel;
 
 import java.nio.FloatBuffer;
@@ -42,7 +43,7 @@ public final class CloudGrid {
         StateSlot.CLOUD_COLOUR.put(state, CloudLight.colour(dayTick, level.getRainLevel(1), level.getThunderLevel(1)));
         StateSlot.CLOUD_FOG_REACH.put(state,
             CloudLight.fogReach(WeatherWeights.weight(), PlayerFog.renderDistanceBlocks()));
-        Float clouds = Platform.cloudHeight(tick.client(), tick.camera(), 1);
+        Float clouds = PlatformRender.cloudHeight(tick.client(), tick.camera(), 1);
         if (clouds == null) return;
 
         StateSlot.CLOUD_DRIFT.put(state, driftCells(level.getGameTime()));

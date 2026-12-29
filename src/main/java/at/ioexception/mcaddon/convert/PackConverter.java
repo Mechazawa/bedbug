@@ -18,7 +18,8 @@ import at.ioexception.mcaddon.bedrock.behaviour.LootTableDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.RecipeDefinition;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -137,7 +138,7 @@ public final class PackConverter {
         // Two copies of one add-on with other bytes convert side by side, so neither one's output is
         // written over the other's while it is offered.
         Path root = cache.resolve("converted").resolve("%s-%s-%d%s".formatted(
-            pack.manifest().uuid(), pack.manifest().version(), Platform.resourcePackFormat(),
+            pack.manifest().uuid(), pack.manifest().version(), PlatformRegistries.resourcePackFormat(),
             pack.archive() == null ? "" : "-" + pack.archive().substring(0, 8)));
 
         Map<String, at.ioexception.mcaddon.bedrock.LightingDefinition> lightings =
@@ -171,7 +172,7 @@ public final class PackConverter {
                 writeSpawnEggs(out, icons, eggs, sprites);
                 writeBuckets(out, bundle.behaviours());
                 JavaRecipes.writeRecipes(out, recipes);
-                if (Platform.brewingFuelAndCompostAreData()) {
+                if (PlatformLoot.brewingFuelAndCompostAreData()) {
                     JavaRecipes.writeBrewing(out, recipes, items);
                     writeFuelAndCompost(out, items);
                 }
@@ -211,11 +212,11 @@ public final class PackConverter {
         PackOutput out) throws IOException {
         JsonObject meta = new JsonObject();
         JsonObject section = new JsonObject();
-        section.addProperty("pack_format", Platform.resourcePackFormat());
+        section.addProperty("pack_format", PlatformRegistries.resourcePackFormat());
         // From pack format 82 the game wants the range spelled out as well as the single number, and
         // reads a pack that gives only the number through a fallback it complains about first.
-        section.addProperty("min_format", Platform.resourcePackFormat());
-        section.addProperty("max_format", Platform.resourcePackFormat());
+        section.addProperty("min_format", PlatformRegistries.resourcePackFormat());
+        section.addProperty("max_format", PlatformRegistries.resourcePackFormat());
         section.addProperty("description", pack.displayName());
         meta.add("pack", section);
 
@@ -870,7 +871,7 @@ public final class PackConverter {
             String icon = egg.iconKey() == null ? null : icons.get(egg.iconKey());
             if (icon != null) sprites.add(icon);
             JsonObject vanilla = new JsonObject();
-            vanilla.addProperty("parent", Platform.spawnEggTemplate());
+            vanilla.addProperty("parent", PlatformRegistries.spawnEggTemplate());
 
             writeFlatItem(out, Names.split(egg.identifier(), "minecraft"), "_spawn_egg",
                 icon == null ? vanilla : flat(icon, "minecraft:item/generated"),
@@ -1606,7 +1607,7 @@ public final class PackConverter {
      */
     private static void writeJukeboxSongs(PackOutput out, List<ItemDefinition> items, String namespace,
         List<String> soundEvents) throws IOException {
-        if (!Platform.jukeboxSongsAreARegistry()) return;
+        if (!PlatformRegistries.jukeboxSongsAreARegistry()) return;
 
         for (ItemDefinition item : items) {
             String sound = item.text("minecraft:record", "sound_event");
@@ -1645,7 +1646,7 @@ public final class PackConverter {
             // A dyeable item joins whichever tag the running version decides dyeing from: up to 1.21
             // one tag answers both the crafting grid and the cauldron, and from 26 the grid reads a
             // recipe instead and the tag is left saying only what a cauldron washes.
-            tags.add(Platform.dyeingIsARecipe()
+            tags.add(PlatformLoot.dyeingIsARecipe()
                 ? "minecraft:cauldron_can_remove_dye" : "minecraft:dyeable");
         }
 

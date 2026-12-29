@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.block;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.render.BorderDust;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -52,10 +53,11 @@ public final class BorderBlock extends WallBlock {
             *///?} else {
             .sound(SoundType.STONE);
             //?}
-        Block block = Registry.register(BuiltInRegistries.BLOCK, ID, new BorderBlock(Platform.named(properties, ID)));
+        Block block = Registry.register(BuiltInRegistries.BLOCK, ID,
+            new BorderBlock(PlatformRegistries.named(properties, ID)));
         Item item = Registry.register(BuiltInRegistries.ITEM, ID,
-            Platform.buildBlockItem(block, new Item.Properties(), ID));
-        Platform.addToCreativeTab(CreativeModeTabs.OP_BLOCKS, () -> List.of(item));
+            PlatformRegistries.buildBlockItem(block, new Item.Properties(), ID));
+        PlatformRegistries.addToCreativeTab(CreativeModeTabs.OP_BLOCKS, () -> List.of(item));
     }
 
     @Override

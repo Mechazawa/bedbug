@@ -1,10 +1,13 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.server.JavaGameRules;
 import at.ioexception.mcaddon.bedrock.entity.EntityFacts;
 import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.entity.Travelled;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformLoot;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonItem;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -146,7 +149,7 @@ public sealed interface Filter {
             "mushroom_island", "mushroom", "stone_beach", "stony_shore", "the_nether", "nether",
             "the_end", "end", "ice", "frozen");
 
-        /** The rules `Platform.gameRule` maps, in the mixed case Java spells them with. */
+        /** The rules `JavaGameRules.gameRule` maps, in the mixed case Java spells them with. */
         private static final List<String> GAME_RULES = List.of(
             "doDayLightCycle", "doWeatherCycle", "keepInventory", "mobGriefing",
             "naturalRegeneration", "sendCommandFeedback", "showDeathMessages", "doImmediateRespawn",
@@ -329,12 +332,12 @@ public sealed interface Filter {
                 case "has_trade_supply" -> flag(entity instanceof Merchant merchant
                     && merchant.getOffers().stream().anyMatch(offer -> !offer.isOutOfStock()));
                 case "has_silk_touch" -> flag(entity instanceof LivingEntity living
-                    && Platform.enchantmentsOf(living.getMainHandItem()).containsKey("silk_touch"));
+                    && PlatformLoot.enchantmentsOf(living.getMainHandItem()).containsKey("silk_touch"));
                 case "has_item_with_component" -> inDomain(entity, context, domain == null ? "hand" : domain,
                     stack -> AddonItem.tryFrom(stack) instanceof AddonItem own
                         && own.componentNames().contains(text()));
                 case "actor_has_item_with_enchantment_in_slot" -> inDomain(entity, context, domain,
-                    stack -> Platform.enchantmentsOf(stack).containsKey(text()));
+                    stack -> PlatformLoot.enchantmentsOf(stack).containsKey(text()));
                 case "has_ability" -> ability(entity);
                 case "has_damage" -> damageCause(entity, context);
 
@@ -395,7 +398,7 @@ public sealed interface Filter {
         }
 
         private Boolean creakingHeart(Entity entity) {
-            Boolean bound = Platform.boundToCreakingHeart(entity);
+            Boolean bound = PlatformMobs.boundToCreakingHeart(entity);
             return bound == null ? null : flag(bound);
         }
 
@@ -452,7 +455,7 @@ public sealed interface Filter {
 
         private boolean effect(Entity entity) {
             Identifier id = Identifier.tryParse(text().contains(":") ? text() : "minecraft:" + text());
-            return id != null && entity instanceof LivingEntity living && Platform.hasEffect(living, id);
+            return id != null && entity instanceof LivingEntity living && PlatformMobs.hasEffect(living, id);
         }
 
         /**
@@ -554,7 +557,7 @@ public sealed interface Filter {
 
             String rule = GAME_RULES.stream()
                 .filter(known -> known.equalsIgnoreCase(domain)).findFirst().orElse(null);
-            String state = rule == null ? null : Platform.gameRule(entity.level().getServer(), rule);
+            String state = rule == null ? null : JavaGameRules.gameRule(entity.level().getServer(), rule);
             return state == null ? null : flag(Boolean.parseBoolean(state));
         }
 
@@ -586,7 +589,7 @@ public sealed interface Filter {
         private static Entity ownerOf(Entity entity) {
             if (!(entity instanceof TamableAnimal animal)) return null;
 
-            UUID owner = Platform.ownerOf(animal);
+            UUID owner = PlatformMobs.ownerOf(animal);
             if (owner == null || !(entity.level() instanceof ServerLevel server)) return null;
             return Platform.entityByUuid(server, owner);
         }
@@ -597,7 +600,7 @@ public sealed interface Filter {
         }
 
         private boolean homeDistance(Entity entity) {
-            BlockPos home = entity instanceof Mob mob ? Platform.homeOf(mob) : null;
+            BlockPos home = entity instanceof Mob mob ? PlatformMobs.homeOf(mob) : null;
             if (home == null) return false;
 
             return compare(Math.sqrt(

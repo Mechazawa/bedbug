@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.client.WorldAddons;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
@@ -38,7 +38,7 @@ public abstract class CreateWorldScreenMixin implements WorldAddons.DataPacks {
         if (selection == null) return;
         PackRepository repository = selection.getSecond();
         repository.reload();
-        mcaddon$tryApplyNewDataPacks(repository, false, ignored -> Platform.setScreen(screen));
+        mcaddon$tryApplyNewDataPacks(repository, false, ignored -> PlatformClient.setScreen(screen));
     }
 
     /** Re-Create has just opened the source world's list, which the new world takes. */

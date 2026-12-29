@@ -8,7 +8,8 @@ import at.ioexception.mcaddon.pack.BundledAddons;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackDiscovery;
 import at.ioexception.mcaddon.pack.PackOrder;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonPacks;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -125,7 +126,7 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
      * world, and answers its folder.
      */
     static Path createWith(ClientGameTestContext context, String namespace, Consumer<TestSingleplayerContext> check) {
-        context.runOnClient(client -> CreateWorldScreen.openFresh(client, () -> Platform.setScreen(null)));
+        context.runOnClient(client -> CreateWorldScreen.openFresh(client, () -> PlatformClient.setScreen(null)));
         context.waitForScreen(CreateWorldScreen.class);
         context.runOnClient(client -> ((TabNavigationBar) field(CreateWorldScreen.class, "tabNavigationBar",
             Worlds.screen(client))).selectTab(MORE_TAB, true));
@@ -200,7 +201,7 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
 
     static void screenshot(ClientGameTestContext context, Path file) {
         context.waitTicks(2);
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 Files.createDirectories(file.getParent());
                 image.writeToFile(file);

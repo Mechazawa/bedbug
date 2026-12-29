@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -45,7 +45,7 @@ public final class DarkRoomClientGameTest implements FabricClientGameTest {
             Stage.build(context, world, "creative");
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("time set noon");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             int floor = Stage.FLOOR + 1;
             world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 7) + " 6 minecraft:stone hollow");
             world.getServer().runCommand("tp @a 0.5 " + (floor + 1) + " 4.5");
@@ -60,7 +60,7 @@ public final class DarkRoomClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 VibrantParts.set(VibrantVisuals.PBR, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 7) + " 6 minecraft:air");
             world.getServer().runCommand("gamerule advance_time true");

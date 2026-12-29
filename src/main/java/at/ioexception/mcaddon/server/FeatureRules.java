@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -33,9 +34,9 @@ public final class FeatureRules {
         // Java's own `place` forms hang off this node too, so it asks for what Java's `place` asks for,
         // and Bedrock's own form asks for its higher level on top.
         dispatcher.register(Commands.literal("place")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(Commands.literal("featurerule")
-                .requires(Platform.requiring(2))
+                .requires(PlatformCommands.requiring(2))
                 .then(BedrockTree.argument("featurerule", IdentifierArgument.id())
                     .executes(command -> place(command, BlockPos.containing(command.getSource().getPosition())))
                     .then(BedrockTree.argument("position", BlockPosArgument.blockPos())
@@ -55,7 +56,7 @@ public final class FeatureRules {
 
     /** False when no pack has a rule of that name, or when the rule placed nothing there. */
     public static boolean place(ServerLevel level, Identifier rule, BlockPos at) {
-        PlacedFeature feature = Platform.placedFeature(level, rule);
+        PlacedFeature feature = PlatformWorldgen.placedFeature(level, rule);
         if (feature == null) return false;
 
         PlacedFeature anywhere = new PlacedFeature(feature.feature(), feature.placement().stream()

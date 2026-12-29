@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.bedrock.MojangCopy;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonSounds;
 import at.ioexception.mcaddon.util.Json;
@@ -37,7 +38,7 @@ public final class MojangCopyGameTests {
             return;
         }
 
-        Villager villager = (Villager) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+        Villager villager = (Villager) PlatformMobs.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "villager")).orElseThrow(), helper.getLevel());
         JsonElement entry = entry(pack.pack().file("sounds.json"));
         MojangCopy.Mark copied = MojangCopy.ENTITY_SOUNDS.markForTest("villager_v2", entry);

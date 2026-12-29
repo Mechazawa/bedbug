@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.mixin.BiomeTemperatureAccessor;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -108,7 +109,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             // read turns that frame's colour a pale grey.
             ParticleStatus particles = context.computeOnClient(client -> client.options.particles().get());
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 client.options.particles().set(ParticleStatus.MINIMAL);
                 client.particleEngine.clearParticles();
             });
@@ -169,12 +170,12 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             VibrantShaders.pinnedSeconds = Float.NaN;
             // The air's sky colour is that of the temperature at the camera's block, lowered with height.
             Vector3f air = context.computeOnClient(client -> {
-                BlockPos block = Platform.mainCamera(client).blockPosition();
+                BlockPos block = PlatformRender.mainCamera(client).blockPosition();
                 return SurfaceLight.Ambient.skyColour(((BiomeTemperatureAccessor) (Object)
                     client.level.getBiome(block).value()).mcaddon$temperatureAt(block, client.level.getSeaLevel()));
             });
             Vector3f expected = context.computeOnClient(client -> {
-                Camera camera = Platform.mainCamera(client);
+                Camera camera = PlatformRender.mainCamera(client);
                 int darkening = SurfaceLight.Ambient.skyDarkening(
                     (int) Math.floorMod(Platform.dayTime(client.level), 24000L));
                 return SurfaceLight.Ambient.underWater(PlayerFog.waterColour(client.level, camera),
@@ -186,7 +187,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 VibrantParts.set(VibrantVisuals.WATER, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
                 client.options.particles().set(particles);
             });
             world.getServer().runCommand("gamerule advance_time true");

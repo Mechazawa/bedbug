@@ -16,7 +16,8 @@ import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
 import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -148,7 +149,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                     .filter(group -> only.isEmpty() || only.contains(group.getKey()))
                     .forEach(group -> group.getValue().run());
             }
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
         }
     }
 
@@ -181,12 +182,12 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         long held = total * 42 / 100;
         setProgress(new DownloadProgress(DownloadProgress.Phase.DOWNLOADING, held, total, MATERIALS_SPEED, null,
             held, System.nanoTime()));
-        context.runOnClient(client -> Platform.setScreen(new DownloadProgressScreen(null)));
+        context.runOnClient(client -> PlatformClient.setScreen(new DownloadProgressScreen(null)));
         context.waitForScreen(DownloadProgressScreen.class);
         context.waitTicks(20);
         save("download-progress");
         setProgress(done);
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> PlatformClient.setScreen(null));
         context.waitTicks(5);
     }
 
@@ -225,21 +226,21 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     /** Drops the showcase add-on onto the Add-Ons screen on the title screen, and installs it. */
     private void install() {
         Path archive = Path.of(System.getProperty("mcaddon.capture.drop"));
-        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(new TitleScreen())));
+        context.runOnClient(client -> PlatformClient.setScreen(AddonsScreen.of(new TitleScreen())));
         context.waitForScreen(AddonsScreen.class);
-        context.runOnClient(client -> Platform.currentScreen().onFilesDrop(List.of(archive)));
+        context.runOnClient(client -> PlatformClient.currentScreen().onFilesDrop(List.of(archive)));
         context.waitForScreen(AddonDropScreen.class);
         context.waitTicks(10);
         save("install-card");
         AddonRows.click(context, "Install 1 Add-On");
-        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonDropScreen screen
+        Worlds.waitForClient(context, client -> PlatformClient.currentScreen() instanceof AddonDropScreen screen
                 && screen.children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
                     && button.getMessage().getString().equals("Done"))
                 && Worlds.overlay(client) == null, PATIENCE,
             () -> "The showcase add-on never finished installing.");
         AddonRows.click(context, "Done");
         context.waitTicks(5);
-        context.runOnClient(client -> Platform.setScreen(new TitleScreen()));
+        context.runOnClient(client -> PlatformClient.setScreen(new TitleScreen()));
     }
 
     /**
@@ -465,7 +466,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
      */
     private void scenes() {
         server.runCommand("gamemode spectator @a");
-        context.runOnClient(client -> Platform.hideHud(client, true));
+        context.runOnClient(client -> PlatformRender.hideHud(client, true));
         shootAt(12150, "hero", 5.5, 1.3, 1.0, -10.0, 2.2, -2.0);
         shootAt(2000, "mobs", 3.5, 1.4, -3.8, -0.8, 1.1, 1.0);
 
@@ -486,7 +487,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         server.runCommand("gamemode creative @a");
         lookAt(6000, 4.5, 2.7, -4.0, -0.5, 1.4, 1.2);
         critters();
-        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
+        context.runOnClient(client -> PlatformClient.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
         context.waitTicks(10);
         AddonRows.clickRowBody(context, SHOWCASE);
@@ -495,7 +496,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         save("addons-screen");
         context.runOnClient(client -> {
             AddonRow row = AddonRows.row(SHOWCASE);
-            Platform.currentScreen().children().stream()
+            PlatformClient.currentScreen().children().stream()
                 .filter(AbstractButton.class::isInstance)
                 .map(AbstractButton.class::cast)
                 .filter(button -> button.getClass().getSimpleName().equals("IconButton"))
@@ -510,7 +511,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.waitTicks(20);
         save("pack-settings");
 
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> PlatformClient.setScreen(null));
         context.waitTicks(5);
 
         context.runOnClient(client -> client.options.guiScale().set(3));
@@ -520,7 +521,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.waitTicks(20);
         save("form");
         context.runOnClient(client -> {
-            Platform.setScreen(null);
+            PlatformClient.setScreen(null);
             client.options.guiScale().set(2);
         });
         context.waitTicks(5);
@@ -533,7 +534,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.getInput().setCursorPos(0, 0);
         context.waitTicks(20);
         save("dialogue");
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> PlatformClient.setScreen(null));
         context.waitTicks(5);
     }
 
@@ -545,13 +546,13 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> client.options.guiScale().set(3));
         context.getInput().pressKey(options -> options.keyInventory);
         context.waitForScreen(CreativeModeInventoryScreen.class);
-        context.runOnClient(client -> ((FabricCreativeModeInventoryScreen) Platform.currentScreen())
+        context.runOnClient(client -> ((FabricCreativeModeInventoryScreen) PlatformClient.currentScreen())
             .setSelectedTab(BuiltInRegistries.CREATIVE_MODE_TAB.getValue(McAddon.id("addons"))));
         context.getInput().setCursorPos(0, 0);
         context.waitTicks(20);
         save("items");
         context.runOnClient(client -> {
-            Platform.setScreen(null);
+            PlatformClient.setScreen(null);
             client.options.guiScale().set(2);
         });
         context.waitTicks(5);
@@ -565,7 +566,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void meadow() {
         server.runCommand("tick unfreeze");
         server.runCommand("gamemode spectator @a");
-        context.runOnClient(client -> Platform.hideHud(client, true));
+        context.runOnClient(client -> PlatformRender.hideHud(client, true));
         String said = Worlds.said(server, "execute positioned " + (centreX + FIELD_AWAY) + " " + floor + " "
             + centreZ + " run locate biome minecraft:plains");
         Matcher found = LOCATED.matcher(said);
@@ -623,7 +624,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.getInput().setCursorPos(0, 0);
         context.waitTicks(20);
         save("tour-menu");
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> PlatformClient.setScreen(null));
     }
 
     /**
@@ -637,7 +638,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void pointLights() {
         server.runCommand("tick unfreeze");
         server.runCommand("gamemode spectator @a");
-        context.runOnClient(client -> Platform.hideHud(client, true));
+        context.runOnClient(client -> PlatformRender.hideHud(client, true));
         centreZ += ROOM_AWAY;
         floor = ROOM_FLOOR;
         server.runCommand("tp @a " + centreX + " " + (floor + 3) + " " + centreZ);
@@ -697,7 +698,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void save(String name) {
         Path file = out.resolve(name + ".png");
         AtomicBoolean written = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 image.writeToFile(file);
             } catch (IOException failure) {

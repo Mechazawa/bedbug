@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformMobs;
+import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.brigadier.CommandDispatcher;
@@ -51,7 +52,7 @@ public final class Summons {
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("summon")
-            .requires(Platform.requiring(1))
+            .requires(PlatformCommands.requiring(1))
             .then(BedrockTree.argument("entityType", IdentifierArgument.id())
                 .executes(Summons::summon)
                 .then(BedrockTree.argument("spawnPos", Vec3Argument.vec3())
@@ -109,7 +110,7 @@ public final class Summons {
         boolean dormant = type != null
             && ActiveAddons.isDormant(Registries.ENTITY_TYPE, BuiltInRegistries.ENTITY_TYPE.getKey(type));
         if (type == null || dormant) throw UNKNOWN.create(typeName);
-        if (Platform.refusedInPeaceful(type, source.getLevel())) throw PEACEFUL.create(typeName);
+        if (PlatformCommands.refusedInPeaceful(type, source.getLevel())) throw PEACEFUL.create(typeName);
 
         Entity made = SummonCommand.createEntity(source, type.builtInRegistryHolder(), at, new CompoundTag(), true);
         if (name != null) made.setCustomName(Component.literal(name));
@@ -119,7 +120,7 @@ public final class Summons {
 
     /** Turns an entity's body, head and view together, which is how Bedrock states a spawn rotation. */
     static void turn(Entity entity, float yaw, float pitch) {
-        Platform.placeAt(entity, entity.getX(), entity.getY(), entity.getZ(), yaw, pitch);
+        PlatformMobs.placeAt(entity, entity.getX(), entity.getY(), entity.getZ(), yaw, pitch);
         entity.setYHeadRot(yaw);
         if (entity instanceof LivingEntity living) living.setYBodyRot(yaw);
     }

@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.mixin.BiomeTemperatureAccessor;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -51,7 +52,7 @@ public final class CameraSkyLight {
             easedIn = null;
             return;
         }
-        BlockPos camera = Platform.mainCamera(client).blockPosition();
+        BlockPos camera = PlatformRender.mainCamera(client).blockPosition();
         skyLevel = VibrantVisuals.WATER.on() ? UnderwaterLight.spread(client.level, camera)
             : client.level.getBrightness(LightLayer.SKY, camera);
         float target = skyLevel / 16f;
@@ -72,7 +73,7 @@ public final class CameraSkyLight {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return 0f;
 
-        return Platform.mainCamera(client).attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
+        return PlatformRender.mainCamera(client).attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
             client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 
@@ -101,7 +102,7 @@ public final class CameraSkyLight {
     public static SurfaceLight.Ambient ambient() {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return SurfaceLight.Ambient.VANILLA;
-        Camera camera = Platform.mainCamera(client);
+        Camera camera = PlatformRender.mainCamera(client);
         BlockPos block = camera.blockPosition();
         Holder<Biome> biome = client.level.getBiome(block);
         Vector3f stated = VibrantSettings.active().sky().skyColour(biome);
@@ -123,7 +124,7 @@ public final class CameraSkyLight {
     public static LightingDefinition.Moment lighting(Camera camera, float partialTicks) {
         Minecraft client = Minecraft.getInstance();
         SkyScattering.Atmospheres settings = VibrantSettings.active().sky();
-        Vector3f skyLight = Platform.skyLight(camera, partialTicks);
+        Vector3f skyLight = PlatformRender.skyLight(camera, partialTicks);
         if (!(client.level instanceof ClientLevel level)) {
             return settings.wholeWorld().at(skyLight, 0, 0, 0);
         }

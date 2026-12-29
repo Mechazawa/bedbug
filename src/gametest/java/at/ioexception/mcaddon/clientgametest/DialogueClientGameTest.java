@@ -2,7 +2,8 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformClient;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -61,10 +62,10 @@ public final class DialogueClientGameTest implements FabricClientGameTest {
             context.waitTicks(3);
             Assert.that(Drawn.entities() > drawnBefore, "Expected the scene's speaker drawn in its portrait box.");
 
-            String title = context.computeOnClient(client -> Platform.currentScreen().getTitle().getString());
+            String title = context.computeOnClient(client -> PlatformClient.currentScreen().getTitle().getString());
             Assert.that(title.equals("The Ember Keeper"), "Expected the scene's screen to carry the name it gives its"
                 + " NPC and it carries \"" + title + "\".");
-            List<String> shown = context.computeOnClient(client -> Platform.currentScreen().children().stream()
+            List<String> shown = context.computeOnClient(client -> PlatformClient.currentScreen().children().stream()
                 .filter(AbstractWidget.class::isInstance)
                 .map(widget -> ((AbstractWidget) widget).getMessage().getString())
                 .toList());
@@ -96,12 +97,12 @@ public final class DialogueClientGameTest implements FabricClientGameTest {
      * box's grey, as x,y in the frame.
      */
     private static List<String> spilled(ClientGameTestContext context) {
-        ScreenRectangle box = context.computeOnClient(client -> ((AddonFormScreen) Platform.currentScreen())
+        ScreenRectangle box = context.computeOnClient(client -> ((AddonFormScreen) PlatformClient.currentScreen())
             .portrait());
         int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
         List<String> spilled = new ArrayList<>();
         AtomicBoolean read = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 for (int x : new int[] {(box.left() + 1) * scale, (box.right() - 1) * scale - 1}) {
                     for (int y = (box.top() + 1) * scale; y < (box.bottom() - 1) * scale; y++) {

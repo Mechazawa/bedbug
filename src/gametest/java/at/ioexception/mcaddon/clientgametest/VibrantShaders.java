@@ -7,7 +7,7 @@ import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.clientgametest.mixin.GradePassAccessor;
 import at.ioexception.mcaddon.clientgametest.mixin.SkyPassAccessor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.irisshaders.iris.Iris;
@@ -166,7 +166,7 @@ public final class VibrantShaders implements AutoCloseable {
     /** The middle pixel of the frame drawn now, as the one element of an array. */
     private int[] middlePixel() {
         AtomicReference<int[]> pixel = new AtomicReference<>();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 pixel.set(new int[] {image.getPixel(image.getWidth() / 2, image.getHeight() / 2)});
             }
@@ -179,10 +179,10 @@ public final class VibrantShaders implements AutoCloseable {
     private int[] pixelsShowing(Vec3 centre, List<Vec3> points) {
         AtomicReference<int[]> pixels = new AtomicReference<>();
         context.runOnClient(client -> {
-            Vec3 eye = Platform.mainCamera(client).position();
+            Vec3 eye = PlatformRender.mainCamera(client).position();
             Matrix4f toClip = SkyPassAccessor.mcaddon$inverseProjection().invert(new Matrix4f())
                 .mul(SkyPassAccessor.mcaddon$inverseViewRotation().invert(new Matrix4f()));
-            Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
                 try (image) {
                     int width = image.getWidth();
                     int height = image.getHeight();
@@ -208,7 +208,7 @@ public final class VibrantShaders implements AutoCloseable {
      * the pixel across and down from the top left.
      */
     int[] placeOf(Vec3 point, int width, int height) {
-        return context.computeOnClient(client -> pixelOf(toClip(), Platform.mainCamera(client).position(), point,
+        return context.computeOnClient(client -> pixelOf(toClip(), PlatformRender.mainCamera(client).position(), point,
             width, height));
     }
 
@@ -216,7 +216,7 @@ public final class VibrantShaders implements AutoCloseable {
     List<int[]> placesOf(List<Vec3> points, int width, int height) {
         return context.computeOnClient(client -> {
             Matrix4f toClip = toClip();
-            Vec3 eye = Platform.mainCamera(client).position();
+            Vec3 eye = PlatformRender.mainCamera(client).position();
             return points.stream()
                 .map(point -> clip(toClip, eye, point).w > 0 ? pixelOf(toClip, eye, point, width, height) : null)
                 .toList();
@@ -243,7 +243,7 @@ public final class VibrantShaders implements AutoCloseable {
     /** Every pixel of the frame drawn now, read out of the main target as ARGB, row by row. */
     int[] frame() {
         AtomicReference<int[]> pixels = new AtomicReference<>();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 int[] read = new int[image.getWidth() * image.getHeight()];
                 for (int y = 0; y < image.getHeight(); y++) {
@@ -261,7 +261,7 @@ public final class VibrantShaders implements AutoCloseable {
     /** The pixels of a square `size` across in the middle of the frame drawn now, as ARGB, row by row. */
     int[] middle(int size) {
         AtomicReference<int[]> pixels = new AtomicReference<>();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 int left = (image.getWidth() - size) / 2;
                 int top = (image.getHeight() - size) / 2;
