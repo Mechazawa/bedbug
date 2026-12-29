@@ -61,8 +61,16 @@ public final class Json {
     }
 
     public static String text(JsonObject json, String key, String fallback) {
-        JsonElement value = json.get(key);
+        JsonElement value = json == null ? null : json.get(key);
         return value == null || !value.isJsonPrimitive() ? fallback : value.getAsString();
+    }
+
+    /** A flag a pack wrote, which Bedrock also takes as a number that is not nothing. */
+    public static boolean flag(JsonObject json, String key, boolean fallback) {
+        JsonElement value = json == null ? null : json.get(key);
+        if (value == null || !value.isJsonPrimitive()) return fallback;
+        if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean();
+        return number(value, fallback ? 1 : 0) != 0;
     }
 
     public static boolean bool(JsonObject json, String key, boolean fallback) {

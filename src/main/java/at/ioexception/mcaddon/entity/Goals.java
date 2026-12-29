@@ -54,15 +54,6 @@ final class Goals {
             Math.cos(facing) * HOP_REACH * speed);
     }
 
-    static boolean flag(JsonObject component, String key, boolean fallback) {
-        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
-            .flag(component, key, fallback);
-    }
-
-    static String text(JsonObject component, String key) {
-        return component == null ? null : Json.text(component, key, null);
-    }
-
     static int ticks(JsonObject component, String key, double seconds) {
         return BedrockUnits.ticks(Json.number(component, key, seconds));
     }

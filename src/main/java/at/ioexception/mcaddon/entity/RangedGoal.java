@@ -65,10 +65,10 @@ public final class RangedGoal extends Goal {
         this.closest = goal.has("attack_range") ? Goals.low(goal, "attack_range", 0)
             : Json.number(goal, "attack_radius_min", 0);
         this.sightNeeded = Goals.ticks(goal, "target_in_sight_time", 1);
-        this.swing = Goals.flag(goal, "swing", false);
+        this.swing = Json.flag(goal, "swing", false);
         this.turn = (float) Json.number(goal, "x_max_rotation", 30);
         this.headTurn = (float) Json.number(goal, "y_max_head_rotation", 30);
-        this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
+        this.persistsOnPlayers = Json.flag(goal, "set_persistent", false);
         this.halfFieldOfView = Json.number(goal, "ranged_fov", 90) / 2;
         this.followsTarget = "follow_target".equals(Json.text(goal, "in_range_movement_mode", "hold_position"));
 

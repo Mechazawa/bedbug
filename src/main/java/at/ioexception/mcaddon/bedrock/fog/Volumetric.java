@@ -191,10 +191,6 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
             return json;
         }
 
-        static Coefficients decode(JsonObject json) {
-            return tryFrom(json);
-        }
-
         private static JsonArray array(Vector3fc value) {
             JsonArray array = new JsonArray();
             array.add(value.x());
@@ -468,7 +464,7 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         json.getAsJsonObject("henyey_greenstein_g").entrySet()
             .forEach(entry -> phase.put(entry.getKey(), (float) Json.number(entry.getValue(), 0)));
         return new Volumetric(media(json.getAsJsonObject("density"), Density::decode),
-            media(json.getAsJsonObject("media_coefficients"), Coefficients::decode), phase);
+            media(json.getAsJsonObject("media_coefficients"), Coefficients::tryFrom), phase);
     }
 
     private static <T> JsonObject encode(Map<String, T> media, Function<T, JsonObject> encoder) {

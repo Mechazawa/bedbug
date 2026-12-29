@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Descriptor;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -42,7 +43,7 @@ public final class EquipItemGoal extends Goal {
     public boolean canUse() {
         JsonObject equip = mob.components().live("minecraft:equip_item");
         excluded = Descriptor.listed(equip, "excluded_items");
-        wearsArmour = Goals.flag(equip, "can_wear_armor", true);
+        wearsArmour = Json.flag(equip, "can_wear_armor", true);
         equipHeld();
         wanted = nearest();
         return wanted != null;

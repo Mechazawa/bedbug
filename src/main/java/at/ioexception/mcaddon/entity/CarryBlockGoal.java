@@ -64,8 +64,8 @@ public final class CarryBlockGoal extends Goal {
         this.conditions = conditions;
         this.doneEvent = doneEvent;
         this.randomBlocks = randomBlocks;
-        this.obeysGriefing = Goals.flag(component, "affected_by_griefing_rule", true);
-        this.sighted = Goals.flag(component, "requires_line_of_sight", true);
+        this.obeysGriefing = Json.flag(component, "affected_by_griefing_rule", true);
+        this.sighted = Json.flag(component, "requires_line_of_sight", true);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

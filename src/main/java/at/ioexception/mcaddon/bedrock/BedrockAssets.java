@@ -218,13 +218,13 @@ public final class BedrockAssets {
     private static JsonArray mergeBones(JsonArray parent, JsonArray child) {
         Map<String, JsonElement> bones = new LinkedHashMap<>();
         for (JsonElement bone : parent == null ? new JsonArray() : parent) {
-            bones.put(nameOf(bone), bone);
+            bones.put(Json.text(bone.getAsJsonObject(), "name", ""), bone);
         }
         for (JsonElement element : child == null ? new JsonArray() : child) {
             JsonObject bone = element.getAsJsonObject();
-            JsonElement inherited = bones.get(nameOf(element));
-            bones.put(nameOf(element),
-                inherited == null || bone.has("reset") ? bone : overlay(inherited.getAsJsonObject(), bone));
+            String name = Json.text(bone, "name", "");
+            JsonElement inherited = bones.get(name);
+            bones.put(name, inherited == null || bone.has("reset") ? bone : overlay(inherited.getAsJsonObject(), bone));
         }
 
         JsonArray merged = new JsonArray();
@@ -239,10 +239,6 @@ public final class BedrockAssets {
             merged.add(field.getKey(), field.getValue());
         }
         return merged;
-    }
-
-    private static String nameOf(JsonElement bone) {
-        return Json.text(bone.getAsJsonObject(), "name", "");
     }
 
     /**

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.item;
 
 import at.ioexception.mcaddon.bedrock.behaviour.ItemDefinition;
-import at.ioexception.mcaddon.client.render.BedrockParticles;
+import at.ioexception.mcaddon.convert.BedrockParticles;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;

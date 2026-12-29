@@ -38,7 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
-import static at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition.flag;
+import static at.ioexception.mcaddon.util.Json.flag;
 
 /**
  * The components that watch for something and fire an event when it happens, and what each keeps

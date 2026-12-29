@@ -110,7 +110,7 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
             changed = false;
             for (Found one : found) {
                 DroppedAddon verdict = settled.containsKey(one) ? settled.get(one) : twice.contains(one)
-                    ? refusing(one, Component.translatable("mcaddon.drop.refused.twice")) : judged(one, held, given);
+                    ? refusing(one, leftOut(one, candidates, twice)) : judged(one, held, given);
                 if (!settled.containsKey(one) && !twice.contains(one) && verdict.verdict() == Verdict.REFUSED) {
                     settled.put(one, verdict);
                     changed = true;
@@ -159,6 +159,22 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
             }
         }
         return left;
+    }
+
+    /**
+     * Why a copy the drop leaves out is not installed: the version of the newer copy that is, or that
+     * it was dropped twice.
+     */
+    private static Component leftOut(Found one, List<Found> candidates, Set<Found> twice) {
+        return candidates.stream()
+            .filter(other -> !twice.contains(other) && newer(other.versions(), one.versions()))
+            .findFirst()
+            .flatMap(other -> other.versions().entrySet().stream()
+                .filter(pack -> one.versions().containsKey(pack.getKey()))
+                .map(pack -> pack.getValue().toString())
+                .findFirst())
+            .<Component>map(version -> Component.translatable("mcaddon.drop.refused.newer_dropped", version))
+            .orElseGet(() -> Component.translatable("mcaddon.drop.refused.twice"));
     }
 
     /** Whether `one` holds a higher version than `other` of a pack both hold, and a lower one of none. */

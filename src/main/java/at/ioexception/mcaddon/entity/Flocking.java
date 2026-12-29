@@ -57,8 +57,8 @@ final class Flocking {
         this.influence = Json.number(component, "influence_radius", 0);
         this.largest = (int) Json.number(component, "high_flock_limit", 0);
         this.smallest = (int) Json.number(component, "low_flock_limit", 0);
-        this.towardsTheMiddle = Goals.flag(component, "use_center_of_mass", false);
-        this.matchesLooks = Goals.flag(component, "match_variants", false);
+        this.towardsTheMiddle = Json.flag(component, "use_center_of_mass", false);
+        this.matchesLooks = Json.flag(component, "match_variants", false);
         this.separationDistance = Json.number(component, "separation_threshold", 2);
         this.separationWeight = Json.number(component, "separation_weight", 1);
         this.cohesionDistance = Json.number(component, "cohesion_threshold", 1);
@@ -71,7 +71,7 @@ final class Flocking {
         this.blockWeight = Json.number(component, "block_weight", 0);
         this.lowest = Json.number(component, "min_height", 0);
         this.highest = Json.number(component, "max_height", 0);
-        this.inWater = Goals.flag(component, "in_water", false);
+        this.inWater = Json.flag(component, "in_water", false);
         this.breach = Json.number(component, "breach_influence", 0);
     }
 

@@ -42,12 +42,12 @@ class BiomeReplacementTest {
         BiomeReplacement overworld = BiomeReplacement.read(Json.parse("""
             {"dimension": "minecraft:overworld", "targets": ["mesa", "minecraft:roofed_forest", "hell"],
              "amount": 0.4, "noise_frequency_scale": 2}"""));
-        assertEquals(List.of("badlands", "dark_forest"), overworld.targets());
+        assertEquals(List.of("minecraft:badlands", "minecraft:dark_forest"), overworld.targets());
 
         BiomeReplacement nether = BiomeReplacement.read(Json.parse("""
             {"dimension": "minecraft:nether", "targets": ["hell", "plains"],
              "amount": 0.4, "noise_frequency_scale": 2}"""));
-        assertEquals(List.of("nether_wastes"), nether.targets());
+        assertEquals(List.of("minecraft:nether_wastes"), nether.targets());
     }
 
     @Test

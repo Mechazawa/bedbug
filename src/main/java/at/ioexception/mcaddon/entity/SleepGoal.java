@@ -50,7 +50,7 @@ public final class SleepGoal extends Goal {
 
     public SleepGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.sleepsRiding = Goals.flag(component, "can_sleep_while_riding", false);
+        this.sleepsRiding = Json.flag(component, "can_sleep_while_riding", false);
         this.speed = Json.number(component, "speed_multiplier", 1);
         this.cooldown = Goals.ticks(component, "cooldown_time", 0);
         this.timeoutCooldown = Goals.ticks(component, "timeout_cooldown", 8);
@@ -121,7 +121,7 @@ public final class SleepGoal extends Goal {
 
     private BlockPos freeBed() {
         if (!(mob.level() instanceof ServerLevel level)) return null;
-        BlockPos home = Dwelling.home(mob);
+        BlockPos home = mob.claims().home();
         if (home != null && isFree(level, home)) return home;
 
         return level.getPoiManager().findAll(type -> type.is(PoiTypes.HOME), at -> isFree(level, at),

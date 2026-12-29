@@ -103,7 +103,8 @@ public sealed class AddonBlock extends Block permits AddonWaterloggedBlock {
         return properties;
     }
 
-    private static String javaName(String state) {
+    /** The Java property a Bedrock state becomes, whose name may hold no namespace. */
+    public static String javaName(String state) {
         return Names.sanitise(state).replace(':', '_').replace('.', '_').replace('/', '_');
     }
 

@@ -25,7 +25,7 @@ public final class VillagePatrolGoal extends MoveThroughVillageGoal {
 
     public VillagePatrolGoal(PathfinderMob mob, JsonObject component) {
         super(mob, Json.number(component, "speed_multiplier", 1), false, DISTANCE_TO_POI, () -> false);
-        this.onlyAtNight = Goals.flag(component, "only_at_night", false);
+        this.onlyAtNight = Json.flag(component, "only_at_night", false);
     }
 
     @Override

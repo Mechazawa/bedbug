@@ -179,7 +179,7 @@ public final class SpellGoal extends Goal {
             this.minRange = Json.number(choice, "min_activation_range", 1);
             this.maxRange = Json.number(choice, "max_activation_range", 32);
             this.cooldown = Goals.ticks(choice, "cooldown_time", 0);
-            this.startSound = Goals.text(choice, "start_sound_event");
+            this.startSound = Json.text(choice, "start_sound_event", null);
             this.conditions = Goals.filter(choice, "filters");
             for (JsonElement element : Json.list(choice, "sequence")) {
                 if (element.isJsonObject()) steps.add(new Step(element.getAsJsonObject()));
@@ -209,7 +209,7 @@ public final class SpellGoal extends Goal {
             this.delay = Goals.ticks(step, "base_delay", 0);
             this.stagger = Goals.ticks(step, "delay_per_summon", 0);
             this.event = Json.text(step, "summon_event", Json.text(step, "event", null));
-            this.sound = Goals.text(step, "sound_event");
+            this.sound = Json.text(step, "sound_event", null);
             this.entityType = Json.text(step, "entity_type", null);
             this.target = Json.text(step, "target", "self");
             this.count = (int) Json.number(step, "num_entities_spawned", 1);

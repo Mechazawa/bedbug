@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.convert.BedrockEntityNames;
 import at.ioexception.mcaddon.convert.BedrockItemNames;
+import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
@@ -178,7 +179,7 @@ public record LootTableDefinition(String path, JsonObject java) {
      * data value zero, the water bottle, where Java reads an empty potion contents.
      */
     private static boolean waterBottle(String item, JsonObject entry) {
-        String family = DataValues.vanilla(item);
+        String family = Names.vanilla(item);
         if (family == null || !family.endsWith("potion")) return false;
         if (!ItemVariant.keeps(item) || ItemVariant.tryFrom(item, 0) == null) return false;
 
@@ -396,7 +397,7 @@ public record LootTableDefinition(String path, JsonObject java) {
 
         if (!fromColour && DataValues.ignoresData(item)) return null;
 
-        String family = DataValues.vanilla(item);
+        String family = Names.vanilla(item);
         if ("suspicious_stew".equals(family)) return stew(span);
         if ("goat_horn".equals(family)) return instrument(span);
         if (!fromColour && ItemVariant.keeps(item)) return potion(item, span);
@@ -481,7 +482,7 @@ public record LootTableDefinition(String path, JsonObject java) {
         JsonArray options = new JsonArray();
         for (int data = span.lowest(); data <= span.highest(); data++) {
             ItemVariant variant = ItemVariant.tryFrom(item, data);
-            if (variant != null && variant.potion() != null && !"arrow".equals(DataValues.vanilla(item))) {
+            if (variant != null && variant.potion() != null && !"arrow".equals(Names.vanilla(item))) {
                 options.add(variant.potion());
             }
         }

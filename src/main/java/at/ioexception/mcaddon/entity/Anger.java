@@ -39,12 +39,12 @@ public final class Anger {
             (int) Json.number(component, "default_projectile_annoyingness", 0);
         this.maxAnger = (int) Json.number(component, "max_anger", 100);
         this.nuisances = Goals.filter(component, "nuisance_filter");
-        this.removesTargets = Goals.flag(component, "remove_targets_below_angry_threshold", true);
+        this.removesTargets = Json.flag(component, "remove_targets_below_angry_threshold", true);
         for (JsonElement element : Json.list(component, "on_increase_sounds")) {
             if (!element.isJsonObject()) continue;
 
             JsonObject entry = element.getAsJsonObject();
-            sounds.add(new Sound(Goals.text(entry, "condition"), Goals.text(entry, "sound")));
+            sounds.add(new Sound(Json.text(entry, "condition", null), Json.text(entry, "sound", null)));
         }
     }
 

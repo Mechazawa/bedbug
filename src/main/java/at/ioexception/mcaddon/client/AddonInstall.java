@@ -82,8 +82,7 @@ public final class AddonInstall {
         Minecraft client = Minecraft.getInstance();
         if (client.getConnection() != null && !client.hasSingleplayerServer()) {
             Platform.setScreen(new AlertScreen(() -> Platform.setScreen(back),
-                Component.translatable("mcaddon.drop.title"), Component.translatable("mcaddon.drop.on_server",
-                    McAddonPaths.shown(McAddonPaths.addons()))));
+                Component.translatable("mcaddon.drop.title"), Component.translatable("mcaddon.drop.on_server")));
             return;
         }
         ProgressScreen progress = new ProgressScreen(false);

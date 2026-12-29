@@ -3887,7 +3887,7 @@ Decided where Mojang publishes nothing:
   wiki says.
 - **A replacement is two dimensional.** It takes every height of the column where the target was
   chosen, so a cave biome under a replaced plains stays a cave biome.
-- **Targets are Bedrock's names** (`BedrockBiomeNames`), with a namespace stripped. An overworld entry
+- **Targets are Bedrock's names** (`NameMap.BIOMES`), with a namespace stripped. An overworld entry
   ignores Bedrock's five nether biomes and a nether entry takes only those. A name Java does not
   generate, such as a `_hills` variant, replaces nothing, as Bedrock no longer generates those either.
 - **The pack biome is found through its target's registry** (`HolderReferenceAccessor` reads the
@@ -4718,8 +4718,10 @@ is written into it. `EditWorldScreenMixin` adds an Add-Ons button above Save and
 `AddonsScreen.forWorld`: the world's list with every installed add-on it does not name added as off
 (`WorldAddonList.naming`), each switch written into the world's file at once, nothing activated, which
 a yellow line over the rows says, since Edit World's own Cancel does not undo a switch. A
-row whose add-on is off there and whose converted pack holds a dimension
-(`ConvertedPack.addsDimension`) carries a warning that the world may not open without it.
+row whose add-on the world played, is off there and whose converted pack holds a dimension
+(`ConvertedPack.addsDimension`) carries a warning that the world may not open while a player is in
+that dimension. A world that never played the add-on holds nothing of it, so its row warns of
+nothing, the first-open list's newcomers included.
 
 `CreateWorldAddonsClientGameTest` switches `tp` off in Create World, finds the screen's data packs
 reloaded without its recipes, creates the world and finds the server without them and the world's
@@ -4946,11 +4948,17 @@ World and finds the tour active and its guide book in the inventory. It saves th
 
 Each add-on is one `AddonRow` widget: the pack's `pack.png` (a `DynamicTexture` per converted root,
 loaded when first needed and released in `removed()`, with the game's `unknown_pack.png` as the
-fallback), name and version over one truncated description line, an On/Off label, and two
-`IconButton`s laid over the row's right edge (gear for `PackSettingsScreen`, disabled with a tooltip
-when no pack has settings; info for `AddonReportScreen`). A click on the row body opens it to the full
-descriptions, authors, both packs and each pack's modules with their version and description;
-the screen keeps which roots are open and rebuilds, so the column learns the new height.
+fallback), name and version over one truncated description line, a state label or an On/Off switch,
+and two `IconButton`s laid over the row's right edge (gear for `PackSettingsScreen`, disabled with a
+tooltip when no pack has settings; info for `AddonReportScreen`). With no switch the label is On or
+Off on a server the client does not host, and outside a world On in new worlds or Off in new worlds
+(`ConvertedPack.onInNewWorlds`), in grey at the end of the description line so the name keeps its
+version, since a bare On or Off there named the set the title
+screen holds and gave the player nothing to switch. A click on the row body, which a closed row's
+tooltip offers, opens it to the full descriptions, the authors and a `Contains:` line naming the
+kinds of pack; the screen keeps which roots are open and rebuilds, so the column learns the new
+height. Each pack with its version and its modules with theirs are the first lines of the
+Compatibility screen's Show details (`AddonEntry.packLines`), which a report a server sent has none of.
 **A screen hands a click only to the first of its children under the pointer** (`getChildAt` in
 `ContainerEventHandler.mouseClicked`), and the row is added before the buttons over it, so
 `AddonRow.isMouseOver` answers false over their corner; otherwise the row takes their clicks. A test
@@ -5017,7 +5025,10 @@ pause menu throws away what the player asked for and buys nothing.
   `addons/`, and given a verdict. `McAddonPaths.free` adds ` (2)` where an entry, or another file of
   the same drop, holds the name: before an archive's extension, and after a folder's whole name.
   `AddonDropScreen.confirm` lists each add-on, its packs, the verdict and its warnings, with Install
-  and Cancel. Java's own screen asks before it reads; this one reads first so the question can say
+  and Cancel. Install names how many add-ons it installs or stages (`Install 1 Add-On`), reads Update
+  when each of them is an update, and with none it is greyed out and the question says none of the
+  files can be installed. A copy the drop leaves out names the version of the newer copy that
+  installs. A card whose message names the file leaves out the title line, which would repeat it. Java's own screen asks before it reads; this one reads first so the question can say
   what each file does.
 - **Verdicts.** `NEW` installs. `AFTER_RESTART` is a new add-on `AddonRegistry.conflict` finds
   redefining a registered object, copied into `addons/` only. `.mcworld`, `.mctemplate`, a file of
@@ -5090,7 +5101,8 @@ pause menu throws away what the player asked for and buys nothing.
   verdict or outcome in `DroppedAddon.Verdict.colour()`: green installs, yellow waits for a restart,
   red is refused. An outcome's verdict is `AddonInstall.Result.became`, which is `REFUSED` where the
   install failed. A card is red for a refusal, and **Turn on in this world** sits in the card of the
-  add-on it turns on. `AddonDropClientGameTest` reads the colours back through `Card.colourOf`.
+  add-on it turns on, which leaves the card once pressed, the outcome line then saying to reopen the
+  world. `AddonDropClientGameTest` reads the colours back through `Card.colourOf`.
 
 **What could not be loaded is one sentence per file.** `PackDiscovery.read` never throws: a file
 that is no archive Java can read, an archive or folder with no `manifest.json`, a `.mcworld`, a
@@ -5935,7 +5947,7 @@ the gain, the pitch, the state and the offset of its OpenAL source after each co
 - `weather_at_position` reads `Level.precipitationAt`, which needs sky above the entity. A game test places its entity above the test box, whose ceiling shelters everything inside it.
 - A sound definition's `min_distance` is the OpenAL reference distance of the source it plays on. Java's channel sets the linear distance model with a reference distance of 0 and the attenuation distance as the greatest, so `SoundEngineMixin` sets the reference after Java's setup: full volume within `min_distance`, a linear fade to the greatest distance, which is the Bedrock wiki's reading ("the distance from the sound source after which sound volume is attenuated", default 0). Mojang publishes nothing on a `min_distance` at or past the greatest distance; the wiki says such a sound stays at full volume as far as it carries, so the reference is held 1/16 block inside it, because the unclamped linear model turns the fade round past that point. `AddonSounds.readRanges` reads the values from the active packs' `sound_definitions.json` as a set activates. `SoundRangeClientGameTest` reads the source back.
 - A `sounds.json` moment states its own `volume` and `pitch` (`EntitySounds.momentVolume`, `momentPitch`). An empty `sound` silences the moment for add-on entities too.
-- Bedrock effect ids differ from Java's in `BedrockEffectNames`; `Platform.addEffect`, `hasEffect` and `removeEffect` translate, and a script sees Bedrock's id.
+- Bedrock effect ids differ from Java's in `NameMap.EFFECTS`; `Platform.addEffect`, `hasEffect` and `removeEffect` translate, and a script sees Bedrock's id.
 - A script's `playSound` resolves a name through `BedrockSoundNames.played`: the id as written, then the pack's own definitions, then Bedrock's name (`mob.x.y` falls back to `entity.x.y`). While several add-ons ship a script the bridge has no namespace, so the pack's own definitions are skipped.
 - The census scripts need `scratchpad/bedrock` in the worktree and run without `python -I`, because they import each other.
 - A script's `addRider` asks only the vehicle (`Rides.hasRoom`) and then seats the rider by force, as `/ride` does. Java's own boarding refuses a rider for three seconds after it last got off, and Villager News takes each new villager off its vehicle, seats it on an entity of its own and puts it back in one tick. `ScriptGameTests.aScriptMovesAPigFromOneMinecartToAnotherAtOnce` holds it.
@@ -7089,6 +7101,13 @@ the way back starts from a `BlockState`: a lit furnace reports itself as `minecr
 command line is translated through `BedrockBlockNames.Resolved.command`, which writes only the
 properties the pack named, because a test for a block asks about those and no others.
 
+**Every name map reads `x` and `minecraft:x` alike, and leaves another namespace alone.** The maps
+are `convert/NameMap` (`EFFECTS` and `BIOMES`, a table each way), and `BedrockEntityNames`,
+`BedrockItemNames`, `BedrockBlockNames`, `BedrockSoundNames` and `BedrockParticles` where a name
+needs rules or a registry lookup past a table. Each takes the bare path through `Names.vanilla`, so
+no caller strips a namespace before asking. A split Bedrock identifier becomes a registry id through
+`Names.Identifier.registryId`.
+
 ## Attribute ceilings
 
 `max` on `minecraft:movement`, `minecraft:follow_range` and `minecraft:knockback_resistance` is the
@@ -7250,7 +7269,8 @@ publishes nothing:
   the Bedrock wiki says claims a bed and a bell) that `can_find_poi` takes a ticket on the nearest
   free bed, bell and job site within 48 blocks, Java's `AcquirePoi` range, every
   `update_interval_base` plus up to `update_interval_variant` ticks (60 and 40 where unstated, as
-  every vanilla dweller writes them), and gives them back when it dies or is discarded. The other
+  every vanilla dweller writes them), and gives them back when it dies or is discarded. The entity
+  keeps its tickets in `entity/PoiClaims`, which it holds as it holds its `Trader`. The other
   roles claim nothing. What each counts for is under `## Census gap: dweller-roles`.
   `preferred_profession` narrows the job site to that Java profession's (`stone_mason` is `mason`,
   the other names lose their underscores). `SleepGoal` and `WorkGoal` go
@@ -7493,7 +7513,7 @@ first, under the add-ons, the way Bedrock stacks its own pack under every pack:
 - The pack is `mojangsOwn`, so the atmospherics and lighting readers read its entries rather than leave
   them to Java as a copy (`MojangCopy`).
 - Mojang's client biomes name the game's biomes by Bedrock's ids; `ClientBiomeDefinition.collectionsNamed`
-  reads a `minecraft:` biome through `BedrockBiomeNames.toJava`, which is also what an add-on naming
+  reads a `minecraft:` biome through `NameMap.BIOMES`, which is also what an add-on naming
   `minecraft:ice_plains_spikes` means.
 - Fogs enter as the biome fog of a biome no add-on gives a fog (`BiomeFogs`, "Bedrock's fog stack and
   its biome layer"). `AddonFogs` and the server are left alone, and Java's distance fog stays while no

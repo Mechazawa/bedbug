@@ -40,7 +40,7 @@ public final class PounceGoal extends Goal {
     public PounceGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
         this.stalkSpeed = Json.number(goal, "stalk_speed", 1.2);
-        this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
+        this.persistsOnPlayers = Json.flag(goal, "set_persistent", false);
         this.stalkRange = Json.number(goal, "max_stalk_dist", 10);
         this.pounceRange = Json.number(goal, "pounce_max_dist", 5);
         this.strikeRange = Json.number(goal, "strike_dist", 2);

@@ -62,7 +62,7 @@ final class Teleporting {
             return;
         }
 
-        if (!Goals.flag(body, "random_teleports", true)) return;
+        if (!Json.flag(body, "random_teleports", true)) return;
         boolean lit = owner.level().getMaxLocalRawBrightness(owner.blockPosition()) > 7;
         double chance = lit ? Json.number(body, "light_teleport_chance", 0.01)
             : Json.number(body, "dark_teleport_chance", 0.01);
@@ -77,7 +77,7 @@ final class Teleporting {
      */
     final boolean dodges(DamageSource source) {
         JsonObject teleport = owner.components().live("minecraft:teleport");
-        if (teleport == null || !Goals.flag(teleport, "teleports_on_projectile_hit", false)) return false;
+        if (teleport == null || !Json.flag(teleport, "teleports_on_projectile_hit", false)) return false;
         if (!source.is(DamageTypeTags.IS_PROJECTILE)) return false;
         if (!Goals.filter(teleport, "projectile_filter").matches(new Filter.Context(owner,
             source.getDirectEntity(), source.getDirectEntity()))) {

@@ -43,9 +43,9 @@ public final class DefendVillageGoal extends Goal {
         this.withinRadius = Json.number(component, "within_radius",
             mob.getAttributeValue(Attributes.FOLLOW_RANGE));
         this.chance = Json.number(component, "attack_chance", 1);
-        this.mustSee = Goals.flag(component, "must_see", false);
-        this.mustReach = Goals.flag(component, "must_reach", false);
-        this.attacksOwner = Goals.flag(component, "attack_owner", false);
+        this.mustSee = Json.flag(component, "must_see", false);
+        this.mustReach = Json.flag(component, "must_reach", false);
+        this.attacksOwner = Json.flag(component, "attack_owner", false);
         this.allowed = Filter.entityTypes(component.get("entity_types"));
         this.forgetTicks = Goals.ticks(component, "must_see_forget_duration", 3);
         this.persistTicks = Goals.ticks(component, "persist_time", 0);

@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
-import at.ioexception.mcaddon.convert.BedrockBiomeNames;
+import at.ioexception.mcaddon.convert.NameMap;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
 
@@ -22,7 +22,7 @@ public record BiomeFogs(Map<String, FogDefinition> byBiome) {
         ClientBiomeDefinition.fogNames(mojangs).forEach((biome, fog) -> {
             Names.Identifier id = Names.split(biome, "minecraft");
             if (id.namespace().equals("minecraft") && fogs.containsKey(fog)) {
-                byBiome.put("minecraft:" + BedrockBiomeNames.toJava(id.path()), fogs.get(fog));
+                byBiome.put(NameMap.BIOMES.java(id.path()), fogs.get(fog));
             }
         });
         return new BiomeFogs(Map.copyOf(byBiome));

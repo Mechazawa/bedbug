@@ -34,7 +34,7 @@ import java.util.Set;
 public final class InWorldAddonsClientGameTest implements FabricClientGameTest {
     private static final String TOUR = "vvtour";
     private static final String TEST = "tp";
-    private static final String HINT = "A switch changes this world's add-ons";
+    private static final String HINT = "Changes apply the next time this world opens.";
     private static final String REOPEN = "Reopen World";
     private static final int PATIENCE = 1200;
 
@@ -77,7 +77,7 @@ public final class InWorldAddonsClientGameTest implements FabricClientGameTest {
             BundledAddonsClientGameTest.screenshot(context, shots.resolve("pause-addons-tour-on.png"));
 
             AddonRows.turn(context, TEST);
-            Assert.that(AddonRows.warning(context, TEST).contains("removed from this world"),
+            Assert.that(AddonRows.warning(context, TEST).contains("Bedbug deletes the blocks, mobs and items"),
                 "The test add-on turned off does not warn that its content leaves the world: "
                     + AddonRows.warning(context, TEST));
             AddonRows.reveal(context, screen -> AddonRows.row(TEST));

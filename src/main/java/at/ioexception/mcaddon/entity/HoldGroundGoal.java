@@ -27,7 +27,7 @@ public final class HoldGroundGoal extends Goal {
     public HoldGroundGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
         this.minRadius = Json.number(component, "min_radius", 10);
-        this.broadcast = Goals.flag(component, "broadcast", false);
+        this.broadcast = Json.flag(component, "broadcast", false);
         this.broadcastRange = Json.number(component, "broadcast_range", 0);
         this.arrivalEvent = Goals.event(component, "within_radius_event");
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));

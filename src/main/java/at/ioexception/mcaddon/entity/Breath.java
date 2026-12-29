@@ -35,11 +35,11 @@ public final class Breath {
         double seconds = Json.number(component, "totalSupply", 15);
         this.supply = Math.max(0, Goals.ticks(component, "total_supply", seconds));
         this.inhale = Math.max(0, Goals.ticks(component, "inhale_time", 0));
-        this.air = Goals.flag(component, "breathes_air", true);
-        this.water = Goals.flag(component, "breathes_water", false);
-        this.lava = Goals.flag(component, "breathes_lava", true);
-        this.solids = Goals.flag(component, "breathes_solids", false);
-        this.bubbles = Goals.flag(component, "generates_bubbles", true);
+        this.air = Json.flag(component, "breathes_air", true);
+        this.water = Json.flag(component, "breathes_water", false);
+        this.lava = Json.flag(component, "breathes_lava", true);
+        this.solids = Json.flag(component, "breathes_solids", false);
+        this.bubbles = Json.flag(component, "generates_bubbles", true);
     }
 
     /** Null for an entity whose pack gave it nothing to breathe, which therefore cannot drown. */

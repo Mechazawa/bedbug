@@ -79,7 +79,7 @@ public final class Items extends Surface {
 
         String id = BuiltInRegistries.ITEM.getKey(item).toString();
         ItemStack stack = new ItemStack(item);
-        described.addProperty("id", idOf(item));
+        described.addProperty("id", AddonItems.identifierOf(item));
         described.addProperty("localizationKey", item.getDescriptionId());
         described.addProperty("maxAmount", stack.getMaxStackSize());
         describeFood(described, stack, item);
@@ -182,15 +182,15 @@ public final class Items extends Surface {
         //? if >=1.21.2 {
         net.minecraft.world.item.component.UseRemainder remainder =
             stack.get(net.minecraft.core.component.DataComponents.USE_REMAINDER);
-        return remainder == null ? "" : idOf(remainder.convertInto().typeHolder().value());
+        return remainder == null ? "" : AddonItems.identifierOf(remainder.convertInto().typeHolder().value());
         //?} else if >=1.21 {
         /*net.minecraft.world.food.FoodProperties properties =
             stack.get(net.minecraft.core.component.DataComponents.FOOD);
         return properties == null ? ""
-            : properties.usingConvertsTo().map(left -> idOf(left.getItem())).orElse("");
+            : properties.usingConvertsTo().map(left -> AddonItems.identifierOf(left.getItem())).orElse("");
         *///?} else {
         /*Item left = item.getCraftingRemainingItem();
-        return left == null ? "" : idOf(left);
+        return left == null ? "" : AddonItems.identifierOf(left);
         *///?}
     }
 
@@ -346,11 +346,6 @@ public final class Items extends Surface {
 
     private static Item item(String itemId) {
         return itemId == null ? null : AddonItems.named(itemId);
-    }
-
-    /** The id a pack knows the item by, which is Bedrock's spelling for one of the game's own. */
-    private static String idOf(Item item) {
-        return AddonItems.identifierOf(item);
     }
 
     private static String pathOf(String itemId) {

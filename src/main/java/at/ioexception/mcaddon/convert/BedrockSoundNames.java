@@ -131,9 +131,8 @@ public final class BedrockSoundNames {
 
     /** The Java id for one of Bedrock's own sounds, or null where this version has no such event. */
     public static String java(String bedrock) {
-        String name = bedrock.startsWith("minecraft:")
-            ? bedrock.substring("minecraft:".length()) : bedrock;
-        if (name.contains(":")) return null;
+        String name = Names.vanilla(bedrock);
+        if (name == null) return null;
 
         String candidate = RENAMED.getOrDefault(name, name);
         if (!exists(candidate) && candidate.startsWith("mob.")) candidate = "entity." + candidate.substring(4);

@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -115,7 +114,7 @@ public final class Stock {
     public boolean shareable(ItemStack stack) {
         JsonObject body = owner.components().live("minecraft:shareables");
         if (body == null || roomFor(stack) <= 0) return false;
-        if (ServerEntityDefinition.flag(body, "all_items", false)) return true;
+        if (Json.flag(body, "all_items", false)) return true;
         return AddonEntity.named(body, "items", stack);
     }
 
@@ -130,7 +129,7 @@ public final class Stock {
         int cap = Json.list(body, "items").stream()
             .filter(JsonElement::isJsonObject)
             .map(JsonElement::getAsJsonObject)
-            .filter(entry -> AddonEntity.names(Goals.text(entry, "item"), id))
+            .filter(entry -> AddonEntity.names(Json.text(entry, "item", null), id))
             .findFirst()
             .map(entry -> (int) Json.number(entry, "max_amount", -1))
             .orElse((int) Json.number(body, "all_items_max_amount", -1));

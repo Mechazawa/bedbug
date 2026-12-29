@@ -231,7 +231,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.waitForScreen(AddonDropScreen.class);
         context.waitTicks(10);
         save("install-card");
-        AddonRows.click(context, "Install");
+        AddonRows.click(context, "Install 1 Add-On");
         Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonDropScreen screen
                 && screen.children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
                     && button.getMessage().getString().equals("Done"))

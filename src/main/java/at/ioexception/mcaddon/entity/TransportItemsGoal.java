@@ -82,10 +82,10 @@ public final class TransportItemsGoal extends Goal {
         this.sources = Goals.blocks(component, "source_container_types");
         this.destinations = Goals.blocks(component, "destination_container_types");
         this.maxStackSize = (int) Math.clamp(Json.number(component, "max_stack_size", 64), 1, 64);
-        this.nearest = "nearest".equals(Goals.text(component, "search_strategy"));
+        this.nearest = "nearest".equals(Json.text(component, "search_strategy", null));
         this.horizontalReach = (int) Goals.low(component, "search_distance", 64);
         this.verticalReach = (int) Goals.high(component, "search_distance", 32);
-        this.placing = switch (String.valueOf(Goals.text(component, "place_strategy"))) {
+        this.placing = switch (String.valueOf(Json.text(component, "place_strategy", null))) {
             case "with_matching" -> Placing.WITH_MATCHING;
             case "with_matching_or_empty" -> Placing.WITH_MATCHING_OR_EMPTY;
             default -> Placing.ANY;
@@ -94,7 +94,7 @@ public final class TransportItemsGoal extends Goal {
         this.initialCooldown = Goals.ticks(component, "initial_cooldown", 0);
         this.idleCooldown = Goals.ticks(component, "idle_cooldown", 20);
         this.interactionTime = Goals.ticks(component, "interaction_time", 3);
-        this.simultaneous = Goals.flag(component, "allow_simultaneous_interaction", false);
+        this.simultaneous = Json.flag(component, "allow_simultaneous_interaction", false);
         this.allowedItems = Descriptor.listed(component, "allowed_items");
         this.disallowedItems = Descriptor.listed(component, "disallowed_items");
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
