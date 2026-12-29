@@ -66,6 +66,7 @@ public sealed class AddonEntity extends PathfinderMob
     private final Trader trader = new Trader(this);
     private final Seats seats = new Seats(this);
     private final Steering steering = new Steering(this);
+    private final Leash leash = new Leash(this);
     private final Sensors sensors = new Sensors(this);
     private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
@@ -429,41 +430,11 @@ public sealed class AddonEntity extends PathfinderMob
         refreshFuse();
         home.hold();
         stock.resize();
-        releaseLeadsAGroupTook();
+        leash.releaseWhatAGroupTook();
         refreshAngerLevel();
         if (anger == null) angry.publish();
         publishLiveFlags();
     }
-
-    /**
-     * Lets go of the leads a group took with it, which `unleash_on_removal` asks for by default.
-     *
-     * `minecraft:leashable` going takes the lead off this entity, and `minecraft:leashable_to` going
-     * frees whatever was tied to it. Each is compared with what the entity carried before the groups
-     * changed, so an entity read back from storage lets go of nothing.
-     */
-    private void releaseLeadsAGroupTook() {
-        com.google.gson.JsonObject leashable = components().live("minecraft:leashable");
-        if (leashable == null && releases(heldLeashable) && isLeashed()) Platform.unleash(this);
-        heldLeashable = leashable;
-
-        com.google.gson.JsonObject leashableTo = components().live("minecraft:leashable_to");
-        if (leashableTo == null && releases(heldLeashableTo)) {
-            level().getEntities(this, getBoundingBox().inflate(LEASH_REACH),
-                other -> Platform.leashHolder(other) == this).forEach(Platform::unleash);
-        }
-        heldLeashableTo = leashableTo;
-    }
-
-    private static boolean releases(com.google.gson.JsonObject held) {
-        return held != null && Json.flag(held, "unleash_on_removal", true);
-    }
-
-    private com.google.gson.JsonObject heldLeashable;
-    private com.google.gson.JsonObject heldLeashableTo;
-
-    /** Past the distance at which Java snaps a lead on any supported version. */
-    private static final double LEASH_REACH = 16;
 
     /**
      * What the entity breathes, which a component group may change like any other component. Air
@@ -1597,25 +1568,6 @@ public sealed class AddonEntity extends PathfinderMob
         return components().has("minecraft:dimension_bound");
     }
 
-    /**
-     * Fires the events a pack wrote for a lead going on and coming off.
-     *
-     * Bedrock writes each as a trigger, which is the bare event name or the object carrying it, and
-     * a reader taking only one of the two forms finds nothing in Mojang's own entities.
-     */
-    private void leashChanged(boolean leashed) {
-        if (leashed == wasLeashed) return;
-        wasLeashed = leashed;
-
-        com.google.gson.JsonObject body = components().live("minecraft:leashable");
-        String event = leashed
-            ? ServerEntityDefinition.event(body, "on_leash")
-            : ServerEntityDefinition.event(body, "on_unleash");
-        if (event != null) EntityEvents.trigger(this, event, null);
-    }
-
-    private boolean wasLeashed;
-
     /** A lead goes on an entity carrying `minecraft:leashable` and on nothing else, as in Bedrock. */
     // 1.21 and 1.21.1 ask this of `Mob` without the annotation; 1.20.1 asks it with the player.
     //? if >=1.21.2 {
@@ -1632,71 +1584,33 @@ public sealed class AddonEntity extends PathfinderMob
     }
     *///?}
 
-    /**
-     * The preset of `minecraft:leashable` that applies to the entity holding the lead, which is the
-     * first whose `filter` holds with the holder as `other`; an empty one where none does.
-     *
-     * Its distances are blocks: the lead pulls past `hard_distance`, which Bedrock defaults to seven,
-     * and breaks past `max_distance`, which it defaults to the twelve Java breaks at as well.
-     */
-    private com.google.gson.JsonObject leashPreset() {
-        net.minecraft.world.entity.Entity holder = Platform.leashHolder(this);
-        for (com.google.gson.JsonElement entry
-            : components().list("minecraft:leashable", "presets")) {
-            if (!entry.isJsonObject()) continue;
-
-            com.google.gson.JsonObject preset = entry.getAsJsonObject();
-            if (holder == null && preset.has("filter")) continue;
-            if (holder == null || Goals.filter(preset, "filter")
-                .matches(new Filter.Context(this, holder, holder))) {
-                return preset;
-            }
-        }
-        return new com.google.gson.JsonObject();
-    }
-
     // Before 26 Java fixes how far a lead stretches and gives an entity no say in it.
     //? if >=26 {
     @Override
     public double leashSnapDistance() {
-        return definition == null ? super.leashSnapDistance() : Json.number(leashPreset(), "max_distance", 12);
+        return definition == null ? super.leashSnapDistance() : leash.snapDistance();
     }
 
     @Override
     public double leashElasticDistance() {
-        return definition == null ? super.leashElasticDistance() : Json.number(leashPreset(), "hard_distance", 7);
+        return definition == null ? super.leashElasticDistance() : leash.elasticDistance();
     }
 
-    /** `quad_dampened` is four springs, one at each side, which is Java's quad lead. */
     @Override
     public boolean supportQuadLeash() {
-        return definition != null && "quad_dampened".equals(Json.text(leashPreset(), "spring_type", null));
+        return definition != null && leash.quad();
     }
 
-    /** `soft_distance` is how far off the holder the entity starts walking back towards it. */
     @Override
     public void closeRangeLeashBehaviour(net.minecraft.world.entity.Entity holder) {
-        if (definition == null || distanceTo(holder) > Json.number(leashPreset(), "soft_distance", 4)) {
-            super.closeRangeLeashBehaviour(holder);
-        }
+        if (definition == null || leash.walksBackTo(holder)) super.closeRangeLeashBehaviour(holder);
     }
     //?}
 
-    /**
-     * Whether a player may take the lead off whatever else holds this entity.
-     *
-     * `can_be_stolen` is Bedrock's answer, and it defaults to yes. From 26 Java lets a player with a
-     * lead take a mob off a post or another mob, so a pack saying no refuses that player; before 26
-     * Java lets nobody take a mob that is already tied, which is the answer a pack saying no wants.
-     */
     //? if >=26 {
     @Override
     public boolean canHaveALeashAttachedTo(net.minecraft.world.entity.Entity holder) {
-        boolean stealing = holder instanceof Player && isLeashed() && getLeashHolder() != holder;
-        if (stealing && !components().flag("minecraft:leashable", "can_be_stolen", true)) {
-            return false;
-        }
-        return super.canHaveALeashAttachedTo(holder);
+        return !leash.stolenBy(holder) && super.canHaveALeashAttachedTo(holder);
     }
     //?}
 
@@ -2443,7 +2357,7 @@ public sealed class AddonEntity extends PathfinderMob
             angry.calmDown();
             rememberSomethingNearby();
             trader.resupply();
-            leashChanged(isLeashed());
+            leash.notice();
             noticeRaidWon();
             rise();
             manageAsTrader();
