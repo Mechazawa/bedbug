@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -43,7 +43,7 @@ public final class HighShadowClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time false");
             CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 client.options.cloudStatus().set(CloudStatus.FANCY);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
             });
@@ -73,7 +73,7 @@ public final class HighShadowClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 client.options.cloudStatus().set(clouds);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
         }
     }

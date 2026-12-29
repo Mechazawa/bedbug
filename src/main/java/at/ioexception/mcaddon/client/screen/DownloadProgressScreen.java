@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.GraphicsMode;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -106,7 +107,7 @@ public final class DownloadProgressScreen extends Screen {
         panelRight = panelLeft + panelWidth;
         panelBottom = panelTop + panelHeight;
 
-        Platform.addRenderable(this, Platform.renderable(this::draw));
+        PlatformRender.addRenderable(this, PlatformRender.renderable(this::draw));
         int buttonTop = panelBottom - PADDING - BUTTON_HEIGHT;
         int half = (inner - GAP) / 2;
         int left = panelLeft + PADDING;
@@ -145,7 +146,7 @@ public final class DownloadProgressScreen extends Screen {
         if (stageNow() != stage) rebuildWidgets();
     }
 
-    private void draw(Platform.Painter painter) {
+    private void draw(PlatformRender.Painter painter) {
         Panels.framed(painter, panelLeft, panelTop, panelRight, panelBottom, Panels.FACE);
         int rule = panelTop + HEADER;
         painter.fill(panelLeft + Panels.BORDER, rule - 1, panelRight - Panels.BORDER, rule, Panels.DARK);

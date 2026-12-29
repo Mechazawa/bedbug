@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -40,7 +40,7 @@ public final class GlintClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("summon armor_stand 0.5 " + (Stage.FLOOR + 1) + " 2 {Rotation:[180f,0f],"
                 + "NoGravity:1b,Invisible:1b}");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             // A glint standing still lays the same light on the helmet at noon and at midnight.
             double speed = context.computeOnClient(client -> client.options.glintSpeed().get());
             context.runOnClient(client -> client.options.glintSpeed().set(0.0));

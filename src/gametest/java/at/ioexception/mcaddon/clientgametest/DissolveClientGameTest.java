@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -34,7 +34,7 @@ public final class DissolveClientGameTest implements FabricClientGameTest {
             int floor = Stage.FLOOR;
             world.getServer().runCommand("summon tp:wane 0.5 " + (floor + 1) + " 2.5 {NoAI:1b}");
             Entities.waitForClient(context, "tp:wane");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             Vec3 top = new Vec3(0.5, floor + 1.5, 2.5);
             Stage.lookAt(context, top);
             context.waitTicks(20);
@@ -43,7 +43,7 @@ public final class DissolveClientGameTest implements FabricClientGameTest {
             int[] pixels = shaders.pixelsAt(top, List.of(new Vec3(0.5, floor + 1.25, 2.25),
                 top.add(0.15625, 0, 0)));
 
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
             Entities.discardAll(context, world.getServer(), "tp:wane");
             Assert.that(isWhite(pixels[0]), () -> "the side of tp:wane, where its skin is clear, shows "
                 + Integer.toHexString(pixels[0]) + ", not the white of its mask.");

@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.FireOverlay;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -81,7 +81,7 @@ public final class FireClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 client.options.bobView().set(false);
                 client.options.damageTiltStrength().set(0.0);
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 PARTS.forEach(part -> VibrantParts.set(part, true));
             });
             Worlds.waitForChunks(world);
@@ -90,12 +90,12 @@ public final class FireClientGameTest implements FabricClientGameTest {
             int[][] white = framesBefore(context, world, "white_concrete");
             int[][] blue = framesBefore(context, world, "blue_concrete");
             int[][] hand = handFrames(context, world);
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             double glow = burningPigGlow(context, world);
 
             context.runOnClient(client -> {
                 PARTS.forEach(part -> VibrantParts.set(part, false));
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 
@@ -133,7 +133,7 @@ public final class FireClientGameTest implements FabricClientGameTest {
         Stage.hold(context, world, "minecraft:stone", 1);
         context.waitTicks(20);
         int[] bare = frame(context);
-        context.runOnClient(client -> Platform.hideHud(client, false));
+        context.runOnClient(client -> PlatformRender.hideHud(client, false));
         context.waitTicks(5);
         int[] held = frame(context);
         burn(context, world, true);
@@ -335,7 +335,7 @@ public final class FireClientGameTest implements FabricClientGameTest {
         VibrantShaders.exposeAfresh(context);
         context.waitTicks(3);
         AtomicReference<int[]> read = new AtomicReference<>();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (NativeImage owned = image) {
                 int width = owned.getWidth();
                 int height = owned.getHeight();

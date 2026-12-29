@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.screen;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 
 /** The frame of Java's pop-up sprite, drawn with fills: a black edge, a light and a grey bevel and a dark face. */
 final class Panels {
@@ -14,7 +14,7 @@ final class Panels {
     private Panels() {
     }
 
-    static void framed(Platform.Painter painter, int left, int top, int right, int bottom, int face) {
+    static void framed(PlatformRender.Painter painter, int left, int top, int right, int bottom, int face) {
         painter.fill(left, top, right, bottom, DARK);
         painter.fill(left + 1, top + 1, right - 1, bottom - 1, LIGHT);
         painter.fill(left + 2, top + 2, right - 1, bottom - 1, MIDDLE);

@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.SkyScattering;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -65,7 +65,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("time set noon");
             CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 client.options.cloudStatus().set(CloudStatus.OFF);
             });
             context.waitTicks(5);
@@ -142,7 +142,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false);
                 client.options.cloudStatus().set(clouds);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("tick unfreeze");
         }
@@ -252,7 +252,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
     private static int centre(ClientGameTestContext context) {
         AtomicInteger pixel = new AtomicInteger();
         AtomicBoolean read = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 pixel.set(image.getPixel(image.getWidth() / 2, image.getHeight() / 2));
             }

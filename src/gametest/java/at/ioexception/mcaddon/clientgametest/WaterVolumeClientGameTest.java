@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -57,7 +57,7 @@ public final class WaterVolumeClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, true);
                 VibrantParts.set(VibrantVisuals.PBR, true);
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
             });
             Worlds.waitForClient(context, client -> ClientSession.current().fog() != null, PATIENCE,
                 () -> "the pushed tp:clear never reached the client.");
@@ -93,7 +93,7 @@ public final class WaterVolumeClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
                 VibrantParts.set(VibrantVisuals.WATER, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 

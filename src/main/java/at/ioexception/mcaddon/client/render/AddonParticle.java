@@ -14,7 +14,7 @@ import at.ioexception.mcaddon.registry.AddonBlocks;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.core.BlockPos;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -608,7 +608,7 @@ public class AddonParticle extends SingleQuadParticle {
     }
 
     private Vector3f towardsCamera(float partialTick) {
-        Vec3 eye = Platform.cameraPosition();
+        Vec3 eye = PlatformRender.cameraPosition();
         return new Vector3f(
             (float) (eye.x - Mth.lerp(partialTick, xo, x)),
             (float) (eye.y - Mth.lerp(partialTick, yo, y)),

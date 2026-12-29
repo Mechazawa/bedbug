@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -45,7 +45,7 @@ public final class ReflectionOccluderClientGameTest implements FabricClientGameT
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 Reflections.OPTION.set(Reflections.ULTRA);
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
             });
             world.getServer().runCommand("tp @a 0.5 " + (floor + 4) + " 0.5 0 0");
             context.waitFor(client -> client.player.getY() == floor + 4);
@@ -59,7 +59,7 @@ public final class ReflectionOccluderClientGameTest implements FabricClientGameT
             context.runOnClient(client -> {
                 Reflections.OPTION.set(Reflections.OFF);
                 VibrantParts.set(VibrantVisuals.PBR, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 

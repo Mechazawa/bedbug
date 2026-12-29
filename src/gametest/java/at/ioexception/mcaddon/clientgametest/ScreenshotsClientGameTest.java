@@ -17,6 +17,7 @@ import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -148,7 +149,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                     .filter(group -> only.isEmpty() || only.contains(group.getKey()))
                     .forEach(group -> group.getValue().run());
             }
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
         }
     }
 
@@ -465,7 +466,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
      */
     private void scenes() {
         server.runCommand("gamemode spectator @a");
-        context.runOnClient(client -> Platform.hideHud(client, true));
+        context.runOnClient(client -> PlatformRender.hideHud(client, true));
         shootAt(12150, "hero", 5.5, 1.3, 1.0, -10.0, 2.2, -2.0);
         shootAt(2000, "mobs", 3.5, 1.4, -3.8, -0.8, 1.1, 1.0);
 
@@ -565,7 +566,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void meadow() {
         server.runCommand("tick unfreeze");
         server.runCommand("gamemode spectator @a");
-        context.runOnClient(client -> Platform.hideHud(client, true));
+        context.runOnClient(client -> PlatformRender.hideHud(client, true));
         String said = Worlds.said(server, "execute positioned " + (centreX + FIELD_AWAY) + " " + floor + " "
             + centreZ + " run locate biome minecraft:plains");
         Matcher found = LOCATED.matcher(said);
@@ -637,7 +638,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void pointLights() {
         server.runCommand("tick unfreeze");
         server.runCommand("gamemode spectator @a");
-        context.runOnClient(client -> Platform.hideHud(client, true));
+        context.runOnClient(client -> PlatformRender.hideHud(client, true));
         centreZ += ROOM_AWAY;
         floor = ROOM_FLOOR;
         server.runCommand("tp @a " + centreX + " " + (floor + 3) + " " + centreZ);
@@ -697,7 +698,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void save(String name) {
         Path file = out.resolve(name + ".png");
         AtomicBoolean written = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 image.writeToFile(file);
             } catch (IOException failure) {

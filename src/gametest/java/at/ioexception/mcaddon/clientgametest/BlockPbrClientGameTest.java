@@ -8,7 +8,7 @@ import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -69,7 +69,7 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("setblock 0 " + (Stage.FLOOR + 1) + " 2 tp:tilt");
             world.getServer().runCommand("setblock 2 " + (Stage.FLOOR + 1) + " 2 minecraft:white_concrete");
             world.getServer().runCommand("setblock -2 " + (Stage.FLOOR + 1) + " 2 minecraft:light_gray_concrete");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             Worlds.waitForChunks(world);
             Vec3 tilt = new Vec3(0.5, Stage.FLOOR + 2, 2.5);
             Vec3 plain = new Vec3(2.5, Stage.FLOOR + 2, 2.5);
@@ -329,7 +329,7 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
         double outerOn = VibrantShaders.luminance(shaders.pixelAt(outer));
         context.runOnClient(client -> {
             VibrantParts.set(VibrantVisuals.PBR, false);
-            Platform.hideHud(client, false);
+            PlatformRender.hideHud(client, false);
         });
         world.getServer().runCommand("fill -4 " + floor + " -7 4 " + (floor + 6) + " 3 minecraft:air");
 

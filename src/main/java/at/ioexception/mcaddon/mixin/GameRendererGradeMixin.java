@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.GradePass;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -38,6 +38,7 @@ public abstract class GameRendererGradeMixin {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
 
-        GradePass.draw(Platform.mainRenderTarget(client), ColourGrading.at(client.level, Platform.cameraPosition()));
+        GradePass.draw(PlatformRender.mainRenderTarget(client), ColourGrading.at(client.level,
+            PlatformRender.cameraPosition()));
     }
 }

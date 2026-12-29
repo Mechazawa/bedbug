@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.CloudGrid;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -54,7 +55,7 @@ public final class CloudClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tick freeze");
             CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 client.options.cloudStatus().set(CloudStatus.FANCY);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
             });
@@ -78,7 +79,7 @@ public final class CloudClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 client.options.cloudStatus().set(clouds);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("tick unfreeze");
         }
@@ -118,7 +119,7 @@ public final class CloudClientGameTest implements FabricClientGameTest {
         return context.computeOnClient(client -> {
             int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
             float sunAngle = CameraSkyLight.sunAngle();
-            Vector3f fullSky = CameraSkyLight.lighting(Platform.mainCamera(client), 1).directional();
+            Vector3f fullSky = CameraSkyLight.lighting(PlatformRender.mainCamera(client), 1).directional();
             float[] down = {0, -1, 0};
             float shade = CloudLight.shade(down);
             float[] colour = CloudLight.colour(tick, 0, 0);
@@ -146,7 +147,7 @@ public final class CloudClientGameTest implements FabricClientGameTest {
     private static boolean inside(ClientGameTestContext context) {
         AtomicBoolean all = new AtomicBoolean();
         AtomicBoolean read = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 int x = image.getWidth() / 2;
                 int y = image.getHeight() / 2;

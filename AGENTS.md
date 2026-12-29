@@ -199,10 +199,10 @@ its property is empty. Nothing the mod calls changed between `26.4-rc-1` and the
   (`RenderPassLayouts.COLOR_ONLY`), and `getCompiledPipeline` takes the pass's `activeSubpass()`.
 - Entity renderers and particle providers are client registries (`BuiltInClientRegistries`), frozen
   once the client has started. Fabric's `EntityRendererRegistry` is gone
-  (`Platform.registerEntityRenderer`). A late add-on writes into them through
+  (`PlatformRender.registerEntityRenderer`). A late add-on writes into them through
   `RegistryEdits.adding`. One provider value cannot be registered under two names.
 - `Renderable`, `extractWidgetRenderState` and `extractContents` take only the graphics, and the
-  pointer is `graphics.mouseX()`. `Screen.addRenderableOnly` is gone (`Platform.addRenderable`),
+  pointer is `graphics.mouseX()`. `Screen.addRenderableOnly` is gone (`PlatformRender.addRenderable`),
   and so is `isHoveredOrFocused`. Fabric's HUD element has no delta. `GridLayoutTab` has no title
   constructor. `extractEntityInInventoryFollowsMouse` moved to `EntityPortraitWidget` and reads the
   pointer only, so the paper doll works out its turns itself.
@@ -578,7 +578,7 @@ These are the checks it runs, and what each one catches:
   it. **No test calls the test API's `context.takeScreenshot` while a world is open.** It draws a
   frame of its own, and on 26.1.2 Sodium refuses that frame with `Global terrain uniforms have not
   been updated`, which ends the whole shard. A test that needs the frame's pixels reads them through
-  `Screenshot.takeScreenshot(Platform.mainRenderTarget(client), ...)`, as
+  `Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), ...)`, as
   `ColourGradingClientGameTest` does.
 
   **The drawing side is read back through what it hands the frame.** Four helpers in the same
@@ -1692,7 +1692,7 @@ These are the checks it runs, and what each one catches:
   `GuiGraphicsExtractorMixin`, counts into `Drawn`: a hidden piece's sprite stops being drawn while
   another piece's goes on. The bystander's display is hidden first and has to leave the client's
   alone, and nothing the client is told may reach the bystander. The paper doll is this mod's own
-  layer, `client.render.PaperDoll`, drawn through `Platform.Painter.entity` with the inventory's
+  layer, `client.render.PaperDoll`, drawn through `PlatformRender.Painter.entity` with the inventory's
   own helper for a mob that follows the pointer, so the mixin counts it at `GuiGraphicsExtractor.entity`:
   the test puts the player in a boat with `/ride` and finds no doll while the option is as the game
   started, presses the doll's button in the video settings on, hides and resets the doll, reads it
@@ -3068,7 +3068,7 @@ over the graded wall and no fire over the top edge, finds the pixels of a held b
 unchanged by the fire, and reads a burning pig's fire in a dark room past 40 lux.
 Before 26 the grade still runs after `renderLevel`. The pass copies the main target's colour aside and draws one triangle back over it through
 `assets/mcaddon/shaders/post/colour_grade.fsh`, a pipeline registered with `RenderPipelines.register`
-as the client starts so the shader manager compiles it with the game's own. `Platform.screenPipeline`,
+as the client starts so the shader manager compiles it with the game's own. `PlatformRender.screenPipeline`,
 `screenPass` and `drawScreenTriangle` hold what 26.1.2 and 26.2 spell differently. Before 26 the pass
 draws nothing and the conversion names every grading file. The arithmetic is Bedrock's
 `ColorPostProcessing` fragment shader (veka0/mcbe-shader-codebase) with the average luminance at its
@@ -4267,7 +4267,7 @@ wiki's form pictures and the Minecraft Wiki's NPC page):
   label and the lines under it dimmer, as Bedrock's `long_form` draws a button's second line. Every
   line is cut to the button's width.
 - A scene's description carries the NPC's entity id as `npc` (`Dialogues.show`); the screen draws a
-  living NPC in a portrait box left of the column through `Platform.Painter.entity`.
+  living NPC in a portrait box left of the column through `PlatformRender.Painter.entity`.
 
 `FormClientGameTest.seeTheIcons` reads the icons back through the test source set's
 `GuiGraphicsExtractorMixin` (`blit` of a whole texture and `item`) and the panel, window and title
@@ -4300,7 +4300,7 @@ and factories, both pure, so they read the same on every version.
 - **The title and action bar are taken as they arrive.** `HudTextMixin` hands each `setTitle`,
   `setSubtitle` and `setOverlayMessage` to `client/render/PackHudText`, which drops Java's own when a
   pack hides Bedrock's for that text. It is a mixin of its own beside `HudMixin`, and the pack's
-  controls are drawn by a layer added through `Platform.drawOverHud`.
+  controls are drawn by a layer added through `PlatformRender.drawOverHud`.
 - **What is not drawn is reported by file or control** through `UiDefinitions.gaps`, called from
   `PackFiles.report`: a file changing a screen outside `server_form` and `hud` (followed through every
   name they mention), an undrawn control type, `anims`, a font size and a `custom_form` layout.
@@ -4538,7 +4538,7 @@ A frame rate is read as 30 one-second samples of `Minecraft.getFps()` under `cpu
 frames a second after a minute.
 
 `GraphicsMode.describe` adds `options.mcaddon.graphicsMode.tooltip.vulkan` while
-`Platform.drawsWithOpenGlBesideVulkan` and `VibrantPack.irisRunsOnVulkan` hold, which
+`PlatformRender.drawsWithOpenGlBesideVulkan` and `VibrantPack.irisRunsOnVulkan` hold, which
 `SettingsClientGameTest` reads against Iris's version. The README and the Modrinth page recommend
 Vulkan on 26.3.
 
@@ -4975,7 +4975,7 @@ presses these buttons with the pointer (`AddonRows.turn` and `click`), because `
 by. Java's Edit World fills a window 240 high with 6 pixels to spare, so `EditWorldScreenMixin`
 shrinks the gap over Save and Cancel to nothing to make room for its button, and
 `EditWorldAddonsClientGameTest` asks that every widget stays on the screen. The row
-draws through `Platform.paint`, and the gear and info pictures are this mod's own
+draws through `PlatformRender.paint`, and the gear and info pictures are this mod's own
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
 and later only. `AddonReportScreen` shows a `report.Compatibility`; see "The compatibility report".
 
@@ -5315,7 +5315,7 @@ A material instance's `tint_method` is `bedrock.behaviour.MaterialTint`, read on
 the textures are. The converter gives every face of a tinted instance a Java `tintindex`, the method's
 place in `MaterialTint.Method`, and writes a plain cube with a tint as its own element under
 `minecraft:block/block`, since `cube` and `cube_all` carry no tint index. On the client
-`Platform.registerBlockTints` (26 and later) gives each block `AddonBlocks.tinted()` names one list of
+`PlatformRender.registerBlockTints` (26 and later) gives each block `AddonBlocks.tinted()` names one list of
 Java's `BlockTintSource`s in that order, through Fabric's `BlockColorRegistry`, and the block's item
 model names Java's defaults as its `tints`. A name Mojang does not list is reported. Decided here,
 since Mojang says only that the methods read the biome's rain and temperature: `grass` is Java's

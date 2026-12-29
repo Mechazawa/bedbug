@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.BlockLightQuality;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -44,7 +44,7 @@ public final class LightFlickerClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("time set midnight");
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 client.options.particles().set(ParticleStatus.MINIMAL);
             });
 
@@ -74,7 +74,7 @@ public final class LightFlickerClientGameTest implements FabricClientGameTest {
                 BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD);
                 VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false);
                 client.options.particles().set(ParticleStatus.ALL);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("fill -11 " + floor + " -11 11 " + (floor + 7) + " 11 minecraft:air");
             world.getServer().runCommand("gamerule advance_time true");

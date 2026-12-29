@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -63,7 +63,7 @@ public final class CrackClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("setblock 1 " + (Stage.FLOOR + 3) + " 1 light[level=15]");
             world.getServer().runCommand("setblock " + BLOCK.getX() + " " + BLOCK.getY() + " " + BLOCK.getZ()
                 + " minecraft:blue_terracotta");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             Worlds.waitForChunks(world);
             Stage.lookAt(context, new Vec3(0.5, BLOCK.getY() + 0.5, BLOCK.getZ()));

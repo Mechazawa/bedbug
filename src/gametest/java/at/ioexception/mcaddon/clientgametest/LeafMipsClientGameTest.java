@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.BlockAtlasMips;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -54,7 +54,7 @@ public final class LeafMipsClientGameTest implements FabricClientGameTest {
                 double java;
                 try (VibrantShaders _ = VibrantShaders.choose(context)) {
                     Stage.build(context, world, "spectator");
-                    context.runOnClient(client -> Platform.hideHud(client, true));
+                    context.runOnClient(client -> PlatformRender.hideHud(client, true));
                     int eye = Stage.FLOOR + 2;
                     double perPixel = context.computeOnClient(client -> 2 * Math.tan(Math.toRadians(FOV / 2.0))
                         / client.getWindow().getHeight());
@@ -77,7 +77,7 @@ public final class LeafMipsClientGameTest implements FabricClientGameTest {
                     Worlds.waitForChunks(world);
                     context.waitTicks(40);
                     java = redShare(context, halfSide);
-                    context.runOnClient(client -> Platform.hideHud(client, false));
+                    context.runOnClient(client -> PlatformRender.hideHud(client, false));
                 }
                 System.out.println("Leaf holes with Bedrock's mip alpha " + boxed + ", with Java's " + java);
 
@@ -113,7 +113,7 @@ public final class LeafMipsClientGameTest implements FabricClientGameTest {
     /** The share of red among the red and green pixels within `halfSide` pixels of the frame's middle. */
     private static double redShare(ClientGameTestContext context, int halfSide) {
         AtomicReference<double[]> counts = new AtomicReference<>();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 int middleX = image.getWidth() / 2;
                 int middleY = image.getHeight() / 2;

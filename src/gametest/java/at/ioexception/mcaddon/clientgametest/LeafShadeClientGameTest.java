@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -54,7 +54,7 @@ public final class LeafShadeClientGameTest implements FabricClientGameTest {
                     + -(HALF_WIDTH - 1) + " " + (HALF_WIDTH - 1) + " " + (CEILING - 1) + " " + (HALF_WIDTH - 1)
                     + " light[level=15]");
                 world.getServer().runCommand("setblock " + BUMP + " " + (CEILING - 1) + " 0 stone");
-                context.runOnClient(client -> Platform.hideHud(client, true));
+                context.runOnClient(client -> PlatformRender.hideHud(client, true));
                 Worlds.waitForChunks(world);
                 Stage.lookAt(context, new Vec3(0.5, CEILING, 0.5));
                 context.waitTicks(10);
@@ -63,7 +63,7 @@ public final class LeafShadeClientGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             Worlds.waitForChunks(world);
             int[] java = frame(context);
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
 
             List<Double> leaves = new ArrayList<>();
             List<Double> stone = new ArrayList<>();
@@ -100,7 +100,7 @@ public final class LeafShadeClientGameTest implements FabricClientGameTest {
     /** Every pixel of the frame drawn now, as ARGB, row by row. */
     private static int[] frame(ClientGameTestContext context) {
         AtomicReference<int[]> pixels = new AtomicReference<>();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 int[] read = new int[image.getWidth() * image.getHeight()];
                 for (int y = 0; y < image.getHeight(); y++) {

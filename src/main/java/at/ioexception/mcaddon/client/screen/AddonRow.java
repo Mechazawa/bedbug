@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.screen;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.report.Verdict;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -210,7 +210,7 @@ public final class AddonRow extends AbstractWidget {
     //?}
         int left = getX();
         int top = getY();
-        Platform.paint(graphics, painter -> {
+        PlatformRender.paint(graphics, painter -> {
             painter.fill(left, top, left + width, top + height, BACKGROUND);
             if (isHovered() || isFocused()) {
                 painter.fill(left, top, left + width, top + 1, OUTLINE);

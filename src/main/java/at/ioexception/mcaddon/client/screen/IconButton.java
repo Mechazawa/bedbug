@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.screen;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -36,7 +36,7 @@ final class IconButton extends AbstractButton {
     protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
     //?}
         extractDefaultSprite(graphics);
-        Platform.paint(graphics, painter -> painter.image(active ? picture : dimmed,
+        PlatformRender.paint(graphics, painter -> painter.image(active ? picture : dimmed,
             getX() + (SIZE - PICTURE) / 2, getY() + (SIZE - PICTURE) / 2, PICTURE, PICTURE));
     }
 

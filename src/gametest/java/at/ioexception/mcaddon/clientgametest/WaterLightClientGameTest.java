@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.WaterLight;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -68,7 +68,7 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tp @a " + EYE.x + " " + (EYE.y - 1.62) + " " + EYE.z);
             context.waitFor(client -> client.player.getEyePosition().distanceTo(EYE) < 1e-3);
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 VibrantParts.set(VibrantVisuals.WATER, true);
             });
             Worlds.waitForChunks(world);
@@ -83,7 +83,7 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             coveredPool(context, world);
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
         }

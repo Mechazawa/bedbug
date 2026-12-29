@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.clientgametest.mixin.EndFlashAccessor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -88,7 +88,7 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
                 () -> "the screen shown while the End loads never closed.");
             world.getServer().runCommand("execute in minecraft:the_end run tp @a 300.5 100 300.5 0 -90");
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 VibrantParts.set(VibrantVisuals.PBR, true);
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true);
             });
@@ -105,7 +105,7 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false);
                 VibrantParts.set(VibrantVisuals.PBR, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
 
             float[] texture = context.computeOnClient(client ->

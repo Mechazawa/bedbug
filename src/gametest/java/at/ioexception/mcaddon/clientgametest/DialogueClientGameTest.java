@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -101,7 +102,7 @@ public final class DialogueClientGameTest implements FabricClientGameTest {
         int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
         List<String> spilled = new ArrayList<>();
         AtomicBoolean read = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 for (int x : new int[] {(box.left() + 1) * scale, (box.right() - 1) * scale - 1}) {
                     for (int y = (box.top() + 1) * scale; y < (box.bottom() - 1) * scale; y++) {

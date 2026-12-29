@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -37,7 +37,7 @@ public enum GraphicsMode implements OptionChoice {
     public static Component describe() {
         MutableComponent tooltip = Component.translatable(VibrantPack.irisLoaded() ? KEY + ".tooltip"
             : KEY + ".tooltip.withoutIris");
-        return Platform.drawsWithOpenGlBesideVulkan() && VibrantPack.irisRunsOnVulkan()
+        return PlatformRender.drawsWithOpenGlBesideVulkan() && VibrantPack.irisRunsOnVulkan()
             ? tooltip.append("\n\n").append(Component.translatable(KEY + ".tooltip.vulkan")) : tooltip;
     }
 

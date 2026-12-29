@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PendingUpdates;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -316,7 +317,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
     private static void screenshot(ClientGameTestContext context, String name) {
         Path file = FabricLoader.getInstance().getGameDir().resolve("drop-screenshots").resolve(name + ".png");
         context.waitTicks(2);
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 Files.createDirectories(file.getParent());
                 image.writeToFile(file);

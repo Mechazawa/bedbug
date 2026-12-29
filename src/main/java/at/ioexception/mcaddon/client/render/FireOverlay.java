@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -80,7 +80,7 @@ public final class FireOverlay {
         handDepthKept = false;
         if (!replacesJavas() || client.player == null || !client.player.isOnFire()) return;
 
-        GpuTexture depth = Platform.mainRenderTarget(client).getDepthTexture();
+        GpuTexture depth = PlatformRender.mainRenderTarget(client).getDepthTexture();
         if (depth == null) return;
         int width = depth.getWidth(0);
         int height = depth.getHeight(0);
@@ -102,7 +102,7 @@ public final class FireOverlay {
     public static void draw(TextureAtlasSprite sprite) {
         if (!handDepthKept) return;
         Minecraft client = Minecraft.getInstance();
-        RenderTarget target = Platform.mainRenderTarget(client);
+        RenderTarget target = PlatformRender.mainRenderTarget(client);
         int width = target.getColorTexture().getWidth(0);
         int height = target.getColorTexture().getHeight(0);
         float handFov = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.hudFov;

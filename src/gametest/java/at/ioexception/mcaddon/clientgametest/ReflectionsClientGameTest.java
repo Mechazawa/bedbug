@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.SkyScattering;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -80,7 +80,7 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand(wall + "minecraft:red_concrete");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, true);
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
             });
             Worlds.waitForChunks(world);
             Vec3 mirror = new Vec3(0.5, floor + 1, 6.5);
@@ -119,7 +119,7 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             double[] acrossRow = acrossRow(context, world, shaders, floor);
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 
@@ -242,8 +242,8 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
         UngradedFrame.Frame frame = UngradedFrame.next(context);
         double read = luminance(sceneOf(shaders, frame, low)) / luminance(sceneOf(shaders, frame, high));
         double[] expected = context.computeOnClient(client -> {
-            Vec3 eye = Platform.mainCamera(client).position();
-            SkyScattering.Around sky = SkyScattering.around(client.level, Platform.mainCamera(client), 1);
+            Vec3 eye = PlatformRender.mainCamera(client).position();
+            SkyScattering.Around sky = SkyScattering.around(client.level, PlatformRender.mainCamera(client), 1);
             Assert.that(sky != null && sky.painted() >= 1, () -> "the sky scattering paints only part of the sky.");
             Vector3f down = reflectedOffWall(low.subtract(eye));
             Vector3f up = reflectedOffWall(high.subtract(eye));

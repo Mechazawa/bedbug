@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.server.PlayerCameras;
 import at.ioexception.mcaddon.server.PlayerFogs;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -130,24 +131,24 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Vec3 above = server.computeOnServer(minecraft -> client(minecraft).position().add(0, 10, 0));
         server.runCommand("bedrock camera " + player + " set minecraft:free pos " + above.x + " " + above.y + " "
             + above.z + " rot 30 60");
-        Worlds.waitForClient(context, client -> Platform.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformRender.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
             () -> "Expected /camera set with pos " + above + " to put the client's camera there and found it at "
-                + Platform.cameraPosition() + ".");
+                + PlatformRender.cameraPosition() + ".");
         stillSent(server, bystander, PlayerCameras.KIND, "the camera set for " + player);
 
         server.runCommand("bedrock camerashake add " + Bystander.NAME + " 4 10");
         waitForSent(context, server, bystander, PlayerCameras.SHAKE, 1);
-        quiet(context, client -> Platform.cameraPosition().distanceTo(above) < TOLERANCE,
+        quiet(context, client -> PlatformRender.cameraPosition().distanceTo(above) < TOLERANCE,
             "a camera shake for " + Bystander.NAME + " moved the client's camera off " + above);
 
         server.runCommand("bedrock camerashake add " + player + " 4 10");
-        Worlds.waitForClient(context, client -> Platform.cameraPosition().distanceTo(above) > 0.05, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformRender.cameraPosition().distanceTo(above) > 0.05, PATIENCE,
             () -> "Expected a camera shake for " + player + " to move the client's camera off " + above
-                + " and found it at " + Platform.cameraPosition() + ".");
+                + " and found it at " + PlatformRender.cameraPosition() + ".");
         server.runCommand("bedrock camerashake stop " + player);
-        Worlds.waitForClient(context, client -> Platform.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
+        Worlds.waitForClient(context, client -> PlatformRender.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
             () -> "Expected /camerashake stop to put the client's camera back at " + above + " and found it at "
-                + Platform.cameraPosition() + ".");
+                + PlatformRender.cameraPosition() + ".");
         stillSent(server, bystander, PlayerCameras.SHAKE, "the shakes for " + player);
 
         server.runCommand("bedrock camera " + player + " clear");
@@ -191,9 +192,9 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Worlds.waitForClient(context, client -> Boolean.TRUE.equals(settled(id)), PATIENCE,
             () -> "Expected the client to be told tp:wisp settled and found " + settled(id) + ".");
         RenderType calm = context.computeOnClient(client ->
-            Platform.renderType(PackTextures.of("tp:wisp", "textures/entity/ember"), false, false, false));
+            PlatformRender.renderType(PackTextures.of("tp:wisp", "textures/entity/ember"), false, false, false));
         RenderType restless = context.computeOnClient(client ->
-            Platform.renderType(PackTextures.of("tp:wisp", "textures/entity/tailor_base"), false, false, false));
+            PlatformRender.renderType(PackTextures.of("tp:wisp", "textures/entity/tailor_base"), false, false, false));
         Frames.waitFor(context, wisp, frame -> drawnWith(frame, calm),
             last -> "Expected a settled tp:wisp drawn with Texture.default and found " + drawn(last) + ".");
 

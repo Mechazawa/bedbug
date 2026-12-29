@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -95,7 +95,8 @@ public final class UnderwaterLight {
                     if (gone == null) continue;
                     gone.forgotten = true;
                     if (gone.spreads && (dx | dy | dz) != 0) {
-                        Platform.rebuildSection(Minecraft.getInstance(), sectionX + dx, sectionY + dy, sectionZ + dz);
+                        PlatformRender.rebuildSection(Minecraft.getInstance(), sectionX + dx, sectionY + dy,
+                            sectionZ + dz);
                     }
                 }
             }
@@ -112,7 +113,7 @@ public final class UnderwaterLight {
     /** Meshes every section again, so the terrain takes the light the option asks for. */
     static void relight() {
         Minecraft client = Minecraft.getInstance();
-        if (client != null && client.level != null) Platform.rebuildSections(client);
+        if (client != null && client.level != null) PlatformRender.rebuildSections(client);
     }
 
     private static Field field(Level level, long section) {

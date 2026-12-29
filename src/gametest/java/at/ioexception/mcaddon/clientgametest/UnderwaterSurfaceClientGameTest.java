@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -69,7 +69,7 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
             world.getServer().runCommand("fill 31 " + (FLOOR - 4) + " -11 51 " + FLOOR + " 9 minecraft:water");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, true);
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
             });
             world.getServer().runCommand("tp @a 41.5 " + FEET + " 7.5");
             context.waitFor(client -> client.player.getZ() == 7.5);
@@ -105,7 +105,7 @@ public final class UnderwaterSurfaceClientGameTest implements FabricClientGameTe
             context.runOnClient(client -> {
                 Reflections.OPTION.set(Reflections.ULTRA);
                 VibrantParts.set(VibrantVisuals.WATER, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
 

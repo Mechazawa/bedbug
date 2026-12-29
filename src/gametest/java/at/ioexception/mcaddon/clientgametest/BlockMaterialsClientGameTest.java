@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.resource.BlockMaterials;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -60,7 +61,7 @@ public final class BlockMaterialsClientGameTest implements FabricClientGameTest 
                     + blocks[index]);
             }
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 VibrantParts.set(VibrantVisuals.PBR, true);
             });
             Worlds.waitForChunks(world);
@@ -83,7 +84,7 @@ public final class BlockMaterialsClientGameTest implements FabricClientGameTest 
             Stage.lookAt(context, new Vec3(0, Stage.FLOOR + 1.5, 3));
             save(context, "off");
             world.getServer().runCommand("gamerule advance_time true");
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
 
             int moved = java.util.stream.IntStream.of(0, 8, 16)
                 .map(shift -> Math.abs((copperOn >> shift & 0xFF) - (copperOff >> shift & 0xFF))).max().orElse(0);
@@ -101,7 +102,7 @@ public final class BlockMaterialsClientGameTest implements FabricClientGameTest 
         context.waitTicks(20);
         Path file = FabricLoader.getInstance().getGameDir().resolve("block-materials-" + label + ".png");
         AtomicBoolean written = new AtomicBoolean();
-        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+        context.runOnClient(client -> Screenshot.takeScreenshot(PlatformRender.mainRenderTarget(client), image -> {
             try (image) {
                 image.writeToFile(file);
             } catch (IOException failed) {

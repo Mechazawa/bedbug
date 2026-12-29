@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -131,7 +131,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "creative");
             world.getServer().runCommand("gamerule advance_time false");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
 
             groundInShadow(context, world, shaders);
             blendedBlocksShadeNothing(context, world, shaders);
@@ -148,7 +148,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
         }
@@ -359,9 +359,9 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         // several ticks, and the camera's sun angle eases over the tick after the clock moved. Read while
         // either moves, the sun put the chest's point beside the feet and the box under the chest.
         context.waitFor(client -> {
-            EnvironmentAttributeProbe probe = Platform.mainCamera(client).attributeProbe();
+            EnvironmentAttributeProbe probe = PlatformRender.mainCamera(client).attributeProbe();
             float sun = probe.getValue(EnvironmentAttributes.SUN_ANGLE, 1f);
-            double eyeGap = Platform.mainCamera(client).position().y - client.player.getEyeY();
+            double eyeGap = PlatformRender.mainCamera(client).position().y - client.player.getEyeY();
             return client.player.getX() == 0.5 && client.player.getScale() == GIANT
                 && probe.getValue(EnvironmentAttributes.SUN_ANGLE, 0f) == sun
                 && Mth.degreesDifferenceAbs(sun, 0) > MORNING_SUN && Math.abs(eyeGap) < EYE_SETTLED;

@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.client.ClientSession;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.AddonFogs;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -145,7 +145,7 @@ public final class PlayerFog {
             secondsUnder = -1;
         } else if (secondsUnder < 0) {
             secondsUnder = 0;
-            wentUnderAt = Math.max(level.getSeaLevel(), (float) Platform.cameraPosition().y);
+            wentUnderAt = Math.max(level.getSeaLevel(), (float) PlatformRender.cameraPosition().y);
         } else if (newFrame) {
             secondsUnder += frameSeconds;
         }
@@ -181,8 +181,8 @@ public final class PlayerFog {
             easedLevel = client.level;
             return;
         }
-        Camera camera = Platform.mainCamera(client);
-        FogType medium = Platform.fogType(camera);
+        Camera camera = PlatformRender.mainCamera(client);
+        FogType medium = PlatformRender.fogType(camera);
         Volumetric.Volume target = air(client.level, camera.blockPosition());
         easedAir = !easing || easedAir == null || client.level != easedLevel || medium != easedAirMedium
             ? target : easedAir.toward(target, EASE_PER_FRAME);
@@ -298,7 +298,7 @@ public final class PlayerFog {
         if (secondsUnder < 0 || !addedBy(level, at, FogDefinition::water)) return null;
 
         return FogDefinition.Medium.mean(cleared(level, at))
-            .scaled(depthShare(wentUnderAt, Platform.cameraPosition().y));
+            .scaled(depthShare(wentUnderAt, PlatformRender.cameraPosition().y));
     }
 
     /** Each place's water block, in blocks and cleared through its `transition_fog`. */

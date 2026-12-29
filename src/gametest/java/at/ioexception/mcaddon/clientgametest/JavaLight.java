@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.clientgametest.mixin.LightmapExtractorAccessor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 import org.joml.Vector3f;
@@ -44,8 +44,8 @@ final class JavaLight {
         return context.computeOnClient(client -> {
             float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             return new SurfaceLight.Light(fullSky, fullSky, 1, new Vector3f(),
-                Platform.skyColour(Platform.mainCamera(client), partial),
-                Platform.fogColour(Platform.mainCamera(client), partial),
+                PlatformRender.skyColour(PlatformRender.mainCamera(client), partial),
+                PlatformRender.fogColour(PlatformRender.mainCamera(client), partial),
                 client.options.getEffectiveRenderDistance() * 16f, CameraSkyLight.ambient());
         });
     }

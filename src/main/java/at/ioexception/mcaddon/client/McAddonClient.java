@@ -13,6 +13,7 @@ import at.ioexception.mcaddon.client.render.EntityProperties;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.platform.PlatformRegistries;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -102,16 +103,16 @@ public final class McAddonClient implements ClientModInitializer {
             at.ioexception.mcaddon.client.render.PlayerShapes.submit(context.submitNodeCollector(),
                 context.poseStack()));
         //?}
-        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("paper_doll"),
+        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("paper_doll"),
             at.ioexception.mcaddon.client.render.PaperDoll::draw);
-        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_rules"),
+        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_rules"),
             painter -> ClientSession.current().rules.draw(painter));
-        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("aim_assist"), PlayerAimAssist::draw);
-        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_screen"),
+        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("aim_assist"), PlayerAimAssist::draw);
+        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_screen"),
             painter -> ClientSession.current().fade.draw(painter));
-        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("control_pointer"),
+        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("control_pointer"),
             painter -> ClientSession.current().control.drawPointer(painter));
-        Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("pack_hud"),
+        PlatformRender.drawOverHud(at.ioexception.mcaddon.McAddon.id("pack_hud"),
             at.ioexception.mcaddon.client.render.PackHudText::draw);
         // A chunk the server sends again is read into the chunk the client already holds.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD
@@ -192,10 +193,10 @@ public final class McAddonClient implements ClientModInitializer {
         AddonClientAssets.load(set);
         at.ioexception.mcaddon.client.render.VibrantSettings.follow(set);
         AddonEntities.all().keySet().stream().filter(PREPARED::add)
-            .forEach(type -> Platform.registerEntityRenderer(cast(type), AddonEntityRenderer::new));
+            .forEach(type -> PlatformRender.registerEntityRenderer(cast(type), AddonEntityRenderer::new));
         at.ioexception.mcaddon.registry.AddonParticles.all().keySet().stream()
             .filter(identifier -> PREPARED.add(at.ioexception.mcaddon.registry.AddonParticles.typeOf(identifier)))
-            .forEach(identifier -> Platform.registerParticle(
+            .forEach(identifier -> PlatformRender.registerParticle(
                 at.ioexception.mcaddon.registry.AddonParticles.typeOf(identifier),
                 sprites -> new AddonParticleProvider(identifier, sprites)));
         List<net.minecraft.world.item.Item> late = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
@@ -203,9 +204,9 @@ public final class McAddonClient implements ClientModInitializer {
         // The game prepares every item there is as it starts, which is after the first of these.
         if (started) late.forEach(PlatformRegistries::prepareLateItem);
         started = true;
-        Platform.registerDyeTint(at.ioexception.mcaddon.registry.AddonItems.dyeable().stream()
+        PlatformRender.registerDyeTint(at.ioexception.mcaddon.registry.AddonItems.dyeable().stream()
             .filter(TINTED::add).toList());
-        Platform.registerBlockTints(at.ioexception.mcaddon.registry.AddonBlocks.tinted().stream()
+        PlatformRender.registerBlockTints(at.ioexception.mcaddon.registry.AddonBlocks.tinted().stream()
             .filter(PREPARED::add).toList());
         at.ioexception.mcaddon.mixin.CreativeModeTabsAccessor.mcaddon$setCachedParameters(null);
         at.ioexception.mcaddon.client.render.VibrantPack.follow();

@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.BlockLightQuality;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -59,7 +59,7 @@ public final class WaterPointGlintClientGameTest implements FabricClientGameTest
             world.getServer().runCommand("setblock 3 " + (floor + 2) + " 0 minecraft:torch");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, true);
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
             });
             Vec3 eye = new Vec3(-3.5, floor + 4.0, 0.5);
             world.getServer().runCommand("tp @a " + eye.x + " " + (eye.y - 1.62) + " " + eye.z);
@@ -78,7 +78,7 @@ public final class WaterPointGlintClientGameTest implements FabricClientGameTest
             context.runOnClient(client -> {
                 BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD);
                 VibrantParts.set(VibrantVisuals.WATER, false);
-                Platform.hideHud(client, false);
+                PlatformRender.hideHud(client, false);
             });
             world.getServer().runCommand("fill -7 " + floor + " -4 7 " + (floor + 7) + " 4 minecraft:air");
             world.getServer().runCommand("gamerule advance_time true");

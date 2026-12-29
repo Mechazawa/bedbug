@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.bedrock.ui.HudPiece;
 import at.ioexception.mcaddon.bedrock.ui.HudUi;
 import at.ioexception.mcaddon.bedrock.ui.UiPlaced;
 import at.ioexception.mcaddon.client.screen.PackUi;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Minecraft;
 
 import java.util.List;
@@ -91,7 +91,7 @@ public final class PackHudText {
         return last.pieces().contains(piece);
     }
 
-    public static void draw(Platform.Painter painter) {
+    public static void draw(PlatformRender.Painter painter) {
         UiPlaced root = layout(painter.width(), painter.height());
         if (root == null) return;
         root.drawn().forEach(control -> {

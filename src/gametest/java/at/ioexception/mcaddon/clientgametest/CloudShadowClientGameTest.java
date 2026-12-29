@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.CloudGrid;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.clientgametest.mixin.CloudRendererAccessor;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -73,7 +73,7 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tick freeze");
             CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
             context.runOnClient(client -> {
-                Platform.hideHud(client, true);
+                PlatformRender.hideHud(client, true);
                 client.options.cloudStatus().set(CloudStatus.FANCY);
             });
             // Java's grid puts this place in row 8 and Bedrock's in row 6.
@@ -94,7 +94,7 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
                 context.runOnClient(client -> {
                     VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                     client.options.cloudStatus().set(clouds);
-                    Platform.hideHud(client, false);
+                    PlatformRender.hideHud(client, false);
                 });
                 world.getServer().runCommand("tick unfreeze");
                 world.getServer().runCommand("gamerule advance_time true");
@@ -114,7 +114,7 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
         //?} else {
         /*CloudRendererAccessor renderer = (CloudRendererAccessor) client.levelRenderer.getCloudRenderer();
         *///?}
-        Vec3 camera = Platform.cameraPosition();
+        Vec3 camera = PlatformRender.cameraPosition();
         long ticks = client.level.getGameTime();
         int width = 256;
         int row = Math.floorMod((int) Math.floor((camera.z + rowOffset) / cell), width);

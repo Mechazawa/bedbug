@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -90,7 +90,7 @@ public final class LeafPairsClientGameTest implements FabricClientGameTest {
         Worlds.waitForChunks(world);
         context.waitTicks(5);
         Meshed.forget();
-        context.runOnClient(Platform::rebuildSections);
+        context.runOnClient(PlatformRender::rebuildSections);
         Worlds.waitForChunks(world);
         context.waitTicks(10);
     }

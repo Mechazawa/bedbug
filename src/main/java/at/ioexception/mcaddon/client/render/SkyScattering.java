@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -250,7 +251,7 @@ public final class SkyScattering {
             probe.getValue(EnvironmentAttributes.MOON_ANGLE, partialTicks));
         if (around.painted() <= 0) return java;
 
-        Seen seen = around.seen(facing(Platform.mainCamera(Minecraft.getInstance()).forwardVector()),
+        Seen seen = around.seen(facing(PlatformRender.mainCamera(Minecraft.getInstance()).forwardVector()),
             (float) Math.toRadians(sunAngle));
         float[] ours = sky ? seen.zenith() : fog ? seen.horizon() : seen.sunward();
         if (band && !VibrantPack.shaderPackInUse()) ours = new float[] {ours[0], ours[1], ours[2], 0};

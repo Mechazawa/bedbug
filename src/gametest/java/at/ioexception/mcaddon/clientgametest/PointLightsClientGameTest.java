@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.BlockLightQuality;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -130,7 +130,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             Stage.build(context, world, "creative");
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("time set noon");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            context.runOnClient(client -> PlatformRender.hideHud(client, true));
 
             int floor = Stage.FLOOR + 1;
             world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 6) + " 6"
@@ -175,7 +175,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             edgeOfReach(context, world, shaders, floor);
 
             world.getServer().runCommand("fill -9 " + floor + " -9 9 " + (floor + GRID_ABOVE + 2) + " 9 minecraft:air");
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> PlatformRender.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
     }

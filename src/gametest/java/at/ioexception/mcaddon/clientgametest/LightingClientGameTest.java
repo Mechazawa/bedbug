@@ -10,6 +10,7 @@ import at.ioexception.mcaddon.clientgametest.mixin.EndFlashAccessor;
 import at.ioexception.mcaddon.clientgametest.mixin.LightmapExtractorAccessor;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRender;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -94,7 +95,7 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         Assert.near(open.cameraSky(), 15 / 16f, 0.01f, "the camera's eased sky light under the open sky");
         // The plains' 0.8 lowered by 0.00125 a block from 17 blocks over the sea up, give or take Java's
         // temperature noise. The test world is flat, its sea far down.
-        int height = context.computeOnClient(client -> Platform.mainCamera(client).blockPosition().getY()
+        int height = context.computeOnClient(client -> PlatformRender.mainCamera(client).blockPosition().getY()
             - client.level.getSeaLevel() - 17);
         Vector3f lowered = SurfaceLight.Ambient.skyColour(0.8f - height * 0.00125f);
         Vector3f base = SurfaceLight.Ambient.skyColour(0.8f);
@@ -106,7 +107,7 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("fill " + (feet.getX() - 2) + " " + (feet.getY() - 1) + " " + (feet.getZ() - 2)
             + " " + (feet.getX() + 2) + " " + (feet.getY() + 3) + " " + (feet.getZ() + 2) + " minecraft:stone hollow");
         Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.SKY,
-            Platform.mainCamera(client).blockPosition()) == 0, PATIENCE, () -> "the box never shut the sky out.");
+            PlatformRender.mainCamera(client).blockPosition()) == 0, PATIENCE, () -> "the box never shut the sky out.");
         float before = context.computeOnClient(client -> CameraSkyLight.ambient().cameraSky());
         context.waitTicks(20);
         float after = context.computeOnClient(client -> CameraSkyLight.ambient().cameraSky());
@@ -128,11 +129,11 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("time set noon");
         // The lighting blends over the corners of the 16 block cell holding the camera, which this covers.
         fillAround(world, "tp:glade");
-        Worlds.waitForClient(context, client -> client.level.getBiome(Platform.mainCamera(client).blockPosition())
+        Worlds.waitForClient(context, client -> client.level.getBiome(PlatformRender.mainCamera(client).blockPosition())
             .is(Identifier.parse("tp:glade")), PATIENCE, () -> "the camera never stood in tp:glade.");
         context.waitTicks(5);
         LightingDefinition.Moment glade = context.computeOnClient(client ->
-            CameraSkyLight.lighting(Platform.mainCamera(client), 1));
+            CameraSkyLight.lighting(PlatformRender.mainCamera(client), 1));
         Assert.near(glade.brightness(), 0.6f, 1e-4f, "the directional light's luminance in tp:glade at noon");
         Assert.near(glade.skyStrength(), 0.25f * 0.6f * 60.02f, 1e-3f,
             "the sky ambient's strength in tp:glade at noon");
@@ -150,9 +151,9 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("fillbiome 0 112 -56 3 131 56 tp:glade");
         context.waitTicks(5);
         float[] edge = context.computeOnClient(client -> {
-            double past = Platform.mainCamera(client).position().x / 16;
+            double past = PlatformRender.mainCamera(client).position().x / 16;
             return new float[] {(float) (1 - (past - Math.floor(past))),
-                CameraSkyLight.lighting(Platform.mainCamera(client), 1).brightness()};
+                CameraSkyLight.lighting(PlatformRender.mainCamera(client), 1).brightness()};
         });
         Assert.near(edge[1], 0.6f * edge[0] + 0.8f * (1 - edge[0]), 1e-4f,
             "the directional light's luminance with tp:glade holding a share of " + edge[0] + " of the camera's cell");
@@ -214,7 +215,7 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         extractor.tick();
         extractor.extract(state, 0f);
         float intensity = client.level.endFlashState().getIntensity(0f);
-        float raise = Platform.bossWorldFog(client) ? intensity / 3 : intensity;
+        float raise = PlatformRender.bossWorldFog(client) ? intensity / 3 : intensity;
         float sky = Worlds.camera(client).attributeProbe().getValue(EnvironmentAttributes.SKY_LIGHT_FACTOR, 0f);
         Vector3fc colour = skyLightColour(client);
         return new float[] {sky, raise, state.skyFactor, state.skyLightColor.x(), state.skyLightColor.y(),
