@@ -1,7 +1,9 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
+import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.ColourGrade;
+import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
 import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.convert.ConvertedPack;
@@ -12,6 +14,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 
+import java.nio.FloatBuffer;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -158,5 +161,15 @@ public final class ColourGrading {
         *///?} else {
         return level.getNoiseBiome(block.getX() >> 2, block.getY() >> 2, block.getZ() >> 2);
         //?}
+    }
+
+
+    /** Whether the grade reads the frame as a scene, and `generic`'s numbers the pack hands it on through. */
+    static void writeState(FloatBuffer state, StateRows.Tick tick) {
+        StateSlot.GRADE_READS_SCENE.put(state, current().toneMaps() ? 1 : 0);
+        StateSlot.GENERIC_CURVE.put(state, EngineValues.GENERIC_CONTRAST, EngineValues.GENERIC_SCALE,
+            EngineValues.GENERIC_OFFSET, EngineValues.GENERIC_CROSSTALK);
+        StateSlot.GENERIC_CROSS_SATURATION.put(state, EngineValues.GENERIC_CROSS_SATURATION);
+        StateSlot.REFERENCE_EXPOSURE.put(state, AutoExposure.REFERENCE);
     }
 }

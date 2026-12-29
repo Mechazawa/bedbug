@@ -1,4 +1,4 @@
-package at.ioexception.mcaddon.client.render;
+package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.core.particles.ParticleOptions;
@@ -72,9 +72,8 @@ public final class BedrockParticles {
      * Bedrock name is dropped before asking. Only what survives that is worth a table entry.
      */
     public static ParticleOptions vanilla(String bedrock) {
-        String name = bedrock.startsWith("minecraft:")
-            ? bedrock.substring("minecraft:".length()) : bedrock;
-        if (name.contains(":")) return null;
+        String name = Names.vanilla(bedrock);
+        if (name == null) return null;
 
         return RESOLVED.computeIfAbsent(name.toLowerCase(Locale.ROOT), BedrockParticles::resolve)
             .orElse(null);

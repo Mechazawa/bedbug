@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.UnderwaterSky;
-import at.ioexception.mcaddon.client.render.VibrantPack;
+import at.ioexception.mcaddon.client.render.VibrantState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +17,6 @@ public abstract class GameRendererFrameMixin {
     private void mcaddon$frame(CallbackInfo info) {
         PlayerFog.frame();
         UnderwaterSky.frame(PlayerFog.frameSeconds());
-        VibrantPack.frame(Minecraft.getInstance());
+        VibrantState.frame(Minecraft.getInstance());
     }
 }

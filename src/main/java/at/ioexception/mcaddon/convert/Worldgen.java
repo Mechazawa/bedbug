@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.BiomeDefinition;
-import at.ioexception.mcaddon.bedrock.behaviour.DataValues;
 import at.ioexception.mcaddon.bedrock.behaviour.DimensionDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.FeatureDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.FeatureRuleDefinition;
@@ -1173,7 +1172,7 @@ public final class Worldgen {
             written.entrySet().forEach(state -> states.put(state.getKey(), state.getValue().getAsString()));
         }
 
-        if (DataValues.vanilla(name) == null) {
+        if (Names.vanilla(name) == null) {
             if (!states.isEmpty()) GapReport.current().unsupported("feature block states");
             return new BlockReference(BedrockBlockNames.packOwn(name), Map.of());
         }

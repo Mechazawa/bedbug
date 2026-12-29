@@ -191,7 +191,7 @@ bool blockyShadows() {
     return state(SLOT_BLOCKY_SHADOWS) > 0.5;
 }
 
-// Whether `final` hands the frame to the colour grade through encodeFrame (VibrantPack.encodesFrames).
+// Whether `final` hands the frame to the colour grade through encodeFrame (VibrantState.encodesFrames).
 bool frameEncoded() {
     return state(SLOT_FRAME_ENCODED) > 0.5;
 }

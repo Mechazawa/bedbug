@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.water.MoteDrift;
 import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.VibrantDebug;
-import at.ioexception.mcaddon.client.render.VibrantPack;
+import at.ioexception.mcaddon.client.render.VibrantState;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -90,7 +90,7 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
 
             // The layers drift for as long as the process runs, so where they stand depends on the classes
             // before this one, and how many motes cross a pixel of the view depends on where they stand.
-            context.runOnClient(client -> VibrantPack.restartMotes());
+            context.runOnClient(client -> VibrantState.restartMotes());
             int under = movedLookingEast(context, world, FLOOR - 7, 59);
             MoteCheck east = checked(context);
             double[][] heading = headings(context);
@@ -322,7 +322,7 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
     private static double[][] places(ClientGameTestContext context) {
         return context.computeOnClient(client -> {
             double[][] places = new double[MoteDrift.LAYERS][];
-            for (int layer = 0; layer < MoteDrift.LAYERS; layer++) places[layer] = VibrantPack.motePlace(layer);
+            for (int layer = 0; layer < MoteDrift.LAYERS; layer++) places[layer] = VibrantState.motePlace(layer);
             return places;
         });
     }

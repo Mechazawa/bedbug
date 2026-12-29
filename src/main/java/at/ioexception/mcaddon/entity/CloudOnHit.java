@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockPotions;
-import at.ioexception.mcaddon.client.render.BedrockParticles;
+import at.ioexception.mcaddon.convert.BedrockParticles;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.particles.ParticleOptions;

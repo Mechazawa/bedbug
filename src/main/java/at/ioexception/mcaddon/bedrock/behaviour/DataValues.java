@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.convert.Names;
 import net.minecraft.world.item.DyeColor;
 
 import java.util.List;
@@ -324,7 +325,7 @@ public final class DataValues {
      * what leaves the item as the pack named it.
      */
     public static String item(String bedrock, int data) {
-        String named = vanilla(bedrock);
+        String named = Names.vanilla(bedrock);
         List<String> family = named == null ? null : FAMILIES.get(named);
         if (family == null || data < 0 || data >= family.size()) return null;
         return family.get(data).isEmpty() ? null : "minecraft:" + family.get(data);
@@ -345,14 +346,14 @@ public final class DataValues {
      * and on flat ids such as `mangrove_planks` and `birch_log`, all of which name that item.
      */
     public static boolean ignoresData(String bedrock) {
-        String named = vanilla(bedrock);
+        String named = Names.vanilla(bedrock);
         return named != null && !FAMILIES.containsKey(named)
             && !READS_DATA.contains(named.toLowerCase(Locale.ROOT));
     }
 
     /** Whether Java split this id into one item per data value. */
     public static boolean split(String bedrock) {
-        String named = vanilla(bedrock);
+        String named = Names.vanilla(bedrock);
         return named != null && FAMILIES.containsKey(named);
     }
 
@@ -363,7 +364,7 @@ public final class DataValues {
      * `["color"="red","facing_direction"=2]` on a glazed family would pick by colour alone.
      */
     public static String block(String bedrock, Map<String, String> states) {
-        String named = vanilla(bedrock);
+        String named = Names.vanilla(bedrock);
         Keyed keyed = named == null ? null : STATES.get(named);
         Integer data = keyed == null ? Integer.valueOf(0) : keyed.data(states);
         return data == null ? null : item(bedrock, data);
@@ -371,22 +372,8 @@ public final class DataValues {
 
     /** Whether this state is one the family picks its member by, rather than one the member has. */
     public static boolean picks(String bedrock, String state) {
-        String named = vanilla(bedrock);
+        String named = Names.vanilla(bedrock);
         Keyed keyed = named == null ? null : STATES.get(named);
         return keyed != null && keyed.names(state);
-    }
-
-    /**
-     * The bare name of a vanilla id, or null for one a pack coined.
-     *
-     * A data value belongs to the families Java itself split, so an id under a pack's own namespace
-     * names whatever that pack made it name and nothing here answers for it.
-     */
-    public static String vanilla(String bedrock) {
-        if (bedrock == null) return null;
-
-        int colon = bedrock.indexOf(':');
-        if (colon < 0) return bedrock;
-        return bedrock.startsWith("minecraft:") ? bedrock.substring(colon + 1) : null;
     }
 }

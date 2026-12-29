@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -30,6 +31,13 @@ class NamesTest {
     })
     void replacesEveryCharacterAResourceLocationRejects(String source, String expected) {
         assertEquals(expected, Names.sanitise(source));
+    }
+
+    @Test
+    void aVanillaIdIsItsPathWithOrWithoutTheMinecraftNamespace() {
+        assertEquals("wool", Names.vanilla("minecraft:wool"));
+        assertEquals("wool", Names.vanilla("wool"));
+        assertNull(Names.vanilla("tp:wool"));
     }
 
     @Test

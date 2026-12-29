@@ -17,6 +17,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
+import java.nio.FloatBuffer;
 
 /**
  * The camera's sky light as Bedrock eases it, read from the Bedrock client 1.26.65.1: the level over
@@ -153,5 +154,33 @@ public final class CameraSkyLight {
             return settings == otherSettings && level == otherLevel && position.equals(otherPosition)
                 && skyLight.equals(otherSkyLight) && tick == otherTick && sunAngle == otherSun && rain == otherRain;
         }
+    }
+
+
+    /** Bedrock's ambient terms ({@link #ambient}), which hold outside a world too. */
+    static void writeAmbient(FloatBuffer state, StateRows.Tick tick) {
+        SurfaceLight.Ambient ambient = ambient();
+        StateSlot.SKY_INTENSITY.put(state, ambient.skyIntensity());
+        StateSlot.SKY_STRENGTH.put(state, ambient.skyStrength());
+        StateSlot.CAMERA_SKY.put(state, ambient.cameraSky());
+        StateSlot.AMBIENT_FLOOR.put(state, ambient.floorColour().x, ambient.floorColour().y,
+            ambient.floorColour().z, ambient.floorLux());
+    }
+
+    /** The directional light where the dimension has sky light, and the light the air and the sky take. */
+    static void writeLight(FloatBuffer state, StateRows.Tick tick) {
+        Camera camera = tick.camera();
+        if (tick.level().dimensionType().hasSkyLight()) {
+            Vector3f directional = directional(camera, 1);
+            StateSlot.DIRECTIONAL_LIGHT.put(state, directional.x, directional.y, directional.z);
+            LightingDefinition.Moment lighting = lighting(camera, 1);
+            StateSlot.DIRECTIONAL_HUE.put(state, lighting.hue().x, lighting.hue().y, lighting.hue().z);
+            StateSlot.DIRECTIONAL_BRIGHTNESS.put(state, lighting.brightness());
+        }
+        Vector3f air = airAmbient(tick.level(), camera);
+        StateSlot.AIR_AMBIENT.put(state, air.x, air.y, air.z);
+        StateSlot.EMISSIVE_DESATURATION.put(state, lighting(camera, 1).emissiveDesaturation());
+        Vector3f sky = ambient().skyColour();
+        StateSlot.SKY_COLOUR.put(state, sky.x, sky.y, sky.z);
     }
 }

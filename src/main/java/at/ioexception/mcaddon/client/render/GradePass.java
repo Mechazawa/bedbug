@@ -30,7 +30,7 @@ import java.nio.ByteOrder;
  * drawn over it.
  *
  * The frame is copied aside through `frame_decode.glsl`, which reads back the encoding the Bedbug
- * Vibrant pack hands its frame in (VibrantPack.encodesFrames), and drawn back over itself through
+ * Vibrant pack hands its frame in (VibrantState.encodesFrames), and drawn back over itself through
  * `colour_grade.glsl`, one triangle covering the screen, as a pipeline of the game's own device. A
  * grade that leaves every pixel alone draws nothing, unless the frame has to be read back. A grade
  * naming a tone mapper first has `exposure.glsl` draw the frame's adapted average into one texel,
@@ -142,7 +142,7 @@ public final class GradePass {
     }
 
     public static void draw(RenderTarget target, GradeUniforms grade) {
-        boolean encoded = VibrantPack.encodesFrames();
+        boolean encoded = VibrantState.encodesFrames();
         if (grade.leavesFrameAlone() && !encoded) {
             lastExposed = 0;
             return;

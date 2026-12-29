@@ -1,7 +1,7 @@
 #version 330 compatibility
 
 // Hands the frame to Java's main target, encoded for the colour grade while the grade is on
-// (VibrantPack.encodesFrames), so the darks it exposes up keep their precision.
+// (VibrantState.encodesFrames), so the darks it exposes up keep their precision.
 
 #include "/lib/state.glsl"
 #include "/lib/transfer.glsl"

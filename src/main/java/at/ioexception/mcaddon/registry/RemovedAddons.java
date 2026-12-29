@@ -38,6 +38,7 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -140,9 +141,9 @@ public final class RemovedAddons {
         return shapes.stream()
             .filter(shape -> shape.kind().equals(kind))
             .map(shape -> Names.split(shape.identifier(), "minecraft"))
-            .filter(split -> !split.namespace().isEmpty() && !split.path().isEmpty()
-                && !split.namespace().equals("minecraft"))
-            .map(split -> Platform.id(split.namespace(), split.path()));
+            .filter(split -> !split.namespace().equals("minecraft"))
+            .map(Names.Identifier::registryId)
+            .filter(Objects::nonNull);
     }
 
     /** Whether a chunk holds a removed block or a container, judged from each section's palette. */

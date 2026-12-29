@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
+import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.Camera;
@@ -19,6 +20,9 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -321,5 +325,40 @@ public final class SkyScattering {
         return net.minecraft.util.ARGB.colorFromFloat(withAlpha ? channels[3] : 1, channels[0], channels[1],
             channels[2]);
         //?}
+    }
+
+
+    /**
+     * The rows of the sky the pack paints. Bedrock swaps its sky for the one under water while the camera
+     * is in water, whatever the atmospherics, and the fog under water and the sky probe follow it. In
+     * lava and powder snow it swaps in the same zenith and horizon under its own sky. A frame the grade
+     * exposes takes the sky in the scene's light like everything else.
+     */
+    static void writeSky(FloatBuffer state, StateRows.Tick tick) {
+        ClientLevel level = tick.level();
+        Camera camera = tick.camera();
+        AtmosphereDefinition.Sky underWater = UnderwaterSky.underWater() ? underWater(level, camera, 1) : null;
+        Around sky = underWater == null ? around(level, camera, 1) : null;
+        AtmosphereDefinition.Sky end = underWater == null ? EndSky.around(level, camera, 1) : null;
+        if (underWater == null && sky == null && end == null) return;
+
+        ByteBuffer rows = ByteBuffer.allocate(StateSlot.SKY.width * Float.BYTES).order(ByteOrder.nativeOrder());
+        boolean toneMaps = ColourGrading.current().toneMaps();
+        if (underWater != null) {
+            underWater.write(rows, toneMaps ? AutoExposure.REFERENCE : underWater.exposure(), 1,
+                AtmosphereDefinition.Fluid.WATER).flip();
+        } else if (UnderwaterSky.inLavaOrPowderSnow(camera)) {
+            AtmosphereDefinition.Sky inFluid = sky.sky().inFluid();
+            inFluid.write(rows, toneMaps ? AutoExposure.REFERENCE : inFluid.exposure(), sky.painted(),
+                AtmosphereDefinition.Fluid.LAVA_OR_POWDER_SNOW).flip();
+        } else if (end != null) {
+            end.write(rows, toneMaps ? AutoExposure.REFERENCE : end.exposure(), 1).flip();
+            StateSlot.END_SKY.put(state, 1);
+        } else {
+            sky.sky().write(rows, toneMaps ? AutoExposure.REFERENCE : sky.exposure(), sky.painted()).flip();
+        }
+        for (int index = 0; index < StateSlot.SKY.width; index++) {
+            StateSlot.SKY.putAt(state, index, rows.getFloat());
+        }
     }
 }
