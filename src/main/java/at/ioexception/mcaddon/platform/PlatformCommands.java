@@ -13,7 +13,6 @@ import net.minecraft.world.level.gamerules.GameRule;
 import net.minecraft.world.level.gamerules.GameRules;
 //?}
 
-import java.util.List;
 
 /** The calls about commands, permissions, game rules and the scoreboard whose spelling differs between versions. */
 public final class PlatformCommands {
@@ -46,26 +45,6 @@ public final class PlatformCommands {
     /** Java's default for both the commands one run may queue and the forks one command may make. */
     private static final int COMMAND_LIMIT = 65536;
 
-    /**
-     * Runs a parsed line to its end before returning, functions it calls included, and answers what
-     * it returned.
-     *
-     * From 1.20.3 a command runs inside an execution context, and the dispatcher alone refuses a
-     * `function`. The server's own context runs a line queued while another command is running only
-     * once that command is done, so the line gets a context of its own. A failure there reaches the
-     * source as a message rather than being thrown, so the source has to be one that hears it.
-     */
-    public static int runToEnd(ReadLine read) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        //? if >=1.21 {
-        var chain = com.mojang.brigadier.context.ContextChain.tryFlatten(read.parsed().getContext().build(read.line()))
-            .orElseThrow(() -> com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS
-                .dispatcherUnknownCommand().createWithContext(read.parsed().getReader()));
-        return runToEnd(chain, read.line(), read.source());
-        //?} else {
-        /*return read.source().getServer().getCommands().getDispatcher().execute(read.parsed());
-        *///?}
-    }
-
     /** What Java's own tree returns for a line, run to its end as this source. */
     public static int runJava(net.minecraft.server.MinecraftServer server, String line, CommandSourceStack source)
         throws com.mojang.brigadier.exceptions.CommandSyntaxException {
@@ -78,7 +57,16 @@ public final class PlatformCommands {
     }
 
     //? if >=1.21 {
-    private static int runToEnd(com.mojang.brigadier.context.ContextChain<CommandSourceStack> chain, String line,
+    /**
+     * Runs a chain of parsed contexts to its end before returning, functions it calls included, and
+     * answers what it returned.
+     *
+     * From 1.20.3 a command runs inside an execution context, and the dispatcher alone refuses a
+     * `function`. The server's own context runs a line queued while another command is running only
+     * once that command is done, so the line gets a context of its own. A failure there reaches the
+     * source as a message rather than being thrown, so the source has to be one that hears it.
+     */
+    public static int runToEnd(com.mojang.brigadier.context.ContextChain<CommandSourceStack> chain, String line,
         CommandSourceStack source) {
         int[] returned = {0};
         CommandSourceStack counted = source.withCallback((success, result) -> returned[0] += success ? result : 0);
@@ -90,98 +78,6 @@ public final class PlatformCommands {
             context.runCommandQueue();
         }
         return returned[0];
-    }
-    //?}
-
-    /**
-     * A line read against a tree other than the one the command reading it sits in.
-     *
-     * From 26.4 the parsed context holds what the line was parsed for rather than the source, so the
-     * source it runs as is kept beside it.
-     */
-    public interface ReadLine {
-        com.mojang.brigadier.ParseResults<CommandSourceStack> parsed();
-
-        CommandSourceStack source();
-
-        String line();
-
-        /** Asked once the line, and everything it started, has run. */
-        void finish();
-    }
-
-    @FunctionalInterface
-    public interface LineReader {
-        /**
-         * Null for a line with nothing in it to run.
-         *
-         * `topLevel` is whether the command is the one a chat line or a command block started, as
-         * against a line of a function. From 1.20.3 a function's lines run one frame deeper; before
-         * that nothing tells them apart and it is always false.
-         */
-        ReadLine read(com.mojang.brigadier.context.CommandContext<CommandSourceStack> command,
-            CommandSourceStack source, boolean topLevel) throws com.mojang.brigadier.exceptions.CommandSyntaxException;
-    }
-
-    /**
-     * A command that reads a line of its own and runs it as part of itself.
-     *
-     * From 1.20.3 the line is queued on the execution the command is part of, which keeps the
-     * command limit, the depth a function call may reach and `execute store` working across it, and
-     * a function the line calls runs inside the same execution rather than one of its own. Before
-     * that a command runs to its end on the spot, and a function a running function calls is queued
-     * by the function manager itself.
-     */
-    public static com.mojang.brigadier.Command<CommandSourceStack> runningLine(LineReader reader) {
-        //? if >=1.21 {
-        return new RunningLine(reader);
-        //?} else {
-        /*return command -> {
-            ReadLine read = reader.read(command, command.getSource(), false);
-            if (read == null) return 0;
-            try {
-                return runToEnd(read);
-            } finally {
-                read.finish();
-            }
-        };
-        *///?}
-    }
-
-    //? if >=1.21 {
-    private static final class RunningLine
-        extends net.minecraft.commands.execution.CustomCommandExecutor.WithErrorHandling<CommandSourceStack>
-        implements net.minecraft.commands.execution.CustomCommandExecutor.CommandAdapter<CommandSourceStack> {
-        private final LineReader reader;
-
-        private RunningLine(LineReader reader) {
-            this.reader = reader;
-        }
-
-        @Override
-        protected void runGuarded(CommandSourceStack sender,
-            com.mojang.brigadier.context.ContextChain<CommandSourceStack> step,
-            net.minecraft.commands.execution.ChainModifiers modifiers,
-            net.minecraft.commands.execution.ExecutionControl<CommandSourceStack> output)
-            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-            ReadLine read = reader.read(step.getTopContext().copyFor(sender), sender,
-                output.currentFrame().depth() == 0);
-            if (read == null) return;
-
-            com.mojang.brigadier.context.ContextChain<CommandSourceStack> chain;
-            try {
-                chain = com.mojang.brigadier.context.ContextChain
-                    .tryFlatten(read.parsed().getContext().build(read.line()))
-                    .orElseThrow(() -> com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS
-                        .dispatcherUnknownCommand().createWithContext(read.parsed().getReader()));
-            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException unfinished) {
-                read.finish();
-                throw unfinished;
-            }
-            output.queueNext(new net.minecraft.commands.execution.tasks.BuildContexts.Continuation<>(read.line(),
-                chain, modifiers, sender, List.of(sender)));
-            output.queueNext((context, frame) -> read.finish());
-        }
     }
     //?}
 

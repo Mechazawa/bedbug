@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.gametest;
 
-import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.CommandReport;
 import at.ioexception.mcaddon.server.PackCommand;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -26,8 +25,7 @@ final class BedrockLines implements CommandReport {
     static void parses(GameTestHelper helper, String line) {
         CommandSourceStack source = helper.getLevel().getServer().createCommandSourceStack();
         try {
-            PlatformCommands.ReadLine read = PackCommand.tryFrom(null, line).read(source, new BedrockLines());
-            read.finish();
+            PackCommand.tryFrom(null, line).read(source, new BedrockLines()).finish();
         } catch (CommandSyntaxException unread) {
             helper.fail("/bedrock " + line + " does not read: " + unread.getMessage());
         }

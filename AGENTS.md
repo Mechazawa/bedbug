@@ -146,7 +146,7 @@ its property is empty. Nothing the mod calls changed between `26.4-rc-1` and the
   `CommandDispatcher` once it has built its command set: it converts the tree into a `ParseBox` and
   a `SuggestionBox`. `server.BedrockTree` converts its own tree the same way, keeping the Bedrock
   suggestions, is tied to the command set by `CommandsMixin` as that is built, and hands back
-  `ParseResults` whose source is the `ParseContext`, so `PlatformCommands.ReadLine` carries the real source.
+  `ParseResults` whose source is the `ParseContext`, so `PackCommand.ReadLine` carries the real source.
   `PlatformCommands.runJava` runs a line on Java's own tree. `Commands.performCommand` is static and takes
   the source, the parsed line and the text.
 - **A node's requirement must be a `PermissionProviderCheck`**, so every `requires` is
@@ -1632,7 +1632,7 @@ These are the checks it runs, and what each one catches:
   the game the player runs, so it reaches what that machine reaches and outlives the world.
   `server.WebSockets` only sends the player's client the address, and only for a line the player
   typed: the `/bedrock` command's executor calls `WebSockets.connectTyped`, which accepts a line
-  when `PlatformCommands.LineReader`'s `topLevel` is true (frame depth 0, so not a function line), the
+  when `BedrockTree`'s line reader is told `topLevel` (frame depth 0, so not a function line), the
   Java input begins `bedrock ` (so not `execute ... run bedrock`) and the entity is a player. The
   Bedrock tree's own `wsserver`/`connect` always refuse, which covers `PackCommand` (scripts,
   events, timelines, dialogue, functions, WebSocket-run lines), a Bedrock `execute` and the

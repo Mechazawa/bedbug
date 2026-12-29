@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -117,7 +116,7 @@ public final class BedrockTree {
                 .suggests((command, builder) -> of(command.getSource().getServer())
                     .suggest(command.getSource(), builder))
             //?}
-                .executes(PlatformCommands.runningLine((command, source, topLevel) -> {
+                .executes(runningLine((command, source, topLevel) -> {
                     String written = StringArgumentType.getString(command, "line");
                     boolean typed = topLevel && command.getInput().startsWith("bedrock ");
                     if (WebSockets.connectTyped(source, written, typed)) return null;
@@ -326,4 +325,76 @@ public final class BedrockTree {
                 return shifted.build();
             });
     }
+
+    @FunctionalInterface
+    private interface LineReader {
+        /**
+         * Null for a line with nothing in it to run.
+         *
+         * `topLevel` is whether the command is the one a chat line or a command block started, as
+         * against a line of a function. From 1.20.3 a function's lines run one frame deeper; before
+         * that nothing tells them apart and it is always false.
+         */
+        PackCommand.ReadLine read(com.mojang.brigadier.context.CommandContext<CommandSourceStack> command,
+            CommandSourceStack source, boolean topLevel) throws com.mojang.brigadier.exceptions.CommandSyntaxException;
+    }
+
+    /**
+     * A command that reads a line of its own and runs it as part of itself.
+     *
+     * From 1.20.3 the line is queued on the execution the command is part of, which keeps the
+     * command limit, the depth a function call may reach and `execute store` working across it, and
+     * a function the line calls runs inside the same execution rather than one of its own. Before
+     * that a command runs to its end on the spot, and a function a running function calls is queued
+     * by the function manager itself.
+     */
+    private static com.mojang.brigadier.Command<CommandSourceStack> runningLine(LineReader reader) {
+        //? if >=1.21 {
+        return new RunningLine(reader);
+        //?} else {
+        /*return command -> {
+            PackCommand.ReadLine read = reader.read(command, command.getSource(), false);
+            if (read == null) return 0;
+            try {
+                return read.runToEnd();
+            } finally {
+                read.finish();
+            }
+        };
+        *///?}
+    }
+
+    //? if >=1.21 {
+    private static final class RunningLine
+        extends net.minecraft.commands.execution.CustomCommandExecutor.WithErrorHandling<CommandSourceStack>
+        implements net.minecraft.commands.execution.CustomCommandExecutor.CommandAdapter<CommandSourceStack> {
+        private final LineReader reader;
+
+        private RunningLine(LineReader reader) {
+            this.reader = reader;
+        }
+
+        @Override
+        protected void runGuarded(CommandSourceStack sender,
+            com.mojang.brigadier.context.ContextChain<CommandSourceStack> step,
+            net.minecraft.commands.execution.ChainModifiers modifiers,
+            net.minecraft.commands.execution.ExecutionControl<CommandSourceStack> output)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+            PackCommand.ReadLine read = reader.read(step.getTopContext().copyFor(sender), sender,
+                output.currentFrame().depth() == 0);
+            if (read == null) return;
+
+            com.mojang.brigadier.context.ContextChain<CommandSourceStack> chain;
+            try {
+                chain = read.chain();
+            } catch (com.mojang.brigadier.exceptions.CommandSyntaxException unfinished) {
+                read.finish();
+                throw unfinished;
+            }
+            output.queueNext(new net.minecraft.commands.execution.tasks.BuildContexts.Continuation<>(read.line(),
+                chain, modifiers, sender, List.of(sender)));
+            output.queueNext((context, frame) -> read.finish());
+        }
+    }
+    //?}
 }
