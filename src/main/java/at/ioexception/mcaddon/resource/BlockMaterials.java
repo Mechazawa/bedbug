@@ -168,7 +168,7 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
     /**
      * Writes the resource pack of `_n` and `_s` maps under `assets/minecraft/textures/block/`, once per
      * converter version; a second call finds it finished and writes nothing. The directory holds no
-     * `pack.mcmeta`: `Platform.directoryPack` supplies the metadata of a pack it serves.
+     * `pack.mcmeta`: `PlatformRegistries.directoryPack` supplies the metadata of a pack it serves.
      *
      * A map is drawn at the size of the Java texture it belongs to. A Java texture taller than it is
      * wide is an animation: its maps are drawn only when each of the set's maps holds as many frames

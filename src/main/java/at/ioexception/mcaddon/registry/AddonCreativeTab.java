@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.ItemCatalog;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -50,13 +50,13 @@ public final class AddonCreativeTab {
      * add-ons list when the game builds the tabs. A tab with nothing in it is not shown.
      */
     public static void register() {
-        CreativeModeTab tab = Platform.creativeTab()
+        CreativeModeTab tab = PlatformRegistries.creativeTab()
             .icon(() -> new ItemStack(icon()))
             .title(Component.translatable("itemGroup.mcaddon.addons"))
             .displayItems((parameters, output) -> listed.forEach(output::accept))
             .build();
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, McAddon.id("addons"), tab);
-        TABS.values().forEach(vanilla -> Platform.addToCreativeTab(vanilla,
+        TABS.values().forEach(vanilla -> PlatformRegistries.addToCreativeTab(vanilla,
             () -> joined.getOrDefault(vanilla, List.of())));
     }
 

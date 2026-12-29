@@ -15,6 +15,7 @@ import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -208,7 +209,7 @@ public final class AddonBlocks {
 
         Block block = AddonBlock.carrying(components, () -> definition.waterlogged()
             ? AddonWaterloggedBlock.build(settings, id, properties)
-            : Platform.buildStatefulBlock(settings, id, properties));
+            : PlatformRegistries.buildStatefulBlock(settings, id, properties));
         Registry.register(BuiltInRegistries.BLOCK, id, block);
         BY_IDENTIFIER.put(definition.identifier(), block);
         if (definition.tinted()) TINTED.add(block);
@@ -216,7 +217,7 @@ public final class AddonBlocks {
         components.registerFlammability(block);
 
         if (!BuiltInRegistries.ITEM.containsKey(id)) {
-            Item item = Platform.buildBlockItem(block, Platform.blockItemProperties(), id);
+            Item item = PlatformRegistries.buildBlockItem(block, PlatformRegistries.blockItemProperties(), id);
             Registry.register(BuiltInRegistries.ITEM, id, item);
             AddonItems.all().put(definition.identifier(), item);
         }

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 
@@ -17,7 +17,7 @@ public final class WearableSlots {
     private final Map<EntityType<?>, Set<EquipmentSlot>> byType = new ConcurrentHashMap<>();
 
     public Set<EquipmentSlot> of(EntityType<?> type) {
-        return byType.computeIfAbsent(type, Platform::slotsItemsAllow);
+        return byType.computeIfAbsent(type, PlatformRegistries::slotsItemsAllow);
     }
 
     void forget() {

@@ -1304,11 +1304,11 @@ These are the checks it runs, and what each one catches:
   and pivot half a block on X and Z. The lamp's geometry is written in Bedrock's frame (its post at
   `[-2, 0, -2]`), and `ItemAndBlockClientGameTest` reads the drawn model's extent back. The same test
   draws `tp:ember_spawn_egg`, which states only two colours: from 1.21.5 Java has no grey egg to
-  paint, so `Platform.spawnEggTemplate` names `mcaddon:item/template_spawn_egg`, whose two textures
+  paint, so `PlatformRegistries.spawnEggTemplate` names `mcaddon:item/template_spawn_egg`, whose two textures
   are drawn for this mod. It also reads the particle texture of the totem, which names `*` and
   `north` and breaks into its `down` face as Bedrock does, and of the lamp, whose
   `minecraft:destruction_particles` names `lamp_on`, and the name of the lamp's item, which from
-  1.21.2 is the block's only because `Platform.blockItemProperties` asks for the block's key.
+  1.21.2 is the block's only because `PlatformRegistries.blockItemProperties` asks for the block's key.
 
   The worldgen side is five biomes, five features and two rules. The overworld biome, `tp:glade`,
   carries the components a Java biome has a field for and three it has none of, so both halves of the
@@ -2086,7 +2086,7 @@ read the easing as 0.99 to the power of a whole number of frames.
   - **A mod's own `data/`** (this mod's, or the test mod's `src/gametest/resources/data/mcaddon/`)
     is safe. Fabric gives every mod pack a `KnownPack`, so a `jukebox_song`, a `test_instance` and a `test_environment` shipped there all
     leave the world stable.
-  - **A converted add-on pack** is safe too, because `Platform.directoryPack` gives it a name of its
+  - **A converted add-on pack** is safe too, because `PlatformRegistries.directoryPack` gives it a name of its
     own: `KnownPack("mcaddon", <the manifest header uuid>, <the pack version> + "+" + <the first
     eight hex digits of the archive's sha256> + "+" + McAddon.VERSION)`, the digest left out for a
     pack read from a directory. The uuid is what two installations of one add-on share; the version
@@ -4635,7 +4635,7 @@ the process and resolve as every world builds its nether and end, failing with `
 registry ... worldgen/biome` for a dormant add-on. A replacement finds its biome through the
 world's own registry and so places nothing for an add-on outside the active set. An add-on item's component naming an entry of the add-on's data pack is built so
 it is left off when the entry is missing: from 26 every component is built again on each data
-load, and a lookup that throws ends the load. `Platform.jukeboxPlayable` is the one such component
+load, and a lookup that throws ends the load. `PlatformRegistries.jukeboxPlayable` is the one such component
 today. `InactiveAddonClientGameTest` opens a world with the test pack inactive and finds none of
 its biomes, no script and no ore, then the same world settings with it active and finds all three.
 
@@ -7100,7 +7100,7 @@ that entity, such as the inventory of a mob that has none, and `any_slot_empty` 
 
 **A slot counts only where the entity can wear something in it**, for every one of those tests, so
 a zombie in full armour has no empty armour slot and a wolf with no armour has one. A slot holding
-an item always counts. An empty one counts when `Platform.wearsIn` holds: Java's
+an item always counts. An empty one counts when `PlatformRegistries.wearsIn` holds: Java's
 `LivingEntity.canUseSlot`, and for the body and the saddle slot also some registered item whose
 `Equippable` component names that slot with an allow list holding the entity's type.
 `canUseSlot` alone does not decide it, since Java answers true for every slot of a zombie and

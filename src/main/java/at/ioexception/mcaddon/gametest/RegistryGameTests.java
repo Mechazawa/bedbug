@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.gametest;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.mixin.MappedRegistryAccessor;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import at.ioexception.mcaddon.registry.RegistryEdits;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
@@ -64,14 +65,15 @@ public final class RegistryGameTests {
         Identifier particleId = Platform.id(NAMESPACE, "spark");
         Added added = new Added();
         RegistryEdits.adding(() -> {
-            added.block = Registry.register(BuiltInRegistries.BLOCK, blockId, Platform.buildStatefulBlock(
+            added.block = Registry.register(BuiltInRegistries.BLOCK, blockId, PlatformRegistries.buildStatefulBlock(
                 BlockBehaviour.Properties.of(), blockId, List.of(IntegerProperty.create("stage", 0, 2))));
             added.item = Registry.register(BuiltInRegistries.ITEM, blockId,
-                Platform.buildBlockItem(added.block, new Item.Properties(), blockId));
+                PlatformRegistries.buildBlockItem(added.block, new Item.Properties(), blockId));
             added.type = Registry.register(BuiltInRegistries.ENTITY_TYPE, typeId,
-                Platform.buildEntityType(EntityType.Builder.of(AddonEntity::new, MobCategory.CREATURE), typeId));
+                PlatformRegistries.buildEntityType(EntityType.Builder.of(AddonEntity::new, MobCategory.CREATURE),
+                    typeId));
             added.egg = Registry.register(BuiltInRegistries.ITEM, eggId,
-                Platform.spawnEgg(added.type, eggId, 0, 0));
+                PlatformRegistries.spawnEgg(added.type, eggId, 0, 0));
             added.sound = Registry.register(BuiltInRegistries.SOUND_EVENT, soundId,
                 SoundEvent.createVariableRangeEvent(soundId));
             added.particle = Registry.register(BuiltInRegistries.PARTICLE_TYPE, particleId,
@@ -130,7 +132,7 @@ public final class RegistryGameTests {
         Identifier stray = Platform.id(NAMESPACE, "stray");
         String refused = null;
         try {
-            RegistryEdits.adding(() -> Platform.buildEntityType(
+            RegistryEdits.adding(() -> PlatformRegistries.buildEntityType(
                 EntityType.Builder.of(AddonEntity::new, MobCategory.CREATURE), stray));
         } catch (IllegalStateException error) {
             refused = error.getMessage();

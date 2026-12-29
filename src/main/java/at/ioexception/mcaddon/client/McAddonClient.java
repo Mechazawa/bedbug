@@ -13,6 +13,7 @@ import at.ioexception.mcaddon.client.render.EntityProperties;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.PlayerCameras;
@@ -200,7 +201,7 @@ public final class McAddonClient implements ClientModInitializer {
         List<net.minecraft.world.item.Item> late = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
             .filter(PREPARED::add).toList();
         // The game prepares every item there is as it starts, which is after the first of these.
-        if (started) late.forEach(Platform::prepareLateItem);
+        if (started) late.forEach(PlatformRegistries::prepareLateItem);
         started = true;
         Platform.registerDyeTint(at.ioexception.mcaddon.registry.AddonItems.dyeable().stream()
             .filter(TINTED::add).toList());

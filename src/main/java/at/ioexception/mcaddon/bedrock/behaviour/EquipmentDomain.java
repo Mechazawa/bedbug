@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformRegistries;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -102,7 +102,7 @@ public record EquipmentDomain(@Nullable Group group, @Nullable EquipmentSlot slo
      * to be empty.
      */
     private static boolean wears(LivingEntity living, EquipmentSlot slot) {
-        return !living.getItemBySlot(slot).isEmpty() || Platform.wearsIn(living, slot)
+        return !living.getItemBySlot(slot).isEmpty() || PlatformRegistries.wearsIn(living, slot)
             || living instanceof AddonEntity addon && addon.equips(slot);
     }
 
