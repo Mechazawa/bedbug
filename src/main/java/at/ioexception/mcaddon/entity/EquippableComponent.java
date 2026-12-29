@@ -22,7 +22,11 @@ public record EquippableComponent(List<Slot> slots) {
 
     /** Null where the entity carries no `minecraft:equippable` now. */
     public static @Nullable EquippableComponent tryFrom(EntityComponents live) {
-        JsonObject body = live.live("minecraft:equippable");
+        return live.typed(EquippableComponent.class, components -> tryFrom(components.live("minecraft:equippable")));
+    }
+
+    /** Null for no body, which is a group or a definition stating no equippable. */
+    public static @Nullable EquippableComponent tryFrom(@Nullable JsonObject body) {
         if (body == null) return null;
 
         return new EquippableComponent(Json.list(body, "slots").stream()

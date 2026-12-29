@@ -17,7 +17,7 @@ public record InventoryComponent(int inventorySize, int additionalSlotsPerStreng
 
     /** Null where the entity carries no `minecraft:inventory` now. */
     public static @Nullable InventoryComponent tryFrom(EntityComponents live) {
-        return tryFrom(live.live("minecraft:inventory"));
+        return live.typed(InventoryComponent.class, components -> tryFrom(components.live("minecraft:inventory")));
     }
 
     /** Null for no body, which is a group or a definition stating no inventory. */

@@ -51,7 +51,11 @@ public record RideableComponent(int seatCount, double passengerMaxWidth, List<St
 
     /** Null where the entity carries no `minecraft:rideable` now. */
     public static @Nullable RideableComponent tryFrom(EntityComponents live) {
-        JsonObject body = live.live("minecraft:rideable");
+        return live.typed(RideableComponent.class, components -> tryFrom(components.live("minecraft:rideable")));
+    }
+
+    /** Null for no body, which is a group or a definition stating no rideable. */
+    public static @Nullable RideableComponent tryFrom(@Nullable JsonObject body) {
         if (body == null) return null;
 
         List<Seat> seats = Json.list(body, "seats").stream()
