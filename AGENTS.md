@@ -9033,6 +9033,21 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     replaces and one nothing in the client multiplies by, added 0.39. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
+  - **A light by its block's state is one light of that state's emission.** FINDINGS-RE 117.6.1 and
+    117.6.2 build one light per block from the block's emission byte, so four candles in a block are one
+    light of L 12 (1810 lux a block off, 18 times the noon sun) where one candle is L 3, and a sea pickle
+    cluster the same way. Such a light washes out what stands beside it, in
+    Bedrock's model as here: 0.7 blocks (Manhattan) from four candles a deepslate face takes about 25 lux of scene
+    light, the frame's histogram average passes the top clamp of 2, so the exposure stays at 0.09 and
+    `generic` shows the face at (206, 202, 171); one, two and three candles give it 1.6, 6.4 and 14.3
+    lux, the L squared rule. Two such blocks side by side light a face between them twice over, past
+    what `generic` shows. Measured with a diagnostic client test on 26.2 in a closed room of polished
+    deepslate at the pair gate's qualities and Point Lights+: the scene light handed on and read back
+    by the grade follows the model, and nothing on the way (the sixteen bit frame, `encodeFrame`, the
+    light past the top) cuts it. Not read from the client, and asked of a later RE pass: whether
+    Bedrock's PC code ever makes a candle a point light (its built-in table names none, and the
+    config path names none without a `local_lighting.json`), and whether a light lights the faces of
+    its own block.
   - Which blocks are point lights, which tint their static block light, and their colours, is
     `client/render/PointLightBlocks`, which `VibrantPackFiles` writes into the pack's `block.properties`
     (`LIGHT_BLOCK` 11000 plus 100 times the flags `LIGHT_ADDON`, `LIGHT_POINT` and `LIGHT_TINTED` plus
