@@ -21,15 +21,14 @@ passed over without a word: such a field is listed apart, and `--strict` fails o
 
 import argparse
 import collections
-import json
 import re
 import sys
 from pathlib import Path
 
+from javasource import JAVA, braced, text
 from mojang import SAMPLES, lenient
 
 ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 
 GEOMETRY = JAVA / "bedrock/model/GeometryParser.java"
 ASSETS = JAVA / "bedrock/BedrockAssets.java"
@@ -89,20 +88,6 @@ ACCESSORS = (
 )
 
 
-def method_body(source, signature):
-    """The text between the opening brace of the named method and its match."""
-    at = source.index("{", source.index(signature))
-    depth = 0
-    for index in range(at, len(source)):
-        if source[index] == "{":
-            depth += 1
-        elif source[index] == "}":
-            depth -= 1
-            if depth == 0:
-                return source[at:index]
-    raise ValueError(f"unterminated method body for {signature}")
-
-
 def fields(*readers):
     """Every field name the given readers take out of a JSON object.
 
@@ -114,7 +99,8 @@ def fields(*readers):
     found = set()
     for path, signature, *receivers in readers:
         bare = signature.startswith("literals:")
-        body = method_body(path.read_text(encoding="utf-8"), signature.removeprefix("literals:"))
+        source = text(path)
+        body = braced(source, source.index(signature.removeprefix("literals:")))
         if bare:
             found |= set(re.findall(r'"([^"]+)"', body))
             continue

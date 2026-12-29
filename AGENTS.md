@@ -3424,8 +3424,8 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
   not read is reported through `GapReport.unsupported` as the effect is read, so the two halves
   agree: what the census calls missing is what a pack is told about in game.
 - **`tools/census/data.py`** is the same measurement for the three vocabularies a behaviour pack
-  writes as files of their own: loot tables, recipes and trade tables. It shares `components.py`'s
-  helpers, so both read the mod's side out of the Java source the same way.
+  writes as files of their own: loot tables, recipes and trade tables. It reads the mod's side out
+  of the Java source through `javasource.py`, as every census does.
 
   ```bash
   python3 tools/census/data.py            # prints the table and the gaps
@@ -6903,6 +6903,7 @@ tools/census/ids.py          Which item and block ids Bedrock writes resolve to 
 tools/checkall.sh            Every check, in the order that fails fastest
 tools/census/script.py       How much of the published script API this mod offers
 tools/census/mojang.py       The bedrock-samples paths and the reader of Mojang's lenient JSON
+tools/census/javasource.py   The Java source read for literals, switch labels and method bodies
 tools/scene/scene.py         Scenes run inside the game, with nobody at the keyboard
 tools/scene/zoom.py          One piece of a scene's picture, scaled up to look at
 tools/capture/capture.py     Vibrant Visuals pictures before a rendering release, and what moved

@@ -26,11 +26,11 @@ import re
 import sys
 from pathlib import Path
 
-from components import balanced, literal_set, print_names, text
+from components import print_names
+from javasource import JAVA, balanced, literal_set, text
 from mojang import SAMPLES, lenient
 
 ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 PACK_FILES = JAVA / "pack/PackFiles.java"
 
 # Mojang's own pair, by the role each half plays.

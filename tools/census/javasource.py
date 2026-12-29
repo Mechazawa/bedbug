@@ -84,10 +84,17 @@ def braced(body, start):
 
 
 def bodies(source):
-    """Every method in a file, by name, each overload's body without its braces."""
+    """Every method in a file, by name, each overload's body without its braces.
+
+    A brace inside a string literal is counted like any other, so a method whose braces never
+    balance before the end of the file is left out.
+    """
     found = collections.defaultdict(list)
     for match in METHOD.finditer(source):
-        found[match.group(1)].append(braced(source, match.end() - 1)[1:])
+        try:
+            found[match.group(1)].append(braced(source, match.end() - 1)[1:])
+        except ValueError:
+            continue
     return found
 
 

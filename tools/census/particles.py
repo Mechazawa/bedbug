@@ -31,10 +31,10 @@ import re
 import sys
 from pathlib import Path
 
+from javasource import JAVA, text
 from mojang import SAMPLES
 
 ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 PARTICLE = JAVA / "bedrock/particle"
 RENDER = JAVA / "client/render"
 
@@ -67,10 +67,6 @@ class Surface:
 
 
 # --- the mod's side: read out of the Java source -------------------------------------------------
-
-def text(path):
-    return path.read_text(encoding="utf-8")
-
 
 def string_literals(*directories):
     return {name for directory in directories for path in directory.rglob("*.java")

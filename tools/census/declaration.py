@@ -36,9 +36,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from components import JAVA, ROOT, text  # noqa: E402
+from javasource import JAVA, text  # noqa: E402
 from mojang import SAMPLES, lenient  # noqa: E402
 
+ROOT = Path(__file__).resolve().parents[2]
 SOURCES = (JAVA, ROOT / "src/gametest/java/at/ioexception/mcaddon")
 SKIPPED = ("registry/", "convert/", "entity/EntityComponents.java")
 PARSERS = re.compile(r"bedrock/behaviour/\w+Definition\.java$")

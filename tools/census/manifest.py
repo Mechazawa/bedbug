@@ -26,11 +26,11 @@ import sys
 import zipfile
 from pathlib import Path
 
-from components import literal_set, print_names, text
+from components import print_names
+from javasource import JAVA, literal_set, text
 from mojang import SAMPLES, lenient, lenient_text
 
 ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 MANIFEST_READER = JAVA / "pack/PackManifest.java"
 SCHEMAS = "metadata/json_schemas/client_server/packaging"
 INSTALLED = ROOT / "versions"

@@ -16,10 +16,9 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
+from javasource import JAVA, balanced, case_labels, literal_set, table_keys, text
 from mojang import SAMPLES, lenient
 
-ROOT = Path(__file__).resolve().parents[2]
-JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 
 GOAL_PREFIXES = ("minecraft:behavior.", "minecraft:annotation.")
 
@@ -78,60 +77,6 @@ class Surface:
 
 
 # --- the mod's side: read out of the Java source -------------------------------------------------
-
-def text(path):
-    return path.read_text(encoding="utf-8")
-
-
-def balanced(body, start):
-    """The text between the parenthesis at or after `start` and its match."""
-    open_at = body.index("(", start)
-    depth = 0
-    for i in range(open_at, len(body)):
-        if body[i] == "(":
-            depth += 1
-        elif body[i] == ")":
-            depth -= 1
-            if depth == 0:
-                return body[open_at + 1:i]
-    raise ValueError("unterminated argument list")
-
-
-def literal_set(path, marker):
-    """The string literals of an `X = Set.of(...)` or `List.of(...)` declaration."""
-    body = text(path)
-    at = body.index(marker)
-    return set(re.findall(r'"([^"]+)"', balanced(body, body.index(".of", at))))
-
-
-def switch_cases(path, marker):
-    """The `case "..."` labels of the switch that follows `marker`, that switch only.
-
-    Depth counting stops at the closing brace of the switch, so a nested switch in a helper
-    below it contributes nothing.
-    """
-    body = text(path)
-    at = body.index("{", body.index("switch", body.index(marker)))
-    depth = 0
-    for i in range(at, len(body)):
-        if body[i] == "{":
-            depth += 1
-        elif body[i] == "}":
-            depth -= 1
-            if depth == 0:
-                return set(re.findall(r'case\s+((?:"[^"]*"\s*,?\s*)+)->', body[at:i]))
-    raise ValueError("unterminated switch")
-
-
-def case_labels(path, marker):
-    return {name for group in switch_cases(path, marker)
-            for name in re.findall(r'"([^"]*)"', group)}
-
-
-def table_keys(path):
-    """The names an `entry("...", ...)` of a `Map.ofEntries` table in the file is keyed by."""
-    return set(re.findall(r'\bentry\(\s*"([^"]+)"', text(path)))
-
 
 def mod_entity_names():
     declared = literal_set(JAVA / "registry/AddonEntities.java", "IMPLEMENTED = Set.of")

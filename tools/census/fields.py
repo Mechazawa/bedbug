@@ -28,10 +28,10 @@ tail is a reading list rather than a regression.
 
 import argparse
 import collections
-import json
 import pathlib
 import re
 
+from javasource import bodies, uncommented
 from mojang import SAMPLES, lenient
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -181,11 +181,6 @@ PAIR = re.compile(r"\"(minecraft:[a-z0-9_.]+)\"\s*\)?\s*,\s*\"([A-Za-z0-9_]+)\""
 TYPE = re.compile(r"\b([A-Z]\w+)\s*[.(]")
 
 COMPONENT = re.compile(r"\"(minecraft:[a-z0-9_.]+)\"")
-METHOD = re.compile(
-    r"^[ \t]*(?:(?:public|private|protected|static|final|abstract|synchronized|default)\s+)+"
-    r"(?:[\w.<>,\[\]?\s]+\s+)?(\w+)\s*\([^;{]*\)\s*(?:throws [\w.,\s]+)?\{",
-    re.M,
-)
 
 # An enum whose constants name the fields they stand for, read by walking `values()`: the constant's
 # first argument is the field.
@@ -269,60 +264,6 @@ def declared(samples: pathlib.Path) -> tuple[dict[tuple[str, str], int], dict[st
         per_field.update(seen)
         per_component.update(components)
     return per_field, per_component
-
-
-def uncommented(source: str) -> str:
-    """Java with its comments blanked, so a Stonecutter branch cannot be read as live source."""
-    out = []
-    index = 0
-    inside = None
-    while index < len(source):
-        letter = source[index]
-        if inside:
-            out.append(letter)
-            if letter == "\\":
-                index += 1
-                if index < len(source):
-                    out.append(source[index])
-            elif letter == inside:
-                inside = None
-            index += 1
-            continue
-        if letter in "\"'":
-            inside = letter
-            out.append(letter)
-        elif source.startswith("//", index):
-            end = source.find("\n", index)
-            end = len(source) if end < 0 else end
-            out.append(" " * (end - index))
-            index = end
-            continue
-        elif source.startswith("/*", index):
-            end = source.find("*/", index)
-            end = len(source) if end < 0 else end + 2
-            out.append("".join(letter if letter == "\n" else " " for letter in source[index:end]))
-            index = end
-            continue
-        else:
-            out.append(letter)
-        index += 1
-    return "".join(out)
-
-
-def bodies(source: str) -> dict[str, list[str]]:
-    """Every method in a file, by name, which is the widest scope a field read may be credited to."""
-    found: dict[str, list[str]] = collections.defaultdict(list)
-    for match in METHOD.finditer(source):
-        depth = 0
-        for index in range(match.end() - 1, len(source)):
-            if source[index] == "{":
-                depth += 1
-            elif source[index] == "}":
-                depth -= 1
-                if depth == 0:
-                    found[match.group(1)].append(source[match.end():index])
-                    break
-    return found
 
 
 def segments(body: str) -> list[tuple[str, str]]:
