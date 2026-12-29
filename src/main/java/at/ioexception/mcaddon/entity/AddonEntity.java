@@ -2701,9 +2701,9 @@ public sealed class AddonEntity extends PathfinderMob
 
     /** Whether `minecraft:equippable` takes an item Java puts in this slot. */
     public boolean equips(net.minecraft.world.entity.EquipmentSlot slot) {
-        return components().list("minecraft:equippable", "slots").stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .map(accepted -> Json.text(accepted.getAsJsonObject(), "item", null))
+        EquippableComponent equippable = EquippableComponent.tryFrom(components());
+        return equippable != null && equippable.slots().stream()
+            .map(EquippableComponent.Slot::item)
             .filter(java.util.Objects::nonNull)
             .map(AddonItems::named)
             .filter(java.util.Objects::nonNull)
