@@ -507,7 +507,7 @@ public final class AddonsScreen extends ColumnScreen {
      * behavior for vanilla where it changed.
      */
     private void askToReopen() {
-        MutableComponent message = Component.translatable("mcaddon.addons.reopen.message");
+        MutableComponent message = Component.translatable("mcaddon.addons.reopen.message").append("\n");
         changed(true).ifPresent(names -> message.append("\n").append(
             Component.translatable("mcaddon.addons.reopen.on", names).withStyle(ChatFormatting.GREEN)));
         changed(false).ifPresent(names -> message.append("\n").append(

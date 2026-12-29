@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 
 /**
  * One add-on as a row of the add-on list: its icon, its name and version over one line of its
- * description with the state the screen gives it framed at its end, and room on the right for the buttons the
+ * description with the state the screen gives it on a dark label at its end, and room on the right for the buttons the
  * screen puts over it: an On/Off switch where the add-on can be switched, then settings and report.
  * Under the name go why the add-on works only in part, in red, and a warning about turning it off. A
  * click on the row opens it to the full descriptions, the authors and the kinds of pack it holds, with
@@ -42,9 +42,9 @@ public final class AddonRow extends AbstractWidget {
     private static final Duration TOOLTIP_DELAY = Duration.ofMillis(700);
     /** Where the line under the name begins, from the row's top. */
     private static final int BODY_TOP = 22;
-    /** The room round the state's text inside its frame, which sets it apart from the description. */
+    /** The room round the state's text on its dark label, which sets it apart from the description. */
     private static final int BADGE_PAD = 3;
-    private static final int BADGE_FACE = 0xC0000000;
+    private static final int BADGE_FACE = 0xFF000000;
     /** The dark band under the warnings, which keeps them readable over a bright world behind the screen. */
     private static final int WARNING_FACE = 0xD0000000;
     private static final int WARNING_BAR = 2;
@@ -234,10 +234,7 @@ public final class AddonRow extends AbstractWidget {
             if (!switchable) {
                 int badgeLeft = left + textRight + PAD;
                 int badgeRight = left + controlsLeft() - PAD;
-                painter.fill(badgeLeft, top + BODY_TOP - BADGE_PAD, badgeRight, top + BODY_TOP + LINE - 1,
-                    stateColour);
-                painter.fill(badgeLeft + 1, top + BODY_TOP - BADGE_PAD + 1, badgeRight - 1,
-                    top + BODY_TOP + LINE - 2, BADGE_FACE);
+                painter.fill(badgeLeft, top + BODY_TOP - 2, badgeRight, top + BODY_TOP + LINE - 2, BADGE_FACE);
                 painter.text(state, badgeLeft + BADGE_PAD, top + BODY_TOP, stateColour);
             }
             if (!trouble.isEmpty()) {

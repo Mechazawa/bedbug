@@ -30,6 +30,8 @@ abstract class ColumnScreen extends Screen {
     private static final int DONE_WIDTH = 200;
     private static final int FOOTER_GAP = 8;
     private static final int CARD_GAP = 6;
+    /** The room above the column's first line, inside the dark band behind it. */
+    private static final int TOP_PAD = 4;
     /** How far the dark band behind the column reaches past it on each side, the scroll bar included. */
     private static final int BACKING_PAD = 12;
     /** Dark enough that grey, red and yellow text read over a bright sky in the world behind the screen. */
@@ -59,7 +61,7 @@ abstract class ColumnScreen extends Screen {
     protected final void init() {
         int scrolled = column.scrolled();
         column.clear();
-        row = 0;
+        row = TOP_PAD;
 
         // A title longer than the column, such as an add-on's long name, is cut with an ellipsis.
         StringWidget heading = addRenderableWidget(new StringWidget(title, font).setMaxWidth(Math.min(width, WIDTH)));
@@ -101,18 +103,25 @@ abstract class ColumnScreen extends Screen {
         text(text, 0xFFFFFFFF);
     }
 
-    /** Text as {@link #text(String)} puts it, in a colour given as ARGB. */
+    /**
+     * Text as {@link #text(String)} puts it, in a colour given as ARGB. A line wrapped onto the next
+     * starts two spaces further in than the first, so a list of lines reads as a list.
+     */
     void text(String text, int colour) {
-        wrap(font, text, WIDTH - TEXT_PADDING).forEach(line -> {
+        String indent = " ".repeat(text.length() - text.stripLeading().length() + 2);
+        List<String> lines = wrap(font, text, WIDTH - TEXT_PADDING - font.width(indent));
+        for (int i = 0; i < lines.size(); i++) {
+            // A line wrapped onto the next keeps the indent of its first line and a little more.
+            String line = i == 0 ? lines.get(i) : indent + lines.get(i);
             addRenderableWidget(column.add(new StringWidget(left(), 0, WIDTH, LINE_HEIGHT,
                 Component.literal(line).withColor(colour & 0xFFFFFF), font), row));
             row += LINE_HEIGHT;
-        });
+        }
     }
 
     /** A heading over the lines that follow it, in bold, with a little room above it below the column's top. */
     void heading(String text) {
-        if (row > 0) row += HEADING_GAP;
+        if (row > TOP_PAD) row += HEADING_GAP;
         wrap(font, text, WIDTH - TEXT_PADDING).forEach(line -> {
             addRenderableWidget(column.add(new StringWidget(left(), 0, WIDTH, LINE_HEIGHT,
                 Component.literal(line).withStyle(ChatFormatting.BOLD), font), row));
