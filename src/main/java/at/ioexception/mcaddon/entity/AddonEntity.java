@@ -1998,8 +1998,7 @@ public sealed class AddonEntity extends PathfinderMob
             expireSummons();
             burnInDaylight();
             hurtOverTime();
-            home.hold();
-            surroundings.tick();
+            surroundings.tick(home);
             regenerate();
             sensors.dryOut();
             showBossBar();

@@ -42,11 +42,13 @@ final class Surroundings {
         this.mob = mob;
     }
 
-    final void tick() {
+    /** Runs after the effect handout and before the area attack, which reads the home it holds. */
+    final void tick(Home home) {
         if (!(mob.level() instanceof ServerLevel level)) return;
 
         breakBlocks(level);
         giveEffect();
+        home.hold();
         attackAround(level);
         leaveTrail(level);
         growCrops(level);
