@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.Cheats;
 import at.ioexception.mcaddon.server.ServerSession;
@@ -230,10 +231,12 @@ public final class BedrockCommandGameTests {
         BedrockLines.run(helper, "structure save " + name + "_disk " + at(helper, source) + " "
             + at(helper, source.offset(2, 1, 1)) + " disk");
         MinecraftServer server = helper.getLevel().getServer();
-        StructureTemplateManager templates = Platform.structureTemplates(server);
-        helper.assertFalse(Files.exists(Platform.savedStructureFile(templates, Platform.id("mystructure", name))),
+        StructureTemplateManager templates = PlatformWorldgen.structureTemplates(server);
+        helper.assertFalse(
+            Files.exists(PlatformWorldgen.savedStructureFile(templates, Platform.id("mystructure", name))),
             "a structure saved to memory was written to disk.");
-        java.nio.file.Path disk = Platform.savedStructureFile(templates, Platform.id("mystructure", name + "_disk"));
+        java.nio.file.Path disk =
+            PlatformWorldgen.savedStructureFile(templates, Platform.id("mystructure", name + "_disk"));
         helper.assertTrue(Files.exists(disk), "a structure saved to disk was not written to " + disk.toAbsolutePath());
         BedrockLines.run(helper, "structure delete " + name + "_disk");
         helper.assertFalse(Files.exists(disk) || templates.get(Platform.id("mystructure", name + "_disk")).isPresent(),
@@ -424,7 +427,7 @@ public final class BedrockCommandGameTests {
      */
     @GameTest()
     public void aFeatureRuleIsPlacedByItsName(GameTestHelper helper) {
-        if (AddonEntities.typeOf("tp:ember") == null || !Platform.convertsWorldgen()) {
+        if (AddonEntities.typeOf("tp:ember") == null || !PlatformWorldgen.convertsWorldgen()) {
             helper.succeed();
             return;
         }
@@ -464,7 +467,7 @@ public final class BedrockCommandGameTests {
 
         // Java lowers a jigsaw's start piece by its ground level delta, one block, below the position named.
         BlockPos dry = helper.absolutePos(new BlockPos(2, 3, 2));
-        if (Platform.placesJigsawsDry()) {
+        if (PlatformWorldgen.placesJigsawsDry()) {
             List<String> heard = typed(helper, "place jigsaw mcaddon:gametest/fence mcaddon:start 1 " + dry.getX()
                 + " " + dry.getY() + " " + dry.getZ() + " true true ignore_waterlogging");
             helper.assertTrue(level.getBlockState(dry.below()).is(Blocks.JIGSAW),
@@ -549,7 +552,7 @@ public final class BedrockCommandGameTests {
             level.setBlock(water, Blocks.WATER.defaultBlockState(), 2);
         }
 
-        if (Platform.placesJigsawsDry()) {
+        if (PlatformWorldgen.placesJigsawsDry()) {
             BlockPos dry = helper.absolutePos(new BlockPos(2, 3, 2));
             List<String> heard = typed(helper, structureLine(dry, "true true true ignore_waterlogging"));
             helper.assertFalse(fenceBeside(helper, dry.below()).getValue(BlockStateProperties.WATERLOGGED),

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 
 /** A data pack folder the conversion writes into, spelt the way the running version reads it. */
 public enum DataFolder {
@@ -30,7 +31,7 @@ public enum DataFolder {
     }
 
     public String folder() {
-        if (this == FEATURE) return Platform.featureDirectory();
+        if (this == FEATURE) return PlatformWorldgen.featureDirectory();
         return pluralBefore121 && !Platform.singularDataDirectories() ? singular + "s" : singular;
     }
 }

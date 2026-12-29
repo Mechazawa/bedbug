@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
@@ -56,7 +56,7 @@ public final class FeatureRules {
 
     /** False when no pack has a rule of that name, or when the rule placed nothing there. */
     public static boolean place(ServerLevel level, Identifier rule, BlockPos at) {
-        PlacedFeature feature = Platform.placedFeature(level, rule);
+        PlacedFeature feature = PlatformWorldgen.placedFeature(level, rule);
         if (feature == null) return false;
 
         PlacedFeature anywhere = new PlacedFeature(feature.feature(), feature.placement().stream()

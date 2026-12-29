@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.SpawnRuleDefinition;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.resource.AddonSet;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectionContext;
@@ -58,7 +59,7 @@ public final class AddonSpawns {
             BiomeModifications
                 .create(McAddon.id("spawn_" + Math.abs(rule.identifier().hashCode()) + "_" + index++))
                 .add(ModificationPhase.ADDITIONS, selector(condition, namespace), context ->
-                    Platform.addSpawn(context, rule.population(), type, condition.weight(),
+                    PlatformWorldgen.addSpawn(context, rule.population(), type, condition.weight(),
                         condition.minimumHerd(), condition.maximumHerd()));
         }
         CONDITIONS.put(type, rule.conditions());

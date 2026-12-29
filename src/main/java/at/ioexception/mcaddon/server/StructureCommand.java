@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.structure.McStructure;
 import at.ioexception.mcaddon.structure.StructurePlacement;
@@ -141,15 +141,15 @@ public final class StructureCommand {
         Vec3i size = new Vec3i(Math.abs(from.getX() - to.getX()) + 1,
             Math.abs(from.getY() - to.getY()) + 1, Math.abs(from.getZ() - to.getZ()) + 1);
 
-        StructureTemplateManager manager = Platform.structureTemplates(command.getSource().getServer());
-        StructureTemplate template = Platform.captured(command.getSource().getLevel(), corner, size,
+        StructureTemplateManager manager = PlatformWorldgen.structureTemplates(command.getSource().getServer());
+        StructureTemplate template = PlatformWorldgen.captured(command.getSource().getLevel(), corner, size,
             flag(command, "includeEntities", true));
         if (!flag(command, "includeBlocks", true)) {
             CompoundTag saved = template.save(new CompoundTag());
             saved.put("blocks", new ListTag());
-            template = Platform.templateOf(saved);
+            template = PlatformWorldgen.templateOf(saved);
         }
-        Platform.storeTemplate(manager, id, template);
+        PlatformWorldgen.storeTemplate(manager, id, template);
         if (BedrockCommands.given(command, "disk") && !manager.save(id)) {
             return failed(command, "The structure could not be written.");
         }
@@ -161,7 +161,7 @@ public final class StructureCommand {
     private static int load(CommandContext<CommandSourceStack> command) throws CommandSyntaxException {
         Identifier id = id(command);
         Optional<StructureTemplate> template = id == null ? Optional.empty()
-            : Platform.structureTemplates(command.getSource().getServer()).get(id);
+            : PlatformWorldgen.structureTemplates(command.getSource().getServer()).get(id);
         if (template.isEmpty()) return failed(command, "There is no structure called " + id + ".");
 
         Rotation rotation = picked(command, ROTATIONS, Rotation.NONE);
@@ -188,11 +188,11 @@ public final class StructureCommand {
         Identifier id = id(command);
         if (id == null) return failed(command, "That is not a usable structure name.");
 
-        StructureTemplateManager manager = Platform.structureTemplates(command.getSource().getServer());
+        StructureTemplateManager manager = PlatformWorldgen.structureTemplates(command.getSource().getServer());
         if (manager.get(id).isEmpty()) return failed(command, "There is no structure called " + id + ".");
         manager.remove(id);
         try {
-            Files.deleteIfExists(Platform.savedStructureFile(manager, id));
+            Files.deleteIfExists(PlatformWorldgen.savedStructureFile(manager, id));
         } catch (IOException | RuntimeException error) {
             return failed(command, "The structure's file could not be deleted: " + error.getMessage());
         }

@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.SemVer;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -294,7 +294,7 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
         // it anyway, which is what a pack asking for snow to gather here needs.
         if ("obstruct_rain_accumulate_snow".equals(ComponentJson.text(components,
             "minecraft:precipitation_interactions", "precipitation_behavior"))) {
-            tags.add(Platform.snowSupportTag());
+            tags.add(PlatformWorldgen.snowSupportTag());
         }
 
         // Java decides from tags what blocks and muffles a vibration, what an enchanting table reads

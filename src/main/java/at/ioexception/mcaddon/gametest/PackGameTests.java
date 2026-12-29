@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackSettings;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonFogs;
@@ -1075,7 +1076,7 @@ public final class PackGameTests {
     @GameTest()
     public void aPackSkyLeavesTheOverworldsDayAlone(GameTestHelper helper) {
         for (ConvertedPack pack : ActiveAddons.active().converted()) {
-            int given = Platform.overworldTimelines(helper.getLevel(), pack.namespace());
+            int given = PlatformWorldgen.overworldTimelines(helper.getLevel(), pack.namespace());
             helper.assertTrue(given <= 0, "The overworld was given " + given + " timelines of "
                 + pack.namespace() + ".");
         }

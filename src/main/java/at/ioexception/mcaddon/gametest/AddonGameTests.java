@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonRegistry;
@@ -281,7 +282,7 @@ public final class AddonGameTests {
 
         decodes(helper, "dimension type",
             net.minecraft.world.level.dimension.DimensionType.DIRECT_CODEC, ops,
-            Platform.dimensionType(-64, 384));
+            PlatformWorldgen.dimensionType(-64, 384));
         decodes(helper, "dimension",
             net.minecraft.world.level.dimension.LevelStem.CODEC, ops,
             at.ioexception.mcaddon.convert.Worldgen.voidDimension("minecraft:overworld",
@@ -309,7 +310,7 @@ public final class AddonGameTests {
         boolean written = java.nio.file.Files.isRegularFile(data.resolve("dimension").resolve("grove.json"))
             && java.nio.file.Files.isRegularFile(data.resolve("dimension_type").resolve("grove.json"));
         java.util.List<String> report = ActiveAddons.gaps().gaps();
-        if (Platform.convertsDimensions()) {
+        if (PlatformWorldgen.convertsDimensions()) {
             helper.assertTrue(written, "tp:grove was not written as a dimension and its type.");
             helper.assertTrue(java.nio.file.Files.isRegularFile(data.resolve("dimension").resolve("chasm.json")),
                 "tp:chasm names the overworld's generator, which Bedrock builds empty, and was not written.");

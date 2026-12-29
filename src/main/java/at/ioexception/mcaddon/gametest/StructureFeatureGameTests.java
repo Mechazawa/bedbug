@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.gametest;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -195,7 +195,7 @@ public final class StructureFeatureGameTests {
     }
 
     private static boolean noPack() {
-        return AddonEntities.typeOf("tp:ember") == null || !Platform.convertsWorldgen();
+        return AddonEntities.typeOf("tp:ember") == null || !PlatformWorldgen.convertsWorldgen();
     }
 
     private static List<String> place(GameTestHelper helper, String feature, BlockPos at) {

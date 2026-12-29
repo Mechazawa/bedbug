@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -608,9 +609,10 @@ public final class FeatureGameTests {
             return;
         }
 
-        helper.assertTrue(Platform.placedFeature(helper.getLevel(), Platform.id("tp", "carve_rule")) != null,
+        helper.assertTrue(PlatformWorldgen.placedFeature(helper.getLevel(), Platform.id("tp", "carve_rule")) != null,
             "the pregeneration rule placing a carver was not written.");
-        helper.assertTrue(Platform.placedFeature(helper.getLevel(), Platform.id("tp", "carve_rule_late")) == null,
+        helper.assertTrue(
+            PlatformWorldgen.placedFeature(helper.getLevel(), Platform.id("tp", "carve_rule_late")) == null,
             "the surface rule placing a carver was written.");
         helper.succeed();
     }
@@ -648,7 +650,7 @@ public final class FeatureGameTests {
     }
 
     private static boolean noPack() {
-        return AddonEntities.typeOf("tp:ember") == null || !Platform.convertsWorldgen();
+        return AddonEntities.typeOf("tp:ember") == null || !PlatformWorldgen.convertsWorldgen();
     }
 
     private static List<String> place(GameTestHelper helper, String feature, BlockPos at) {

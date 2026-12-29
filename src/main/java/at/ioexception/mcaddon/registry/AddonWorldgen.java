@@ -10,6 +10,7 @@ import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectionContext;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
@@ -55,7 +56,7 @@ public final class AddonWorldgen {
 
         // Every pack's biomes are named before any rule is read, because a rule may select on a tag
         // only a biome of another pack carries.
-        if (Platform.convertsWorldgen()) packs.forEach(AddonWorldgen::declareBiomes);
+        if (PlatformWorldgen.convertsWorldgen()) packs.forEach(AddonWorldgen::declareBiomes);
 
         for (ConvertedPack converted : packs) {
             for (BedrockPack pack : converted.behaviours()) {
@@ -63,7 +64,7 @@ public final class AddonWorldgen {
                 List<FeatureDefinition> features = FeatureDefinition.readAll(pack);
                 List<FeatureRuleDefinition> attached = FeatureRuleDefinition.readAll(pack);
 
-                if (!Platform.convertsWorldgen()) {
+                if (!PlatformWorldgen.convertsWorldgen()) {
                     pack.gaps().during(() -> {
                         tooNew("biomes", declared.size());
                         tooNew("features", features.size());

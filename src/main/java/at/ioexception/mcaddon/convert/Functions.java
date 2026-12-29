@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.item.ItemLock;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.platform.PlatformCommands;
 import at.ioexception.mcaddon.server.BedrockRules;
 import at.ioexception.mcaddon.util.Json;
@@ -734,7 +735,7 @@ public final class Functions {
 
         if (liquidAt < 0) return dropped("place", kind, unsupported);
         if (liquidAt > 0 && parts.length > liquidAt && parts[liquidAt].equalsIgnoreCase("ignore_waterlogging")
-            && !Platform.placesJigsawsDry()) {
+            && !PlatformWorldgen.placesJigsawsDry()) {
             return dropped("place", parts[liquidAt], unsupported);
         }
         if (parts.length <= Math.max(liquidAt + 1, 5)) return "place " + rest;

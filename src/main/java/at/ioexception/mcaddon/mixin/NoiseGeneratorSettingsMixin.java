@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.registry.PackSurfaces;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -21,14 +21,14 @@ public abstract class NoiseGeneratorSettingsMixin {
     private Holder<MaterialRule> mcaddon$packSurfaces(Holder<MaterialRule> original) {
         NoiseGeneratorSettings settings = (NoiseGeneratorSettings) (Object) this;
         MaterialRule around = PackSurfaces.around(original.value(), settings.seaLevel(),
-            Platform.defaultBlock(settings));
+            PlatformWorldgen.defaultBlock(settings));
         return around == original.value() ? original : Holder.direct(around);
     }
     *///?} else {
     @ModifyReturnValue(method = "surfaceRule", at = @At("RETURN"))
     private SurfaceRules.RuleSource mcaddon$packSurfaces(SurfaceRules.RuleSource original) {
         NoiseGeneratorSettings settings = (NoiseGeneratorSettings) (Object) this;
-        return PackSurfaces.around(original, settings.seaLevel(), Platform.defaultBlock(settings));
+        return PackSurfaces.around(original, settings.seaLevel(), PlatformWorldgen.defaultBlock(settings));
     }
     //?}
 }

@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.script.surface;
 
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.server.PackCommand;
 import at.ioexception.mcaddon.structure.McStructure;
@@ -46,9 +46,9 @@ public final class Structures extends Surface {
         Identifier id = structureId(structure);
         if (level == null || id == null) return false;
 
-        Platform.storeTemplate(Platform.structureTemplates(server), id, Platform.captured(level,
+        PlatformWorldgen.storeTemplate(PlatformWorldgen.structureTemplates(server), id, PlatformWorldgen.captured(level,
             new BlockPos(x, y, z), new net.minecraft.core.Vec3i(width, height, depth), false));
-        return Platform.structureTemplates(server).save(id);
+        return PlatformWorldgen.structureTemplates(server).save(id);
     }
 
     /** The id a structure name a script passes means, read the way Bedrock reads it. */
@@ -61,7 +61,7 @@ public final class Structures extends Surface {
         Identifier id = structureId(structure);
         if (id == null) return new int[] {0, 0, 0};
 
-        return Platform.structureTemplates(server).get(id)
+        return PlatformWorldgen.structureTemplates(server).get(id)
             .map(template -> new int[] {template.getSize().getX(), template.getSize().getY(),
                 template.getSize().getZ()})
             .orElse(new int[] {0, 0, 0});
@@ -70,27 +70,28 @@ public final class Structures extends Surface {
     /** Every structure the world holds, whether a data pack shipped it or a script saved it. */
     @HostAccess.Export
     public String[] ids() {
-        return Platform.structureTemplates(server).listTemplates().map(Identifier::toString).toArray(String[]::new);
+        return PlatformWorldgen.structureTemplates(server).listTemplates().map(Identifier::toString)
+            .toArray(String[]::new);
     }
 
     @HostAccess.Export
     public boolean exists(String structure) {
         Identifier id = structureId(structure);
-        return id != null && Platform.structureTemplates(server).get(id).isPresent();
+        return id != null && PlatformWorldgen.structureTemplates(server).get(id).isPresent();
     }
 
     /** Writes a structure the world was holding in memory out to disk, under the id it has. */
     @HostAccess.Export
     public boolean saveToWorld(String structure) {
         Identifier id = structureId(structure);
-        return id != null && Platform.structureTemplates(server).save(id);
+        return id != null && PlatformWorldgen.structureTemplates(server).save(id);
     }
 
     /** False when the id named nothing, which is the answer Bedrock gives for a delete that missed. */
     @HostAccess.Export
     public boolean delete(String structure) {
         if (!exists(structure)) return false;
-        Platform.structureTemplates(server).remove(structureId(structure));
+        PlatformWorldgen.structureTemplates(server).remove(structureId(structure));
         return true;
     }
 

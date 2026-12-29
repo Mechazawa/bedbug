@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.DimensionDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.FeatureDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.FeatureRuleDefinition;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.platform.PlatformWorldgen;
 import at.ioexception.mcaddon.structure.McStructure;
 import at.ioexception.mcaddon.util.Json;
 import at.ioexception.mcaddon.worldgen.BedrockFeatures;
@@ -62,7 +62,7 @@ public final class Worldgen {
         List<FeatureRuleDefinition> rules, List<DimensionDefinition> dimensions) throws IOException {
         // No biome is converted on 1.20.1, so the colours and the fog a resource pack paints one
         // with have nothing to land on either.
-        if (!Platform.convertsWorldgen()) {
+        if (!PlatformWorldgen.convertsWorldgen()) {
             colours.keySet().forEach(painted -> GapReport.current()
                 .unsupported("resource pack biome colours (needs 1.21 or newer)"));
             dimensions.forEach(dimension -> GapReport.current()
@@ -71,14 +71,14 @@ public final class Worldgen {
         }
 
         for (DimensionDefinition dimension : dimensions) {
-            if (!Platform.convertsDimensions()) {
+            if (!PlatformWorldgen.convertsDimensions()) {
                 GapReport.current().unsupported("behaviour pack dimensions (needs 26 or newer)");
                 continue;
             }
 
             Names.Identifier id = Names.split(dimension.identifier(), namespace);
             out.json(DataFolder.DIMENSION_TYPE, id,
-                Platform.dimensionType(dimension.minimumY(), dimension.height()));
+                PlatformWorldgen.dimensionType(dimension.minimumY(), dimension.height()));
             out.json(DataFolder.DIMENSION, id,
                 voidDimension(id.namespace() + ":" + id.path(), dimension.biome()));
         }
@@ -261,15 +261,15 @@ public final class Worldgen {
         if (biome.partiallyFrozen()) json.addProperty("temperature_modifier", "frozen");
         json.addProperty("downfall", biome.downfall());
 
-        Platform.biomeEffects(json, colours.tinted(biome.grassColour(), biome.foliageColour()));
+        PlatformWorldgen.biomeEffects(json, colours.tinted(biome.grassColour(), biome.foliageColour()));
         if (biome.grassNoise()) json.getAsJsonObject("effects").addProperty("grass_color_modifier", "swamp");
-        if (biome.humid() != null) Platform.fireBurnout(json, biome.humid());
+        if (biome.humid() != null) PlatformWorldgen.fireBurnout(json, biome.humid());
 
-        Platform.emptyCarvers(json);
+        PlatformWorldgen.emptyCarvers(json);
         JsonArray steps = new JsonArray();
         for (int step = 0; step < DECORATION_STEPS; step++) steps.add(new JsonArray());
         json.add("features", steps);
-        Platform.biomeSpawning(json, biome.creatureSpawnProbability());
+        PlatformWorldgen.biomeSpawning(json, biome.creatureSpawnProbability());
         return json;
     }
 
@@ -462,7 +462,7 @@ public final class Worldgen {
             {"outer_layer", "outer_layer_provider"}}) {
             BlockReference state = block(body.get(layer[0]));
             if (state == null) return null;
-            blocks.add(layer[1], Platform.simpleProvider(state.json()));
+            blocks.add(layer[1], PlatformWorldgen.simpleProvider(state.json()));
         }
         JsonArray placements = new JsonArray();
         JsonElement inner = body.get("inner_placements");
@@ -704,7 +704,7 @@ public final class Worldgen {
         Names.Identifier tag = replaceableTagId(Names.split(feature.identifier(), namespace));
         JsonObject config = new JsonObject();
         config.addProperty("replaceable", "#" + tag.namespace() + ":" + tag.path());
-        config.add("ground_state", Platform.simpleProvider(ground.json()));
+        config.add("ground_state", PlatformWorldgen.simpleProvider(ground.json()));
         JsonObject placed = new JsonObject();
         placed.addProperty("feature", featureId(vegetation, namespace));
         placed.add("placement", new JsonArray());
@@ -804,7 +804,7 @@ public final class Worldgen {
     }
 
     private static JsonObject typed(String type, JsonObject config) {
-        return config == null ? null : Platform.feature(type, config);
+        return config == null ? null : PlatformWorldgen.feature(type, config);
     }
 
     /**
@@ -1190,7 +1190,7 @@ public final class Worldgen {
 
     record BlockReference(String id, Map<String, String> properties) {
         JsonObject json() {
-            return Platform.blockState(id, properties);
+            return PlatformWorldgen.blockState(id, properties);
         }
     }
 }

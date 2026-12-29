@@ -181,7 +181,7 @@ its property is empty. Nothing the mod calls changed between `26.4-rc-1` and the
   chunk it places in.
 - Structure templates are made by reading (`StructureTemplate.load`, static) or capturing
   (`createFromWorld`) and kept with `StructureTemplateManager.store`; `getOrCreate` is gone
-  (`Platform.templateOf`, `captured`, `storeTemplate`).
+  (`PlatformWorldgen.templateOf`, `captured`, `storeTemplate`).
 - `Mth.clamp` is gone; every clamp is `Math.clamp`, which throws on bounds given the wrong way round,
   so the clamps whose bounds come from a pack use `min` and `max`.
 - Flowing water and lava are the same fluid as the source (`Fluids.FLOWING_*` is gone), a `Slot`
@@ -1575,7 +1575,7 @@ These are the checks it runs, and what each one catches:
   `place structure` is tested against `mcaddon:gametest/post`, a jigsaw structure (start height 150)
   over a pool of one piece, a template like the fence plus an armor stand. One test per word
   (`ignoreStartHeight`, `keepJigsaws`, `includeEntities`, the liquid setting) reads the blocks and the
-  armor stand back, and one asks that an igloo refuses the words. `Platform.placeStructure` runs the
+  armor stand back, and one asks that an igloo refuses the words. `PlatformWorldgen.placeStructure` runs the
   structure's own pool through `JigsawPlacement.addPieces` with the fields it reads through
   `JigsawStructureAccessor`, because `Structure.generate` takes no override. `includeEntities` false
   discards the entities that were not in the area before the pieces were placed, since a piece always
@@ -2108,7 +2108,7 @@ read the easing as 0.99 to the power of a whole number of frames.
   26 it is `keys.containsAll(BUILTIN_ORDER)`, so a world holding the three dimensions the game ships
   stays stable however many a pack adds. Before that it is `list.size() == VANILLA_DIMENSION_COUNT`,
   so a fourth dimension makes the world experimental whatever pack it came from and whatever
-  `KnownPack` that pack carries. `Platform.convertsDimensions` therefore writes a pack's dimensions
+  `KnownPack` that pack carries. `PlatformWorldgen.convertsDimensions` therefore writes a pack's dimensions
   from 26 on and reports them below it, and `verify.py run` asks only the 26 versions for a level.
   A dedicated server is unaffected either way, because it never asks the question, so a red 1.21.1
   client beside a green 1.21.1 server is what this looks like rather than a fault in the pack.

@@ -119,7 +119,7 @@ public final class ActiveAddonsGameTests {
         }
         net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
         net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates =
-            at.ioexception.mcaddon.platform.Platform.structureTemplates(server);
+            at.ioexception.mcaddon.platform.PlatformWorldgen.structureTemplates(server);
         Identifier hut = at.ioexception.mcaddon.platform.Platform.id("tp", "hut");
         AddonSet installed = ActiveAddons.installed();
         java.util.function.Predicate<at.ioexception.mcaddon.convert.ConvertedPack> notTp =
