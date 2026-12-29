@@ -67,7 +67,7 @@ A Java villager also gives Bedrock's states:
 - Waypoints a script adds to `Player.locatorBar` show on that player's locator bar only. The four
   Bedrock textures are drawn as dots of this mod's own, picked by distance as the selector says. A
   `CustomTexture` is drawn with the add-on's own image at the `iconWidth` and `iconHeight` share of a
-  dot, tinted by the waypoint's colour. A path no add-on ships is drawn with Java's own dot and
+  dot, tinted by the waypoint's color. A path no add-on ships is drawn with Java's own dot and
   reported.
 - A behavior pack's `sounds/sound_definitions.json` (the server sound definitions) gives a sound a
   script plays its length, music, tags and broadcast range. `world.soundDefinitionRegistry` lists

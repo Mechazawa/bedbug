@@ -490,7 +490,6 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> PlatformClient.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
         context.waitTicks(10);
-        AddonRows.clickRowBody(context, SHOWCASE);
         context.getInput().setCursorPos(0, 0);
         context.waitTicks(20);
         save("addons-screen");
@@ -650,7 +649,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         command("fill ~-1 ~1 ~ ~-1 ~3 ~ deepslate_bricks");
         command("fill ~2 ~1 ~ ~2 ~3 ~ deepslate_bricks");
         command("fill ~ ~1 ~ ~1 ~1 ~ polished_deepslate");
-        command("fill ~ ~2 ~ ~1 ~2 ~ candle[candles=4,lit=true]");
+        command("fill ~ ~2 ~ ~1 ~2 ~ candle[candles=2,lit=true]");
         server.runCommand("kill @e[type=!minecraft:player]");
         VibrantShaders.steadyLight = true;
         VibrantShaders.smokeless = true;

@@ -11,7 +11,7 @@
   pack, Java draws them with its own light and render types, and subsurface scattering needs a shader
   pack that reads the maps.
 - Bedrock reads a texture's alpha by the material that draws it:
-  - A colour mask drops only fully clear texels. Bedbug makes every texel with any alpha opaque for
+  - A color mask drops only fully clear texels. Bedbug makes every texel with any alpha opaque for
     it.
   - A plain alpha test drops alpha under one half. Bedbug writes a second copy with those texels
     cleared and uses it for such passes.
@@ -47,16 +47,16 @@
 - A bone turned `relative_to` the entity is turned in the entity's frame, on pack models and on
   vanilla mobs.
 - Sounds and particles from animations, controller states and the entity definition play at the
-  bone the pack names.
+  bone or locator the pack names. A locator's own `rotation` and `ignore_inherited_scale` are read.
 - `q.walk_distance` and `q.modified_distance_moved` come from where the entity stands each tick, so a
   model a pack teleports along with a mob walks.
 
-## Render controller colours
+## Render controller colors
 
-- `color` tints a pass only under a colour mask material, such as `entity_alphatest_change_color` or
+- `color` tints a pass only under a color mask material, such as `entity_alphatest_change_color` or
   a material defining `USE_COLOR_MASK`. Bedrock's shaders read it nowhere else.
 - Over a texture with partly clear texels, the pass is drawn untinted and the tint is added in a
-  second, blended pass weighted by each texel's alpha. A blended colour mask over such a texture is
+  second, blended pass weighted by each texel's alpha. A blended color mask over such a texture is
   tinted whole and reported.
 - `overlay_color`, `is_hurt_color` and `on_fire_color` apply to every material that keeps
   `USE_OVERLAY`.
@@ -65,10 +65,10 @@
 - `MASKED_MULTITEXTURE` (the villager outfits) draws the second texture over the first. The mix is
   then alpha tested, so a nearly clear marker texel is dropped as in Bedrock.
 - `MULTI_COLOR_TINT` tints a texel with no green by its red in the controller's `color`, and draws
-  any other texel as grey at its green.
-- `COLOR_SECOND_TEXTURE` (a horse's dyed leather armour) lays the second texture over the first and
+  any other texel as gray at its green.
+- `COLOR_SECOND_TEXTURE` (a horse's dyed leather armor) lays the second texture over the first and
   the third over both, tinted by the controller's `color`.
-- A pass that writes no colour (`DisableColorWrite`, such as the ender dragon's
+- A pass that writes no color (`DisableColorWrite`, such as the ender dragon's
   `entity_dissolve_layer0`) masks the later passes that test for equal depth (`depthFunc` `Equal`,
   such as `entity_dissolve_layer1`): they are drawn only where the mask kept a texel. This is how a
   dying ender dragon dissolves.
@@ -80,18 +80,18 @@
 - Attachables draw what any entity wears or holds, players and vanilla mobs too, on their own clock.
 - A pack can pick between models for one item by its own condition.
 - An attachable can write variables into its wearer, and the layer it replaces switches off.
-- An item that an armour slot takes, such as a hat with `minecraft:wearable`, uses its attachable
+- An item that an armor slot takes, such as a hat with `minecraft:wearable`, uses its attachable
   only while worn. Held in a hand, it is drawn as an item, as in Bedrock.
 - A pack's entity wears its equipment where its client definition allows (`enable_attachables`).
-  `hide_armor` hides armour slots and keeps hand items.
+  `hide_armor` hides armor slots and keeps hand items.
 - A bone with `binding` hangs on the named bone of the wearer, so a shield stays in the hand. Its
   children go with it. `context.item_slot` is the slot, as Mojang's `query.item_slot_to_bone_name`
   bindings expect. On a player or a vanilla mob the bone is the Java model part of the same name,
   and `rightItem` and `leftItem` are on the arms. A hat follows the head.
 - A bound root is drawn 24 pixels lower than it is modelled, as in Bedrock. A bound bone below the
   root keeps its offset from its parent's pivot and is not lowered.
-- Java does not draw an item that an attachable draws: no item on the head, no armour piece, no
-  horse or wolf armour, llama carpet or happy ghast harness, and no item in the hand.
+- Java does not draw an item that an attachable draws: no item on the head, no armor piece, no
+  horse or wolf armor, llama carpet or happy ghast harness, and no item in the hand.
 - An item with no attachable is drawn at a `rightItem` or `leftItem` bone, scaled by
   `held_item_scale`, full bright under `held_item_ignores_lighting`, and hidden under
   `hide_held_items`. A model with neither bone draws no item.
@@ -113,19 +113,22 @@ Each texel has both broad faces and a side where its neighbour is clear. The mes
 
 ## Particles
 
-- The emitter runs at the pack's rate and lifetime. Its shape sets where particles start and which
-  way they go.
-- Molang drives motion, size, spin, colour gradient and flipbook.
+- The emitter runs at the pack's rate and lifetime, with Bedrock's rules for its first update, its
+  loops and its rate. Its shape sets where particles start and which way they go. Emitters stop
+  while the game is paused or its ticks are frozen.
+- Molang drives motion, size, spin, color gradient and flipbook.
 - Collision, the kill plane and block filters work.
 - Curves, all four kinds, are evaluated each update into their Molang variable.
-- Events fire at creation, expiration, on the timeline, every so many blocks travelled and on
+- Events fire at creation, expiration, on the timeline, every so many blocks traveled and on
   collision. Each can play a sound, start an effect, evaluate an expression, run a sequence or pick
   one by weight.
 - A Bedrock id for a vanilla effect shows the Java effect.
 - Facing modes: to the camera on all axes, about the vertical axis, or along the particle's
   direction, stated or taken from velocity above a threshold.
-- `emitter_transform_xy`, `_xz` and `_yz` lay the particle in that plane of its emitter. An emitter
-  whose `emitter_local_space` turns with its entity turns the plane with the entity's body.
+- `emitter_transform_xy`, `_xz` and `_yz` lay the particle in that plane of its emitter. When the
+  emitter's `emitter_local_space` has `position` and the effect is on an entity, the plane turns with
+  the locator it stands at. With no locator it turns with the entity's body only when
+  `emitter_local_space` also has `rotation`.
 - An effect's own Molang can ask `query.effect_emitter_count` and `query.effect_particle_count`.
   Asked by an entity, they answer zero, as an entity is no effect.
 
@@ -150,7 +153,7 @@ A resource pack's `ui/server_form.json`, `ui/hud_screen.json`, and the sidebar a
   subtitle and `$actionbar_text`.
 - A pack that hides Bedrock's title or action bar for some texts hides Java's for the same texts.
 - A pack that hides a piece of Bedrock's HUD hides Java's: the hotbar, the experience bar, the
-  hearts, the horse hearts, the armour, the hunger, the air bubbles, the status effects, the paper
+  hearts, the horse hearts, the armor, the hunger, the air bubbles, the status effects, the paper
   doll, the item name, the crosshair, the boss bars, the scoreboard sidebar, the chat, the vignette,
   the coordinates and the day count. Hiding works through `ignored`, `visible`, an `alpha` of 0,
   bindings, `remove` and `replace` modifications and path keys. Other changes to these pieces, such
@@ -166,7 +169,7 @@ README).
 
 ## Bedrock's default visuals
 
-Bedrock draws Vibrant Visuals with its own water, sky, lighting, colour grading and fog files, and
+Bedrock draws Vibrant Visuals with its own water, sky, lighting, color grading and fog files, and
 lights its own blocks with its block materials. From 26, Bedbug can download these from Mojang's
 public `bedrock-samples` repository on GitHub and keep them in `.mcaddon/`.
 
@@ -184,16 +187,16 @@ public `bedrock-samples` repository on GitHub and keep them in `.mcaddon/`.
 - Later starts use the files in the folder and send no request.
 - The files lie under every add-on, as Bedrock's own pack does: an add-on's collection with the same
   name, or its file at the same path, replaces Mojang's.
-- From the fog files, only the volumetric fog and the water's forward scattering are used. Java's
-  own distance fog does not change.
+- From the fog files, the volumetric fog, the water fog and the rain fog are used. Java's own
+  distance fog in clear air does not change.
 - They change nothing while **Graphics Mode** is **Classic**.
 - New block materials take effect at the title screen, or at the next resource reload.
 - **Advanced > Download Default Visuals** and **Download Block Materials** turn
   each download on or off. Off sends no request and does not use the files downloaded before.
 
-## Colour grading
+## Color grading
 
-From 26, a resource pack's colour grading is drawn over the world, before the HUD.
+From 26, a resource pack's color grading is drawn over the world, before the HUD.
 
 - A biome uses the grading its client biome names. A vanilla biome uses the one Bedrock's client
   biome names for it, so `minecraft:default_color_grading` grades the plains, forests and others.
@@ -224,32 +227,34 @@ pack draws it.
   As in Bedrock, sediment absorbs light but does not make the water scatter more.
 - A fog's `volumetric` water medium only sets how much light the water throws forward
   (`henyey_greenstein_g`). The water file sets everything else, as in Bedrock.
-- `biome_water_color_contribution` adds a grey haze to the water, as in Bedrock. It does not take the
-  biome's water colour.
+- `biome_water_color_contribution` adds a gray haze to the water, as in Bedrock. It does not take the
+  biome's water color.
 - The water is lit where the light is: by the sun where the sun reaches it, and by the light of each
   place. Water under a hole in a roof glows and the water under the roof stays dark.
 - Water seen from above takes the water of the biome where it lies, and blends at biome edges.
-- Java's own underwater fog moves out to the render distance while this is drawn.
+- Under water, the view fades toward Bedrock's underwater sky over the distances of the water fog,
+  in place of Java's underwater fog.
 - It is drawn while **Graphics Mode** is **Vibrant Visuals** and Iris draws with Bedbug Vibrant, as
   Bedrock draws this only in that mode. **Advanced > Water** turns it off.
 
 ## Volumetric fog
 
 The `volumetric` block of a resource pack's fog is drawn by the Bedbug Vibrant shader pack, over the
-world and before the colour grade.
+world and before the color grade.
 
-- The fog in force is the one `/fog` pushed last, else the one the camera's biome names. A pushed fog
-  with no volumetric air leaves the biome's in force.
-- Only `air` is drawn, and only while the camera is in air. The sky is left as it is.
+- The fog in force is mixed from what `/fog` pushed and the fogs of the biomes around the camera, as
+  Bedrock mixes its fog stack. A place where no fog states air takes Bedrock's own thin haze.
+- Only `air` is drawn, and only while the camera is in air. The air lies over the sky and the
+  clouds too, so a dense fog hides them.
 - `max_density` is per block. Between `max_density_height` and `zero_density_height` the density
   falls in a straight line. Equal heights put the whole density below that height, with a fade over
   the last block. `uniform`, or no heights, makes it the same everywhere.
 - `scattering` and `absorption` dim on one channel, their luminance, as Mojang's page says. The
-  colour of the scattered light is each channel's scattering against its scattering and absorption.
-- `henyey_greenstein_g` sets how much light the fog throws forward, from -0.99 to 0.99. A fog that states none scatters
-  the same way in all directions.
-- The light is Java's: the sun, or the moon at night, at the strength of Java's sky light, and the
-  colour Java fogs the frame with from all around. A dimension with no sky light has no sun or moon.
+  color of the scattered light is each channel's scattering against its scattering and absorption.
+- `henyey_greenstein_g` sets how much light the fog throws forward, from -0.99 to 0.99. A fog that
+  states none uses 0.75, as Bedrock does for air.
+- The sun, or the moon at night, lights the fog at the strength of Java's sky light. The light from
+  the sky around is Bedrock's sky ambient light. A dimension with no sky light has no sun or moon.
 - It is drawn while **Graphics Mode** is **Vibrant Visuals** and Iris draws with Bedbug Vibrant, as
   Bedrock draws it only in that mode. **Volumetric Fog Quality** Off turns it off, and its levels
   change how finely the pack draws it.
@@ -261,29 +266,32 @@ renderer does not have. With [Iris](https://modrinth.com/mod/iris) installed, Be
 pack named **Bedbug Vibrant** in Iris's `shaderpacks` folder each time the game starts. Setting
 **Graphics Mode** to **Vibrant Visuals** has Iris use it. If Iris already uses another pack, Bedbug
 asks before it switches, and setting **Graphics Mode** back to **Classic** puts that pack back. The
-settings that need Bedbug Vibrant are greyed out while Iris uses another pack or none, and **Use
+settings that need Bedbug Vibrant are grayed out while Iris uses another pack or none, and **Use
 Bedbug Vibrant** on the settings page switches to it. With **Graphics Mode** at **Classic**, every
-other Vibrant Visuals setting is greyed out, since none of them draws anything. If Iris uses another pack while Vibrant
+other Vibrant Visuals setting is grayed out, since none of them draws anything. If Iris uses another pack while Vibrant
 Visuals is chosen, a message says so once each time the game starts. The pack reads the add-ons
 that are active, so nothing in it needs to be set by hand.
 
-- With Vibrant Visuals off, it draws the world in Java's own colours.
+- With Vibrant Visuals off, it draws the world in Java's own colors.
 - **Shadow Quality** lights the world the way Bedrock does under Vibrant Visuals, with the shadows of
   the sun and the moon. Low, Medium, High and Ultra soften a shadow's edge as Bedrock's levels do,
   and Off draws no shadows. Java's clouds shade the ground under them, as Bedrock's do. As in Bedrock, the edge of a shadow steps across a block a texture pixel
   at a time. A pack's `shadows/global.json` sets the size of those steps (`texel_size`) and can ask
   for hard `blocky_shadows`. Where no pack sets a size, **Advanced > Blocky Shadow Detail**
   does: 4, 8, 16, 32 or 64 to a block, 16 by default, as in Bedrock. **Ignore Add-On
-  Shadow Detail** makes the option win over a pack's size too. Places the sky does not reach, such as caves
-  and closed rooms, keep Java's own light. With volumetric fog on too, the fog has light shafts: the
+  Shadow Detail** makes the option win over a pack's size too. Places the sky does not reach, such as
+  caves and closed rooms, get no sun and only the light of their blocks, as in Bedrock. The color
+  grade's exposure then makes the frame brighter, as Bedrock's does. With volumetric fog on too, the fog has light shafts: the
   air in shadow does not glow, and fog in a cave takes no light from the sky.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
   and emissive maps.
 - **Block Light Quality** **Point Lights** lights the world from the blocks Bedrock makes point lights
   (torches, lanterns, candles, end rods and sea pickles, with their soul, redstone and copper kinds),
   the way Bedrock's point lights do: bright and shiny near the light and dark between lights, in
-  Bedrock's colours. An add-on's `local_lighting/local_lighting.json` makes other blocks point lights,
-  or these none, and gives them its own colours. Other blocks that shed light, such as glowstone, light
+  Bedrock's colors. An add-on's `local_lighting/local_lighting.json` makes other blocks point lights,
+  or these none, and gives them its own colors. A block that the file names also gives its own
+  block light that color while Bedbug Vibrant lights the world with Bedrock's light (Sun Shadows,
+  PBR or any Block Light Quality but Standard). Other blocks that shed light, such as glowstone, light
   the world as Java does. With volumetric fog on too, the fog glows around each light. **Volumetric
   Lights** lets the fog glow around each light and leaves surfaces lit by Java's block light.
   **Standard** draws neither. **Point Lights+** also lets solid blocks cast shadows from each light,
@@ -295,9 +303,9 @@ that are active, so nothing in it needs to be set by hand.
   level searches the screen further and blurs the sky with more samples, with Bedrock's numbers.
   **Ray Traced** also reflects blocks that are not on screen, up to 64 blocks across and 32 up or
   down from you, the way Bedrock's ray tracing mode does. Toward that limit it fades into what
-  Ultra reflects, so far water shows no edge where the limit crosses it. It reflects blocks as plain cubes in the
-  average colour of their texture, and no mobs. Clouds, the sun, the moon and stars are not in the
-  reflected sky.
+  Ultra reflects, so far water shows no edge where the limit crosses it. It reflects blocks as plain
+  cubes in the average color of their texture, and no mobs. The reflected sky shows the sun, the moon,
+  the stars and the clouds.
 - Volumetric fog is drawn by the pack while it is in use, with as many steps as **Volumetric Fog
   Quality** names.
 - **Water** draws the water as Bedrock does, from above and from below: how it dims and tints what
@@ -305,7 +313,7 @@ that are active, so nothing in it needs to be set by hand.
   `caustics` play on what lies under water when sun shadows or PBR are on too. A pack that names no
   caustics `texture` gets a pattern of Bedbug's own, because Bedrock's own texture is not available.
 - With any other Iris shader pack, or none, the volumetric fog, water, PBR and the rest of the
-  pack's parts are not drawn, because only Bedbug Vibrant draws them. Colour grading and sky
+  pack's parts are not drawn, because only Bedbug Vibrant draws them. Color grading and sky
   scattering still apply.
 
 ## Resource packs and mods with PBR maps
@@ -320,18 +328,19 @@ standard:
 - `_s` green is read back as Bedrock's metalness: 230 or more is a whole metal, 10 or less none, and
   any value between is a share of a metal (value over 229). labPBR reads 11 to 229 as the reflectance
   of a non-metal, and 230 to 254 as a table of metals. Bedbug has no table: every metal reflects in
-  its own colour.
+  its own color.
 - `_s` red is smoothness, read as roughness `(1 - smoothness)^2`. `_s` alpha is emission, 255 being
   none.
-- Porosity and subsurface scattering (`_s` blue) and ambient occlusion (`_n` blue) are not read.
+- `_s` blue from 65 to 255 is read as Bedrock's subsurface scattering share, as labPBR reads it.
+  Porosity (`_s` blue from 1 to 64) and ambient occlusion (`_n` blue) are not read.
 - A heightmap in `_n` alpha tilts the surface only near the edge of each texel, where it differs from
   the texel beside it, as Bedrock does. Inside a texel the normal map in `_n` red and green decides.
   Normals are DirectX style, green pointing down the image, as labPBR asks.
 - Water uses `water_still_n` and `water_still_s` when no add-on states `waves`. With no `_n` the water
-  is flat; with no `_s` it takes the roughness of Bedrock's water.
+  is flat. With no `_s` it takes the roughness of Bedrock's water.
 - Torches, lanterns, candles and the other light blocks Bedrock lists light the world in Bedrock's
-  colours under **Point Lights**. Any other block that sheds light, a mod's lamp included, lights in
-  the colour of Java's block light.
+  colors under **Point Lights**. Any other block that sheds light, a mod's lamp included, lights in
+  the color of Java's block light.
 - A player can have Bedbug download Mojang's own texture sets for vanilla blocks (**Download Block
   Materials**). A resource pack with its own maps for a block wins over them.
 
@@ -356,4 +365,4 @@ standard:
 - Volumetric fog has light shafts only while Sun Shadows is on, since Java has no shadow map of the
   sun. A volumetric medium other than
   `air` and `water` is reported.
-- Before 26, lighting, atmosphere and colour grading files are reported.
+- Before 26, lighting, atmosphere and color grading files are reported.

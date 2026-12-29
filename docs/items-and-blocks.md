@@ -3,13 +3,13 @@
 ## Items
 
 - Edible and wearable items, spawn eggs, and one creative tab per add-on.
-- A spawn egg with a `base_color` and an `overlay_color` is drawn in those two colours. From 26
+- A spawn egg with a `base_color` and an `overlay_color` is drawn in those two colors. From 26
   Java has no egg to paint, so Bedbug draws its own.
 - `menu_category` also puts an item or a block in a Java tab: construction is Building Blocks,
   nature is Natural Blocks, equipment is Combat, items is Ingredients.
 - Food takes as long to eat as the pack says. Before 1.21.2 Java has two eating times, so a pack time
   of 0.8 seconds or less uses the fast one.
-- A dyeable item has the pack's colour and takes a player's dye.
+- A dyeable item has the pack's color and takes a player's dye.
 - A bow draws and fires what the pack loads it with.
 - A bag holds items up to `minecraft:storage_weight_limit`. Each item weighs its
   `minecraft:storage_weight_modifier`. A weight of 0 keeps an item out of all bags.
@@ -94,7 +94,7 @@ Shaped, shapeless, furnace, smithing transform, smithing trim and brewing.
 - A pack item tagged `minecraft:trimmable_armors` takes a trim at a smithing table, from the game's
   own recipes too.
 - A resource pack that repaints a trim under `textures/trims/` (a pattern, its leggings layer, a
-  colour palette or an icon overlay) repaints that trim on armour.
+  color palette or an icon overlay) repaints that trim on armor.
 - Brewing: a mix (one potion to another over a reagent) and a container recipe (one bottle to
   another) work at an ordinary brewing stand. A pack's own bottle is a valid container. On 26.3,
   where brewing is a recipe type, a mix reaches the game's three bottles and the bottles its own
@@ -102,7 +102,7 @@ Shaped, shapeless, furnace, smithing transform, smithing trim and brewing.
 
 ## Loot tables
 
-- Functions: count, damage, potion, named enchantment, random enchantment at a level, armour trim,
+- Functions: count, damage, potion, named enchantment, random enchantment at a level, armor trim,
   illager captain banner, suspicious stew effects, explorer map, ominous bottle amplifier, looting
   bonus, explosion decay.
 - Spawn gear is enchanted by Java's spawn rule.
@@ -150,13 +150,13 @@ Packs name vanilla things by Bedrock's ids, and Bedbug maps them to Java's:
   features and scripts.
 
 Data values pick a member of a family by number: `minecraft:dye` 0 is an ink sac, `minecraft:wool`
-at a colour index is that wool, `minecraft:bed` and `minecraft:banner` 0 to 15 are the sixteen
-colours. Forty families are mapped, and a spawn egg's value is the numeric entity id Bedrock gave
+at a color index is that wool, `minecraft:bed` and `minecraft:banner` 0 to 15 are the sixteen
+colors. Forty families are mapped, and a spawn egg's value is the numeric entity id Bedrock gave
 the mob (`spawn_egg` 11 is the cow egg). This works for `set_data`, `random_aux_value`,
 `set_data_from_color_index`, `random_block_state`, a recipe's `data`, a trade's
 `minecraft:wool:14`, `give @p wool 1 14`, and named states such as `minecraft:wool` with
 `["color"="red"]` or `minecraft:log` with `old_log_type` `spruce`. In a loot table, a sheep's own
-`minecraft:color` picks the fleece colour.
+`minecraft:color` picks the fleece color.
 
 Java keeps a potion's kind, an arrow's effect, a suspicious stew's effect and a goat horn's call
 inside the stack, so there the value becomes that component. `minecraft:potion` 5 is a night vision

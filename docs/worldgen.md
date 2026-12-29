@@ -31,13 +31,13 @@ older `minecraft:surface_parameters` and `minecraft:*_surface` form:
 
 A biome's `minecraft:village_type` lets villages of that style generate in it, `minecraft:humidity`
 makes fire burn out sooner (from 26), and a grass tint stated as noise paints the grass with the
-swamp's two colour noise.
+swamp's two color noise.
 
 What the resource pack paints goes into the biome:
 
-- water, sky, grass and foliage colours from `biomes/` and `biomes_client.json`. Dry foliage colour
+- water, sky, grass and foliage colors from `biomes/` and `biomes_client.json`. Dry foliage color
   from 26.
-- the fog colours for air and water from `fogs/`, and from 26 the fog start and end distances, in
+- the fog colors for air and water from `fogs/`, and from 26 the fog start and end distances, in
   blocks or as a fraction of the render distance
 - `minecraft:precipitation` as the biome's ambient particle. The density converts to Java's chance,
   anchored on Mojang's own four biomes.
@@ -143,15 +143,15 @@ Java's own light, sky or day: the world looks and plays as in Java while every V
 is off, and mobs spawn by Java's daylight.
 
 - With Vibrant Visuals chosen as the graphics mode and its Sky Scattering on (off by default, 26 and later),
-  the client paints the overworld sky the way Bedrock scatters it: zenith and horizon colours, the
+  the client paints the overworld sky the way Bedrock scatters it: zenith and horizon colors, the
   rayleigh and mie strengths, the glare shape and the horizon blend stops, lit by the sun and moon of
   the lighting file. Each biome takes the atmospherics and lighting its client biome names, and the
   sky blends between biomes as the player moves. The sky overhead, the horizon and the glow toward
-  the sun become Java's sky, fog and sunrise colours.
+  the sun become Java's sky, fog and sunrise colors.
 - The End flash's `flash` light comes from the collection the camera's biome names, which is
   `minecraft:end_lighting` in the End. It raises Java's flash in proportion to its lux, Mojang's 3 lux
-  being Java's own flash, and tints the sky light with its colour.
-- `emissive.desaturation` greys the glowing copy of a texture set's emissive pixels.
+  being Java's own flash, and tints the sky light with its color.
+- `emissive.desaturation` grays the glowing copy of a texture set's emissive pixels.
 - A lighting file's `ambient` and `sky` blocks are reported.
 
 ## What does not work
@@ -181,7 +181,7 @@ is off, and mobs spawn by Java's daylight.
   part's `transition_fog`, and a distance as a fraction of the render distance, are drawn by the
   client in biomes the pack paints. A fog id no pack defines (Bedrock's `minecraft:fog_*`) keeps Java's fog.
 - **Sky**: without Vibrant Visuals Sky Scattering, the scattering fields of `atmospherics` do nothing.
-  With it on, the sky still turns to Java's own colours in rain. Before 26, `water/` files are
+  With it on, the sky still turns to Java's own colors in rain. Before 26, `water/` files are
   reported. From 26 their waves and caustics are reported (see [Rendering](rendering.md#water)).
 - **Music**: the volume multiplier and the underwater track need 26.
 - **Before 26**: lighting and atmosphere files are reported.
