@@ -18,20 +18,21 @@ import java.util.List;
 /**
  * Edit World's Add-Ons screen switches the add-ons in the world's own list and activates nothing.
  *
- * An installed add-on the list does not name reads Off. The test add-on ships a dimension, so its
- * row warns that the world may not open without it while it is off, and does not while it is on.
- * Each switch is written into the world's file at once. Every control is clicked with the pointer,
+ * An installed add-on the list does not name reads Off, and warns of nothing, since the world holds
+ * nothing of it. Each switch is written into the world's file at once. Every control is clicked with the pointer,
  * and Edit World with its Add-Ons button still fits the test window, 240 high at its scale. Bedrock
  * behaviour for vanilla reads Off for a world whose list does not turn it on, and its switch is
  * written into the same file. Opened again with the add-on on, the row the player turns off says
- * its blocks, mobs and items leave the world, and stops saying so once it is turned on again.
+ * its blocks, mobs and items leave the world and, as the test add-on ships a dimension, that the
+ * world may not open while a player is in it, and stops saying so once it is turned on again.
  */
 public final class EditWorldAddonsClientGameTest implements FabricClientGameTest {
     private static final String NAMESPACE = "tp";
-    private static final String SAVED_HINT = "Each switch is saved in the world";
+    private static final String SAVED_HINT = "Bedbug saves each change in the world immediately.";
     private static final String HINT = "Turn add-ons on or off for a world in Edit World.";
     private static final String VANILLA = "Bedrock behavior for vanilla: ";
-    private static final String REMOVAL = "will be removed from this world the next time it opens";
+    private static final String REMOVAL = "Bedbug deletes the blocks, mobs and items of this add-on";
+    private static final String DIMENSION = "This add-on adds a dimension.";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -53,7 +54,7 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
             .toList()
             .toString());
         Assert.that("[]".equals(outside), "Edit World with its Add-Ons button puts " + outside + " off the screen.");
-        AddonRows.click(context, "Add-Ons");
+        AddonRows.click(context, "Add-Ons...");
         context.waitForScreen(AddonsScreen.class);
         Assert.that(!AddonRows.shows(context, HINT),
             "Edit World's Add-Ons screen says add-ons are switched elsewhere.");
@@ -61,19 +62,18 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
             "Edit World's Add-Ons screen does not say a switch is saved at once and Cancel does not undo it.");
         Assert.that("Off".equals(AddonRows.state(context, NAMESPACE)),
             "Edit World reads an installed add-on the world's list does not name as On.");
-        Assert.that(!AddonRows.warning(context, NAMESPACE).isEmpty(),
-            "The test add-on's row gives no warning about its dimension while it is off.");
+        Assert.that(AddonRows.warning(context, NAMESPACE).isEmpty(),
+            "The row of an add-on the world never played warns: " + AddonRows.warning(context, NAMESPACE));
 
         AddonRows.turn(context, NAMESPACE);
         Assert.that("On".equals(AddonRows.state(context, NAMESPACE)), "The switch did not turn the test add-on On.");
-        Assert.that(AddonRows.warning(context, NAMESPACE).isEmpty(),
-            "The test add-on's row warns about its dimension while it is on.");
+        Assert.that(AddonRows.warning(context, NAMESPACE).isEmpty(), "The test add-on's row warns while it is on.");
         Assert.that(list(root).plays(AddonRows.uuid(NAMESPACE)), "Switching the test add-on on did not write it on.");
 
         AddonRows.turn(context, NAMESPACE);
         Assert.that("Off".equals(AddonRows.state(context, NAMESPACE)), "The switch did not turn the test add-on Off.");
-        Assert.that(!AddonRows.warning(context, NAMESPACE).isEmpty(),
-            "The test add-on's row gives no warning about its dimension once it is turned off.");
+        Assert.that(AddonRows.warning(context, NAMESPACE).isEmpty(),
+            "The row of an add-on the world never played warns once it is turned off.");
         Assert.that(!list(root).plays(AddonRows.uuid(NAMESPACE)),
             "Switching the test add-on off did not write it off.");
         AddonRows.clickInColumn(context, VANILLA + "Off");
@@ -90,16 +90,18 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
         AddonRows.turn(context, NAMESPACE);
         AddonRows.click(context, "Done");
         context.waitForScreen(EditWorldScreen.class);
-        AddonRows.click(context, "Add-Ons");
+        AddonRows.click(context, "Add-Ons...");
         context.waitForScreen(AddonsScreen.class);
         Assert.that(!AddonRows.warning(context, NAMESPACE).contains(REMOVAL),
             "An add-on the world plays warns that its content leaves the world.");
         AddonRows.turn(context, NAMESPACE);
         Assert.that(AddonRows.warning(context, NAMESPACE).contains(REMOVAL),
             "An add-on the world played and Edit World turned off does not say its content leaves the world.");
+        Assert.that(AddonRows.warning(context, NAMESPACE).contains(DIMENSION),
+            "An add-on with a dimension the world played and Edit World turned off does not warn of it.");
         AddonRows.turn(context, NAMESPACE);
-        Assert.that(!AddonRows.warning(context, NAMESPACE).contains(REMOVAL),
-            "An add-on turned on again still says its content leaves the world.");
+        Assert.that(AddonRows.warning(context, NAMESPACE).isEmpty(),
+            "An add-on turned on again still warns: " + AddonRows.warning(context, NAMESPACE));
 
         AddonRows.click(context, "Done");
         context.waitForScreen(EditWorldScreen.class);

@@ -51,20 +51,20 @@ final class Blast extends ExplosionDamageCalculator {
         this.source = source;
         this.power = (float) Json.number(explode, "power", 3);
         this.cap = (float) Json.number(explode, "max_resistance", Float.MAX_VALUE);
-        this.underwater = Goals.flag(explode, "allow_underwater", false);
+        this.underwater = Json.flag(explode, "allow_underwater", false);
         this.damageScale = (float) Json.number(explode, "damage_scaling", 1);
         this.knockbackScale = (float) Json.number(explode, "knockback_scaling", 1);
         this.fire = Json.number(explode, "causes_fire", 0) != 0
-            && (!Goals.flag(explode, "fire_affected_by_griefing", false) || Platform.mobGriefing(level));
+            && (!Json.flag(explode, "fire_affected_by_griefing", false) || Platform.mobGriefing(level));
         boolean breaks = Json.number(explode, "breaks_blocks", 1) != 0;
         this.breaking = !breaks
-            ? Goals.flag(explode, "toggles_blocks", false) ? Platform.toggling() : Level.ExplosionInteraction.NONE
-            : Goals.flag(explode, "destroy_affected_by_griefing", false)
+            ? Json.flag(explode, "toggles_blocks", false) ? Platform.toggling() : Level.ExplosionInteraction.NONE
+            : Json.flag(explode, "destroy_affected_by_griefing", false)
                 ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.BLOCK;
-        this.negatesFall = Goals.flag(explode, "negates_fall_damage", false);
-        String particles = Goals.text(explode, "particle_effect");
+        this.negatesFall = Json.flag(explode, "negates_fall_damage", false);
+        String particles = Json.text(explode, "particle_effect", null);
         this.gust = "wind_burst".equals(particles) || "breeze_wind_burst".equals(particles);
-        String named = Goals.text(explode, "sound_effect");
+        String named = Json.text(explode, "sound_effect", null);
         String java = BedrockSoundNames.java(named == null ? "explode" : named);
         //? if <1.21 {
         /*at.ioexception.mcaddon.pack.GapReport.current().unsupportedFields("minecraft:explode", explode,

@@ -370,7 +370,7 @@ public final class BedrockBlockNames {
 
     /** The bare name of a vanilla id, lower-cased the way Bedrock reads it, or null for a pack's. */
     private static String bare(String bedrock) {
-        String name = DataValues.vanilla(bedrock);
+        String name = Names.vanilla(bedrock);
         return name == null ? null : name.toLowerCase(Locale.ROOT);
     }
 
@@ -429,7 +429,7 @@ public final class BedrockBlockNames {
             if (member == null) return null;
 
             Map<String, String> implied = stripDouble(name).equals(name) ? Map.of() : Map.of("type", "double");
-            return parsed(DataValues.vanilla(member), implied);
+            return parsed(Names.vanilla(member), implied);
         }
 
         private static Named parsed(String java, Map<String, String> implied) {

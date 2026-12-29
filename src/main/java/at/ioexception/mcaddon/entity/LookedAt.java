@@ -66,7 +66,7 @@ final class LookedAt {
     private java.util.stream.Stream<LivingEntity> lookers(ServerLevel level, JsonObject body) {
         double radius = Json.number(body, "search_radius", 10);
         Filter filter = Goals.filter(body, "filters");
-        Class<? extends LivingEntity> kind = Goals.flag(body, "find_players_only", false)
+        Class<? extends LivingEntity> kind = Json.flag(body, "find_players_only", false)
             ? Player.class : LivingEntity.class;
         java.util.stream.Stream<? extends LivingEntity> candidates = level
             .getEntitiesOfClass(kind, mob.getBoundingBox().inflate(radius))
@@ -84,7 +84,7 @@ final class LookedAt {
         Vec3 eye = candidate.getEyePosition();
         Vec3 view = candidate.getViewVector(1f);
         double half = Math.toRadians(Json.number(body, "field_of_view", 26) / 2);
-        boolean scaled = Goals.flag(body, "scale_fov_by_distance", true);
+        boolean scaled = Json.flag(body, "scale_fov_by_distance", true);
         ClipContext.Block obstruction = switch (Json.text(body, "line_of_sight_obstruction_type", "collision")) {
             case "outline" -> ClipContext.Block.OUTLINE;
             case "collision_for_camera" -> ClipContext.Block.VISUAL;

@@ -54,7 +54,7 @@ public final class FireAtTargetGoal extends Goal {
         this.rangeLow = Goals.low(component, "attack_range", 0);
         this.rangeHigh = Goals.high(component, "attack_range", 16);
         this.conditions = Goals.filter(component, "filters");
-        this.projectile = Goals.text(component, "projectile_def");
+        this.projectile = Json.text(component, "projectile_def", null);
         this.ownerAnchor = (int) Json.number(component, "owner_anchor", 2);
         this.ownerOffset = offset(component, "owner_offset");
         this.targetAnchor = (int) Json.number(component, "target_anchor", 2);

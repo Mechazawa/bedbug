@@ -179,7 +179,7 @@ public final class AddonBlocks {
         BlockDefinition definition = declared.definition();
         Block existing = BY_IDENTIFIER.get(definition.identifier());
         if (existing != null) return existing;
-        Identifier id = identifier(definition.identifier());
+        Identifier id = Names.split(definition.identifier(), "minecraft").registryId();
         if (id == null || BuiltInRegistries.BLOCK.containsKey(id)) return null;
 
         for (String component : definition.components().keySet()) {
@@ -280,10 +280,4 @@ public final class AddonBlocks {
      * block's container in turn. Java's jukebox holds one disc and plays only that one.
      */
     private static final Set<String> BEDROCK_ONLY = Set.of("minecraft:jukebox_playlist_source");
-
-    private static Identifier identifier(String bedrock) {
-        Names.Identifier split = Names.split(bedrock, "minecraft");
-        return split.namespace().isEmpty() || split.path().isEmpty() ? null
-            : Platform.id(split.namespace(), split.path());
-    }
 }

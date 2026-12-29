@@ -619,7 +619,7 @@ public final class Platform {
     }
 
     private static Identifier javaEffect(Identifier effect) {
-        return id(effect.getNamespace(), at.ioexception.mcaddon.convert.BedrockEffectNames.toJava(effect.getPath()));
+        return Identifier.parse(at.ioexception.mcaddon.convert.NameMap.EFFECTS.java(effect.toString()));
     }
 
     /** Whether the entity currently has that effect. The lookup returns a holder from 1.21. */

@@ -47,7 +47,7 @@ final class MeleeBase {
 
     MeleeBase(JsonObject component, boolean tracksByDefault) {
         this.speed = Json.number(component, "speed_multiplier", 1);
-        this.tracksTarget = Goals.flag(component, "track_target", tracksByDefault);
+        this.tracksTarget = Json.flag(component, "track_target", tracksByDefault);
         this.pathLow = Goals.ticks(component, "min_path_time", 0.2);
         this.pathHigh = Goals.ticks(component, "max_path_time", 0.55);
         this.innerBoundary = Json.number(component, "path_inner_boundary", 16);
@@ -58,13 +58,13 @@ final class MeleeBase {
         this.headTurn = (float) Json.number(component, "y_max_head_rotation", 30);
         this.pitchTurn = (float) Json.number(component, "x_max_rotation", 30);
         this.halfFieldOfView = Json.number(component, "melee_fov", 90) / 2;
-        this.spreadsFire = Goals.flag(component, "can_spread_on_fire", false);
-        this.completePath = Goals.flag(component, "require_complete_path", false);
+        this.spreadsFire = Json.flag(component, "can_spread_on_fire", false);
+        this.completePath = Json.flag(component, "require_complete_path", false);
         this.stopChance = (int) Json.number(component, "random_stop_interval", 0);
-        this.once = Goals.flag(component, "attack_once", false);
+        this.once = Json.flag(component, "attack_once", false);
         this.onAttack = Goals.event(component, "on_attack");
         this.onKill = Goals.event(component, "on_kill");
-        String types = Goals.text(component, "attack_types");
+        String types = Json.text(component, "attack_types", null);
         this.attackTypes = types == null || types.isBlank() ? null : types;
     }
 

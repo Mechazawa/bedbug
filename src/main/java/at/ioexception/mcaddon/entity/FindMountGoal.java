@@ -31,8 +31,8 @@ public final class FindMountGoal extends Goal {
         this.mob = mob;
         this.withinRadius = Math.max(1, Json.number(component, "within_radius", 16));
         this.mountDistance = Json.number(component, "mount_distance", -1);
-        this.avoidWater = Goals.flag(component, "avoid_water", false);
-        this.targetNeeded = Goals.flag(component, "target_needed", false);
+        this.avoidWater = Json.flag(component, "avoid_water", false);
+        this.targetNeeded = Json.flag(component, "target_needed", false);
         this.startDelay = Goals.ticks(component, "start_delay", 0);
         this.maxAttempts = (int) Json.number(component, "max_failed_attempts", 20);
         setFlags(EnumSet.of(Goal.Flag.MOVE));

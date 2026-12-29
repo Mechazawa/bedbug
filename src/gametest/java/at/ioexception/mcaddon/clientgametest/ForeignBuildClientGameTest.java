@@ -26,7 +26,7 @@ public final class ForeignBuildClientGameTest implements FabricClientGameTest {
             Worlds.startConnecting(context, server);
             context.waitForScreen(DisconnectedScreen.class);
             String shown = context.computeOnClient(client -> Worlds.screen(client).getNarrationMessage().getString());
-            Assert.that(shown.contains("builds the blocks, items or mobs of "),
+            Assert.that(shown.contains("This server needs Bedbug ") && shown.contains(" for "),
                 "The refusal does not name the add-on built otherwise. The screen says: " + shown);
             Assert.that(context.computeOnClient(client -> client.level == null),
                 "The client entered the world of a server that builds an add-on otherwise.");

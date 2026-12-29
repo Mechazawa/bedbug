@@ -119,7 +119,8 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
             context.takeScreenshot("download-done");
 
             if (complete) {
-                Assert.that(lines.size() == 2 && lines.stream().allMatch(line -> line.endsWith(": Done")),
+                String finished = ": " + I18n.get("mcaddon.download.finished");
+                Assert.that(lines.size() == 2 && lines.stream().allMatch(line -> line.endsWith(finished)),
                     () -> "The progress screen does not say both downloads are done: " + lines);
                 Assert.that(listed.missing(folder).isEmpty(), "The default visuals are not all in the cache.");
                 boolean iris = VibrantPack.irisLoaded();
@@ -279,7 +280,7 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
         //?}
         context.takeScreenshot("download-failed");
         List<String> lines = context.computeOnClient(client -> progressScreen().lines());
-        Assert.that(lines.size() == 1 && !lines.get(0).endsWith(": Done"),
+        Assert.that(lines.size() == 1 && !lines.get(0).endsWith(": " + I18n.get("mcaddon.download.finished")),
             () -> "The progress screen does not name the failure: " + lines);
         context.clickScreenButton(DownloadProgressScreen.NOT_NOW);
         context.runOnClient(client -> MojangDownload.VISUALS.decline());

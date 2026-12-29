@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -63,8 +64,24 @@ public final class Names {
         return split(key, packNamespace);
     }
 
+    /**
+     * The bare path of a vanilla id, written `x` or `minecraft:x`, or null for an id under any other
+     * namespace, which names whatever a pack made it name.
+     */
+    public static String vanilla(String bedrock) {
+        if (bedrock == null) return null;
+
+        int colon = bedrock.indexOf(':');
+        if (colon < 0) return bedrock;
+        return bedrock.startsWith("minecraft:") ? bedrock.substring(colon + 1) : null;
+    }
+
     /** A Bedrock identifier in the shape the game reads, without being a `ResourceLocation` yet. */
     public record Identifier(String namespace, String path) {
+        /** The registry id this names, or null where either half came out empty. */
+        public net.minecraft.resources.Identifier registryId() {
+            return namespace.isEmpty() || path.isEmpty() ? null : Platform.id(namespace, path);
+        }
     }
 
     /**

@@ -106,10 +106,6 @@ public class MolangEnvironment {
         };
     }
 
-    public boolean hasTemporary(String name) {
-        return temporaries.containsKey(name);
-    }
-
     public MolangValue temporary(String name) {
         return temporaries.getOrDefault(name, MolangValue.ZERO);
     }

@@ -43,7 +43,7 @@ public final class PlayDeadGoal extends Goal {
         this.damageLow = Goals.low(component, "random_damage_range", 0);
         this.damageHigh = Goals.high(component, "random_damage_range", 0);
         this.conditions = Goals.filter(component, "filters");
-        this.regenerates = Goals.flag(component, "apply_regeneration", false);
+        this.regenerates = Json.flag(component, "apply_regeneration", false);
         this.causes = DamageCause.allNamed(Json.list(component, "damage_sources"));
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.JUMP, Goal.Flag.LOOK));
     }

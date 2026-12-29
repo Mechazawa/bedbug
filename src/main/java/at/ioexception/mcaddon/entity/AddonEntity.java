@@ -71,6 +71,7 @@ public sealed class AddonEntity extends PathfinderMob
     private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
     private final Home home = new Home(this);
+    private final PoiClaims claims = new PoiClaims(this);
     private final Stock stock = new Stock(this);
     private final StatedAttributes statedAttributes = new StatedAttributes(this);
     private final Breeding breeding = new Breeding(this);
@@ -287,6 +288,24 @@ public sealed class AddonEntity extends PathfinderMob
         wearTheSkinOfAnNpc();
     }
 
+    /**
+     * `minecraft:hide` sends the entity to whatever it calls home and leaves it there.
+     *
+     * Bedrock brings this in through a component group when a raid starts rather than declaring it
+     * on the entity, which is why it acts the moment the group arrives instead of every tick. An
+     * entity with nowhere to call home stops what it was doing and stays where it is.
+     */
+    public void hide() {
+        setTarget(null);
+        setValue("is_hiding", true);
+        net.minecraft.core.BlockPos home = Platform.homeOf(this);
+        if (home == null) {
+            getNavigation().stop();
+            return;
+        }
+        getNavigation().moveTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 1);
+    }
+
     /** The absorption `minecraft:absorption` grants, as the entity arrives or a group brings it. */
     public void absorb(com.google.gson.JsonObject absorption) {
         if (absorption != null) setAbsorptionAmount((float) Json.number(absorption, "value", 0));
@@ -438,7 +457,7 @@ public sealed class AddonEntity extends PathfinderMob
     }
 
     private static boolean releases(com.google.gson.JsonObject held) {
-        return held != null && ServerEntityDefinition.flag(held, "unleash_on_removal", true);
+        return held != null && Json.flag(held, "unleash_on_removal", true);
     }
 
     private com.google.gson.JsonObject heldLeashable;
@@ -464,9 +483,9 @@ public sealed class AddonEntity extends PathfinderMob
      */
     private void refreshPhysics() {
         com.google.gson.JsonObject physics = components().live("minecraft:physics");
-        weightless = !Goals.flag(physics, "has_gravity", true);
-        pushedOutOfBlocks = Goals.flag(physics, "push_towards_closest_space", false);
-        if (flight == null) noPhysics = !Goals.flag(physics, "has_collision", true);
+        weightless = !Json.flag(physics, "has_gravity", true);
+        pushedOutOfBlocks = Json.flag(physics, "push_towards_closest_space", false);
+        if (flight == null) noPhysics = !Json.flag(physics, "has_collision", true);
     }
 
     private boolean weightless;
@@ -496,7 +515,7 @@ public sealed class AddonEntity extends PathfinderMob
      */
     private void refreshFuse() {
         com.google.gson.JsonObject explode = components().live("minecraft:explode");
-        if (explode == null || !Goals.flag(explode, "fuse_lit", false)) {
+        if (explode == null || !Json.flag(explode, "fuse_lit", false)) {
             fuseEndsAt = -1;
             return;
         }
@@ -671,6 +690,10 @@ public sealed class AddonEntity extends PathfinderMob
 
     public Stock stock() {
         return stock;
+    }
+
+    PoiClaims claims() {
+        return claims;
     }
 
     public Taming taming() {
@@ -1225,16 +1248,6 @@ public sealed class AddonEntity extends PathfinderMob
     }
     //?}
 
-    /** Whether the slot Java would wear this item in is empty, a hand for most things. */
-    boolean slotFreeFor(ItemStack stack) {
-        return getItemBySlot(getEquipmentSlotForItem(stack)).isEmpty();
-    }
-
-    /** Raises one of the entity's own events, for a goal that names one. */
-    void raiseEvent(String event) {
-        fire(event);
-    }
-
     /** Whether an item list a component carries names this stack, in any shape of item descriptor. */
     static boolean named(com.google.gson.JsonObject body, String field,
         net.minecraft.world.item.ItemStack stack) {
@@ -1331,7 +1344,7 @@ public sealed class AddonEntity extends PathfinderMob
     @Override
     public boolean removeWhenFarAway(double distanceSquared) {
         com.google.gson.JsonObject ticking = components().live("minecraft:tick_world");
-        if (ticking == null || ServerEntityDefinition.flag(ticking, "never_despawn", true)) return false;
+        if (ticking == null || Json.flag(ticking, "never_despawn", true)) return false;
 
         double reach = Math.max(LEAST_DESPAWN_DISTANCE,
             Json.number(ticking, "distance_to_players", LEAST_DESPAWN_DISTANCE));
@@ -1721,25 +1734,6 @@ public sealed class AddonEntity extends PathfinderMob
     }
 
     /**
-     * What a lead may tie this entity to.
-     *
-     * Bedrock lists the kinds in `minecraft:leashable_to`; Java asks nothing, so a pack naming a
-     * list is honoured by refusing anything outside it.
-     */
-    public boolean canBeLeashedTo(net.minecraft.world.entity.Entity holder) {
-        com.google.gson.JsonObject component = components().live("minecraft:leashable_to");
-        com.google.gson.JsonArray kinds = component == null
-            ? null : component.getAsJsonArray("leash_entity_type_filters");
-        if (kinds == null) return true;
-
-        String id = BuiltInRegistries.ENTITY_TYPE.getKey(holder.getType()).toString();
-        for (com.google.gson.JsonElement kind : kinds) {
-            if (kind.isJsonPrimitive() && kind.getAsString().equals(id)) return true;
-        }
-        return false;
-    }
-
-    /**
      * Fires the events a pack wrote for a lead going on and coming off.
      *
      * Bedrock writes each as a trigger, which is the bare event name or the object carrying it, and
@@ -1812,7 +1806,7 @@ public sealed class AddonEntity extends PathfinderMob
     /** `quad_dampened` is four springs, one at each side, which is Java's quad lead. */
     @Override
     public boolean supportQuadLeash() {
-        return definition != null && "quad_dampened".equals(Goals.text(leashPreset(), "spring_type"));
+        return definition != null && "quad_dampened".equals(Json.text(leashPreset(), "spring_type", null));
     }
 
     /** `soft_distance` is how far off the holder the entity starts walking back towards it. */
@@ -1880,7 +1874,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (live == null || tickCount < effectReadyAt) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel)) return;
 
-        String effect = Goals.text(live, "mob_effect");
+        String effect = Json.text(live, "mob_effect", null);
         Identifier id = effect == null ? null : Identifier.tryParse(
             effect.contains(":") ? effect : "minecraft:" + effect);
         if (id == null) return;
@@ -1888,7 +1882,7 @@ public sealed class AddonEntity extends PathfinderMob
         double range = Json.number(live, "effect_range", 0.2);
         int seconds = (int) Json.number(live, "effect_time", 10);
         Filter filter = Goals.filter(live, "entity_filter");
-        boolean ambient = Goals.flag(live, "ambient", false);
+        boolean ambient = Json.flag(live, "ambient", false);
         long given = level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                 getBoundingBox().inflate(range),
                 nearby -> nearby != this
@@ -1930,10 +1924,10 @@ public sealed class AddonEntity extends PathfinderMob
             (cause == null ? at.ioexception.mcaddon.bedrock.behaviour.DamageCause.NONE : cause)
                 .source(level.registryAccess(), null).typeHolder();
         net.minecraft.world.damagesource.DamageSource dealt = WordedDamageSource.worded(
-            Goals.flag(attack, "use_self_as_damage_source", true)
+            Json.flag(attack, "use_self_as_damage_source", true)
                 ? new net.minecraft.world.damagesource.DamageSource(type, this, this)
                 : new net.minecraft.world.damagesource.DamageSource(type),
-            Goals.text(attack, "death_message_override"));
+            Json.text(attack, "death_message_override", null));
         struck.forEach(nearby -> Platform.hurt(nearby, level, dealt, damage));
         if (!struck.isEmpty()) areaAttackReadyAt = tickCount + Goals.ticks(attack, "damage_cooldown", 0);
     }
@@ -2081,7 +2075,7 @@ public sealed class AddonEntity extends PathfinderMob
     private float healthLastTick = -1;
 
     /** Runs one of a component's named events, and does nothing when the pack named none. */
-    private void fire(String event) {
+    void fire(String event) {
         if (event != null) EntityEvents.trigger(this, event, null);
     }
 
@@ -2114,10 +2108,10 @@ public sealed class AddonEntity extends PathfinderMob
      */
     private void afflict(net.minecraft.world.entity.LivingEntity struck) {
         com.google.gson.JsonObject attack = components().live("minecraft:attack");
-        net.minecraft.resources.Identifier effect = EntityEvents.effect(Goals.text(attack, "effect_name"));
+        net.minecraft.resources.Identifier effect = EntityEvents.effect(Json.text(attack, "effect_name", null));
         if (effect == null) return;
 
-        int ticks = "infinite".equals(Goals.text(attack, "effect_duration"))
+        int ticks = "infinite".equals(Json.text(attack, "effect_duration", null))
             ? net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION
             : Goals.ticks(attack, "effect_duration", 0);
         if (ticks == 0) return;
@@ -2204,7 +2198,7 @@ public sealed class AddonEntity extends PathfinderMob
         // `aux_val`, and may drop the target once it is thrown, as a witch's healing potion does.
         com.google.gson.JsonObject shooter = components().live("minecraft:shooter");
         // A magic shot waits out a drink, as Java's witch throws nothing while it drinks.
-        if (Goals.flag(shooter, "magic", false) && isUsingItem()) return;
+        if (Json.flag(shooter, "magic", false) && isUsingItem()) return;
         Filter.Context context = new Filter.Context(this, target, target);
         com.google.gson.JsonObject chosen = at.ioexception.mcaddon.util.Json.list(shooter, "projectiles").stream()
             .filter(com.google.gson.JsonElement::isJsonObject)
@@ -2212,8 +2206,8 @@ public sealed class AddonEntity extends PathfinderMob
             .filter(entry -> Goals.filter(entry, "filters").matches(context))
             .findFirst()
             .orElse(shooter);
-        if (Goals.flag(chosen, "lose_target", false)) setTarget(null);
-        String named = Goals.text(chosen, "def");
+        if (Json.flag(chosen, "lose_target", false)) setTarget(null);
+        String named = Json.text(chosen, "def", null);
         net.minecraft.world.entity.EntityType<?> type =
             AddonEntities.typeOf(named == null ? "minecraft:arrow" : named);
         net.minecraft.world.entity.Entity shot = type == null ? null : Platform.createMob(type, level);
@@ -3104,7 +3098,7 @@ public sealed class AddonEntity extends PathfinderMob
         }
 
         com.google.gson.JsonObject hunt = killer.components().live("minecraft:celebrate_hunt");
-        if (!Goals.flag(hunt, "broadcast", true)) return;
+        if (!Json.flag(hunt, "broadcast", true)) return;
 
         double radius = Json.number(hunt, "radius", 16);
         quarry.level().getEntitiesOfClass(AddonEntity.class, killer.getBoundingBox().inflate(radius),
@@ -3591,9 +3585,9 @@ public sealed class AddonEntity extends PathfinderMob
         if (tracking == null) return true;
 
         return switch (switched) {
-            case "emit_swim" -> Goals.flag(tracking, "emit_swim", true);
-            case "emit_move" -> Goals.flag(tracking, "emit_move", true);
-            default -> Goals.flag(tracking, "emit_flap", false);
+            case "emit_swim" -> Json.flag(tracking, "emit_swim", true);
+            case "emit_move" -> Json.flag(tracking, "emit_move", true);
+            default -> Json.flag(tracking, "emit_flap", false);
         };
     }
 
@@ -3643,7 +3637,8 @@ public sealed class AddonEntity extends PathfinderMob
         riders.stream()
             .filter(com.google.gson.JsonElement::isJsonObject)
             .map(com.google.gson.JsonElement::getAsJsonObject)
-            .forEach(rider -> carry(level, Goals.text(rider, "entity_type"), Goals.text(rider, "spawn_event")));
+            .forEach(rider -> carry(level, Json.text(rider, "entity_type", null),
+                Json.text(rider, "spawn_event", null)));
     }
 
     private void carry(net.minecraft.server.level.ServerLevel level, String named, String spawnEvent) {
@@ -3712,6 +3707,17 @@ public sealed class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject body = components().live(component);
         com.google.gson.JsonObject wrapper = body == null ? null : body.getAsJsonObject(key);
         return wrapper == null ? null : at.ioexception.mcaddon.util.Json.text(wrapper, "event", null);
+    }
+
+    /** Whether `minecraft:equippable` takes an item Java puts in this slot. */
+    public boolean equips(net.minecraft.world.entity.EquipmentSlot slot) {
+        return components().list("minecraft:equippable", "slots").stream()
+            .filter(com.google.gson.JsonElement::isJsonObject)
+            .map(accepted -> Json.text(accepted.getAsJsonObject(), "item", null))
+            .filter(java.util.Objects::nonNull)
+            .map(AddonItems::named)
+            .filter(java.util.Objects::nonNull)
+            .anyMatch(item -> getEquipmentSlotForItem(new ItemStack(item)) == slot);
     }
 
     /**
@@ -3864,7 +3870,7 @@ public sealed class AddonEntity extends PathfinderMob
         super.remove(reason);
         letGoOfTheWorld();
         if (bossBar != null) bossBar.removeAllPlayers();
-        if (reason.shouldDestroy()) Dwelling.release(this);
+        if (reason.shouldDestroy()) claims.release();
     }
 
     /** The game tick of the next look round the dwelling `minecraft:dweller` names. */
@@ -4077,7 +4083,7 @@ public sealed class AddonEntity extends PathfinderMob
         int extra = Goals.between(getRandom(), low, high);
         int amount = (int) Json.number(spawning, "spawn_amount", 1) + extra;
         boolean born = "born".equals(at.ioexception.mcaddon.util.Json.text(spawning, "spawn_method", "spawned"));
-        boolean inheritsName = ServerEntityDefinition.flag(spawning, "inherit_parent_name", true) && hasCustomName();
+        boolean inheritsName = Json.flag(spawning, "inherit_parent_name", true) && hasCustomName();
         for (int i = 0; i < amount; i++) {
             net.minecraft.world.entity.Entity child = Platform.createMob(type, level);
             if (child == null) return;
@@ -4284,7 +4290,7 @@ public sealed class AddonEntity extends PathfinderMob
     public net.minecraft.world.entity.EquipmentSlot protectionSlot() {
         com.google.gson.JsonObject burning = components().live("minecraft:burns_in_daylight");
         net.minecraft.world.entity.EquipmentSlot named =
-            BedrockSlot.javaOf(Goals.text(burning, "protection_slot"), BedrockSlot.Vocabulary.COMMAND);
+            BedrockSlot.javaOf(Json.text(burning, "protection_slot", null), BedrockSlot.Vocabulary.COMMAND);
         return named == null ? net.minecraft.world.entity.EquipmentSlot.HEAD : named;
     }
 
@@ -4380,8 +4386,8 @@ public sealed class AddonEntity extends PathfinderMob
             if (!entry.isJsonObject()) continue;
 
             com.google.gson.JsonObject named = entry.getAsJsonObject();
-            String moment = Goals.text(named, "event_name");
-            String condition = Goals.text(named, "condition");
+            String moment = Json.text(named, "event_name", null);
+            String condition = Json.text(named, "condition", null);
             if (moment != null && (condition == null || holds(condition))) return moment;
         }
         return at.ioexception.mcaddon.util.Json.text(interval, "event_name", "ambient");
@@ -4783,7 +4789,7 @@ public sealed class AddonEntity extends PathfinderMob
         net.minecraft.world.phys.Vec3 kick = going.normalize().scale(speed);
         double lift = onGround() ? speed * Json.number(preset, "vertical_kick_multiplier", 0.3) : 0;
         push(kick.x, lift, kick.z);
-        if (Goals.flag(preset, "play_sound", false) && tickCount >= nextPushSoundAt
+        if (Json.flag(preset, "play_sound", false) && tickCount >= nextPushSoundAt
             && speed >= Json.number(preset, "play_sound_impulse_threshold", 0.2)) {
             makeNoise("pushed_by_player");
             nextPushSoundAt = tickCount + Goals.ticks(preset, "play_sound_cooldown_in_seconds", 0.2);
@@ -4819,7 +4825,7 @@ public sealed class AddonEntity extends PathfinderMob
         if (definition == null) return true;
 
         com.google.gson.JsonObject nameable = components().live("minecraft:nameable");
-        return nameable != null && Goals.flag(nameable, "allow_name_tag_renaming", true);
+        return nameable != null && Json.flag(nameable, "allow_name_tag_renaming", true);
     }
 
     /**
@@ -4836,7 +4842,7 @@ public sealed class AddonEntity extends PathfinderMob
             ? null : components().live("minecraft:nameable");
         if (nameable == null || name == null) return;
 
-        if (Goals.flag(nameable, "always_show", false)) setCustomNameVisible(true);
+        if (Json.flag(nameable, "always_show", false)) setCustomNameVisible(true);
         String given = name.getString();
         String event = at.ioexception.mcaddon.util.Json.list(nameable, "name_actions").stream()
             .filter(com.google.gson.JsonElement::isJsonObject)
@@ -4886,10 +4892,10 @@ public sealed class AddonEntity extends PathfinderMob
             ItemStack held = player.getItemInHand(hand);
             double cooldown = Json.number(interaction, "cooldown", 0);
             if (cooldown > 0) interactReadyAt = tickCount + (long) (cooldown * 20);
-            if (Goals.flag(interaction, "swing", false)) Platform.swing(player, hand, false);
+            if (Json.flag(interaction, "swing", false)) Platform.swing(player, hand, false);
             soundsOf(interaction.get("play_sounds")).forEach(sound -> playSound(sound, 1f, 1f));
             if (!player.getAbilities().instabuild) {
-                if (Goals.flag(interaction, "use_item", false)) held.shrink(1);
+                if (Json.flag(interaction, "use_item", false)) held.shrink(1);
                 int damage = (int) Json.number(interaction, "hurt_item", 0);
                 if (damage > 0) {
                     held.hurtAndBreak(damage, player, hand == InteractionHand.MAIN_HAND
@@ -4967,7 +4973,7 @@ public sealed class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject rideable = definition == null
             ? null : components().live("minecraft:rideable");
         if (rideable != null && player.isCrouching()
-            && ServerEntityDefinition.flag(rideable, "crouching_skip_interact", true)) {
+            && Json.flag(rideable, "crouching_skip_interact", true)) {
             return super.mobInteract(player, hand);
         }
         if (components().has("minecraft:bucketable")) {

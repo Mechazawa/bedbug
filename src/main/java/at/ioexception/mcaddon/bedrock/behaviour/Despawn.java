@@ -23,10 +23,10 @@ public record Despawn(double minDistance, double maxDistance, int randomChance, 
             (int) Json.number(body, "min_range_random_chance", 800),
             (int) Math.round(Json.number(body, "min_range_inactivity_timer", 30)
                 * BedrockUnits.TICKS_PER_SECOND),
-            ServerEntityDefinition.flag(body, "despawn_from_distance", true),
-            ServerEntityDefinition.flag(body, "despawn_from_chance", true),
-            ServerEntityDefinition.flag(body, "despawn_from_inactivity", true),
-            ServerEntityDefinition.flag(body, "remove_child_entities", false),
+            Json.flag(body, "despawn_from_distance", true),
+            Json.flag(body, "despawn_from_chance", true),
+            Json.flag(body, "despawn_from_inactivity", true),
+            Json.flag(body, "remove_child_entities", false),
             body.has("filters"),
             Filter.parse(body.get("filters")));
     }

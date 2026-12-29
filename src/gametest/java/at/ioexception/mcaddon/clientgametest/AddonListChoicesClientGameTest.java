@@ -33,9 +33,10 @@ import java.util.Set;
 /**
  * The add-on lists with the two add-ons Bedbug carries installed.
  *
- * On the title screen the Showcase, which no world is playing, reads its compatibility verdict
- * rather than being off in a world, and its own resource pack toggle changes with the pointer and is
- * kept. Remove queues it for the next start and Keep takes that back.
+ * On the title screen the Showcase reads Off in new worlds and the test add-on On in new worlds. The
+ * Showcase, which no world is playing, reads its compatibility verdict, which is not "off in this
+ * world", and its own resource pack toggle changes with the pointer and is kept. Remove queues it for
+ * the next start and Keep takes that back.
  *
  * A saved world with no list asks about the test add-on without warning about its dimension, which
  * the world never had, and Turn All On turns the test add-on on and leaves the Showcase and the Tour
@@ -75,6 +76,10 @@ public final class AddonListChoicesClientGameTest implements FabricClientGameTes
         context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(new TitleScreen())));
         context.waitForScreen(AddonsScreen.class);
         Assert.that(!ActiveAddons.isActive(SHOWCASE), "The Showcase is played with no world open.");
+        Assert.that("Off in new worlds".equals(AddonRows.state(context, SHOWCASE))
+                && "On in new worlds".equals(AddonRows.state(context, TEST)),
+            "With no world open the rows do not say whether a new world plays each add-on: Showcase "
+                + AddonRows.state(context, SHOWCASE) + ", test add-on " + AddonRows.state(context, TEST) + ".");
 
         AddonRows.clickOnRow(context, SHOWCASE, "Compatibility");
         context.waitForScreen(AddonReportScreen.class);

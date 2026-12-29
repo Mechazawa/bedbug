@@ -67,7 +67,7 @@ public final class FollowKinGoal extends Goal {
         this.captain = captain;
         this.close = captain || leading ? Json.number(component, "follow_distance", COMFORTABLE) : COMFORTABLE;
         this.leaders = leading && component.has("leader_filters") ? Goals.filter(component, "leader_filters") : null;
-        this.searchesAgain = !leading || Goals.flag(component, "always_look_for_leader", false);
+        this.searchesAgain = !leading || Json.flag(component, "always_look_for_leader", false);
         this.searchCooldown = leading
             ? (int) Json.number(component, "search_cooldown", SEARCH_COOLDOWN) : SEARCH_COOLDOWN;
         setFlags(EnumSet.of(Goal.Flag.MOVE));

@@ -2,7 +2,7 @@
 
 ## Scripts
 
-Behaviour pack scripts run against a Java implementation of `@minecraft/server`.
+Behavior pack scripts run against a Java implementation of `@minecraft/server`.
 
 - A script sees its own pack's files and nothing else on disk.
 - The world, system, entity, dimension, block, scoreboard, game rule and structure APIs are answered
@@ -28,8 +28,8 @@ A Java villager also gives Bedrock's states:
   one only while an active add-on names `skin_id` in a script, an entity, a render controller or an
   animation.
 - Taking a job fires the `minecraft:become_*` event.
-- With **Bedrock behaviour for vanilla** on for the world (see
-  [Add-ons per world](packs.md#bedrock-behaviour-for-vanilla)), a cured zombie villager keeps its
+- With **Bedrock behavior for vanilla** on for the world (see
+  [Add-ons per world](packs.md#bedrock-behavior-for-vanilla)), a cured zombie villager keeps its
   job, and a cured nitwit has none. With it off, a cure works as in Java.
 
 ### Events
@@ -69,7 +69,7 @@ A Java villager also gives Bedrock's states:
   `CustomTexture` is drawn with the add-on's own image at the `iconWidth` and `iconHeight` share of a
   dot, tinted by the waypoint's colour. A path no add-on ships is drawn with Java's own dot and
   reported.
-- A behaviour pack's `sounds/sound_definitions.json` (the server sound definitions) gives a sound a
+- A behavior pack's `sounds/sound_definitions.json` (the server sound definitions) gives a sound a
   script plays its length, music, tags and broadcast range. `world.soundDefinitionRegistry` lists
   them, and the `SoundInstance` of such a sound carries `durationInfo` and raises
   `world.afterEvents.soundCompleted` once its length has run out. Java's own sounds carry no length,
@@ -117,7 +117,7 @@ Through `/bedrock script`:
 
 ## Game tests
 
-A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock gametest`.
+A behavior pack's `@minecraft/server-gametest` tests run through `/bedrock gametest`.
 
 - `run <name>`, `runset <tag>` and `runall` build the test's structure next to you, call the test
   and report the result. `clearall` removes the areas.

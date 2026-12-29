@@ -76,8 +76,8 @@ public final class BedrockEntityNames {
      * whether it exists depends on which packs are loaded rather than on this list.
      */
     public static String java(String bedrock) {
-        String id = bedrock.startsWith("minecraft:") ? bedrock.substring("minecraft:".length()) : bedrock;
-        if (id.contains(":")) return bedrock;
+        String id = Names.vanilla(bedrock);
+        if (id == null) return bedrock;
 
         String name = id.toLowerCase(Locale.ROOT);
         for (String candidate : RENAMED.getOrDefault(name, List.of(name))) {
@@ -94,9 +94,9 @@ public final class BedrockEntityNames {
      * `minecraft`, comes back untouched.
      */
     public static String bedrock(String java) {
-        if (!java.startsWith("minecraft:")) return java;
+        String name = Names.vanilla(java);
+        if (name == null) return java;
 
-        String name = java.substring("minecraft:".length());
         if (name.endsWith("_chest_boat")) return "minecraft:chest_boat";
         if (name.endsWith("_boat")) return "minecraft:boat";
         return "minecraft:" + BEDROCK.getOrDefault(name, name);

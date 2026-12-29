@@ -30,26 +30,26 @@ final class HuntGoal extends NearestAttackableTargetGoal<LivingEntity> {
         this(hunter, goal, selection.seenWith(new TargetSelection.Sight(
                 Json.number(goal, "target_sneak_visibility_multiplier", SNEAKING_SHARE),
                 Json.number(goal, "target_invisible_multiplier", INVISIBLE_SHARE))),
-            !Goals.flag(goal, "attack_owner", false), Goals.flag(goal, "hurt_owner", false));
+            !Json.flag(goal, "attack_owner", false), Json.flag(goal, "hurt_owner", false));
     }
 
     private HuntGoal(AddonEntity hunter, JsonObject goal, TargetSelection selection, boolean sparesOwner,
         boolean avengesOwner) {
         //? if >=26 {
-        super(hunter, LivingEntity.class, interval(goal), Goals.flag(goal, "must_see", false),
-            Goals.flag(goal, "must_reach", false),
+        super(hunter, LivingEntity.class, interval(goal), Json.flag(goal, "must_see", false),
+            Json.flag(goal, "must_reach", false),
             (target, level) -> wants(hunter, selection, sparesOwner, avengesOwner, target));
         //?} else {
-        /*super(hunter, LivingEntity.class, interval(goal), Goals.flag(goal, "must_see", false),
-            Goals.flag(goal, "must_reach", false),
+        /*super(hunter, LivingEntity.class, interval(goal), Json.flag(goal, "must_see", false),
+            Json.flag(goal, "must_reach", false),
             target -> wants(hunter, selection, sparesOwner, avengesOwner, target));
         *///?}
         this.hunter = hunter;
         this.selection = selection;
         this.searchHeight = Json.number(goal, "target_search_height", -1);
         this.acceptance = Json.number(goal, "target_acquisition_probability", 1);
-        this.reselects = Goals.flag(goal, "reselect_targets", false);
-        this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
+        this.reselects = Json.flag(goal, "reselect_targets", false);
+        this.persistsOnPlayers = Json.flag(goal, "set_persistent", false);
         this.persistTicks = Goals.ticks(goal, "persist_time", 0);
         setUnseenMemoryTicks(Goals.ticks(goal, "must_see_forget_duration", 3));
         // The range was fixed while the reach above was still unread. The entries' reach already

@@ -45,9 +45,9 @@ public final class OwnerTargetGoal extends Goal {
         this.copying = copying;
         this.defending = defending;
         this.withinRadius = defending ? Json.number(component, "within_radius", 0) : 0;
-        this.mustSee = defending && Goals.flag(component, "must_see", false);
+        this.mustSee = defending && Json.flag(component, "must_see", false);
         this.startEvent = defending ? Goals.event(component, "on_defend_start") : null;
-        this.aggroSound = defending ? Goals.text(component, "aggro_sound") : null;
+        this.aggroSound = defending ? Json.text(component, "aggro_sound", null) : null;
         this.intervalTicks = defending ? Goals.ticks(component, "attack_interval", 0) : 0;
         this.forgetTicks = defending ? Goals.ticks(component, "must_see_forget_duration", 3) : 0;
         this.allowed = Filter.entityTypes(component.get("entity_types"));

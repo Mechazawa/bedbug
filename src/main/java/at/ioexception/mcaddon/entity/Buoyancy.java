@@ -40,9 +40,9 @@ final class Buoyancy {
             .map(block -> block.getAsString().replace("minecraft:", "").replace("flowing_", ""))
             .toList();
         this.lift = Json.number(component, "base_buoyancy", 1) * LIFT;
-        this.appliesGravity = Goals.flag(component, "apply_gravity", true);
-        this.stepsOut = Goals.flag(component, "can_auto_step_from_liquid", false);
-        String type = Goals.text(component, "movement_type");
+        this.appliesGravity = Json.flag(component, "apply_gravity", true);
+        this.stepsOut = Json.flag(component, "can_auto_step_from_liquid", false);
+        String type = Json.text(component, "movement_type", null);
         this.movement = type == null ? "waves" : type;
         this.bigWaveChance = Json.number(component, "big_wave_probability", 0.03);
         this.bigWaveSpeed = Json.number(component, "big_wave_speed", 10);

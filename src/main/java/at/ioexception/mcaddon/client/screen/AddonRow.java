@@ -1,31 +1,29 @@
 package at.ioexception.mcaddon.client.screen;
 
-import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.pack.PackManifest;
-import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.report.Verdict;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
  * One add-on as a row of the add-on list: its icon, its name and version over one line of its
- * description, whether it is on, and room on the right for the buttons the screen puts over it: an
- * On/Off switch where the add-on can be switched, then settings and report. Under the name go why the
- * add-on works only in part, in red, and a warning about turning it off. A click on the row opens it
- * to the full descriptions, the authors and both packs, with room under them for a Remove button the
- * screen puts there, and another closes it.
+ * description with the state the screen gives it at its end, and room on the right for the buttons the
+ * screen puts over it: an On/Off switch where the add-on can be switched, then settings and report.
+ * Under the name go why the add-on works only in part, in red, and a warning about turning it off. A
+ * click on the row opens it to the full descriptions, the authors and the kinds of pack it holds, with
+ * room under them for a Remove button the screen puts there, and another closes it.
  */
 public final class AddonRow extends AbstractWidget {
     static final int HEADER = 40;
@@ -41,13 +39,13 @@ public final class AddonRow extends AbstractWidget {
     private static final int OUTLINE = 0xFFFFFFFF;
     private static final int NAME = 0xFFFFFFFF;
     private static final int QUIET = 0xFFAAAAAA;
-    private static final int ON = 0xFF55FF55;
+    /** A pointer passing over the list shows no tooltip over the rows and buttons it crosses. */
+    private static final Duration TOOLTIP_DELAY = Duration.ofMillis(700);
     /** Where the line under the name begins, from the row's top. */
     private static final int BODY_TOP = 22;
 
     private final Font font;
     private final Identifier icon;
-    private final boolean on;
     private final boolean expanded;
     private final boolean switchable;
     /** The height under the details of an open row kept for the Remove button, or 0. */
@@ -62,27 +60,31 @@ public final class AddonRow extends AbstractWidget {
     private final String summary;
     private final List<String> details;
     private final String state;
+    private final int stateColour;
+    /** Where the line under the name ends, left of the state shown at its end. */
     private final int textRight;
 
     /**
-     * @param switchable whether the screen puts an On/Off switch over the row, in place of the state
-     * @param removable  whether an open row keeps room for a Remove button
-     * @param warnings   shown under the name, each in its own colour
+     * @param state     shown beside the buttons in its colour, or null where the screen puts an On/Off
+     *                  switch over the row
+     * @param removable whether an open row keeps room for a Remove button
+     * @param warnings  shown under the name, each in its own colour
      */
-    AddonRow(int left, int width, Font font, AddonEntry addon, Identifier icon, boolean expanded, boolean switchable,
+    AddonRow(int left, int width, Font font, AddonEntry addon, Identifier icon, boolean expanded, Card.Line state,
         boolean removable, List<Card.Line> warnings, Runnable toggle) {
         super(left, 0, width, HEADER, Component.empty());
         this.font = font;
         this.icon = icon;
-        this.on = addon.active();
         this.expanded = expanded;
-        this.switchable = switchable;
+        this.switchable = state == null;
         this.room = expanded && removable ? ColumnScreen.BUTTON_HEIGHT + PAD : 0;
         this.warnings = List.copyOf(warnings);
         this.toggle = toggle;
         this.title = addon.converted().displayName() + " " + addon.converted().pack().manifest().version();
-        this.state = Component.translatable(on ? "mcaddon.addons.state.on" : "mcaddon.addons.state.off").getString();
-        this.textRight = controlsLeft() - PAD - (switchable ? 0 : font.width(state) + PAD);
+        this.state = switchable ? Component.translatable(addon.active() ? "mcaddon.addons.state.on"
+            : "mcaddon.addons.state.off").getString() : state.text().getString();
+        this.stateColour = switchable ? QUIET : state.colour();
+        this.textRight = controlsLeft() - PAD - (switchable ? 0 : font.width(this.state) + PAD);
         this.summary = addon.descriptions().stream().findFirst()
             .map(description -> shortened(description.split("\\r?\\n", 2)[0], textRight - textLeft()))
             .orElse("");
@@ -96,6 +98,10 @@ public final class AddonRow extends AbstractWidget {
         }));
         this.details = expanded ? details(addon, textRight - textLeft(), width - textLeft() - PAD) : List.of();
         setMessage(Component.literal(title));
+        if (!expanded) {
+            setTooltip(Tooltip.create(Component.translatable("mcaddon.addons.row.more")));
+            setTooltipDelay(TOOLTIP_DELAY);
+        }
         setHeight(Math.max(HEADER, BODY_TOP + bodyLines() * LINE + PAD) + room);
     }
 
@@ -113,7 +119,7 @@ public final class AddonRow extends AbstractWidget {
         return details;
     }
 
-    /** `On` or `Off`. */
+    /** The state shown beside the buttons, or the label of the switch over the row. */
     public String state() {
         return state;
     }
@@ -191,29 +197,8 @@ public final class AddonRow extends AbstractWidget {
         if (!addon.authors().isEmpty()) {
             lines.add(Component.translatable("mcaddon.addons.by", String.join(", ", addon.authors())).getString());
         }
-        addon.converted().packs().forEach(pack -> {
-            lines.add(packLine(pack, addon.active()));
-            pack.manifest().modules().forEach(module -> lines.addAll(moduleLines(module, under - PAD)));
-        });
+        lines.add(AddonDropScreen.contents(addon.converted().packs()).getString());
         return lines;
-    }
-
-    private List<String> moduleLines(PackManifest.Module module, int width) {
-        List<String> lines = new ArrayList<>();
-        String type = module.type().name().toLowerCase(Locale.ROOT).replace('_', ' ');
-        String version = module.version() == null ? "" : module.version().toString();
-        lines.add("  " + Component.translatable("mcaddon.addons.module", type, version).getString().stripTrailing());
-        if (module.description() != null && !module.description().isBlank()) {
-            ColumnScreen.wrap(font, module.description(), width).forEach(line -> lines.add("    " + line));
-        }
-        return lines;
-    }
-
-    private static String packLine(BedrockPack pack, boolean active) {
-        String kind = pack.role() == PackRole.RESOURCE
-            ? "mcaddon.addons.pack.resources" : "mcaddon.addons.pack.behaviour";
-        String state = active ? "mcaddon.addons.pack.active" : "mcaddon.addons.pack.inactive";
-        return Component.translatable(state, Component.translatable(kind, pack.displayName())).getString();
     }
 
     @Override
@@ -234,7 +219,7 @@ public final class AddonRow extends AbstractWidget {
                 painter.fill(left + width - 1, top, left + width, top + height, OUTLINE);
             }
             painter.image(icon, left + PAD, top + (HEADER - ICON) / 2, ICON, ICON);
-            painter.text(shortened(title, textRight - textLeft()), left + textLeft(), top + 10, NAME);
+            painter.text(shortened(title, controlsLeft() - PAD - textLeft()), left + textLeft(), top + 10, NAME);
             List<String> body = expanded ? details : List.of(summary);
             int line = top + BODY_TOP;
             for (String text : body) {
@@ -242,7 +227,7 @@ public final class AddonRow extends AbstractWidget {
                 line += LINE;
             }
             if (!switchable) {
-                painter.text(state, left + textRight + PAD, top + (HEADER - font.lineHeight) / 2, on ? ON : QUIET);
+                painter.text(state, left + textRight + PAD, top + BODY_TOP, stateColour);
             }
             if (!trouble.isEmpty()) {
                 painter.text(trouble, left + textLeft(), line, troubleColour);

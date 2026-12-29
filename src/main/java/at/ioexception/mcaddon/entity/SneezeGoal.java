@@ -46,10 +46,10 @@ public final class SneezeGoal extends Goal {
         this.withinRadius = Json.number(component, "within_radius", 0);
         this.startled = TargetSelection.fromEntries(Json.list(component, "entity_types"), LivingEntity.class,
             withinRadius);
-        this.lootTable = Goals.text(component, "loot_table");
-        this.prepareSound = sound(Goals.text(component, "prepare_sound"),
+        this.lootTable = Json.text(component, "loot_table", null);
+        this.prepareSound = sound(Json.text(component, "prepare_sound", null),
             SoundEvents.PANDA_PRE_SNEEZE);
-        this.sneezeSound = sound(Goals.text(component, "sound"), SoundEvents.PANDA_SNEEZE);
+        this.sneezeSound = sound(Json.text(component, "sound", null), SoundEvents.PANDA_SNEEZE);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

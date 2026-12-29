@@ -67,7 +67,7 @@ public final class EntityComponents {
     }
 
     public boolean flag(String component, String field, boolean fallback) {
-        return ServerEntityDefinition.flag(live(component), field, fallback);
+        return Json.flag(live(component), field, fallback);
     }
 
     /** A list field of a live component, empty where the entity carries none. */
