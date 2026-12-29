@@ -1242,8 +1242,10 @@ These are the checks it runs, and what each one catches:
   and then a second on a bench facing west and reads where each sits and which way each faces;
   `SeatClientGameTest` rides it as the player and reads the player's facing off its own client,
   which the seat's turn reaches only through the `seat_turn` payload.
-  `entity/Seats`, which `AddonEntity.seats()` holds, picks each rider's seat, places it, works out
-  and sends the turns, and faces a rider by them; the entity's riding overrides hand over to it.
+  `entity/Seats`, which `AddonEntity.seats()` holds, decides who may get on, picks each rider's
+  seat, places it, works out and sends the turns, and faces a rider by them; the entity's riding
+  overrides hand over to it. `entity/Steering` answers who drives and how the rider's keys move the
+  mount, and `entity/MountJump` its jump key.
 
   `tp:steed` is a mount its rider steers, with one group holding `minecraft:can_power_jump` over a
   jump strength of 0.9 and another holding a `minecraft:dash_action` with a six second cooldown.
@@ -6723,6 +6725,18 @@ trades), the bucket's `takeGroups`, and `mirrorGroups` on a client, which only r
 that does something once, as `minecraft:absorption` and `minecraft:default_look_angle` do, acts as
 the entity arrives and again in `applyComponent` as a group brings it. `LiveGroupGameTests` holds
 the reads that once saw the top level alone.
+
+**`AddonEntity` hands each concern to an object it holds.** Java's overrides and the tick stay on
+the entity and pass the work in one line to the object that owns the concern's state: `Seats` (who
+rides and where), `Steering` and `MountJump` (driving), `Leash`, `Combat` (a blow's follow-up and
+`minecraft:shooter`), `Motion` (the movement components applied each tick), `Death`,
+`Surroundings` (what the entity does to the blocks and mobs around it), `Interactions` (a player's
+click), `Notices` (events noticed by comparing with the last tick), `Sensors`, `Trader`, `Stock`,
+`Home`, `Taming`, `Breeding` and the rest. An override whose Java answer is the fallback hands that
+answer to the object (`steering.driver(super.getControllingPassenger())`) or tests a nullable
+answer (`seats.dismountOnTop()`). A new component's behaviour goes on the object of its concern; the
+objects live in `entity/` beside the entity and reach it through package-private members, so none
+of them is a static helper over the entity's data.
 
 **Nothing global holds one pack's data.** Every geometry, animation and controller map belongs to the
 pack it came from, because two add-ons can name a geometry the same thing.
