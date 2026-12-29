@@ -46,18 +46,12 @@ public final class Stock {
      */
     final void resize() {
         EntityComponents components = owner.components();
-        int size = 0;
-        int strength = (int) Math.min(components.number("minecraft:strength", "value", 1),
-            components.number("minecraft:strength", "max", 5));
-        int perStrength = (int) components.number("minecraft:inventory", "additional_slots_per_strength", 0);
-        if (components.has("minecraft:inventory")) {
-            size = Math.max(1, (int) components.number("minecraft:inventory", "inventory_size", 5));
-            if (perStrength > 0 && components.has("minecraft:strength")) {
-                size = Math.max(1, Math.min(size, perStrength * strength));
-            }
-        } else if (components.has("minecraft:strength")) {
-            size = Math.max(1, strength * 3);
-        }
+        Integer strength = components.has("minecraft:strength")
+            ? (int) Math.min(components.number("minecraft:strength", "value", 1),
+                components.number("minecraft:strength", "max", 5))
+            : null;
+        InventoryComponent inventory = InventoryComponent.tryFrom(components);
+        int size = inventory != null ? inventory.slots(strength) : strength != null ? Math.max(1, strength * 3) : 0;
         if (size == 0 || (slots != null && slots.getContainerSize() == size)) return;
 
         SimpleContainer sized = new SimpleContainer(size);
@@ -181,7 +175,8 @@ public final class Stock {
      * unless `private` says the inventory goes with it.
      */
     final void dropOnDeath() {
-        if (slots != null && !owner.components().flag("minecraft:inventory", "private", false)) {
+        InventoryComponent inventory = InventoryComponent.tryFrom(owner.components());
+        if (slots != null && (inventory == null || !inventory.keptOnDeath())) {
             Containers.dropContents(owner.level(), owner.blockPosition(), slots);
         }
     }
@@ -193,14 +188,8 @@ public final class Stock {
      * not open them a second time.
      */
     final boolean openTo(Player player) {
-        String type = owner.components().text("minecraft:inventory", "container_type");
-        if (slots == null || type == null) return false;
-        boolean opens = switch (type) {
-            case "horse" -> player.isCrouching();
-            case "container", "minecart_chest", "chest_boat", "hopper", "minecart_hopper" -> true;
-            default -> false;
-        };
-        if (!opens) return false;
+        InventoryComponent inventory = InventoryComponent.tryFrom(owner.components());
+        if (slots == null || inventory == null || !inventory.opensTo(player)) return false;
 
         show(player);
         return true;
@@ -211,7 +200,8 @@ public final class Stock {
      * horse's in Bedrock. Both sides answer it, the client from the groups the server sent it.
      */
     public boolean opensToRider() {
-        return "horse".equals(owner.components().text("minecraft:inventory", "container_type"));
+        InventoryComponent inventory = InventoryComponent.tryFrom(owner.components());
+        return inventory != null && inventory.opensToRider();
     }
 
     /** Opens the entity's slots to a player riding it, where {@link #opensToRider} says they open. */
