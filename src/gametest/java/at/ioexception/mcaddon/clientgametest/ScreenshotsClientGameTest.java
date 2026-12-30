@@ -609,6 +609,9 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
      * player to, then the tour's menu over it.
      */
     private void tour() {
+        // A flying spectator has no hand, so the guide book stays out of view, and sees wider than a walker.
+        server.runCommand("gamemode spectator @a");
+        context.runOnClient(client -> PlatformRender.hideHud(client, true));
         server.runCommand("bedrock execute as @a run scriptevent vvtour:go shafts");
         context.waitTicks(600);
         save("tour-scene");
