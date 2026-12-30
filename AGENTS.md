@@ -4661,6 +4661,12 @@ vanilla on, so a game with none installed writes no file into a world nobody cho
 when it differs from the active set, and keeps the list as `ActiveAddons.world()`. Only a dedicated
 server (or a client path that skips `openWorld`) reaches the defaults fallback for a saved world,
 because nobody there can answer a question: a client asks first, as the next paragraph says.
+A dedicated server also hands `open` its installed set as `named`, and a world's own list takes
+every add-on of it the list does not name as an off entry (`naming`) before it is written back, so
+an operator turns a newly installed add-on on by setting its `on` in the file, with no screen to ask
+in. Carried add-ons are named the same way. A client passes `AddonSet.EMPTY`: writing those entries
+there would answer `withNewcomers` for the player, and Re-Create, Edit World and the in-world list
+read no difference, since all of them read the list through `naming` and warn only on `plays`.
 
 **A saved world never takes a new add-on by itself.** Bedrock adds no pack to an existing world
 unless the player does. `AddonSession.holdOpen` reads the world's list (an empty one where the file

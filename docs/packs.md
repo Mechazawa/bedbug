@@ -108,8 +108,9 @@ when an add-on is installed, so a game with no add-ons leaves its worlds as they
   off until you turn them on with their own switch.
 - A dedicated server uses the list of the world `level-name` names. It sends an add-on that is off
   to joining players as inactive. Nobody can answer a question there, so a server world with no
-  list plays every installed add-on except the two that come with Bedbug, and an add-on installed
-  after the list was made is off.
+  list plays every installed add-on except the two that come with Bedbug. An add-on installed
+  after the list was made is off. The server adds it to the list with `"on": false`, so you can
+  turn it on there. See [Which add-ons the world plays](servers.md#which-add-ons-the-world-plays).
 
 The Add-Ons screen in the pause menu of a single player world has an **On** or **Off** switch on
 each row. A change is saved in the world at once and applies the next time the world opens. Press

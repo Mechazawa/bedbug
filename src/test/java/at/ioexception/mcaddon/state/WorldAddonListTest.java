@@ -51,17 +51,49 @@ class WorldAddonListTest {
 
     @Test
     void aGameWithNoAddonsWritesNoList() {
-        WorldAddonList.open(world, Optional::empty, installed());
+        WorldAddonList.open(world, Optional::empty, installed(), AddonSet.EMPTY);
         assertTrue(WorldAddonList.read(world).isEmpty());
-        WorldAddonList.open(world, Optional::empty, installed(ONE));
+        WorldAddonList.open(world, Optional::empty, installed(ONE), AddonSet.EMPTY);
         assertTrue(WorldAddonList.read(world).orElseThrow().plays(ONE));
     }
 
     @Test
     void bedrockBehaviourForVanillaChosenWithNoAddonsIsKept() {
         WorldAddonList chosen = new WorldAddonList(List.of(), true);
-        WorldAddonList.open(world, () -> Optional.of(chosen), installed());
+        WorldAddonList.open(world, () -> Optional.of(chosen), installed(), AddonSet.EMPTY);
         assertTrue(WorldAddonList.read(world).orElseThrow().bedrockForVanilla());
+    }
+
+    @Test
+    void aSavedListIsWrittenNamingEachAddonItLacksAsOff() {
+        BundledAddons.markForTest(CARRIED);
+        new WorldAddonList(List.of(new WorldAddonList.Entry(ONE, "One", true)), true).write(world);
+        WorldAddonList opened = WorldAddonList.open(world, Optional::empty, installed(ONE),
+            installed(ONE, TWO, CARRIED));
+        WorldAddonList read = WorldAddonList.read(world).orElseThrow();
+        assertEquals(opened, read);
+        assertEquals(List.of(ONE, TWO, CARRIED), read.addons().stream().map(WorldAddonList.Entry::uuid).toList());
+        assertTrue(read.plays(ONE));
+        assertTrue(read.turnsOff(TWO));
+        assertTrue(read.turnsOff(CARRIED));
+        assertTrue(read.bedrockForVanilla());
+    }
+
+    @Test
+    void aSavedListNamingNothingNewIsLeftAsItWas() {
+        WorldAddonList saved = new WorldAddonList(List.of(new WorldAddonList.Entry(ONE, "One", true)));
+        saved.write(world);
+        assertEquals(saved, WorldAddonList.open(world, Optional::empty, installed(ONE, TWO), AddonSet.EMPTY));
+        assertEquals(Optional.of(saved), WorldAddonList.read(world));
+        assertTrue(WorldAddonList.read(world).orElseThrow().withNewcomers(installed(ONE, TWO)).isPresent());
+    }
+
+    @Test
+    void aWorldWithNoListTakesTheDefaultsWhateverItNames() {
+        BundledAddons.markForTest(CARRIED);
+        WorldAddonList opened = WorldAddonList.open(world, Optional::empty, installed(ONE, CARRIED),
+            installed(ONE, TWO, CARRIED));
+        assertEquals(List.of(ONE, CARRIED), opened.addons().stream().map(WorldAddonList.Entry::uuid).toList());
     }
 
     @Test

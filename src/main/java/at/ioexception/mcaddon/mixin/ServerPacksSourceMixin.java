@@ -32,8 +32,12 @@ public abstract class ServerPacksSourceMixin {
         // A saved world with no list takes the defaults of the installed set; one being made without
         // a list chosen takes the defaults of the set its data packs were just loaded with.
         AddonSet fallback = access.hasWorldData() ? ActiveAddons.installed() : ActiveAddons.active();
+        // A dedicated server writes the installed add-ons a saved list lacks into it as off, so its
+        // operator can turn one on; a client asks the player about them before the world opens.
+        AddonSet named = FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER
+            ? ActiveAddons.installed() : AddonSet.EMPTY;
         ActiveAddons.open(WorldAddonList.open(access.getLevelPath(LevelResource.ROOT),
-            () -> mcaddon$chosen(), fallback));
+            () -> mcaddon$chosen(), fallback, named));
     }
 
     /** The list Create World picked for the world being made, which only a client holds. */
