@@ -38,11 +38,10 @@ import java.util.stream.IntStream;
  * keeps the brightness Java gives it, as under Standard: the colour grade exposes only a frame the pack
  * lights with Bedrock's light.
  *
- * Then a brown mushroom and then glowstone stand where the torch stood. Mojang's lighting
- * customisation page names the blocks Bedrock makes point lights, and neither is among them, so the
- * floor beside each takes the same scene light with Point Lights on as off. A brown mushroom of block
- * light 1 drawn as a point light lit the floor under its cap to 0.78 lux, 39 times the 0.02 it takes
- * as a static light.
+ * Then a brown mushroom, glowstone, four lit candles, a lit candle cake and four sea pickles stand in
+ * turn where the torch stood. None is a point light unless a pack names it, so the floor beside each
+ * takes the same scene light with Point Lights on as off. A brown mushroom of block light 1 drawn as
+ * a point light lit the floor under its cap to 0.78 lux, 39 times the 0.02 it takes as a static light.
  *
  * Then the test pack's `local_lighting.json` decides three blocks, each standing where the torch stood:
  * it makes the soul lantern, cyan on Mojang's page, a red point light, the end rod a static light, and
@@ -228,9 +227,13 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         Stage.lookAt(context, under);
         Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
             BlockPos.containing(under)) == 0, PATIENCE, () -> "the room never went dark.");
-        List.of("minecraft:brown_mushroom", "minecraft:glowstone").forEach(block -> {
+        // Strict placement keeps the sea pickles' water in their own block.
+        List.of("minecraft:brown_mushroom", "minecraft:glowstone", "minecraft:candle[candles=4,lit=true]",
+            "minecraft:candle_cake[lit=true]", "minecraft:sea_pickle[pickles=4,waterlogged=true] strict"
+        ).forEach(block -> {
+            world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:air");
             world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 " + block);
-            Vec3 floorBeside = block.endsWith("glowstone") ? new Vec3(1.5, floor + 1, 0.5) : under;
+            Vec3 floorBeside = block.endsWith("brown_mushroom") ? under : new Vec3(1.5, floor + 1, 0.5);
             Stage.lookAt(context, floorBeside);
             Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
                 BlockPos.containing(floorBeside.add(0, 0.5, 0))) > 0, PATIENCE, () -> block + " never lit the room.");

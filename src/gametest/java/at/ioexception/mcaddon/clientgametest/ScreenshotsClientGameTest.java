@@ -627,12 +627,11 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * A closed sandstone room high over the world, lit only by candles on a low altar between two
-     * posts a block in front of its back wall: once under Point Lights, where the candles' light
+     * A closed sandstone room high over the world, lit only by torches on a low altar between two
+     * posts a block in front of its back wall: once under Point Lights, where the torches' light
      * passes through the posts and lights the whole wall, and once under Point Lights+, where the
-     * posts shade the wall and the floor beside them and the light spills between them. Candles shed
-     * less block light than a lantern, so the shadows lose more of the light, and the second frame
-     * keeps the first frame's exposure, so only the setting differs.
+     * posts shade the wall and the floor beside them and the light spills between them. The second
+     * frame keeps the first frame's exposure, so only the setting differs.
      */
     private void pointLights() {
         server.runCommand("tick unfreeze");
@@ -649,7 +648,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         command("fill ~-1 ~1 ~ ~-1 ~3 ~ deepslate_bricks");
         command("fill ~2 ~1 ~ ~2 ~3 ~ deepslate_bricks");
         command("fill ~ ~1 ~ ~1 ~1 ~ polished_deepslate");
-        command("fill ~ ~2 ~ ~1 ~2 ~ candle[candles=2,lit=true]");
+        command("fill ~ ~2 ~ ~1 ~2 ~ torch");
         server.runCommand("kill @e[type=!minecraft:player]");
         VibrantShaders.steadyLight = true;
         VibrantShaders.smokeless = true;

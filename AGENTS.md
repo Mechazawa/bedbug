@@ -2618,15 +2618,14 @@ read the easing as 0.99 to the power of a whole number of frames.
   drops `tools/showcase`'s archive (`-PcaptureDrop`) onto the Add-Ons screen and installs it, and in a
   world with every Vibrant Visuals part on lays the showcase's picnic on the flattest open plains it
   finds, with cherry trees grown on the ground round it, then photographs it, the screens, the
-  tour, and a closed room high over the world lit only by candles on an altar between two posts, under
+  tour, and a closed room high over the world lit only by torches on an altar between two posts, under
   Block Light Quality Point Lights and Point Lights+. The Point Lights+ frame keeps the Point Lights
   frame's exposure (`VibrantShaders.heldExposure`, through `GradePassExposureMixin`), the client drops
-  candle smoke (`VibrantShaders.smokeless`, through `ParticleEngineMixin`), and the ticks are frozen
+  torch smoke (`VibrantShaders.smokeless`, through `ParticleEngineMixin`), and the ticks are frozen
   between the frames, so only the setting differs. A shadow keeps the block light ambient, which
   follows the brightest light and falls with the square of its level, while point lights add up and
   scale with their emission: three blocks from one lantern its point light is about as strong as the
-  ambient, so a shadow of a lantern keeps about half of the light, and one of a block of four
-  candles (level 12) less. `game --only <groups>` (`-PcaptureOnly`)
+  ambient, so a shadow of a lantern keeps about half of the light. `game --only <groups>` (`-PcaptureOnly`)
   takes only the groups named (`scenes`, `screens`, `downloads`, `items`, `meadow`, `tour`,
   `point-lights`), which is how one picture is taken again in a few minutes. The progress screen is staged by setting `MojangDownload.MATERIALS`' progress by reflection,
   because a staged download finishes at once. A chunk's own heightmap answers its top block where the
@@ -9038,20 +9037,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
   - **A light by its block's state is one light of that state's emission.** FINDINGS-RE 117.6.1 and
-    117.6.2 build one light per block from the block's emission byte, so four candles in a block are one
-    light of L 12 (1810 lux a block off, 18 times the noon sun) where one candle is L 3, and a sea pickle
-    cluster the same way. Such a light washes out what stands beside it, in
-    Bedrock's model as here: 0.7 blocks (Manhattan) from four candles a deepslate face takes about 25 lux of scene
-    light, the frame's histogram average passes the top clamp of 2, so the exposure stays at 0.09 and
-    `generic` shows the face at (206, 202, 171); one, two and three candles give it 1.6, 6.4 and 14.3
-    lux, the L squared rule. Two such blocks side by side light a face between them twice over, past
-    what `generic` shows. Measured with a diagnostic client test on 26.2 in a closed room of polished
-    deepslate at the pair gate's qualities and Point Lights+: the scene light handed on and read back
-    by the grade follows the model, and nothing on the way (the sixteen bit frame, `encodeFrame`, the
-    light past the top) cuts it. Not read from the client, and asked of a later RE pass: whether
-    Bedrock's PC code ever makes a candle a point light (its built-in table names none, and the
-    config path names none without a `local_lighting.json`), and whether a light lights the faces of
-    its own block.
+    117.6.2 build one light per block from the block's emission byte, so four candles in a block that a
+    pack names a point light are one light of L 12 (1810 lux a block off, 18 times the noon sun) where
+    one candle is L 3, and a sea pickle cluster the same way. Such a light washes out what stands beside
+    it, in Bedrock's model as here: 0.7 blocks (Manhattan) from four candles a deepslate face takes about
+    25 lux of scene light, the frame's histogram average passes the top clamp of 2, so the exposure stays
+    at 0.09 and `generic` shows the face at (206, 202, 171). One, two and three candles give it 1.6, 6.4
+    and 14.3 lux, the L squared rule. Two such blocks side by side light a face between them twice over,
+    past what `generic` shows. A point light lights the faces of its own block by falloff only, in
+    Bedrock as here (FINDINGS-RE 119.3).
   - Which blocks are point lights, which tint their static block light, and their colours, is
     `client/render/PointLightBlocks`, which `VibrantPackFiles` writes into the pack's `block.properties`
     (`LIGHT_BLOCK` 11000 plus 100 times the flags `LIGHT_ADDON`, `LIGHT_POINT` and `LIGHT_TINTED` plus
@@ -9065,11 +9059,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     `local_lighting/local_lighting.json`, whose `minecraft:local_light_settings` names blocks by
     identifier, each with a `light_type` and an optional `light_color` (`#rrggbb` or three bytes);
     only `point_light` makes a light, white where no colour is stated. `bedrock/LocalLighting` reads
-    it from every active pack, a later pack's entry for a block replacing an earlier one's. Decided
-    here, since which vanilla blocks Bedrock lights with no file was not read: where no pack names a
-    block, the point lights are the ones Mojang's lighting customisation page names (torches,
-    candles, lanterns, the end rod, sea pickles, soul and copper lights), each in the colour that page
-    gives it, and a pack's `point_light` or `static_light` entry replaces that for the block it names.
+    it from every active pack, a later pack's entry for a block replacing an earlier one's. Under
+    Vibrant Visuals Bedrock makes no point light unless a pack's file names the block, and no list in
+    the client names a candle, a candle cake or a sea pickle (FINDINGS-RE 119.2). Bedbug's default
+    list is its own choice: where no pack names a block, the point lights are the torches, lanterns,
+    end rod, soul and copper lights of Mojang's lighting customisation page, each in the colour that
+    page gives it. The page's candles and sea pickles are not on it, so they and candle cakes keep
+    Java's static block light, and a pack's `point_light` entry makes one a point light. A pack's
+    `point_light` or `static_light` entry replaces the default for the block it names.
     Mojang's 1.26.0 notes call the file's colours sRGB; whether Bedrock decodes them was not read, so
     they are used as written, as a lighting file's are. The page calls every other block that
     sheds light a static light, which Java's block light already carries, so glowstone, a brown

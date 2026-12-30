@@ -13,7 +13,7 @@
 visuals and block materials through the Bedbug Vibrant shader pack, and photographs the showcase's
 picnic, camera preset, biome and colour grade, the Add-Ons, pack settings, download and
 dialogue screens, the showcase's form, the add-ons' creative tab, the tour's light
-shafts scene and menu, and a room lit by candles under Point Lights and Point Lights+. `--only`
+shafts scene and menu, and a room lit by torches under Point Lights and Point Lights+. `--only`
 names the groups of pictures to take (`scenes`, `screens`, `downloads`, `items`, `meadow`, `tour`,
 `point-lights`). The build copies Mojang's files out of
 `scratchpad/bedrock/bedrock-samples` into the client's cache, so `bash tools/census/fetch.sh` comes
@@ -27,7 +27,7 @@ Bedrock half is the latest `scratchpad/pairs/<date>/bedrock/` holding every pict
 `compose` writes `build/screenshots/images/`: each picture as a JPEG of at most `MAX_BYTES`, and three
 kinds of picture as two whole frames side by side, labelled: each pair (Bedrock on the left), the
 showcase's colour grade (off on the left), the player's view beside the showcase's camera preset,
-the tour's scene beside its menu, and the candlelit room under Point Lights beside it under Point
+the tour's scene beside its menu, and the torchlit room under Point Lights beside it under Point
 Lights+. Both editions frame a
 pair the same way. The pair pictures are the only Bedrock pictures the repository may hold, under
 `docs/images/` alone.
