@@ -26,7 +26,8 @@ import java.util.stream.Collectors;
  *
  * An installed add-on the list does not name is off, as in Bedrock, so an add-on installed after a
  * world was made stays out of it. A client asks the player about such an add-on before the world
- * opens, unless the add-on is one that new worlds leave off. A listed add-on that is no longer
+ * opens, unless the add-on is one that new worlds leave off. A dedicated server writes it into the
+ * list as off, where its operator can turn it on. A listed add-on that is no longer
  * installed stays in the list, so
  * installing it again restores its choice.
  *
@@ -84,12 +85,17 @@ public record WorldAddonList(List<Entry> addons, boolean bedrockForVanilla) {
 
     /**
      * The list a world opens with: its own, else `chosen`, the one picked for it while it was being
-     * created, else the defaults of `fallback`. It is written back into the world once it names an
-     * add-on or turns Bedrock behaviour for vanilla on, so a game with no add-on installed leaves its
-     * worlds as it found them unless the player chose something for them.
+     * created, else the defaults of `fallback`. Each add-on of `named` that the world's own list does
+     * not name is added to it as off, which keeps it off and puts it in the file for a server's
+     * operator to turn on. A client names none there, as it asks the player about such an add-on
+     * before the world opens. The list is written back into the world once it names an add-on or
+     * turns Bedrock behaviour for vanilla on, so a game with no add-on installed leaves its worlds as
+     * it found them unless the player chose something for them.
      */
-    public static WorldAddonList open(Path world, Supplier<Optional<WorldAddonList>> chosen, AddonSet fallback) {
-        WorldAddonList list = read(world).or(chosen).orElseGet(() -> defaults(fallback));
+    public static WorldAddonList open(Path world, Supplier<Optional<WorldAddonList>> chosen, AddonSet fallback,
+                                      AddonSet named) {
+        WorldAddonList list = read(world).map(own -> own.naming(named)).or(chosen)
+            .orElseGet(() -> defaults(fallback));
         if (!list.addons.isEmpty() || list.bedrockForVanilla) list.write(world);
         return list;
     }
