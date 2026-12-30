@@ -4,7 +4,7 @@ gallery from docs/images/. Nothing else of the project is changed. The token is 
 MODRINTH_TOKEN, else MODRINTH_PAT, and needs the write-project scope (Modrinth's PROJECT_WRITE).
 
 A picture counts as uploaded when a gallery entry's raw file has the same bytes. Any other gallery
-entry is deleted, after the new pictures are up."""
+entry is deleted before the new pictures are uploaded, as Modrinth refuses an upload to a full gallery."""
 import argparse
 import json
 import os
