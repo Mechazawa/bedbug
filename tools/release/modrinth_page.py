@@ -109,9 +109,10 @@ class Modrinth:
 
 
 def pictures():
-    """The gallery's files: those the description links in their order, then the rest by name."""
+    """The gallery's files: those the description links in their order, then the rest in CAPTIONS order."""
     linked = re.findall(r"docs/images/([\w.-]+\.jpg)", BODY.read_text())
-    names = list(dict.fromkeys(linked + sorted(path.name for path in IMAGES.glob("*.jpg"))))
+    present = {path.name for path in IMAGES.glob("*.jpg")}
+    names = list(dict.fromkeys(linked + [name for name in CAPTIONS if name in present] + sorted(present)))
     uncaptioned = [name for name in names if name not in CAPTIONS]
     if uncaptioned:
         sys.exit(f"add a title and description to CAPTIONS for: {', '.join(uncaptioned)}")
