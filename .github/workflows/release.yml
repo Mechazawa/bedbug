@@ -183,3 +183,11 @@ jobs:
             exit 0
           fi
           python3 tools/release/curseforge.py --version "${GITHUB_REF_NAME#v}" --changelog "$(cat dist/changelog.md)" $JARS
+
+      # The description and the gallery from the tagged docs/. It is the last step, so a failure here
+      # holds back no jar. A MODRINTH_TOKEN without the write-project scope logs a notice.
+      - name: Sync the Modrinth page
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: python3 tools/release/modrinth_page.py --notice-on-missing-scope
