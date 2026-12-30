@@ -131,24 +131,25 @@ def sync(modrinth):
     for entry in project["gallery"]:
         uploaded.setdefault(modrinth.send("GET", entry["raw_url"], authorize=False), []).append(entry)
 
-    for ordering, picture in enumerate(pictures()):
-        image = picture.read_bytes()
+    # Deletes go first: Modrinth refuses an upload to a full gallery.
+    kept = [(picture, uploaded[image].pop() if uploaded.get(image := picture.read_bytes()) else None)
+            for picture in pictures()]
+    for entries in uploaded.values():
+        for entry in entries:
+            modrinth.write("DELETE", "/gallery", {"url": entry["url"]}, note=f" title={entry['title']!r}")
+
+    for ordering, (picture, entry) in enumerate(kept):
         title, description = CAPTIONS[picture.name]
         wanted = {"title": title, "description": description, "ordering": ordering,
                   "featured": picture.name == FEATURED}
         query = {**wanted, "featured": json.dumps(wanted["featured"])}
-        if not uploaded.get(image):
-            modrinth.write("POST", "/gallery", {"ext": "jpg", **query}, image, "image/jpeg",
+        if entry is None:
+            modrinth.write("POST", "/gallery", {"ext": "jpg", **query}, picture.read_bytes(), "image/jpeg",
                            note=f" file={picture.relative_to(ROOT)}")
             continue
-        entry = uploaded[image].pop()
         changed = {key: query[key] for key, value in wanted.items() if entry[key] != value}
         if changed:
             modrinth.write("PATCH", "/gallery", {"url": entry["url"], **changed})
-
-    for entries in uploaded.values():
-        for entry in entries:
-            modrinth.write("DELETE", "/gallery", {"url": entry["url"]}, note=f" title={entry['title']!r}")
 
 
 def main():
