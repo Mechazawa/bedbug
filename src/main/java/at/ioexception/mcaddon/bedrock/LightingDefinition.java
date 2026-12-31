@@ -53,13 +53,13 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     /**
      * The light the End's flashes throw: a strength in lux and a colour, each channel from 0 to 255.
      *
-     * Read from the Bedrock client 1.26.65.1, a flash is the directional light, in the flash's colour as
-     * its bytes over 255, from a direction above the horizon, its lux the waveform {@link #waveform}
-     * times `min(1, height / sin 5 degrees)`. Mojang's own End flash states 3 lux and its light peaks at
-     * 1 lux, so a flash's light is the waveform times its lux over {@link #MOJANG_LUX}.
+     * Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 74 and 124), a flash is the
+     * directional light, in the flash's colour as its bytes over 255, from a direction above the
+     * horizon, its lux the stated illuminance times the waveform {@link #waveform} times
+     * `min(1, height / sin 5 degrees)`, and a third of that while the ender dragon is alive in the End.
      */
     public record Flash(float illuminance, float red, float green, float blue) {
-        /** The lux of Mojang's own End flash, whose light peaks at 1 lux. */
+        /** The lux of Mojang's own End flash, which Java's raise of the lightmap stands for. */
         public static final float MOJANG_LUX = 3;
         /**
          * Java's own End flash, for a collection that states none: the lux its raise of the lightmap
@@ -67,44 +67,43 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
          */
         public static final Flash JAVA = new Flash(MOJANG_LUX, 172, 96, 205);
         /** Where in a flash its light peaks, as a share of the flash. */
-        public static final float PEAK = 0.1215f;
+        public static final float PEAK = 0.125f;
+        /** The share of a flash's light Bedrock keeps while the ender dragon is alive in the End. */
+        public static final float DRAGON_SHARE = 1 / 3f;
+        /** Where the waveform's rise ends and its fall starts, as a share of the flash. */
+        private static final float FALL_START = 0.2f;
+        /** The waveform's value at {@link #FALL_START}. */
+        private static final double FALL_TOP = 0.64;
+        /** How fast the waveform falls after {@link #FALL_START}, a double constant of the Bedrock client. */
+        private static final double FALL_RATE = 0.7155417613676878;
         /** The sine of 5 degrees, the height under which a flash's light fades to nothing. */
         private static final float FADE_HEIGHT = (float) Math.sin(Math.toRadians(5));
-        /** The light after the peak, at {@link #FALL_AT} through the flash, read off the Bedrock client. */
-        private static final float[] FALL = {1, 0.98f, 0.91f, 0.79f, 0.61f, 0.54f, 0.41f, 0.32f, 0.248f};
-        private static final float[] FALL_AT = {PEAK, 0.14f, 0.16f, 0.18f, 0.20f, 0.22f, 0.30f, 0.40f, 0.50f};
 
         /**
-         * How bright a flash of Mojang's is, from 0 to 1, at `progress` through it, read from the Bedrock
-         * client 1.26.65.1: `1 - (1 - p / 0.1215)^2` up to the peak, the median of Bedrock's flashes
-         * after it, in straight lines between the readings, and `0.4 (1 - p) + 0.2 (1 - p)^2` from
-         * halfway on. Nothing outside the flash.
+         * How bright a flash is, from 0 to 1, at `progress` through it, read from the Bedrock client
+         * 1.26.65.1 (FINDINGS-RE 124.3): `1 - (8p - 1)^2` up to a fifth of the way, which peaks at 1 an
+         * eighth of the way, then `0.64 - 0.7155417613676878 sqrt(p - 0.2)`, which is nothing at the end.
+         * Nothing outside the flash.
          */
         public static float waveform(float progress) {
             if (progress <= 0 || progress >= 1) return 0;
-            if (progress <= PEAK) {
-                float left = 1 - progress / PEAK;
-                return 1 - left * left;
+            if (progress <= FALL_START) {
+                float rise = 8 * progress - 1;
+                return 1 - rise * rise;
             }
-            if (progress >= FALL_AT[FALL_AT.length - 1]) {
-                float left = 1 - progress;
-                return 0.4f * left + 0.2f * left * left;
-            }
-            int above = 1;
-            while (FALL_AT[above] < progress) above++;
-            float share = (progress - FALL_AT[above - 1]) / (FALL_AT[above] - FALL_AT[above - 1]);
-            return FALL[above - 1] + (FALL[above] - FALL[above - 1]) * share;
+            return (float) Math.max(0, FALL_TOP - FALL_RATE * Math.sqrt(progress - FALL_START));
         }
 
         /**
          * The light this flash throws at `progress` through it from `direction`, of length one.
          *
          * @param progress how far through the flash, from 0 to 1, anything else outside it
+         * @param dragonAlive whether the ender dragon is alive in the End, which keeps a third of the light
          */
-        public Orbital light(float progress, float[] direction) {
+        public Orbital light(float progress, float[] direction, boolean dragonAlive) {
             float fade = Math.clamp(direction[1] / FADE_HEIGHT, 0f, 1f);
             return new Orbital(direction, new float[] {red / 255, green / 255, blue / 255},
-                fade * waveform(progress) * illuminance / MOJANG_LUX);
+                fade * waveform(progress) * illuminance * (dragonAlive ? DRAGON_SHARE : 1));
         }
 
         static Flash tryFrom(JsonObject lights) {
@@ -423,15 +422,20 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * Bedrock client 1.26.65.1. Java's own light, where the file states no sun, already dims in rain.
      *
      * The sky ambient's strength is 0.25 times the sky intensity times the sun's and the moon's lux,
-     * each faded below the horizon by its own height ({@link #skyFade}), and the ambient illuminance,
-     * whatever the directional light is and in rain alike (read from the Bedrock client 1.26.65.1). A
-     * file stating no sun takes Java's whole sky light as the 100 lux sun.
+     * each faded below the horizon by its own height ({@link #skyFade}), and `worldAmbient`, whatever the
+     * directional light is and in rain alike (read from the Bedrock client 1.26.65.1, FINDINGS-RE 124.7).
+     * A file stating no sun takes Java's whole sky light as the 100 lux sun.
      *
      * @param skyLight Java's sky light colour and factor now, linear
      * @param sunAngle Java's `SUN_ANGLE`, in radians
      * @param weather the weather weight, from 0 in clear weather to 1
+     * @param worldAmbient the ambient illuminance the sky ambient's strength takes: the whole-world
+     *     collection's, which Bedrock does not blend over the biomes around the camera, so a biome's own
+     *     collection changes only the floor. That the term is one value outside the blend is read with
+     *     high confidence, and that it is `minecraft:default_lighting`'s `ambient.illuminance` with
+     *     medium confidence
      */
-    public Moment at(Vector3f skyLight, int tick, float sunAngle, float weather) {
+    public Moment at(Vector3f skyLight, int tick, float sunAngle, float weather, float worldAmbient) {
         float share = Math.clamp(weather, 0f, 1f);
         float clear = AtmosphericWeather.directionalShare(share);
         float sunHeight = orbit(tick, sunAngle)[1];
@@ -457,7 +461,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         Ambient floor = ambient(tick);
         float intensity = skyIntensity(tick);
         float skyStrength = SKY_SHARE * intensity
-            * (sunLux * skyFade(sunHeight) + moonLux * skyFade(moonHeight) + floor.illuminance());
+            * (sunLux * skyFade(sunHeight) + moonLux * skyFade(moonHeight) + worldAmbient);
         return new Moment(hue, brightness, skyStrength, intensity, emissiveDesaturation, floor);
     }
 

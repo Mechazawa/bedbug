@@ -27,16 +27,18 @@ import java.io.UncheckedIOException;
  * in linear light times the End sky texture, so its mean over a patch is about the zenith colour times
  * the texture's mean, channel by channel. With the flash held at Java's brightest, 60 degrees up, the
  * rayleigh term lights the zenith by `40 / (4 pi) x 0.75 (1 + cos^2) x lux`, the lux being Bedrock's
- * waveform halfway through the flash times 6 over Mojang's 3, and every pixel of the patch takes that
- * many times its light between flashes, whatever the texture holds there. Java draws its own flash
+ * waveform halfway through the flash times the 6 lux, whole as no dragon is alive in this End, and
+ * every pixel of the patch takes that many times its light between flashes, whatever the texture holds
+ * there. Java draws its own flash
  * quad over that patch, which Bedrock does not draw.
  *
  * The flash is also the directional light of the End's surfaces, shadowed by the shadow map, which Iris
  * turns to the flash. With Sun Shadows on, a spectator looks straight down at a white concrete floor 10
  * blocks below, first at a point the shadow of a stone slab two blocks up falls on from the flash's side
  * (south, 60 degrees up) and then at a point in the open, each with the flash held off and at its peak.
- * In the open the flash adds the albedo times its colour times its lux times the cosine over pi, the
- * diffuse term Bedrock's deferred shading gives a rough surface; in the shadow it adds nothing.
+ * In the open the flash adds the albedo times its colour times its 6 lux times the cosine over pi, the
+ * diffuse term Bedrock's deferred shading gives a rough surface; in the shadow it adds nothing. A light
+ * of a third of that, which Bedrock throws only while the ender dragon is alive, fails both readings.
  */
 public final class EndSkyClientGameTest implements FabricClientGameTest {
     private static final int[] ZENITH = {30, 20, 50};
@@ -121,7 +123,7 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
             }
 
             float cosine = (float) Math.sin(Math.toRadians(FLASH_UP));
-            float lux = LightingDefinition.Flash.waveform(0.5f) * FLASH_LUX / LightingDefinition.Flash.MOJANG_LUX;
+            float lux = LightingDefinition.Flash.waveform(0.5f) * FLASH_LUX;
             float ratio = (float) (RAYLEIGH / (4 * Math.PI) * 0.75 * (1 + cosine * cosine) * lux);
             for (int channel = 0; channel < 3; channel++) {
                 float measured = mean(lit[channel]) / mean(dark[channel]);
@@ -133,8 +135,7 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
 
             float[] albedo = context.computeOnClient(client ->
                 meanTexture(client, "textures/block/white_concrete.png"));
-            float peakLux = LightingDefinition.Flash.waveform(LightingDefinition.Flash.PEAK) * FLASH_LUX
-                / LightingDefinition.Flash.MOJANG_LUX;
+            float peakLux = LightingDefinition.Flash.waveform(LightingDefinition.Flash.PEAK) * FLASH_LUX;
             float facing = (float) Math.sin(Math.toRadians(FLASH_UP));
             for (int channel = 0; channel < 3; channel++) {
                 float shadedGain = floor[1][channel] - floor[0][channel];

@@ -121,7 +121,9 @@ public final class LightingClientGameTest implements FabricClientGameTest {
      * A biome lights the camera with the collection its client biome names: in `tp:glade`, whose
      * `tp:glade_lighting` states a 60 lux noon sun coloured [255, 238, 196] and a sky intensity of 0.6
      * with no ambient block, the noon light is 0.6 of the 100 lux sun and the sky ambient's strength
-     * 0.25 x 0.6 x (60 + 0.02) lux, where the whole-world collection would give 0.8 and 16 lux. Its client
+     * 0.25 x 0.6 x (60 + 0.03) lux, where the whole-world collection would give 0.8 and 16 lux. The 0.03
+     * is the whole-world collection's ambient illuminance, which Bedrock does not blend over the biomes,
+     * while the floor keeps the glade's own 0.02 (Mojang's, as it states no ambient block). Its client
      * biome's sky colour, #79a6ff, is the sky ambient's colour there, its bytes over 255. On only the western
      * corners of the camera's cell the glade holds their trilinear share of the light.
      */
@@ -135,8 +137,9 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         LightingDefinition.Moment glade = context.computeOnClient(client ->
             CameraSkyLight.lighting(PlatformRender.mainCamera(client), 1));
         Assert.near(glade.brightness(), 0.6f, 1e-4f, "the directional light's luminance in tp:glade at noon");
-        Assert.near(glade.skyStrength(), 0.25f * 0.6f * 60.02f, 1e-3f,
-            "the sky ambient's strength in tp:glade at noon");
+        Assert.near(glade.skyStrength(), 0.25f * 0.6f * 60.03f, 2e-4f,
+            "the sky ambient's strength in tp:glade at noon, taking the whole world's 0.03 lux ambient");
+        Assert.near(glade.floor().illuminance(), 0.02f, 1e-6f, "the ambient floor in tp:glade");
         Assert.near(glade.hue().y / glade.hue().x, 238 / 255f, 1e-4f, "the green of tp:glade's noon sun");
         Assert.near(glade.skyIntensity(), 0.6f, 1e-6f, "the sky intensity in tp:glade");
         // The whole-world collection states a desaturation of 0.15 and tp:glade_lighting none.

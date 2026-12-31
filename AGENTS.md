@@ -4452,9 +4452,17 @@ ambient colour does not blend: it is the camera block's biome's (section 27). Th
 these corners: it is blended down the fog stack over its 27-place biome layer (`PlayerFog.air`). The sky
 intensity and the emissive desaturation blend over the same corners, as Bedrock sums both per biome
 while its per-biome lighting is on (FINDINGS-RE 116.4.4 and 116.4.5; `BiomeBlendingParameters.x` is 1
-in every PC log). The glowing copy the conversion writes keeps the whole-world collection's
+in every PC log). The ambient illuminance in the sky ambient's strength does not blend (FINDINGS-RE
+124.7): Bedrock adds one value outside the biome blend, the whole-world collection's
+`ambient.illuminance` (Mojang's 0.02), so a biome's own collection changes only the ambient floor. That
+the term is one unblended value is read with high confidence; that it comes from
+`minecraft:default_lighting` is medium confidence, as the code that fills it was not found, and the End
+uploads 0.02 there while its `end_lighting` states 0.125. `CameraSkyLight.lighting` hands it to every
+corner's `LightingDefinition.at`. The glowing copy the conversion writes keeps the whole-world collection's
 desaturation. `LightingClientGameTest` stands in `tp:glade`, whose `tp:glade_lighting` states a 60 lux
-sun, a sky intensity of 0.6 and no desaturation, and reads all three back.
+sun, a sky intensity of 0.6, no desaturation and no ambient block, and reads all three back, with a sky
+ambient strength that takes the whole-world collection's 0.03 lux ambient and a floor of the glade's own
+0.02.
 
 ## The End flash and emissive desaturation
 
@@ -4467,23 +4475,33 @@ lighting collection the camera's biome names: the client biome's `minecraft:ligh
 five End biomes taking `minecraft:end_lighting` as Bedrock's one End biome does, anything else
 `minecraft:default_lighting`. Decided here: with no stated flash the End takes a 3 lux flash of Java's
 End sky light colour, Java's own (`Flash.JAVA`), which leaves Java's lightmap as it is and lights Bedbug
-Vibrant's End surfaces. Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 74.2 to 74.5), the
-flash is the directional light: its colour as the file's bytes over 255, undecoded, from a direction
-above the horizon held for the flash, its lux `min(1, height / sin 5 degrees)` times a waveform that
-rises as `1 - (1 - p / 0.1215)^2` to a peak of 1 at 0.1215 of the way through and falls after it
-(`LightingDefinition.Flash.waveform`: Bedrock's median readings to halfway, in straight lines, then `0.4
-(1 - p) + 0.2 (1 - p)^2`, fitted). Mojang's own `end_lighting` states 3 lux and its light peaks at 1 lux.
-Decided here, as the scale of `flash.illuminance` is not read off the client: a flash's light is the
-waveform times its lux over 3 (`Flash.light`). Java's flash keeps its own timing (an interval of 30
-seconds, 5 to 19 seconds long) and its direction, and Bedrock's waveform is laid over that time
-(`EndSky.progress` reads how far through the flash Java's sine is). Java's raise of the lightmap stands
-for the flash Mojang's 3 lux throw, so a flash raises the factor by Java's raise times its lux over 3,
-and the sky light colour becomes the attribute's colour and the flash's weighed by how much of the factor
-each gives. Bedrock's sky ambient `w` follows the flash too (`0.25 (G + 0.02)`, unfaded), which is not
-drawn: Java's End has no sky light for the ambient to reach. A collection that states only a flash is not
-reported as one a biome names. `LightingClientGameTest` extracts a lightmap at the start of a tick during
-a flash and reads the test pack's 6 lux green flash back, and `LightingDefinitionTest` holds the waveform
-and the fade.
+Vibrant's End surfaces. Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 74.2 to 74.5 and
+124), the flash is the directional light: its colour as the file's bytes over 255, undecoded, from a
+direction above the horizon held for the flash, its lux the file's `flash.illuminance` times
+`min(1, height / sin 5 degrees)` times the waveform `G(p)` (`LightingDefinition.Flash.waveform`, 124.3):
+`1 - (8p - 1)^2` up to a fifth of the way through, which peaks at 1 an eighth of the way, then
+`0.64 - 0.7155417613676878 sqrt(p - 0.2)`, which is nothing at the end. Bedrock keeps a third of that
+light only while the ender dragon is alive in the End (124.5), so Mojang's own 3 lux `end_lighting`
+peaks at 3 lux, and at 1 lux during a dragon fight (`Flash.light`). Java's boss world fog
+(`PlatformRender.bossWorldFog`) stands for the dragon being alive, as Bedrock's same test also turns on
+its dragon fight fog. The player's Hide Lightning Flashes option gives no flash light, as Bedrock's hide
+option does. Bedrock reads the waveform once a game tick with no step between ticks, and so does Bedbug
+(`EndSky.progress` reads Java's intensity of the tick). Decided here: Java's flash keeps its own timing
+(an interval of 30 seconds, 5 to 19 seconds long) and its direction, and Bedrock's waveform is laid over
+that time (`EndSky.progress` reads how far through the flash Java's sine is), because the flash's sound
+and Java's own lightmap raise follow Java's clock. Bedrock's own clock (124.2) is not drawn: under
+Vibrant Visuals a flash lasts 8 to 16 seconds and the wait after it 10 to 20 seconds, drawn evenly and
+counted in game ticks, and a world starts in a flash of 1 to 5 seconds. Java's raise of the lightmap
+stands for the flash Mojang's 3 lux throw: Java takes a third of its raise under a boss's world fog, the
+same share Bedrock keeps of the light during a dragon fight, so a flash raises the factor by Java's raise
+times its lux over 3 in both cases, and the sky light colour becomes the attribute's colour and the
+flash's weighed by how much of the factor each gives. Bedrock's sky ambient `w` follows the flash too
+(`0.25 (G' + A)`, unfaded, `G'` the flash's light with the same third under the dragon and `A` the
+ambient illuminance of "Vibrant Visuals: the lighting around the camera"), which is not drawn: Java's
+End has no sky light for the ambient to reach. A collection that states only a flash is not reported as
+one a biome names. `LightingClientGameTest` extracts a lightmap at the start of a tick during a flash
+and reads the test pack's 6 lux green flash back, and `LightingDefinitionTest` holds the waveform, the
+third and the fade.
 
 **Under Bedbug Vibrant the flash is the End's directional light** (FINDINGS-RE 92.4, read from the
 Bedrock client 1.26.65.1): Bedrock lights End surfaces with the flash as it lights the overworld with the
@@ -4498,9 +4516,9 @@ account, as does the water's `waterSkyGate`, and the air scatters it whatever th
 with Bedrock's light, `EndFlash.light` takes Java's raise back off the lightmap, which then lights only
 what the pack does not relight. Not drawn: Bedrock holds the shadow direction at 10 degrees above the
 horizon for a flash lower than that, which Iris's shadow turn does not. `EndSkyClientGameTest` reads a
-white concrete floor under the flash held at its peak, 60 degrees up: in the open it gains the albedo
-times the flash colour times its lux times the cosine over pi, and in the shadow a stone slab casts from
-the flash's side it gains nothing.
+white concrete floor under the flash held at its peak, 60 degrees up, with no dragon alive: in the open
+it gains the albedo times the flash colour times its whole 6 lux times the cosine over pi, and in the
+shadow a stone slab casts from the flash's side it gains nothing.
 
 `emissive.desaturation` of the whole-world collection is written into the glowing copy of every
 texture set the pack converts (`TextureSet.emissiveLayer`): each glowing texel mixed that far toward
@@ -8240,7 +8258,8 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   the Bedrock client 1.26.65.1, FINDINGS-RE section 27). `LightingClientGameTest` reads the colour at
   the stage's height. `Sky.w` is 0.25 times the lighting's `sky.intensity` times the sum of the sun's
   and the moon's lux the file states at the time, each faded below the horizon by its own height as the
-  sky term fades it, and the ambient lux (`LightingDefinition.Moment.skyStrength`), whatever the
+  sky term fades it, and the whole-world ambient lux, unblended (`LightingDefinition.Moment.skyStrength`,
+  FINDINGS-RE 124.7), whatever the
   directional light is and in rain alike: at 12500 the sun's 20.0647 lux, the moon's 0.4 faded to
   0.336347 and the 0.02 lux ambient give 5.10525 (FINDINGS-RE 61.5). Both were read from the Bedrock
   client 1.26.65.1.
