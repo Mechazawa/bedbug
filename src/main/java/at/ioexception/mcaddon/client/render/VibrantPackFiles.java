@@ -9,6 +9,7 @@ import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.FloatBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -32,6 +33,7 @@ final class VibrantPackFiles {
     private static String namedBlocks;
     private static int[] pointLightColours = new int[PointLightBlocks.COLOURS];
     private static int[] pointLightColoursShown;
+    private static boolean lightsTinted;
 
     private VibrantPackFiles() {
     }
@@ -80,6 +82,7 @@ final class VibrantPackFiles {
     static boolean nameBlocks() {
         PointLightBlocks blocks = PointLightBlocks.of(LocalLighting.of(ActiveAddons.active().converted()));
         pointLightColours = blocks.colours();
+        lightsTinted = blocks.tints();
         if (blocks.properties().equals(namedBlocks)) return false;
         var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
         try {
@@ -92,6 +95,11 @@ final class VibrantPackFiles {
         }
         namedBlocks = blocks.properties();
         return true;
+    }
+
+    /** Whether the pack walks the grid toward the blocks whose static block light takes a colour. */
+    static void writeState(FloatBuffer state, StateRows.Tick tick) {
+        StateSlot.TINTED_LIGHTS.put(state, lightsTinted ? 1 : 0);
     }
 
     /** Hands the point lights' colours to the pack, once each time they change. */

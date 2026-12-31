@@ -199,16 +199,21 @@ vec3 pointScattered(vec3 at, vec3 direction, float g) {
 //
 // Java's light keeps a level and no source. Decided here: a named block's level at the surface is its
 // emission less the Manhattan distance to the point in front of the face, no more than the face's level,
-// faded out over the second level by which it passes the face's level (a wall then stands between), the
-// way pointGate measures a point light. The unnamed emitters take the face's level, less the share the
-// named blocks explain: a named level no more than a level under the face's explains it whole, and one two
-// levels under it explains none. So an unnamed light weaker than a named one beside it adds nothing.
+// faded out over the second level by which it passes the face's level, and it counts only by the share of
+// the walks round the point a sixteenth of a block in front of the face that find nothing stopping its
+// light (walkedShare). The face's level alone cannot tell a wall: a face another light lights brighter
+// passes the level test for a named block behind rock. The walk is straight, so a named colour stops at
+// a corner its light would bend round in Bedrock. The unnamed emitters take the face's level, less the
+// share the named blocks explain: a named level no more than a level under the face's explains it whole,
+// and one two levels under it explains none. So an unnamed light weaker than a named one beside it adds
+// nothing.
 vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
     vec3 warm = surface_block_light(level);
     ivec3 cell;
     int count = lightsAround(at + normal / 16.0, cell);
     if (count == 0 || level <= 0.0) return warm;
     vec3 front = at + normal * 0.5;
+    WalkedAround around = walkedAround(at + normal / 16.0);
     float blockLevel = level * 15.0;
     int colours[LIGHTS_PER_CELL];
     float terms[LIGHTS_PER_CELL];
@@ -219,6 +224,7 @@ vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
         if (!isTintedLight(entry)) continue;
         float reach = pointReach(lightBlock(entry), lightEmission(entry), front);
         float unwalled = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
+        if (unwalled > 0.0 && reach > 0.0) unwalled *= walkedShare(around, cell, i, entry);
         explained = max(explained, unwalled * clamp(reach + 2.0 - blockLevel, 0.0, 1.0));
         float own = clamp(min(reach, blockLevel) / 15.0, 0.0, 1.0);
         colours[named] = lightColour(entry);

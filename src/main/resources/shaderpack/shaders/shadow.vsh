@@ -58,8 +58,8 @@ void main() {
     bool point = partOn(PART_POINT_LIGHTS) && (flags & LIGHT_POINT) != 0;
     bool tinted = (flags & LIGHT_TINTED) != 0;
     int emission = point || tinted ? int(at_midBlock.w + 0.5) : 0;
-    // Every block Java draws opaque stops a point light, wherever the grid is walked toward one.
-    bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && pointLightsWalked();
+    // Every block Java draws opaque stops a light, wherever the grid is walked toward one.
+    bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && gridWalked();
     if (terrain && (voxel || emission > 0 || stops)) {
         ivec3 block = ivec3(floor(cameraPosition + fromCamera + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
         if (all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID))) {

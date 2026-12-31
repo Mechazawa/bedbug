@@ -24,7 +24,8 @@ public final class VibrantState {
     /** Bedrock's split sum table ({@link BrdfTable}), which the pack reads as `brdfTable`. */
     private static final Identifier BRDF_TABLE = McAddon.id("dynamic/brdf_table");
     /** The rows written whether or not a world is open. */
-    private static final List<StateRows> ANYWHERE = List.of(VibrantOptions::writeState, CameraSkyLight::writeAmbient);
+    private static final List<StateRows> ANYWHERE = List.of(VibrantOptions::writeState, CameraSkyLight::writeAmbient,
+        VibrantPackFiles::writeState);
     /** The rows of an open world, in the order they are written. */
     private static final List<StateRows> IN_WORLD = List.of(PlayerFog::writeState, CameraSkyLight::writeLight,
         CloudGrid::writeState, EndSky::writeFlash, SkyScattering::writeSky, ProbeSky::writeState,
