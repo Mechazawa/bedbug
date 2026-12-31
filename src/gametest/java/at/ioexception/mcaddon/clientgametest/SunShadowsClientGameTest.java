@@ -137,8 +137,10 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
      * the arms' own shadow moves a little between the two frames.
      */
     private static final int ARM_BOB_POINTS = 8;
-    /** A point darker than this share of itself with gold nuggets in hand lies in a shield's shadow. */
+    /** A point darker than this share of itself with gold nuggets in hand lies in a held item's shadow. */
     private static final double HELD_SHADED = 0.85;
+    /** A blaze rod, which the test pack's `paddle.json` draws in the hand as three half blocks in a row. */
+    private static final String PADDLE = "blaze_rod";
     /** A time whose sun stands about five degrees over the eastern horizon. */
     private static final int LOW_SUN = 23550;
     /** The least angle over the horizon, in degrees, Bedrock holds every shadow light to. */
@@ -430,26 +432,33 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             -0.5 + (index % 40 + 0.5) / 16, Stage.FLOOR + 1, -0.7 + (index / 40 + 0.5) / 16)).toList();
 
         context.getInput().lookAt(90, 45);
-        int firstPerson = darkenedByHeldItems(context, world, shaders, ground);
+        int firstShields = darkenedByHeldItems(context, world, shaders, ground, "shield");
+        int firstPaddles = darkenedByHeldItems(context, world, shaders, ground, PADDLE);
         context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
         context.getInput().lookAt(90, -45);
-        int thirdPerson = darkenedByHeldItems(context, world, shaders, ground);
+        int thirdShields = darkenedByHeldItems(context, world, shaders, ground, "shield");
+        int thirdPaddles = darkenedByHeldItems(context, world, shaders, ground, PADDLE);
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         world.getServer().runCommand("time set noon");
         context.waitTicks(5);
-        Assert.that(firstPerson <= ARM_BOB_POINTS, () -> "in first person " + firstPerson
-            + " points of the ground are darker with"
-            + " a shield in each hand than with a gold nugget in each, where Bedrock casts no shadow of a held item.");
+        heldCasts(firstShields, thirdShields, "a shield");
+        heldCasts(firstPaddles, thirdPaddles, "the test pack's attachable of a blaze rod");
+    }
+
+    private static void heldCasts(int firstPerson, int thirdPerson, String what) {
+        Assert.that(firstPerson <= ARM_BOB_POINTS, () -> "in first person " + firstPerson + " points of the ground"
+            + " are darker with " + what + " in each hand than with a gold nugget in each, where Bedrock casts no"
+            + " shadow of a held item.");
         Assert.that(thirdPerson >= HELD_SHADOW_POINTS, () -> "in third person only " + thirdPerson + " points of the"
-            + " ground are darker with a shield in each hand than with a gold nugget in each.");
+            + " ground are darker with " + what + " in each hand than with a gold nugget in each.");
     }
 
     /**
-     * How many of the `ground` points the frame shows are darker with a shield in each hand than with a
+     * How many of the `ground` points the frame shows are darker with `item` in each hand than with a
      * gold nugget in each. Any held item poses the arm alike, so only the items' own shadows differ.
      */
     private static int darkenedByHeldItems(ClientGameTestContext context, TestSingleplayerContext world,
-        VibrantShaders shaders, List<Vec3> ground) {
+        VibrantShaders shaders, List<Vec3> ground, String item) {
         hold(context, world, "gold_nugget");
         VibrantShaders.exposeAfresh(context);
         context.waitTicks(3);
@@ -457,8 +466,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         int width = context.computeOnClient(client -> PlatformRender.mainRenderTarget(client).width);
         int[] nuggets = shaders.frame();
         int height = nuggets.length / width;
-        hold(context, world, "shield");
-        int[] shields = shaders.frame();
+        hold(context, world, item);
+        int[] held = shaders.frame();
         hold(context, world, "air");
         VibrantShaders.heldExposure = false;
         List<int[]> places = shaders.placesOf(ground, width, height).stream()
@@ -466,7 +475,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             .toList();
         Assert.that(places.size() >= 100, () -> "the frame shows only " + places.size() + " of the points read.");
         return (int) places.stream().map(place -> place[1] * width + place[0])
-            .filter(at -> VibrantShaders.luminance(shields[at]) < HELD_SHADED * VibrantShaders.luminance(nuggets[at]))
+            .filter(at -> VibrantShaders.luminance(held[at]) < HELD_SHADED * VibrantShaders.luminance(nuggets[at]))
             .count();
     }
 

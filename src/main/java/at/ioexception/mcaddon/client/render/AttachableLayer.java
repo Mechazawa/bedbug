@@ -161,6 +161,9 @@ public class AttachableLayer<S extends LivingEntityRenderState, M extends Entity
         if (entity == null) return;
 
         List<Attachables.Drawn> worn = worn(entity, 0, getParentModel().root());
+        if (VibrantPack.leavesOutHeldItemsOf(entity.getId())) {
+            worn = worn.stream().filter(each -> each.slot().getType() != EquipmentSlot.Type.HAND).toList();
+        }
         if (worn.isEmpty()) return;
 
         hideCovered(state, worn);

@@ -1116,7 +1116,8 @@ These are the checks it runs, and what each one catches:
   from its parent's and is not lowered by the 24 pixels a bound root is, so its cube sits at the
   hand unlifted. The pack also dresses `minecraft:diamond_horse_armor`, so a horse wearing it is
   drawn with that attachable and without Java's armour model, which the same test counts through
-  the Java models `Submitted` was handed. The warden shares the sprite's
+  the Java models `Submitted` was handed. It dresses `minecraft:blaze_rod` too, as three half blocks
+  in the hand, whose shadow `SunShadowsClientGameTest` reads. The warden shares the sprite's
   geometry and declares neither `enable_attachables` nor a held item scale, so a picture of the two
   side by side is the same model with and without each. The `held` scene is where they are looked at.
 
@@ -8927,9 +8928,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   (FINDINGS-RE section 93.2). **What the player holds casts only in third person** (FINDINGS-RE
   section 122.4): Bedrock draws no held item into any shadow layer in first person, and the whole of
   it into its cascades in third person. Iris draws the items of the player in first person into its
-  map too, so `ItemInHandShadowMixin` submits nothing from `ItemInHandLayer` for the camera's own
-  player (`AvatarRenderState.id` against the camera entity) while Iris draws Bedbug Vibrant's shadow
-  map in first person. **What casts.** An opaque Bedrock caster writes its whole mesh and an alpha
+  map too, so while Iris draws Bedbug Vibrant's shadow map in first person
+  (`VibrantPack.leavesOutHeldItemsOf`, the render state's id against the camera entity's),
+  `ItemInHandShadowMixin` submits nothing from `ItemInHandLayer` for the camera's own player and
+  `AttachableLayer` leaves out its attachables of the two hand slots. What the player wears still
+  casts. **What casts.** An opaque Bedrock caster writes its whole mesh and an alpha
   tested one drops what its colour pass drops, with no dither (FINDINGS-RE 122.1 and 122.2). Iris's
   colour pass cuts Java's cutout textures at a tenth, and `shadow.fsh` cuts every caster at a tenth
   too, so a caster keeps what the frame draws. Decided here: an opaque Java texel under a tenth casts
@@ -8940,7 +8943,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   the shins, which lie outside the box, at 0.95 or more (0.77 uncut). With a shield in each hand in a
   morning sun it finds no more than a few points of the ground darker than with a gold nugget in each
   in first person, where the arms' bob moves their own shadow, and about 190 in third person seen from in
-  front. The light is Iris's `shadowLightPosition`, which follows Java's
+  front. The same holds for a blaze rod, which the test pack's `paddle.json` draws in the hand as three
+  half blocks in a row (`geometry.tp.paddle`): about 270 points in third person, and as many in first
+  person without the attachable left out. The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
   **Every shadow light stands at least 10 degrees over the horizon.** Read from the Bedrock client
