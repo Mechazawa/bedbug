@@ -112,7 +112,8 @@
     "BundleItemMixin",
     "BorderCollisionMixin",
     "BorderChunkMixin",
-    "NeighbourChangeMixin"
+    "NeighbourChangeMixin",
+    "UnlitBlockCheckMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -154,6 +155,7 @@
     "ClientPacketListenerSessionMixin",
     "ClientChunkCacheWaterMixin",
     "ClientLevelWaterMixin",
+    "ClientLevelUnlitChecksMixin",
     "GameRendererSkyMixin",
     "GameRendererFrameMixin",
     "SkyRendererScatteringMixin",
