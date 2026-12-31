@@ -19,9 +19,13 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 //?}
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
+//? if >=26.2 {
 import net.minecraft.client.renderer.Projection;
+//?}
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+//? if >=26.2 {
 import org.joml.Matrix4f;
+//?}
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;

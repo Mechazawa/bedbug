@@ -112,7 +112,7 @@ public final class HandDepth implements ClientModInitializer {
     private static double distance(double stored, double far, boolean zeroToOne) {
         double narrowed = zeroToOne ? stored : 2 * stored - 1;
         double perspective = (narrowed - SHIFT) / SCALE;
-        if (perspective <= 0 || perspective > 1) return Double.NaN;
+        if (perspective <= (zeroToOne ? 0 : -1) || perspective > 1) return Double.NaN;
         return zeroToOne
             ? far * NEAR / (perspective * (far - NEAR) + NEAR)
             : 2 * far * NEAR / (perspective * (far - NEAR) + NEAR + far);
