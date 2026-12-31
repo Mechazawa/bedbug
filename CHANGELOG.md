@@ -9,6 +9,11 @@ only where it changes what a player gets.
 - Under Point Lights, candles, candle cakes and sea pickles light the world as Java does, so a cluster
   of them no longer washes out the blocks beside it. An add-on can still make them point lights.
 
+### Fixes
+- Blocks an add-on builds just after a teleport are lit correctly. Part of a structure built while
+  its chunk was still arriving could stay dark for good, as the light shafts hall of the Vibrant
+  Visuals Tour sometimes did on its east half.
+
 ## v1.14.0
 
 ### Performance

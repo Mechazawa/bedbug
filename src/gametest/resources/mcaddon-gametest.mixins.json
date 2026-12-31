@@ -23,6 +23,7 @@
     "IrisTimerMixin",
     "LightmapExtractorAccessor",
     "LightmapFlickerMixin",
+    "LightQueueMixin",
     "LocalPlayerAccessor",
     "ModelDrawMixin",
     "ParticleEngineMixin",

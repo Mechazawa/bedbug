@@ -4516,6 +4516,19 @@ writes into the `_s` alpha unchanged (FINDINGS-RE 51.4).
 
 `PackSelectionModelMixin` filters packs whose id starts with `mcaddon/` out of the streams `getSelected` and `getUnselected` return, so the Resource Packs and Data Packs screens list none of them. The model's own lists keep them, and they are required packs, so Done leaves them selected. `PackSelectionClientGameTest` asserts both screens.
 
+## A chunk built on before the client lights it
+
+The client switches a chunk's light on from a queue (`ClientLevel.pollLightUpdates`) that it works
+through a share at a time, so after a teleport far away a chunk's light can go on several ticks after
+its blocks arrived. The light engine drops a check in a column whose light is off, and a section that
+first holds a block then starts with no light. The server sends light updates only for a chunk on the
+edge of what a player tracks (`ChunkHolder.broadcastChanges` asks `getPlayers(pos, true)`, and a chunk
+still waiting to be sent counts as untracked), so a chunk whose neighbours have all arrived keeps that
+light for good: the tour once drew half its light shafts hall at sky light 0, the edge on a chunk line.
+`UnlitBlockCheckMixin` keeps such a check, and `ClientLevelUnlitChecksMixin` checks the block again
+and spreads the chunk's light sources once the chunk's light is on (`UnlitBlockChecks`).
+`UnlitChunkLightClientGameTest` holds the queue (`LightQueue.held`) to make the order certain.
+
 ## Graphics API: Vulkan
 
 26.2 added Java's Graphics API option (`preferredGraphicsBackend` in `options.txt`: `default`, `opengl`
