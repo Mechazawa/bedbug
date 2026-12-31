@@ -28,6 +28,7 @@ import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -86,13 +87,16 @@ public final class AddonEmitters {
         /**
          * The emitter's transform, read from the Bedrock client 1.26.65.1: the whole orientation of
          * the locator the emitter stands at, whatever `turns` says, else the entity's model turn of
-         * 180 degrees less its yaw about the vertical, the yaw taken as nothing unless `turns`.
+         * 180 degrees less its yaw about the vertical, the yaw taken as nothing unless `turns`. The
+         * yaw is a mob's body yaw and any other entity's own, each taken the short way round between
+         * its last two ticks at the frame's partial tick.
          */
         public Quaternionf frame(Anchor at, float partialTick) {
             if (at.turn() != null) return new Quaternionf(at.turn());
 
             float yaw = !turns ? 0f : entity instanceof LivingEntity living
-                ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot) : entity.getYRot();
+                ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
+                : Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
             return new Quaternionf().rotationY((float) Math.toRadians(180f - yaw));
         }
     }
@@ -139,11 +143,23 @@ public final class AddonEmitters {
         }
     }
 
+    /** The emitter a particle was made by, which the particle's events are raised through. */
+    public sealed interface Emitter permits Running {
+    }
+
     /** One effect in flight, at a place or following something. */
-    private static final class Running {
+    private static final class Running implements Emitter {
         private final ParticleDefinition definition;
         private final SimpleParticleType type;
         private final MolangEnvironment environment = new MolangEnvironment();
+        private final MolangEnvironment.Queries queries;
+
+        /**
+         * The emitter of each effect this one's `particle` and `particle_with_velocity` events name,
+         * made the first time an event names it and kept for every later one. It is never advanced:
+         * it only makes the particles the events ask for.
+         */
+        private final Map<String, Running> children = new HashMap<>();
 
         /** Null for an effect standing still, which is how a one-off burst is left behind. */
         private final Entity following;
@@ -195,6 +211,7 @@ public final class AddonEmitters {
             this.following = following;
             this.anchor = anchor;
             this.depth = depth;
+            this.queries = queries;
 
             ParticleDefinition.Emitter.LocalSpace local = definition.emitter().localSpace();
             this.space = local == null || !local.position() || following == null ? null
@@ -262,13 +279,21 @@ public final class AddonEmitters {
 
     private static Runnable start(String identifier, Entity following, Supplier<Anchor> anchor, int depth,
         MolangEnvironment.Queries queries, List<MolangExpression> preEffectScript) {
-        SimpleParticleType type = AddonParticles.typeOf(identifier);
-        ParticleDefinition definition = AddonParticles.definitionOf(identifier);
-        if (type == null || definition == null || depth > MAXIMUM_DEPTH) return NOTHING;
+        Running effect = made(identifier, following, anchor, depth, queries, preEffectScript);
+        if (effect == null) return NOTHING;
 
-        Running effect = new Running(definition, type, following, anchor, depth, queries, preEffectScript);
         RUNNING.add(effect);
         return () -> effect.ended = true;
+    }
+
+    /** A new emitter of an effect, or null for an effect no pack defines or a chain gone too deep. */
+    private static Running made(String identifier, Entity following, Supplier<Anchor> anchor, int depth,
+        MolangEnvironment.Queries queries, List<MolangExpression> preEffectScript) {
+        SimpleParticleType type = AddonParticles.typeOf(identifier);
+        ParticleDefinition definition = AddonParticles.definitionOf(identifier);
+        if (type == null || definition == null || depth > MAXIMUM_DEPTH) return null;
+
+        return new Running(definition, type, following, anchor, depth, queries, preEffectScript);
     }
 
     /**
@@ -337,6 +362,11 @@ public final class AddonEmitters {
      */
     public static MolangEnvironment scope() {
         return emitting == null ? new MolangEnvironment() : emitting.environment;
+    }
+
+    /** The emitter making a particle at this moment, or null where no emitter of this mod makes it. */
+    public static Emitter making() {
+        return emitting;
     }
 
     /**
@@ -486,14 +516,24 @@ public final class AddonEmitters {
         };
         if (wanted <= 0) return;
 
-        Vec3 where = effect.where();
+        makeParticles(effect, effect.where(), Vec3.ZERO, Math.min(wanted, MAXIMUM_PARTICLES));
+    }
+
+    /**
+     * Makes particles of an emitter at a point, each moving at `velocity` in blocks a tick on top of
+     * what the effect gives it. A particle's own events may make particles of another emitter while
+     * this one is making them, so the emitter making particles before is put back afterwards.
+     */
+    private static void makeParticles(Running effect, Vec3 where, Vec3 velocity, int count) {
+        Running before = emitting;
         emitting = effect;
         try {
-            for (int i = 0; i < Math.min(wanted, MAXIMUM_PARTICLES); i++) {
-                Minecraft.getInstance().level.addParticle(effect.type, where.x, where.y, where.z, 0, 0, 0);
+            for (int i = 0; i < count; i++) {
+                Minecraft.getInstance().level.addParticle(effect.type, where.x, where.y, where.z,
+                    velocity.x, velocity.y, velocity.z);
             }
         } finally {
-            emitting = null;
+            emitting = before;
         }
     }
 
@@ -517,42 +557,62 @@ public final class AddonEmitters {
         return made;
     }
 
+    /** Raises an emitter's events where it stands this tick, moving at its velocity of this tick. */
     private static void raise(Running effect, List<String> names) {
-        fire(effect.definition, names, effect.environment, effect.where(), effect, effect.depth);
+        fire(effect.definition, names, effect.environment, effect.where(), effect.velocity, effect, effect.depth);
     }
 
-    /** Raises the named events of a particle, which is bound to nothing, where it stands. */
-    public static void fire(ParticleDefinition definition, List<String> names,
-        MolangEnvironment environment, Vec3 at) {
-        fire(definition, names, environment, at, null, 0);
+    /**
+     * Raises the named events of a particle, read from the Bedrock client 1.26.65.1: at the emitter's
+     * place and velocity where the emitter is bound to an entity and its `emitter_local_space` names a
+     * position or a rotation, and at the particle's own otherwise. `velocity` is in blocks a tick, and
+     * `emitter` is the one that made the particle, or null.
+     */
+    public static void fire(ParticleDefinition definition, List<String> names, MolangEnvironment environment,
+        Emitter emitter, Vec3 at, Vec3 velocity) {
+        Running source = (Running) emitter;
+        ParticleDefinition.Emitter.LocalSpace local = source == null ? null
+            : source.definition.emitter().localSpace();
+        boolean fromEmitter = source != null && source.following != null && local != null
+            && (local.position() || local.rotation());
+        fire(definition, names, environment, fromEmitter ? source.where() : at,
+            fromEmitter ? source.velocity : velocity, source, source == null ? 0 : source.depth);
     }
 
-    /** `source` is the emitter raising the events, or null for a particle. */
-    private static void fire(ParticleDefinition definition, List<String> names,
-        MolangEnvironment environment, Vec3 at, Running source, int depth) {
+    /** `source` is the emitter the events are raised through, or null where there is none. */
+    private static void fire(ParticleDefinition definition, List<String> names, MolangEnvironment environment,
+        Vec3 at, Vec3 velocity, Running source, int depth) {
         for (String name : names) {
             ParticleEvent event = definition.event(name);
-            if (event != null) run(definition, event, environment, at, source, depth);
+            if (event != null) run(definition, event, new Raised(environment, at, velocity, source, depth));
         }
     }
 
     /**
-     * One event node, which may do several things at once.
+     * Where and how an event was raised: the raising emitter's variables, the event's place and
+     * velocity in blocks a tick, the emitter it was raised through, and how deep in a chain of
+     * effects starting effects it is.
+     */
+    private record Raised(MolangEnvironment environment, Vec3 at, Vec3 velocity, Running source, int depth) {
+    }
+
+    /**
+     * One event node, which may do several things at once, in Bedrock's order: the effect it names,
+     * then its sound at the event's place, its expression on the raising emitter's variables and its
+     * log line.
      *
      * `sequence` runs each of its nodes and `randomize` picks one of them by weight, so a node is a
      * small tree and this walks it.
      */
-    private static void run(ParticleDefinition definition, ParticleEvent event,
-        MolangEnvironment environment, Vec3 at, Running source, int depth) {
-        if (depth > MAXIMUM_DEPTH) return;
-        if (event.expression() != null) event.expression().evaluate(environment);
+    private static void run(ParticleDefinition definition, ParticleEvent event, Raised raised) {
+        if (raised.depth() > MAXIMUM_DEPTH) return;
+        if (event.particle() != null) show(event.particle(), raised);
+        if (event.sound() != null) play(definition, event.sound(), raised.at());
+        if (event.expression() != null) event.expression().evaluate(raised.environment());
         if (event.log() != null) McAddon.LOGGER.debug("Particle event: {}", event.log());
-        if (event.sound() != null) play(definition, event.sound(), at);
-        if (event.particle() != null) show(event.particle(), environment, at, source, depth);
 
-        event.sequence().forEach(node -> run(definition, node, environment, at, source, depth));
-        chosen(event, environment)
-            .ifPresent(node -> run(definition, node, environment, at, source, depth));
+        event.sequence().forEach(node -> run(definition, node, raised));
+        chosen(event, raised.environment()).ifPresent(node -> run(definition, node, raised));
     }
 
     /** The one node a weighted choice landed on, or nothing when there were none to choose from. */
@@ -571,23 +631,45 @@ public final class AddonEmitters {
     }
 
     /**
-     * Starts the effect an event names, at the point it was raised from.
+     * Shows the effect an event names, read from the Bedrock client 1.26.65.1. Its
+     * `pre_effect_expression` runs on the emitter of the new effect, never on the raising one.
      *
-     * An `emitter_bound` effect raised by an emitter bound to an entity is bound the same way: it
-     * stands wherever the raising emitter stands, which is the locator it follows as the model
-     * animates. The rest are left standing where they were made.
+     * `particle` and `particle_with_velocity` make one particle at the event's place through the
+     * raising emitter's own emitter of that effect, the second moving at the event's velocity.
+     * `emitter_bound` raised through an emitter bound to an entity binds the new emitter to the same
+     * entity and locator, whether the emitter or one of its particles raised it, so it follows them
+     * after the raising emitter is gone. Any other `emitter` is left standing at the event's place.
      */
-    private static void show(ParticleEvent.Visual visual, MolangEnvironment environment, Vec3 at,
-        Running source, int depth) {
-        if (visual.before() != null) visual.before().evaluate(environment);
-
-        boolean bound = "emitter_bound".equals(visual.type()) && source != null && source.following != null;
-        if (bound) {
-            start(visual.effect(), source.following, source.anchor, depth + 1, null, List.of());
+    private static void show(ParticleEvent.Visual visual, Raised raised) {
+        List<MolangExpression> before = visual.before() == null ? List.of() : List.of(visual.before());
+        Running source = raised.source();
+        if ("particle".equals(visual.type())) {
+            single(visual, raised, Vec3.ZERO);
+        } else if ("particle_with_velocity".equals(visual.type())) {
+            single(visual, raised, raised.velocity());
+        } else if ("emitter_bound".equals(visual.type()) && source != null && source.following != null) {
+            start(visual.effect(), source.following, source.anchor, raised.depth() + 1, source.queries, before);
         } else {
-            Anchor anchor = Anchor.at(at);
-            start(visual.effect(), null, () -> anchor, depth + 1, null, List.of());
+            Anchor anchor = Anchor.at(raised.at());
+            start(visual.effect(), null, () -> anchor, raised.depth() + 1, null, before);
         }
+    }
+
+    /**
+     * Makes one particle of the effect an event names, from the raising emitter's own emitter of that
+     * effect, which stands at no place and is made the first time an event names it. The event's
+     * `pre_effect_expression` runs on that emitter each time first. With no raising emitter the
+     * particle comes from an emitter of its own.
+     */
+    private static void single(ParticleEvent.Visual visual, Raised raised, Vec3 velocity) {
+        Supplier<Running> fresh = () -> made(visual.effect(), null, () -> Anchor.at(Vec3.ZERO),
+            raised.depth() + 1, null, List.of());
+        Running child = raised.source() == null ? fresh.get()
+            : raised.source().children.computeIfAbsent(visual.effect(), name -> fresh.get());
+        if (child == null || Minecraft.getInstance().level == null) return;
+
+        if (visual.before() != null) visual.before().evaluate(child.environment);
+        makeParticles(child, raised.at(), velocity, 1);
     }
 
     /** Plays one of the pack's own sound events, under the namespace the effect itself carries. */

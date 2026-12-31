@@ -6404,10 +6404,28 @@ first standing place; 0, the default, checks every place in one tick and picks t
   (`query.surface_particle_color`).
 - An effect an animation starts at a locator stands where the drawn model puts that locator at each
   tick, so it rises and turns with the bone. With `bind_to_actor` false it is left in the world where
-  the locator was as it started and outlives the entity. An `emitter_bound` event raised by such an
-  emitter starts an effect bound to the same locator, as Mojang's particle documentation says: it
-  stands wherever the raising emitter stands at each tick. Raised by an emitter bound to nothing, or
-  by a particle, it is left where it was made, as an `emitter` event's effect is.
+  the locator was as it started and outlives the entity. A bound emitter follows the entity whatever
+  its `emitter_local_space` says (FINDINGS-RE 123.3). Bedrock adds an offset in blocks to a bound
+  emitter's place, in world axes and not turned by the yaw, and ignores it when the entity has the
+  named locator; it is nothing for every effect an animation or an event binds, and only a server's
+  spawn particle message naming an entity gives one, which Java has no counterpart for, so a bound
+  `Anchor` carries no such offset (123.2).
+- **What an event starts**, read from the Bedrock client 1.26.65.1 (FINDINGS-RE 123.4,
+  `AddonEmitters.show`). An emitter's events are raised at its place and velocity of that tick. A
+  particle's are raised at the emitter's place and velocity where the emitter is bound to an entity
+  and its `emitter_local_space` names `position` or `rotation`, and at the particle's own otherwise.
+  `particle` and `particle_with_velocity` make one particle at the event's place, the second moving
+  at the event's velocity, through one emitter of that effect the raising emitter keeps per effect
+  name, made the first time and never advanced (`Running.children`), so a variable one event's
+  `pre_effect_expression` sets is there for the next. `emitter` starts an effect at the event's place
+  in world axes, bound to nothing. `emitter_bound` raised through an emitter bound to an entity,
+  whether the emitter or one of its particles raised it, binds the new effect to the same entity and
+  locator, so it follows them after the raising emitter is gone; raised through an emitter bound to
+  nothing it is an `emitter`. A `pre_effect_expression` runs on the new effect's emitter, never on
+  the raising one. Then the event's sound plays at its place, its `expression` runs on the raising
+  emitter's variables and its `log` is written. Decided here: a bound child answers the entity's
+  queries, as the effect it was raised from does. `ParticleClientGameTest.raised` reads `tp:sire`
+  and `tp:drift` on the flare, and `flare` reads `tp:heir` after the flare moved.
 - `emitter_local_space` applies only to an emitter bound to an entity, as Mojang says. `position`
   keeps each particle's place relative to the emitter's anchor as it moves (`AddonParticle.carry`),
   `rotation` also turns the particle and its velocity about the anchor by however far the entity's
@@ -6450,9 +6468,11 @@ first standing place; 0, the default, checks every place in one tick and picks t
   model space flip back off it and cuts each axis to unit length, so no scale turns it,
   `LocatorAnchorTest`); with no locator, it is the entity's model turn, 180 degrees less
   its body yaw about the vertical, the yaw taken as nothing unless `rotation` is set, so `position`
-  alone turns the frame half a circle. Decided here, as the client was read only for the structure:
-  the yaw is the body yaw at the frame's partial tick, and a locator's orientation is the one the
-  anchor had at the particle's last tick. A locator written as an object (format 1.16 and later)
+  alone turns the frame half a circle. The yaw is a mob's body yaw and any other entity's own yaw,
+  each taken the short way round between its last two ticks at the frame's partial tick (read from
+  the Bedrock client 1.26.65.1, FINDINGS-RE 123.1; `ParticleClientGameTest.mobless` turns a
+  minecart). Decided here: a locator's orientation is the one the anchor had at the particle's last
+  tick. A locator written as an object (format 1.16 and later)
   states its own `rotation`, which `BedrockModelRenderer.locatorOf` applies after its offset as a
   bone's rotation is applied after its pivot, and `ignore_inherited_scale`, which keeps the places
   and turns of the bones above it and drops their scale; Mojang publishes neither rule, so both are

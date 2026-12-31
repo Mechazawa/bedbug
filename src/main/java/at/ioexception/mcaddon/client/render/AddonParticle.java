@@ -69,6 +69,9 @@ public class AddonParticle extends SingleQuadParticle {
     private AddonEmitters.Anchor anchorWas;
     private float yawWas;
 
+    /** The emitter that made this particle, which its events are raised through, or null. */
+    private final AddonEmitters.Emitter emitter = AddonEmitters.making();
+
     AddonParticle(ClientLevel level, double x, double y, double z,
         double dx, double dy, double dz, TextureAtlasSprite sprite, ParticleDefinition definition,
         MolangEnvironment environment, Own own) {
@@ -226,7 +229,7 @@ public class AddonParticle extends SingleQuadParticle {
     private void raise(List<String> events) {
         if (events.isEmpty()) return;
         own.write(definition, environment, age);
-        AddonEmitters.fire(definition, events, environment, new Vec3(x, y, z));
+        AddonEmitters.fire(definition, events, environment, emitter, new Vec3(x, y, z), new Vec3(xd, yd, zd));
     }
 
     /**
