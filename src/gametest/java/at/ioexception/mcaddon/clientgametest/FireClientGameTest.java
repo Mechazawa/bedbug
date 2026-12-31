@@ -18,6 +18,7 @@ import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 
 /**
  * Under Bedbug Vibrant a burning player sees Bedrock's fire box, and a burning mob's fire glows, as
@@ -33,8 +34,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * no fire pixel stands over the top edge, and each fire pixel is its texel laid at 0.9 opacity over the
  * graded wall, ungraded. Java's two tilted quads cover other pixels and keep texels Bedrock drops.
  *
- * With the heads-up display shown and a block of stone in hand, the pixels of the stone do not take the
- * fire's colour when the player burns, while the wall beside it does: the hand hides the fire.
+ * With the heads-up display shown, the held item and arm hide the fire where they stand nearer the eye
+ * than the box's wall, and take its colour where they stand beyond it, as Bedrock's depth test gives. How
+ * far off the hand stands at each pixel is read from the depth Iris drew it at. Java holds a block of
+ * stone as far off as the wall at the bottom right of the view or further, so the fire lies over it, and
+ * draws a bow nearer than the wall, so the bow hides the fire. Each is read in the bottom right of the
+ * view, where three frames of the fire in four cover the box.
  *
  * A burning pig in a closed room no light reaches glows: the brightest of its fire's pixels is lit far
  * past what the fire's own block light gives, by the deferred pass's emission.
@@ -45,7 +50,7 @@ public final class FireClientGameTest implements FabricClientGameTest {
         List.of(VibrantVisuals.COLOUR_GRADING, VibrantVisuals.PBR, VibrantVisuals.SUN_SHADOWS);
     private static final Identifier FIRE = Identifier.withDefaultNamespace("textures/block/fire_1.png");
     private static final int TEXELS = 16;
-    /** The burning frames read with stone in hand, and the ticks between them. */
+    /** The burning frames read with an item in hand, and the ticks between them. */
     private static final int BURNING_READS = 4;
     private static final int BURNING_READ_TICKS = 5;
     /** Bedrock's box, in blocks from the eye: its corners across, and its walls' top and height. */
@@ -89,8 +94,8 @@ public final class FireClientGameTest implements FabricClientGameTest {
 
             int[][] white = framesBefore(context, world, "white_concrete");
             int[][] blue = framesBefore(context, world, "blue_concrete");
-            int[][] hand = handFrames(context, world);
-            context.runOnClient(client -> PlatformRender.hideHud(client, true));
+            HandFrames stone = handFrames(context, world, "minecraft:stone", false);
+            HandFrames bow = handFrames(context, world, "minecraft:bow", true);
             double glow = burningPigGlow(context, world);
 
             context.runOnClient(client -> {
@@ -104,7 +109,8 @@ public final class FireClientGameTest implements FabricClientGameTest {
                     + topEdgeRow(0, 1060, 689) + " of a frame 1060 by 689, where Bedrock's lies on 245 and 138.");
             assertBox(white, fire, "white");
             assertBox(blue, fire, "blue");
-            assertHandInFront(hand);
+            assertHandHides(stone, fire, "a block of stone held", false);
+            assertHandHides(bow, fire, "a bow drawn", true);
             Assert.that(glow > 40, () -> "the brightest pixel of a burning pig's fire in a dark room holds " + glow
                 + " lux, so the fire does not glow.");
         }
@@ -123,32 +129,35 @@ public final class FireClientGameTest implements FabricClientGameTest {
         return new int[][] {plain, burning};
     }
 
-    /**
-     * Over the white wall with a block of stone in hand: no display, the display, and then burning with it
-     * over {@link #BURNING_READS} frames.
-     */
-    private static int[][] handFrames(ClientGameTestContext context, TestSingleplayerContext world) {
+    /** The frame before the player burns and {@link #BURNING_READS} burning ones, and the hand's distances. */
+    private record HandFrames(int[][] frames, double[] distances) {
+    }
+
+    /** Over the white wall with `item` in hand and the display shown, drawn with the use key when `drawn`. */
+    private static HandFrames handFrames(ClientGameTestContext context, TestSingleplayerContext world, String item,
+        boolean drawn) {
         world.getServer().runCommand("fill -4 " + Stage.FLOOR + " " + WALL_Z + " 4 " + (Stage.FLOOR + 6) + " "
             + WALL_Z + " minecraft:white_concrete");
-        Stage.hold(context, world, "minecraft:stone", 1);
-        context.waitTicks(20);
-        int[] bare = frame(context);
+        Stage.hold(context, world, item, 1);
+        world.getServer().runCommand("give @a minecraft:arrow");
         context.runOnClient(client -> PlatformRender.hideHud(client, false));
-        context.waitTicks(5);
-        int[] held = frame(context);
+        if (drawn) context.getInput().holdKey(options -> options.keyUse);
+        context.waitTicks(30);
+        int[][] frames = new int[1 + BURNING_READS][];
+        frames[0] = frame(context);
         burn(context, world, true);
         // The fire is animated, and a frame of it can leave the bottom of the view nearly clear, so it is
         // read over several frames of the animation.
-        int[][] frames = new int[2 + BURNING_READS][];
-        frames[0] = bare;
-        frames[1] = held;
         for (int read = 0; read < BURNING_READS; read++) {
             if (read > 0) context.waitTicks(BURNING_READ_TICKS);
-            frames[2 + read] = frame(context);
+            frames[1 + read] = frame(context);
         }
+        double[] distances = HandDepth.distances(context);
+        if (drawn) context.getInput().releaseKey(options -> options.keyUse);
         burn(context, world, false);
-        Stage.emptyHand(context, world);
-        return frames;
+        context.runOnClient(client -> PlatformRender.hideHud(client, true));
+        world.getServer().runCommand("clear @a");
+        return new HandFrames(frames, distances);
     }
 
     /** The frames of Java's fire texture, each its texels row by row, ARGB. */
@@ -247,41 +256,52 @@ public final class FireClientGameTest implements FabricClientGameTest {
             + " texel laid at " + FireOverlay.OPACITY + " opacity over the graded wall.");
     }
 
-    private static void assertHandInFront(int[][] frames) {
-        int[] bare = frames[0];
-        int[] held = frames[1];
-        int width = bare[0];
-        int height = bare[1];
-        int[] opaque = new int[TEXELS * TEXELS];
-        Arrays.fill(opaque, 0xFFFFFFFF);
-        int hand = 0;
-        int handChanged = 0;
-        int beside = 0;
-        int besideChanged = 0;
+    /**
+     * Over the pixels of the bottom right of the view, clear of the hotbar, that three frames of the fire in
+     * four cover: the wall beside the hand burns, and the hand stands only nearer than the box's wall and
+     * does not burn when `nearer`, and only beyond it and burns otherwise.
+     */
+    private static void assertHandHides(HandFrames hand, int[][] fire, String held, boolean nearer) {
+        int[][] frames = hand.frames();
+        int width = frames[0][0];
+        int height = frames[0][1];
+        int[] counts = new int[3];
+        int[] burntCounts = new int[3];
         for (int down = height * 4 / 5; down < height; down++) {
             for (int across = width * 3 / 4; across < width; across++) {
-                if (!covers(opaque, across, down, width, height)) continue;
-                boolean burnt = false;
-                for (int read = 2; read < frames.length && !burnt; read++) {
-                    burnt = burnt(held, frames[read], across, down);
-                }
-                if (changed(bare, held, across, down)) {
-                    hand++;
-                    if (burnt) handChanged++;
-                } else {
-                    beside++;
-                    if (burnt) besideChanged++;
+                int acrossAt = across;
+                int downAt = down;
+                long covering = Arrays.stream(fire)
+                    .filter(frame -> covers(frame, acrossAt, downAt, width, height)).count();
+                if (covering * 4 < fire.length * 3) continue;
+                double distance = hand.distances()[down * width + across];
+                int kind = Double.isNaN(distance) ? 0 : distance < wallDistance(across, width, height) ? 1 : 2;
+                counts[kind]++;
+                if (IntStream.range(1, frames.length).anyMatch(read -> burnt(frames[0], frames[read], acrossAt,
+                    downAt))) {
+                    burntCounts[kind]++;
                 }
             }
         }
-        int handPixels = hand;
-        double overHand = (double) handChanged / Math.max(hand, 1);
-        double overWall = (double) besideChanged / Math.max(beside, 1);
-        Assert.that(handPixels > 500, () -> "only " + handPixels + " pixels of the held stone lie in the bottom right"
-            + " of the view.");
-        Assert.that(overWall > 0.2, () -> "the fire changes " + overWall + " of the wall beside the hand.");
-        Assert.that(overHand < 0.03, () -> "the fire changes " + overHand + " of the pixels of the held stone, so the"
-            + " hand does not hide it.");
+        double[] shares = IntStream.range(0, 3)
+            .mapToDouble(kind -> (double) burntCounts[kind] / Math.max(counts[kind], 1)).toArray();
+        int nearPixels = counts[1];
+        int farPixels = counts[2];
+        Assert.that(counts[0] > 100 && shares[0] > 0.9, () -> "with " + held + " the fire changes " + shares[0]
+            + " of the " + counts[0] + " pixels of the wall it covers.");
+        Assert.that((nearer ? nearPixels : farPixels) > 500 && (nearer ? farPixels : nearPixels) == 0,
+            () -> "of the pixels of " + held + " under the fire " + nearPixels + " stand nearer than the box's wall"
+                + " and " + farPixels + " beyond it.");
+        Assert.that(nearer ? shares[1] < 0.03 : shares[2] > 0.9, () -> "the fire changes "
+            + shares[nearer ? 1 : 2] + " of the pixels of " + held + ", which stand "
+            + (nearer ? "nearer than" : "beyond") + " the box's wall.");
+    }
+
+    /** How far straight ahead of the eye the box's wall lies in the column `across` of a `width` wide frame. */
+    private static double wallDistance(int across, int width, int height) {
+        double tangent = Math.tan(Math.toRadians(HAND_FOV) / 2);
+        double rayX = ((across + 0.5) / width * 2 - 1) * tangent * width / height;
+        return CORNER / (Math.abs(rayX) + 1);
     }
 
     /**

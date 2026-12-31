@@ -5,11 +5,13 @@ uniform sampler2D FireSampler;
 uniform sampler2D HandDepthSampler;
 
 layout(std140) uniform FireOverlay {
-    // x, y: the hand projection's half extent across and up at a distance of one; z: the least depth
-    // the held item and arm leave in HandDepthSampler; w: the opacity of an opaque texel
+    // x, y: the hand projection's half extent across and up at a distance of one; w: the opacity of an
+    // opaque texel
     vec4 Lens;
     // The fire texture's cell of the block atlas: u0, v0, u1, v1
     vec4 Sprite;
+    // x, y: the depth Iris draws the hand at a distance d straight ahead of the eye, as x + y / d
+    vec4 HandDepth;
 };
 
 // The box: a cube 1.4 blocks wide turned 45 degrees about the vertical, so its corners stand 0.7 sqrt 2 from
@@ -28,8 +30,10 @@ void main() {
     vec4 texel = textureLod(FireSampler, mix(Sprite.xy, Sprite.zw, clamp(uv, 0.0, 1.0)), 0.0);
     if (texel.a < DISCARD) discard;
 
-    // The held item and arm hide the fire wherever they are drawn.
-    if (texture(HandDepthSampler, texCoord).r > Lens.z) discard;
+    // The held item and arm hide the fire where they are nearer than the wall. A depth under the hand's
+    // band, the world's or the cleared one, gives a distance under nothing.
+    float handDistance = HandDepth.y / (texture(HandDepthSampler, texCoord).r - HandDepth.x);
+    if (handDistance > 0.0 && handDistance < -hit.z) discard;
 
     fragColor = vec4(texel.rgb, texel.a * Lens.w);
 }

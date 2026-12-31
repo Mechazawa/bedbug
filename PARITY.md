@@ -27,11 +27,6 @@ The gate passes on every pair since each pair stands its clouds where its Bedroc
 (83). Pairs 13 and 14 have no cloud clock: their pictures carry no write time and the fit is
 ambiguous, so a cloud there can still move their numbers.
 
-## Owner feedback to look at
-
-- **The fire box's hand (84.2).** The fire is hidden where Iris's hand depth band holds the hand, not
-  by a real depth test.
-
 ## Open questions for the Bedrock research
 
 - **The caustics (94).** The texture matches most of Bedrock's measures. Still apart: its slow swell

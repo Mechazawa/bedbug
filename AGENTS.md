@@ -3062,18 +3062,26 @@ straight ahead, so the left one is mirrored. A texel under half alpha is dropped
 the graded frame at 0.9 opacity, unlit, ungraded and unbloomed, behind the held item and arm.
 `client/render/FireOverlay` draws it in place of Java's two quads (`ScreenEffectFireMixin`, from 26.2),
 from one screen covering triangle through `fire_overlay.glsl`, which finds each pixel's point on the two
-walls ahead, the only faces the projection reaches. Iris draws the hand into the main target's depth, narrowed to an eighth of the range
-from 0.4375, and Java clears that depth before its own hand, so `GameRendererHandDepthMixin` copies it
-first. Decided here: the fire is hidden wherever that band holds the hand. Java holds an item up to a
-block from the eye, behind the box's walls at the sides, where Bedrock's arm stands in front of them, so
-a test of the two depths lays the fire over the held item. Without Bedbug Vibrant Java's fire stays. **The fire on a burning entity glows** (FINDINGS-RE 84.3):
+walls ahead, the only faces the projection reaches. Bedrock tests the box against the depth of the held
+item and arm (84.2), so the fire is hidden where the hand is nearer the eye than the box's wall at that
+pixel. Iris draws the hand into the main target's depth through a projection of its own (a near plane
+of 0.05 blocks, its reversed depth scaled by an eighth and moved up by 0.4375), and Java clears that
+depth before its own hand, so `GameRendererHandDepthMixin` copies it first. `FireOverlay` hands the
+shader that projection's depth as `a + b / d` at a distance `d` straight ahead, and the shader takes `d`
+back out of the copied depth and compares it with the wall's. A depth under the hand's band (the world,
+or nothing drawn) gives no hand. Decided here: the world's depth is not tested, as Java draws it through
+another projection, and the hand keeps the bob Iris draws it with. Java holds a block about as far off
+as the wall at the bottom right of the view or further, so the fire lies over most of a held block, and
+a drawn bow stands nearer, so it hides the fire. Without Bedbug Vibrant Java's fire stays. **The fire on a burning entity glows** (FINDINGS-RE 84.3):
 Bedrock draws it as an actor in the G-buffer with no texture set, alpha tested at half, emissive one
 and roughness one. `FlameMarkMixin` gives its vertex colour an alpha of 254 while the pack draws, and
 `gbuffer_fragment.glsl` writes such a texel fully emissive and rough, which the deferred pass lights
 and lets glow with PBR off too. `FireClientGameTest` matches the fire over a white and a blue wall
 against every frame of `fire_1` laid on the box, reads each fire pixel as its texel at 0.9 opacity
-over the graded wall and no fire over the top edge, finds the pixels of a held block of stone
-unchanged by the fire, and reads a burning pig's fire in a dark room past 40 lux.
+over the graded wall and no fire over the top edge, reads how far off the hand stands at each pixel
+through `HandDepth` (a pass of the test mod writes the copied depth's bits into a colour texture, since
+the game copies no depth texture to a buffer), finds the fire over a held block of stone beyond the wall
+and none over a drawn bow nearer than it, and reads a burning pig's fire in a dark room past 40 lux.
 Before 26 the grade still runs after `renderLevel`. The pass copies the main target's colour aside and draws one triangle back over it through
 `assets/mcaddon/shaders/post/colour_grade.fsh`, a pipeline registered with `RenderPipelines.register`
 as the client starts so the shader manager compiles it with the game's own. `PlatformRender.screenPipeline`,
