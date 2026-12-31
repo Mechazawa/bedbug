@@ -54,6 +54,17 @@ public final class VibrantPack {
     }
 
     /**
+     * Whether Iris is drawing Bedbug Vibrant's shadow map in first person and entity `id` is the one the
+     * camera belongs to, whose held items Bedrock casts no shadow of there (FINDINGS-RE section 122.4).
+     */
+    public static boolean leavesOutHeldItemsOf(int id) {
+        if (!drawingShadows()) return false;
+        net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+        net.minecraft.world.entity.Entity camera = client.getCameraEntity();
+        return client.options.getCameraType().isFirstPerson() && camera != null && camera.getId() == id;
+    }
+
+    /**
      * Whether this pack is the one Iris's config draws with. Iris builds no pipeline outside a world,
      * so a screen outside one asks this rather than {@link #drawing}.
      */

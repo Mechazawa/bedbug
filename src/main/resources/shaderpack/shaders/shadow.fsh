@@ -36,7 +36,7 @@ bool outsideFirstPersonBox() {
     float depth = (shadowProjectionInverse * vec4(0.0, 0.0, (gl_FragCoord.z * 2.0 - 1.0) * 2.0, 1.0)).z;
     vec3 view = vec3(shadowLightViewAcross(clip), depth);
     // Shadow view space looks along the light, so a place nearer the light has the larger z.
-    vec3 offset = view - (shadowModelView * vec4(0.0, -FIRST_PERSON_BELOW_EYE, 0.0, 1.0)).xyz;
+    vec3 offset = view - shadowView(vec3(0.0, -FIRST_PERSON_BELOW_EYE, 0.0));
     return any(greaterThan(abs(offset.xy), vec2(FIRST_PERSON_HALF_WIDTH)))
         || offset.z > FIRST_PERSON_TOWARD_LIGHT || offset.z < -FIRST_PERSON_AWAY_FROM_LIGHT;
 }

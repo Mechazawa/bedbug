@@ -7,7 +7,8 @@ import java.awt.image.BufferedImage;
  * controller's `color`.
  *
  * Bedrock's multitexture shader lays the second texture over the first by the second's alpha. Where
- * the third texture holds any alpha, it draws the third instead as a colour mask does,
+ * the third texture's alpha is over `ActorFPEpsilon`, 1e-5, which is under one step of an eight bit
+ * alpha, so wherever it holds any, it draws the third instead as a colour mask does,
  * `mix(third, third * color, third.a)`, which is how a horse's leather armour takes its dye. The alpha
  * is always the first texture's, and the alpha tested form drops a texel only where that alpha is
  * under half and the second texture is clear.

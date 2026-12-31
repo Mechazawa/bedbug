@@ -29,6 +29,25 @@
     },
     {
       "description": {
+        "identifier": "geometry.tp.paddle",
+        "texture_width": 64,
+        "texture_height": 64
+      },
+      "bones": [
+        {
+          "name": "paddle",
+          "binding": "q.item_slot_to_bone_name(c.item_slot)",
+          "pivot": [0, 24, 0],
+          "cubes": [
+            {"origin": [-4, 20, -12], "size": [8, 8, 8], "uv": [0, 8]},
+            {"origin": [-4, 20, -4], "size": [8, 8, 8], "uv": [0, 8]},
+            {"origin": [-4, 20, 4], "size": [8, 8, 8], "uv": [0, 8]}
+          ]
+        }
+      ]
+    },
+    {
+      "description": {
         "identifier": "geometry.tp.baton",
         "texture_width": 64,
         "texture_height": 64

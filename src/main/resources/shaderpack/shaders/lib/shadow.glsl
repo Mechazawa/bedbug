@@ -28,6 +28,38 @@ const float SHADOW_COARSEST_TEXEL = 1.0 / 8.0;
 // arithmetic in floats exact enough; crossing a line of that grid moves the lattice once.
 const int SHADOW_ANCHOR_BITS = 10;
 
+// Bedrock holds every shadow light at least 10 degrees above the horizon (FINDINGS-RE sections 74.3 and
+// 117.15): a lower light keeps its bearing and rises to 10 degrees. The shadow map, every read of it and
+// the clouds' shadow take that held way, and the surfaces' own light keeps the true one.
+const float SHADOW_LEAST_RISE = 0.17364818;
+const float SHADOW_LEAST_RISE_ACROSS = 0.98480775;
+
+vec3 heldTowardLight(vec3 towardLight) {
+    if (towardLight.y >= SHADOW_LEAST_RISE) return towardLight;
+    return vec3(normalize(towardLight.xz) * SHADOW_LEAST_RISE_ACROSS, SHADOW_LEAST_RISE).xzy;
+}
+
+// Iris's shadow view turned about the camera so that it looks along the held light. Iris's view looks
+// along -z, so the way toward the light is its third row.
+mat3 shadowTurn() {
+    mat3 view = mat3(shadowModelView);
+    vec3 toward = vec3(view[0][2], view[1][2], view[2][2]);
+    if (toward.y >= SHADOW_LEAST_RISE) return view;
+    vec3 held = heldTowardLight(toward);
+    vec3 axis = cross(held, toward);
+    float turnSine = length(axis);
+    if (turnSine < 1e-6) return view;
+    axis /= turnSine;
+    float turnCosine = dot(held, toward);
+    mat3 across = mat3(0.0, axis.z, -axis.y, -axis.z, 0.0, axis.x, axis.y, -axis.x, 0.0);
+    return view * (mat3(turnCosine) + turnSine * across + (1.0 - turnCosine) * outerProduct(axis, axis));
+}
+
+// A point `playerPosition` from the camera in the held light's view space.
+vec3 shadowView(vec3 playerPosition) {
+    return shadowTurn() * playerPosition + shadowModelView[3].xyz;
+}
+
 vec3 viewForward() {
     return -gbufferModelViewInverse[2].xyz;
 }
@@ -39,8 +71,9 @@ vec3 viewForward() {
 vec2 shadowRingCentre() {
     ivec3 anchor = (cameraPositionInt >> SHADOW_ANCHOR_BITS) << SHADOW_ANCHOR_BITS;
     vec3 ahead = viewForward() * state(SLOT_CASCADE_BOXES);
-    vec2 centre = (mat3(shadowModelView) * (vec3(cameraPositionInt - anchor) + cameraPositionFract + ahead)).xy;
-    return shadowModelView[3].xy + (mat3(shadowModelView) * ahead).xy - mod(centre, SHADOW_COARSEST_TEXEL);
+    mat3 turn = shadowTurn();
+    vec2 centre = (turn * (vec3(cameraPositionInt - anchor) + cameraPositionFract + ahead)).xy;
+    return shadowModelView[3].xy + (turn * ahead).xy - mod(centre, SHADOW_COARSEST_TEXEL);
 }
 
 // The texels from the centre a point `blocks` from it along one axis lies at, ring by ring. Past the
@@ -90,7 +123,7 @@ vec2 shadowLightViewAcross(vec2 clip) {
 }
 
 vec3 shadowPoint(vec3 playerPosition) {
-    return shadowClip((shadowModelView * vec4(playerPosition, 1.0)).xyz) * 0.5 + 0.5;
+    return shadowClip(shadowView(playerPosition)) * 0.5 + 0.5;
 }
 
 // Bedrock's pixel aligned shading (QuantizationParameters in its deferred and forward shaders): the
@@ -116,7 +149,7 @@ struct ShadowCascade {
 };
 
 bool inShadowBox(vec3 playerPosition, vec3 centre, float halfWidth) {
-    vec3 offset = mat3(shadowModelView) * (playerPosition - centre);
+    vec3 offset = shadowTurn() * (playerPosition - centre);
     float travelled = -offset.z;
     return max(abs(offset.x), abs(offset.y)) <= halfWidth && travelled <= halfWidth
         && travelled >= -(2.0 * shadowDistance + halfWidth);
@@ -177,9 +210,10 @@ float cloudCover(vec2 worldXZ, float edge) {
 // points along the way to the light through the slab, the most covered deciding. A cell is 16 blocks
 // across, so points no more than six blocks apart meet every cell the way crosses. A point outside the
 // layer's box across the light takes no cloud shadow.
-float cloudShadeAt(vec3 playerPosition, vec3 world, vec3 towardLight, int samples, float edge) {
+float cloudShadeAt(vec3 playerPosition, vec3 world, vec3 trueTowardLight, int samples, float edge) {
+    vec3 towardLight = heldTowardLight(trueTowardLight);
     if (!cloudsShade() || towardLight.y <= 1e-3) return 1.0;
-    vec2 across = (mat3(shadowModelView) * (playerPosition - viewForward() * CLOUD_LAYER_AHEAD)).xy;
+    vec2 across = (shadowTurn() * (playerPosition - viewForward() * CLOUD_LAYER_AHEAD)).xy;
     if (max(abs(across.x), abs(across.y)) > CLOUD_LAYER_HALF_WIDTH) return 1.0;
     float bottom = cloudBottom();
     float top = bottom + CLOUD_THICKNESS;
@@ -204,7 +238,8 @@ float cloudShadeAt(vec3 playerPosition, vec3 world, vec3 towardLight, int sample
 const float SHADOW_NORMAL_OFFSET = 0.065;
 const float SHADOW_SLOPE_FLOOR = 0.04;
 
-float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float viewDepth, bool blocky) {
+float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 trueTowardLight, float viewDepth, bool blocky) {
+    vec3 towardLight = heldTowardLight(trueTowardLight);
     float nl = max(-dot(worldNormal, towardLight), 0.0);
     vec3 offset = playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl);
     ShadowCascade cascade = shadowCascade(offset);
@@ -235,7 +270,7 @@ float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, flo
 // with the air's edge.
 float airVisibility(vec3 playerPosition, float viewDepth, vec3 world, vec3 towardLight) {
     float clouds = cloudShadeAt(playerPosition, world, towardLight, 1, airCloudEdge());
-    vec3 point = shadowPoint(playerPosition + towardLight * shadowCascade(playerPosition).bias);
+    vec3 point = shadowPoint(playerPosition + heldTowardLight(towardLight) * shadowCascade(playerPosition).bias);
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return clouds;
     return mix(texture(shadowtex0, point), 1.0, shadowFade(viewDepth)) * clouds;
 }
@@ -279,7 +314,7 @@ float sunThroughTexel(ivec2 texel, float receiver, float blocksPerDepth) {
 float sunThrough(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float skyCoord) {
     if (!endFlashLight() && floor(skyCoord * 16.0) <= 0.0) return 0.0;
     if (!partOn(PART_SUN_SHADOWS)) return 1.0;
-    float nl = max(-dot(worldNormal, towardLight), 0.0);
+    float nl = max(-dot(worldNormal, heldTowardLight(towardLight)), 0.0);
     vec3 offset = playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl);
     vec3 point = shadowPoint(offset);
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return 1.0;

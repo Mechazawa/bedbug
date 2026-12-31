@@ -1116,7 +1116,8 @@ These are the checks it runs, and what each one catches:
   from its parent's and is not lowered by the 24 pixels a bound root is, so its cube sits at the
   hand unlifted. The pack also dresses `minecraft:diamond_horse_armor`, so a horse wearing it is
   drawn with that attachable and without Java's armour model, which the same test counts through
-  the Java models `Submitted` was handed. The warden shares the sprite's
+  the Java models `Submitted` was handed. It dresses `minecraft:blaze_rod` too, as three half blocks
+  in the hand, whose shadow `SunShadowsClientGameTest` reads. The warden shares the sprite's
   geometry and declares neither `enable_attachables` nor a held item scale, so a picture of the two
   side by side is the same model with and without each. The `held` scene is where they are looked at.
 
@@ -2975,7 +2976,9 @@ alpha; its alpha tested form drops a texel only where that alpha is under half a
 texture is clear. `bedrock.model.ColouredThirdTexture` composes the three untinted and writes the
 third, weighted by its alpha, as a second image, which `AddonModels` lays over the first blended in
 the controller's `color`, the way a colour mask's `_tint_weights` pass is laid. A texture the
-controller does not name is read as clear, and `ActorFPEpsilon` as nothing. This is the game's
+controller does not name is read as clear. `ActorFPEpsilon` is 1e-5 (read from the Bedrock client
+1.26.65.1, FINDINGS-RE 125.8), under one step of an eight bit alpha, so the third texture shows
+wherever its alpha is not nothing. This is the game's
 `horse_leather_armor`, whose third texture is the dyed armour. `tp:charger` draws it over a coat,
 markings and armour, and `RenderControllerClientGameTest.colouredThirdTexture` reads both images,
 both colours and the blending back.
@@ -4522,8 +4525,8 @@ account, as does the water's `waterSkyGate`, and the air scatters it whatever th
 `shaders.properties` sets Iris's `endFlashShadows`, which in the End turns the shadow map and
 `shadowLightPosition` to Java's flash direction, the same one `EndSky.flash` gives. While the pack draws
 with Bedrock's light, `EndFlash.light` takes Java's raise back off the lightmap, which then lights only
-what the pack does not relight. Not drawn: Bedrock holds the shadow direction at 10 degrees above the
-horizon for a flash lower than that, which Iris's shadow turn does not. `EndSkyClientGameTest` reads a
+what the pack does not relight. A flash lower than 10 degrees casts its shadows from 10 degrees, as
+every shadow light does (see "The shadow" under Bedbug Vibrant). `EndSkyClientGameTest` reads a
 white concrete floor under the flash held at its peak, 60 degrees up, with no dragon alive: in the open
 it gains the albedo times the flash colour times its whole 6 lux times the cosine over pi, and in the
 shadow a stone slab casts from the flash's side it gains nothing.
@@ -8933,13 +8936,43 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   scaled up, or lying down under a high sun. The cut part of the body casts into no other map, as
   Bedrock draws its first-person body into the player layer alone and into no cascade. In third person
   `firstPersonCamera` does not hold, so the body casts uncut, as Bedrock's does into its cascades
-  (FINDINGS-RE section 93.2).
+  (FINDINGS-RE section 93.2). **What the player holds casts only in third person** (FINDINGS-RE
+  section 122.4): Bedrock draws no held item into any shadow layer in first person, and the whole of
+  it into its cascades in third person. Iris draws the items of the player in first person into its
+  map too, so while Iris draws Bedbug Vibrant's shadow map in first person
+  (`VibrantPack.leavesOutHeldItemsOf`, the render state's id against the camera entity's),
+  `ItemInHandShadowMixin` submits nothing from `ItemInHandLayer` for the camera's own player and
+  `AttachableLayer` leaves out its attachables of the two hand slots. What the player wears still
+  casts. **What casts.** An opaque Bedrock caster writes its whole mesh and an alpha
+  tested one drops what its colour pass drops, with no dither (FINDINGS-RE 122.1 and 122.2). Iris's
+  colour pass cuts Java's cutout textures at a tenth, and `shadow.fsh` cuts every caster at a tenth
+  too, so a caster keeps what the frame draws. Decided here: an opaque Java texel under a tenth casts
+  nothing, which keeps the clear margins of an item Java draws translucent out of the map.
   `SunShadowsClientGameTest` reads the ground where the shadow of the player's hips falls at noon at
   0.76 of its brightness with the player a spectator, and, for a player scaled to three times the
   size under a morning sun, the ground under the shadow of the chest at 0.77 and under the shadow of
-  the shins, which lie outside the box, at 0.95 or more (0.77 uncut). The light is Iris's `shadowLightPosition`, which follows Java's
+  the shins, which lie outside the box, at 0.95 or more (0.77 uncut). With a shield in each hand in a
+  morning sun it finds no more than a few points of the ground darker than with a gold nugget in each
+  in first person, where the arms' bob moves their own shadow, and about 190 in third person seen from in
+  front. The same holds for a blaze rod, which the test pack's `paddle.json` draws in the hand as three
+  half blocks in a row (`geometry.tp.paddle`): about 270 points in third person, and as many in first
+  person without the attachable left out. The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
+  **Every shadow light stands at least 10 degrees over the horizon.** Read from the Bedrock client
+  1.26.65.1 (FINDINGS-RE sections 74.3 and 117.15): a lower light's shadow direction keeps its bearing
+  and is raised to 10 degrees, for the cascades, the cloud layer and the first-person layer alike.
+  `heldTowardLight` in `shadow.glsl` raises the way toward the light, and `shadowTurn` turns Iris's
+  shadow view about the camera so that it looks along the raised way; `shadow.vsh` takes each vertex
+  back out of Iris's view and into the turned one, and every read of the map, the first-person box,
+  the normal offset, the bias and the clouds' shadow use the turned view and the raised way. Iris
+  culls nothing in its shadow pass (`shadow.culling = false`), so the turn loses no caster. The
+  surfaces', the air's and the water's own light keep the true direction: whether Bedrock lights them
+  from the raised one is not read. A sun 5 degrees up therefore casts a shadow about half as long as
+  its own angle gives. `SunShadowsClientGameTest` reads a wall of white concrete under a sun 5.3
+  degrees up with a stone bar 10 blocks east of it: the wall where a 10 degree light puts the bar's
+  shadow keeps at most 0.8 of the sunlit wall's brightness, and the wall where the sun itself would
+  put it at least 0.95.
 - **The volumetric air** is marched through Bedrock's depth slices: as many as
   Volumetric Fog Quality names (96 at Ultra) from 0.025 to 250 blocks of view depth spaced by
   `exp(4t)`, a step running from one slice centre to the next and the last ending at the centre of the

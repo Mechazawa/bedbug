@@ -33,7 +33,11 @@ layout(r8ui) uniform uimage3D lightStops;
 #endif
 
 void main() {
-    gl_Position = vec4(shadowClip((gl_ModelViewMatrix * gl_Vertex).xyz), 1.0);
+    // Iris draws the map along the true light; the vertex goes back to the camera's frame and into the
+    // held light's (shadow.glsl).
+    vec3 lightView = (gl_ModelViewMatrix * gl_Vertex).xyz;
+    vec3 fromCamera = (shadowModelViewInverse * vec4(lightView, 1.0)).xyz;
+    gl_Position = vec4(shadowClip(shadowView(fromCamera)), 1.0);
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     tint = gl_Color;
     bool terrain = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT
@@ -57,8 +61,7 @@ void main() {
     // Every block Java draws opaque stops a point light, wherever the grid is walked toward one.
     bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && pointLightsWalked();
     if (terrain && (voxel || emission > 0 || stops)) {
-        vec3 player = (shadowModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
-        ivec3 block = ivec3(floor(cameraPosition + player + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
+        ivec3 block = ivec3(floor(cameraPosition + fromCamera + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
         if (all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID))) {
             if (voxel) {
                 vec3 colour = textureLod(gtexture, mc_midTexCoord, 4.0).rgb * tint.rgb;

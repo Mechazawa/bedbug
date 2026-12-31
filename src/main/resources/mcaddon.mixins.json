@@ -167,6 +167,7 @@
     "MouseHandlerMixin",
     "RiderInventoryKeyMixin",
     "LivingEntityRendererMixin",
+    "ItemInHandShadowMixin",
     "ModelFeatureRendererMixin",
     "ModelPartMixin",
     "SoundEngineMixin",
