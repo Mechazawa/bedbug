@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.platform.PlatformRender;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributeProbe;
 import net.minecraft.world.attribute.EnvironmentAttributes;
@@ -45,6 +46,15 @@ import java.util.stream.IntStream;
  * In first person the player's own body shades the ground at their feet, as Bedrock draws it into a
  * shadow layer of its own: the ground where the body's shadow falls keeps at most {@link #OWN_SHADOW}
  * of its brightness with the player a spectator, who casts none.
+ *
+ * What the player holds casts no shadow in first person and casts one in third person, as in Bedrock:
+ * with a shield in each hand in a morning sun, no more points of the ground where their shadows fall
+ * than the arms' bob moves are darker than with a gold nugget in each in first person, and at least
+ * {@link #HELD_SHADOW_POINTS} are in third person, seen from in front with the exposure held.
+ *
+ * A sun five degrees over the horizon casts its shadows from ten degrees, as Bedrock holds every shadow
+ * light: the shadow of a bar ten blocks east of a wall falls on the wall where a ten degree light puts
+ * it, and not where the sun itself would.
  *
  * Then the player pushes `tp:haze` and looks south through it at a wall of black concrete, whose
  * pixel is nothing but the light the air scatters. A ceiling between them and the wall puts the air
@@ -120,6 +130,21 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final int MORNING = 2000;
     /** The least angle from the zenith the camera's sun reads once the clock is set to {@link #MORNING}. */
     private static final float MORNING_SUN = 45;
+    /** The least of the points under the held shields a third person view finds darker. */
+    private static final int HELD_SHADOW_POINTS = 20;
+    /**
+     * The most points a first person view may find darker. Java bobs the arms as the player stands, so
+     * the arms' own shadow moves a little between the two frames.
+     */
+    private static final int ARM_BOB_POINTS = 8;
+    /** A point darker than this share of itself with gold nuggets in hand lies in a shield's shadow. */
+    private static final double HELD_SHADED = 0.85;
+    /** A time whose sun stands about five degrees over the eastern horizon. */
+    private static final int LOW_SUN = 23550;
+    /** The least angle over the horizon, in degrees, Bedrock holds every shadow light to. */
+    private static final double LEAST_RISE = 10;
+    /** How far west of the bar the wall's face stands. */
+    private static final int BAR_TO_WALL = 10;
     /** How near the camera's eye, in blocks, stands to the player's once it has eased to it. */
     private static final double EYE_SETTLED = 0.01;
 
@@ -142,6 +167,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             torchAndItemFramesShade(context, world, shaders);
             ownShadow(context, world, shaders);
             ownShadowInItsBox(context, world, shaders);
+            heldItemsCastOnlyInThirdPerson(context, world, shaders);
+            lowSunCastsFromTenDegrees(context, world, shaders);
             airInShadow(context, world, shaders);
             closedRoom(context, world, shaders);
 
@@ -387,6 +414,116 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         Assert.that(shinsCast >= shinsNone * OUTSIDE_THE_BOX, () -> "in first person the ground where a giant"
             + " player's shins would cast their shadow, outside Bedrock's first person box, is " + shinsCast
             + " bright against " + shinsNone + " with the player a spectator.");
+    }
+
+    /**
+     * Reads the ground west of a player holding a shield in each hand in a morning sun, in first person
+     * and from in front in third person, against the same ground with a gold nugget in each hand.
+     */
+    private static void heldItemsCastOnlyInThirdPerson(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        world.getServer().runCommand("time set " + MORNING);
+        world.getServer().runCommand("tp @a 2.5 " + (Stage.FLOOR + 1) + " 0.5");
+        context.waitFor(client -> client.player.getX() == 2.5);
+        Worlds.waitForChunks(world);
+        List<Vec3> ground = IntStream.range(0, 32 * 40).mapToObj(index -> new Vec3(
+            -0.5 + (index % 40 + 0.5) / 16, Stage.FLOOR + 1, -0.7 + (index / 40 + 0.5) / 16)).toList();
+
+        context.getInput().lookAt(90, 45);
+        int firstPerson = darkenedByHeldItems(context, world, shaders, ground);
+        context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+        context.getInput().lookAt(90, -45);
+        int thirdPerson = darkenedByHeldItems(context, world, shaders, ground);
+        context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+        world.getServer().runCommand("time set noon");
+        context.waitTicks(5);
+        Assert.that(firstPerson <= ARM_BOB_POINTS, () -> "in first person " + firstPerson
+            + " points of the ground are darker with"
+            + " a shield in each hand than with a gold nugget in each, where Bedrock casts no shadow of a held item.");
+        Assert.that(thirdPerson >= HELD_SHADOW_POINTS, () -> "in third person only " + thirdPerson + " points of the"
+            + " ground are darker with a shield in each hand than with a gold nugget in each.");
+    }
+
+    /**
+     * How many of the `ground` points the frame shows are darker with a shield in each hand than with a
+     * gold nugget in each. Any held item poses the arm alike, so only the items' own shadows differ.
+     */
+    private static int darkenedByHeldItems(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, List<Vec3> ground) {
+        hold(context, world, "gold_nugget");
+        VibrantShaders.exposeAfresh(context);
+        context.waitTicks(3);
+        VibrantShaders.heldExposure = true;
+        int width = context.computeOnClient(client -> PlatformRender.mainRenderTarget(client).width);
+        int[] nuggets = shaders.frame();
+        int height = nuggets.length / width;
+        hold(context, world, "shield");
+        int[] shields = shaders.frame();
+        hold(context, world, "air");
+        VibrantShaders.heldExposure = false;
+        List<int[]> places = shaders.placesOf(ground, width, height).stream()
+            .filter(place -> place != null && place[0] >= 0 && place[0] < width && place[1] >= 0 && place[1] < height)
+            .toList();
+        Assert.that(places.size() >= 100, () -> "the frame shows only " + places.size() + " of the points read.");
+        return (int) places.stream().map(place -> place[1] * width + place[0])
+            .filter(at -> VibrantShaders.luminance(shields[at]) < HELD_SHADED * VibrantShaders.luminance(nuggets[at]))
+            .count();
+    }
+
+    /** Puts `item` in both of the player's hands and lets the frames draw it. */
+    private static void hold(ClientGameTestContext context, TestSingleplayerContext world, String item) {
+        world.getServer().runCommand("item replace entity @p weapon.mainhand with minecraft:" + item);
+        world.getServer().runCommand("item replace entity @p weapon.offhand with minecraft:" + item);
+        context.waitTicks(10);
+    }
+
+    /**
+     * Reads the east face of a wall of white concrete in a sun about five degrees up, with a stone bar
+     * {@link #BAR_TO_WALL} blocks east of it. The bar's shadow falls on the wall in the band the held ten
+     * degree light gives it, and the band the sun itself would give it stays lit.
+     */
+    private static void lowSunCastsFromTenDegrees(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        int wallFace = -6;
+        int bar = Stage.FLOOR + 4;
+        world.getServer().runCommand("time set " + LOW_SUN);
+        world.getServer().runCommand("fill -7 " + (Stage.FLOOR + 1) + " -4 -7 " + (Stage.FLOOR + 7) + " 4"
+            + " minecraft:white_concrete");
+        world.getServer().runCommand("fill " + (wallFace + BAR_TO_WALL) + " " + bar + " -4 " + (wallFace + BAR_TO_WALL)
+            + " " + bar + " 4 minecraft:stone");
+        world.getServer().runCommand("gamemode spectator @a");
+        world.getServer().runCommand("tp @a -0.5 " + (Stage.FLOOR + 2) + " 6.5");
+        context.waitFor(client -> client.player.isSpectator() && client.player.getZ() == 6.5);
+        Worlds.waitForChunks(world);
+        context.waitTicks(5);
+        float sunAngle = context.computeOnClient(client -> CameraSkyLight.sunAngle());
+        double rise = 90 - Math.abs(Mth.wrapDegrees(sunAngle));
+        Assert.that(rise > 3.5 && rise < 6.5, () -> "the sun at " + LOW_SUN + " stands " + rise
+            + " degrees up, where the test needs about five.");
+        // The bar's shadow on the wall: from the ray past its western foot to the one past its eastern top.
+        double sunDrop = Math.tan(Math.toRadians(rise));
+        double heldDrop = Math.tan(Math.toRadians(LEAST_RISE));
+        double underSun = bar + 0.5 - (BAR_TO_WALL + 0.5) * sunDrop;
+        double underHeld = bar + 0.5 - (BAR_TO_WALL + 0.5) * heldDrop;
+        Vec3 sunBand = new Vec3(wallFace + 1e-3, underSun, 0.5);
+        Vec3 heldBand = new Vec3(wallFace + 1e-3, underHeld, 0.5);
+        Vec3 sunlit = new Vec3(wallFace + 1e-3, bar + 2.5, 0.5);
+        int[] pixels = shaders.pixelsAt(sunBand, List.of(sunBand, heldBand, sunlit));
+        double open = VibrantShaders.luminance(pixels[2]);
+        double sunShare = VibrantShaders.luminance(pixels[0]) / open;
+        double heldShare = VibrantShaders.luminance(pixels[1]) / open;
+        world.getServer().runCommand("fill -7 " + (Stage.FLOOR + 1) + " -4 -7 " + (Stage.FLOOR + 7) + " 4"
+            + " minecraft:air");
+        world.getServer().runCommand("fill " + (wallFace + BAR_TO_WALL) + " " + bar + " -4 " + (wallFace + BAR_TO_WALL)
+            + " " + bar + " 4 minecraft:air");
+        world.getServer().runCommand("gamemode creative @a");
+        world.getServer().runCommand("time set noon");
+        context.waitFor(client -> !client.player.isSpectator());
+        Assert.that(heldShare <= BEDROCK_SHADED, () -> "under a sun " + rise + " degrees up the wall where a ten degree"
+            + " light puts the bar's shadow is " + heldShare + " of the sunlit wall's brightness.");
+        Assert.that(sunShare >= UNSHADED, () -> "under a sun " + rise + " degrees up the wall where the sun itself"
+            + " would put the bar's shadow is " + sunShare + " of the sunlit wall's brightness, where Bedrock"
+            + " casts from ten degrees.");
     }
 
     /**
