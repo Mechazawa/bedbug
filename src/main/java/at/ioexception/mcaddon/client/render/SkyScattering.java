@@ -340,7 +340,7 @@ public final class SkyScattering {
         Camera camera = tick.camera();
         AtmosphereDefinition.Sky underWater = UnderwaterSky.underWater() ? underWater(level, camera, 1) : null;
         Around sky = underWater == null ? around(level, camera, 1) : null;
-        AtmosphereDefinition.Sky end = underWater == null ? EndSky.around(level, camera, 1) : null;
+        AtmosphereDefinition.Sky end = underWater == null ? EndSky.around(level, camera) : null;
         if (underWater == null && sky == null && end == null) return;
 
         ByteBuffer rows = ByteBuffer.allocate(StateSlot.SKY.width * Float.BYTES).order(ByteOrder.nativeOrder());
