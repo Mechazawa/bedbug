@@ -19,7 +19,13 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 //?}
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
+//? if >=26.2 {
+import net.minecraft.client.renderer.Projection;
+//?}
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+//? if >=26.2 {
+import org.joml.Matrix4f;
+//?}
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
@@ -33,26 +39,27 @@ import java.nio.ByteBuffer;
  * floor, seen through the hand's projection. Each wall carries the fire texture once, its top at the
  * wall's top, and the two walls ahead mirror each other about the corner between them. A texel under half
  * alpha is dropped and the rest is laid over the graded frame at 0.9 opacity, unlit, ungraded and
- * unbloomed. The overlay is tested against the depth of the held item and arm, so they show in front of
- * it.
+ * unbloomed. The overlay is tested against the depth of the held item and arm.
  *
  * `fire_overlay.glsl` finds each pixel's point on the box from one screen covering triangle. The hand
  * Iris drew is in the main target's depth until Java clears it for its own hand, so {@link #keepHandDepth}
- * copies that depth first. Iris narrows the hand's depth to an eighth of the range from 0.4375, which the
- * world reaches only within a tenth of a block of the eye. Decided here: the fire is hidden wherever that
- * band holds the hand. Java holds an item up to a block from the eye, behind the box's walls at the
- * sides, where Bedrock's arm stands in front of them, so a test of the two depths would lay the fire over
- * the hand.
+ * copies that depth first. Iris draws the hand through its own projection (a near plane of 0.05 blocks)
+ * with the depth narrowed to an eighth of the range from 0.4375, so the shader takes the hand's distance
+ * back out of that depth and hides the fire where the hand is nearer than the box's wall, as Bedrock's
+ * depth test does, so they show in front of the fire where they are nearer than it. A depth outside the
+ * hand's band, the world's or the cleared one, answers no hand.
  */
 public final class FireOverlay {
     /** The opacity of an opaque texel, Bedrock's `CurrentColor` alpha. */
     public static final float OPACITY = 0.9f;
-    /** The least depth Iris's narrowed hand projection writes, reversed: the hand at its far plane. */
-    private static final float HAND_DEPTH = 0.4375f;
+    /** Iris's hand projection: its near plane, and the scale and shift that narrow its depth. */
+    private static final float HAND_NEAR = 0.05f;
+    private static final float HAND_DEPTH_SCALE = 0.125f;
+    private static final float HAND_DEPTH_SHIFT = 0.4375f;
 
     private static final String LABEL = "mcaddon fire overlay";
-    /** Two rows of four, in the std140 layout `fire_overlay.glsl` declares. */
-    private static final int BYTES = 2 * 4 * Float.BYTES;
+    /** Three rows of four, in the std140 layout `fire_overlay.glsl` declares. */
+    private static final int BYTES = 3 * 4 * Float.BYTES;
 
     //? if >=26.2 {
     private static ScreenPipeline pipeline;
@@ -60,6 +67,7 @@ public final class FireOverlay {
     private static GpuTexture handDepth;
     private static GpuTextureView handDepthView;
     private static boolean handDepthKept;
+    private static final Projection HAND_PROJECTION = new Projection();
 
     private FireOverlay() {
     }
@@ -105,18 +113,26 @@ public final class FireOverlay {
         RenderTarget target = PlatformRender.mainRenderTarget(client);
         int width = target.getColorTexture().getWidth(0);
         int height = target.getColorTexture().getHeight(0);
-        float handFov = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.hudFov;
-        float tangent = (float) Math.tan(Math.toRadians(handFov) / 2);
+        var camera = client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        float tangent = (float) Math.tan(Math.toRadians(camera.hudFov) / 2);
 
         GpuDevice device = RenderSystem.getDevice();
+        // The hand's depth as handDepth[0] + handDepth[1] / distance, the distance straight ahead of the eye.
+        HAND_PROJECTION.setupPerspective(HAND_NEAR, camera.depthFar, camera.hudFov, width, height);
+        Matrix4f hand = new Matrix4f().m22(HAND_DEPTH_SCALE).m32(HAND_DEPTH_SHIFT)
+            .mul(HAND_PROJECTION.getMatrix(new Matrix4f()));
+        float window = device.getDeviceInfo().isZZeroToOne() ? 1 : 0.5f;
+        float[] handDepth = {(1 - window) - window * hand.m22(), window * hand.m32()};
+
         if (uniforms == null) {
             uniforms = device.createBuffer(() -> LABEL, GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
         }
         CommandEncoder encoder = device.createCommandEncoder();
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer buffer = stack.malloc(BYTES);
-            buffer.putFloat(tangent * width / height).putFloat(tangent).putFloat(HAND_DEPTH).putFloat(OPACITY);
+            buffer.putFloat(tangent * width / height).putFloat(tangent).putFloat(0).putFloat(OPACITY);
             buffer.putFloat(sprite.getU0()).putFloat(sprite.getV0()).putFloat(sprite.getU1()).putFloat(sprite.getV1());
+            buffer.putFloat(handDepth[0]).putFloat(handDepth[1]).putFloat(0).putFloat(0);
             encoder.writeToBuffer(uniforms.slice(), buffer.flip());
         }
         //? if >=26.4 {
