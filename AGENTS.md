@@ -9063,22 +9063,28 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   level L a Manhattan distance d from the point half a block in front of a face gives it about L - d
   where nothing stands between them and at most L - d - 2 round a wall. A face takes a light's whole
   share while its block light, as its corners blend it, is no more than a level under L - d, and none
-  of it from two levels under, linearly between. A face whose block light is more than a level over
-  L - d took it from a brighter light, which says nothing of this one, so there (fading over the next
-  level, `measuredByLevel`) the walk below decides, as it does past Java's reach. Decided here: a buried
-  green `tp:lamp` ore lit the walls of the capture's cave (09 B, 09d, 09e, 09p) through the rock in a
-  green zigzag wherever the glow berries made a wall bright enough, since the block light alone passed it.
-  Requiring the walk everywhere would shade a light round a corner under Point Lights, which draws no
-  point light shadows by design, so only the faces another light makes brighter take the walk, and a
-  light round a corner from such a face lights it no more. `PointLightsClientGameTest` reads the floor
-  beside a block of concrete that glowstone lights, with the lit lamp shut in the block and then with a
-  shaft from it to the block's top, and finds it as lit as with concrete in the lamp's place, with Point
-  Lights off and on. What stays: a light whose Manhattan distance from the face puts it within a level of
-  the level a brighter light gives the face still lights the face through a wall. Java's light reaches
-  nothing past d = L, where a point light reaches its radius of about 3.5 L, so over the outer half of Java's reach, by a
+  of it from two levels under, linearly between. Decided here: the face's level may come from a brighter
+  light, which says nothing of this one, so near the light the light must also reach the block in front
+  of the face along the straight line or along one of the six paths of the Manhattan length that cross
+  the axes one after another (`pointLightReachesRound` in `light_walk.glsl`), the way Java's light gives
+  a block L - d. `shadowcomp1.csh` sets that light's bit in the green of the block's texel of `lightReach`
+  for every block Java's light of it could reach (Manhattan distance under L), and the gate takes the
+  green's share round the point a sixteenth of a block in front of the face, blended as below. On the
+  block light alone, a buried green `tp:lamp` ore lit the walls of the capture's cave (09 B, 09d, 09e,
+  09p) through the rock in a green zigzag, along the bands where the glow berries gave a wall the level
+  the lamp would have given it. The straight walk alone would shade a light round a corner under Point
+  Lights, which draws no point light shadows by design (`PointShadowsClientGameTest` reads a wall point
+  whose straight line to a torch crosses a block as lit as its mirror image). A monotone path that is no
+  L, a staircase round several blocks, is missed, and that face loses the light. `pointLightReachesAlong`
+  steps by unit vectors in bounded loops: written with `block[axis] += toward` in an open `while`, it
+  answered false for an open path on an NVIDIA driver. `PointLightsClientGameTest`
+  reads the floor beside a block of concrete that glowstone lights, with the lit lamp shut in the block and
+  then with a shaft from it to the block's top, and finds it as lit as with concrete in the lamp's place,
+  with Point Lights off and on. Java's light reaches nothing past d = L, where a point light reaches its
+  radius of about 3.5 L, so over the outer half of Java's reach, by a
   smoothstep from L - d = L / 2 to L - d = 0, the walk of `shadowcomp1.csh` takes over from the block
   light: past Java's reach a face takes the share of the walks that found nothing stopping the light,
-  the light's bits in `lightReach` (below) of the eight block middles round the point a sixteenth of a
+  the light's bits in the red of `lightReach` (below) of the eight block middles round the point a sixteenth of a
   block in front of the face, weighed trilinearly as a texture's texels are, leaving out every block
   that stops light so the blend never reaches past a wall (`WalkedAround`, `pointGate`, which the
   water's point glint takes too). A block in another light cell is read through that cell's own slot
@@ -9096,13 +9102,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   block light, no sky light) keeps a light out of air it cannot reach. Here `shadowcomp1.csh` walks
   the grid of `lightStops` (`pointLightReaches`, `lib/light_walk.glsl`) once a frame from each light
   of a cell to the middle of each block of that cell the light reaches, leaving the block itself out,
-  and sets that light's bit in the block's texel of `lightReach`; a step of the march takes
+  and sets that light's bit in the red of the block's texel of `lightReach`; a step of the march takes
   only the lights its block's bits name, under Volumetric Lights, Point Lights and Point Lights+
   alike, and a surface past Java's reach the bit of the block in front of it. The shadow pass fills
   `lightStops` and `shadowcomp1.csh` walks whenever the air takes point lights (Point Lights and
   Volumetric Fog both on), Point Lights or Point Lights+ light surfaces, or a pack's lighting file names a
   block (`lightsWalked`, `StateSlot.NAMED_LIGHTS`); a light that only tints its static light is walked as
-  far as its emission. A light behind a wall from the camera
+  far as its emission. A pack binds eight images at most, so the two walks share `lightReach` as its red
+  and green. A light behind a wall from the camera
   therefore scatters nothing in the air on the camera's side; with no test at all that air lay inside
   the light's sphere and drew a round glow on the wall in front of it. Decided here, as Java has no
   shadow atlas: the voxel walk stands for the atlas, so a slab, a stair or a fence stops light as a
@@ -9202,10 +9209,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     of the composite pass keeps the warm curve. Decided here, since Java's light keeps a level and no
     source: a named block's level at a surface is its emission less the Manhattan distance to the point
     half a block in front of the face, no more than the face's own level, faded out over the second
-    level by which it passes the face's level (a wall then stands between), and where the face's level is
-    more than a level over the named block's, the walk of `shadowcomp1.csh` decides whether its light
-    reaches, as for a point light (see Point Lights). The unnamed emitters take
-    the face's level less the share the named blocks explain: a named level no more than a level under
+    level by which it passes the face's level (a wall then stands between), and reaching the block in front
+    of the face along the straight line or round a corner, as a point light near it does (see Point
+    Lights). The unnamed emitters take
+    the face's level less the share the named blocks that reach it explain: a named level no more than a level under
     the face's explains it whole, and one two levels under it explains none. So an unnamed light weaker
     than a named one beside it adds nothing, where Bedrock adds both. `PointLightsClientGameTest` reads
     the floor beside the red soul lantern and the green lamp under Standard, whose other channels stay

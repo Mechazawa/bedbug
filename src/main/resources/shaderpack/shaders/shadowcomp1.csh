@@ -8,8 +8,10 @@
 // of its cell whose light reaches into the block, from the block's middle to the light's, leaving the
 // block itself out: bit i of the block's texel in lightReach is set where nothing stops the cell's ith
 // light on the way. pointScattered reads it for every step of the air's march in that block, and pointLit
-// and staticBlockLight for a surface whose light Java's block light does not measure. A light that only
-// tints its static light is walked as far as Java's light spreads from it.
+// for a surface past Java's reach. Where Java's light reaches, bit i of its green is set where the light
+// reaches the block along the straight line or round a corner along a path of the Manhattan length that
+// crosses the axes one after another (pointLightReachesRound), which pointLit and staticBlockLight read
+// near the light. A light that only tints its static light is walked as far as Java's light spreads.
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 const ivec3 workGroups = ivec3(16, 8, 16);
@@ -21,7 +23,7 @@ const ivec3 workGroups = ivec3(16, 8, 16);
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 layout(r32ui) uniform readonly uimage3D lightCells;
-layout(r32ui) uniform writeonly uimage3D lightReach;
+layout(rg32ui) uniform writeonly uimage3D lightReach;
 #endif
 
 void main() {
@@ -32,12 +34,18 @@ void main() {
     int count = min(int(imageLoad(lightCells, lightSlot(cell, 0)).r), LIGHTS_PER_CELL);
     vec3 middle = vec3(block) + 0.5;
     uint reached = 0u;
+    uint rounded = 0u;
     for (int i = 0; i < count; i++) {
         uint entry = imageLoad(lightCells, lightSlot(cell, i + 1)).r;
         ivec3 source = lightBlock(entry);
-        if (manhattanToBox(source, vec3(block), vec3(block) + 1.0) >= listedReach(entry)) continue;
-        if (pointLightReaches(middle, source)) reached |= 1u << uint(i);
+        float apart = manhattanToBox(source, vec3(block), vec3(block) + 1.0);
+        if (apart >= listedReach(entry)) continue;
+        bool straight = pointLightReaches(middle, source);
+        if (straight) reached |= 1u << uint(i);
+        if (apart < lightEmission(entry) && (straight || pointLightReachesRound(block, source))) {
+            rounded |= 1u << uint(i);
+        }
     }
-    imageStore(lightReach, block, uvec4(reached));
+    imageStore(lightReach, block, uvec4(reached, rounded, 0u, 0u));
 #endif
 }
