@@ -2,9 +2,12 @@
 
 // The volume the camera is in, built once a frame for composite.fsh to read (camera_volume.glsl): per
 // froxel, a tile of VOLUME_TILE by VOLUME_TILE pixels by one depth slice, as Bedrock's PopulateVolume
-// lights each froxel and its VolumeScattering integrates them front to back. One invocation a tile
-// marches the tile's middle ray, each step placed by a four by four ordered offset of the tile, which
-// the read spreads over the pixels between tiles, where Bedrock jitters a froxel over frames.
+// lights each froxel and its VolumeScattering integrates them front to back. Four invocations a tile
+// each march the middle ray of a quarter of it, each step placed at its own quarter of the way through
+// the step after a four by four ordered offset of the tile, and the tile keeps the mean of the four at
+// every step, where Bedrock jitters a froxel over frames and filters it over them. One march along a
+// tile's middle ray puts the light at a shaft's edge in or out by whole steps from one tile to the next,
+// which the read would mix into lumps the size of a tile.
 //
 // - The air: through the density ramp, lit by the directional light where the shadow map and the
 //   clouds see it (with Sun Shadows on, which casts light shafts), by the sky's ambient light at the
@@ -17,8 +20,15 @@
 //   water_light.glsl lights it, the sun where the shadow map and the clouds let it in (with Sun Shadows
 //   on) or where waterSunTrace finds it, and the sky's ambient light at the camera.
 
-layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
-const vec2 workGroupsRender = vec2(0.125, 0.125);
+// An invocation for each quarter of a tile of VOLUME_TILE by VOLUME_TILE pixels, a group for eight by
+// eight tiles, which share the work of the motes' boxes (listMotes). The group's invocations are laid
+// out a quarter at a time: the first GROUP_TILES march the first quarter of each of its tiles, the next
+// GROUP_TILES the second and so on, so the invocations running together all march the same quarter and
+// take the point lights at the same steps.
+const int GROUP_TILE_SIDE = 8;
+const int GROUP_TILES = GROUP_TILE_SIDE * GROUP_TILE_SIDE;
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+const vec2 workGroupsRender = vec2(0.25, 0.25);
 
 uniform float viewWidth;
 uniform float viewHeight;
@@ -151,12 +161,14 @@ vec4 moteBox(int mote) {
 }
 
 // Lists the motes each tile of the screen may show: the group's invocations work out every mote's box
-// together, and each then keeps those over its tile.
-void listMotes(ivec2 tile) {
-    for (int mote = int(gl_LocalInvocationIndex); mote < MOTES; mote += 64) moteBoxes[mote] = moteBox(mote);
+// together, and the first of each tile's four then keeps those over its tile.
+void listMotes(ivec2 tile, bool lead) {
+    for (int mote = int(gl_LocalInvocationIndex); mote < MOTES; mote += 4 * GROUP_TILES) {
+        moteBoxes[mote] = moteBox(mote);
+    }
     memoryBarrierShared();
     barrier();
-    if (any(greaterThanEqual(tile, volumeTiles()))) return;
+    if (!lead || any(greaterThanEqual(tile, volumeTiles()))) return;
     vec2 low = vec2(tile * MOTE_TILE);
     vec2 high = low + float(MOTE_TILE);
     int count = 0;
@@ -170,16 +182,42 @@ void listMotes(ivec2 tile) {
     imageStore(moteTiles, moteTileTexel(tile, 0), uvec4(count));
 }
 
+// Each invocation's march at one step, whose mean over a tile's four quarters the first stores.
+shared vec4 volumeSteps[4 * GROUP_TILES];
+ivec2 volumeTile;
+int volumeQuarter;
+
+void storeVolumeStep(int k, vec4 volume) {
+    volumeSteps[gl_LocalInvocationIndex] = volume;
+    memoryBarrierShared();
+    barrier();
+    if (volumeQuarter == 0 && all(lessThan(volumeTile, volumeTiles()))) {
+        int first = int(gl_LocalInvocationIndex);
+        vec4 mean = 0.25 * (volumeSteps[first] + volumeSteps[first + GROUP_TILES]
+            + volumeSteps[first + 2 * GROUP_TILES] + volumeSteps[first + 3 * GROUP_TILES]);
+        imageStore(cameraVolume, volumeTexel(volumeTile, k), mean);
+    }
+    barrier();
+}
+
 #define CAMERA_VOLUME_STORE
 #endif
 #include "/lib/volume_march.glsl"
 
 void main() {
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-    ivec2 tile = ivec2(gl_GlobalInvocationID.xy);
-    if (cameraWaterDrawn()) listMotes(tile);
-    if (!airDrawn() && !cameraWaterDrawn() || any(greaterThanEqual(tile, volumeTiles()))) return;
-    vec2 middle = min((vec2(tile) + 0.5) * float(VOLUME_TILE), vec2(viewWidth, viewHeight) - 0.5);
-    marchCameraVolume(middle, volumeFar(), stepOffset(vec2(tile)), tile);
+    int local = int(gl_LocalInvocationIndex);
+    volumeQuarter = local / GROUP_TILES;
+    int inGroup = local % GROUP_TILES;
+    volumeTile = ivec2(gl_WorkGroupID.xy) * GROUP_TILE_SIDE
+        + ivec2(inGroup % GROUP_TILE_SIDE, inGroup / GROUP_TILE_SIDE);
+    if (cameraWaterDrawn()) listMotes(volumeTile, volumeQuarter == 0);
+    // Every invocation of the group marches, those past the screen too, since each step's mean waits
+    // on all of them.
+    if (!airDrawn() && !cameraWaterDrawn()) return;
+    vec2 quarter = vec2(volumeTile * 2 + ivec2(volumeQuarter & 1, volumeQuarter >> 1));
+    vec2 middle = min((quarter + 0.5) * float(VOLUME_TILE / 2), vec2(viewWidth, viewHeight) - 0.5);
+    marchCameraVolume(middle, volumeFar(), (float(volumeQuarter) + stepOffset(vec2(volumeTile))) / 4.0,
+        volumeQuarter, 4);
 #endif
 }

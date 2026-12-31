@@ -8977,14 +8977,21 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Volumetric Fog Quality names (96 at Ultra) from 0.025 to 250 blocks of view depth spaced by
   `exp(4t)`, a step running from one slice centre to the next and the last ending at the centre of the
   last slice (`volumetric_fog_configuration.pc.*.json`, `VolumeScattering`). As Bedrock keeps its
-  volume per froxel, a tile of 8 by 8 pixels by a depth slice, `composite.csh` marches the middle ray
-  of each tile once a frame and stores in the image `cameraVolume` (`camera_volume.glsl`) the light
-  scattered and the transmittance from the eye to the end of every step; `composite.fsh` reads them
-  for each pixel at its own view depth, mixing the four tiles round the pixel and the two step ends
-  round its depth linearly. A translucent layer and a raindrop over the pixel read the same volume at
-  their own distance. Decided here, where Bedrock filters a froxel over frames: the sample of each
-  step is placed by a four by four order of the tile, so neighbouring tiles interleave and the read
-  mixes them. **A froxel holds the air at its own place whatever geometry lies there**, so a pixel's
+  volume per froxel, a tile of 8 by 8 pixels by a depth slice, `composite.csh` marches each tile once
+  a frame and stores in the image `cameraVolume` (`camera_volume.glsl`) the light scattered and the
+  transmittance from the eye to the end of every step; `composite.fsh` reads them for each pixel at
+  its own view depth, mixing the four tiles round the pixel and the two step ends round its depth
+  linearly. A translucent layer and a raindrop over the pixel read the same volume at their own
+  distance. Decided here, where Bedrock filters a froxel over frames: a tile is four marches, one along
+  the middle ray of each quarter of it, and keeps their mean at every step; each places its samples a
+  quarter of the way apart through each step, after a four by four order of the tile, so neighbouring
+  tiles interleave and the read mixes them. One march along the tile's middle ray had a shaft's edge
+  lit or not by whole steps from one tile to the next, and the read drew it as a row of lumps the size
+  of a tile. `WaterBeamEdgeClientGameTest` reads such an edge in the test pack's pure water,
+  `tp:clear_water`, which its `minecraft:warm_ocean` client biome names, under its dark `tp:abyss`
+  water fog, so the sheet of sun stands out of the ambient light. The four marches of a group's tiles run as four blocks
+  of invocations, and the air's point lights of a step are taken by one of the four, by turns, at four
+  times their light, so they cost what one march's did. **A froxel holds the air at its own place whatever geometry lies there**, so a pixel's
   depth never has to be stood in for by a tile's and nothing halos round an edge: a near wall's pixel
   and the sky beside it read the same tiles, each to its own depth. What a froxel cannot tell is the
   air on either side of a surface inside one step: a pixel ending part way through a step takes that
@@ -9020,8 +9027,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   bias alone, which the march takes by the step's view depth. Decided here: Bedrock filters each
   froxel over `clamp(round(s width), 1, 9)` taps across, `s` the `shadow_pcf_scale` above (1 at Low,
   (4, 2, 1, 1) at Medium, (8, 4, 2, 2) at High, (9, 8, 4, 4) at Ultra with Ultra's shadows), and keeps 0.92 of the last frame;
-  a froxel here takes one bilinear compare at its step's sample, and the ordered offsets spread the
-  samples over the tiles around. The water's volume reads the shadow the same way, and a water
+  a froxel here takes one bilinear compare at each of its four marches' samples, and the ordered
+  offsets spread the samples over the tiles around. The water's volume reads the shadow the same way, and a water
   surface reads it as a surface facing up. The directional radiance and the ambient
   light come from the state image (`DIRECTIONAL_LIGHT` and `AIR_AMBIENT`), so both passes light the air alike. A sky pixel
   takes the air to the volume's far end, and a cloud the air to the point where its ray meets the

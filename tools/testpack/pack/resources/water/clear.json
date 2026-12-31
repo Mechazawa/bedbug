@@ -1,0 +1,14 @@
+{
+  "format_version": "1.21.120",
+  "minecraft:water_settings": {
+    "description": {
+      "identifier": "tp:clear_water"
+    },
+    "particle_concentrations": {
+      "chlorophyll": 0.0,
+      "cdom": 0.0,
+      "suspended_sediment": 0.0
+    },
+    "biome_water_color_contribution": 0.0
+  }
+}
