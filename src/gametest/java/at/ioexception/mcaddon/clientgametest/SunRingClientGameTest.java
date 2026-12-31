@@ -12,6 +12,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
@@ -29,12 +30,20 @@ import java.util.stream.IntStream;
  * target rounded the light just past the top to exactly one, which the grade read as Java's own white
  * and drew 25 percent brighter in linear light: a dotted circle one pixel wide, its pixels 21.5 levels
  * over the four beside them.
+ *
+ * With the sky scattering off the sky is Java's, and Java adds its own sun over it, glow and all, which
+ * can take it past one. The grade reads a value past one as light past the top, and gives Java's colour
+ * back only to a value at most one, so where Java's sky stood at one the glow drew a darker disc round
+ * the sun, its stepped edge the glow's 32 texels. No pixel of that sky reaches the grade past one.
  */
 public final class SunRingClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
     private static final double STEP_LIMIT = 4;
     /** Where the frame is read from, in widths of the sun's disc from its middle, past the disc's corners. */
     private static final double CLEAR_OF_DISC = 2.5;
+    /** The parts turned off to show Java's sky: the sky scattering, and the air, which lies over the sky. */
+    private static final List<VibrantVisuals> JAVA_SKY_OFF = List.of(VibrantVisuals.SKY_SCATTERING,
+        VibrantVisuals.VOLUMETRIC_FOG);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -64,6 +73,14 @@ public final class SunRingClientGameTest implements FabricClientGameTest {
             shaders.pixelAt(sun);
             Step step = frame(context).largestStep();
 
+            // The pack's state is written on the client's level tick, which a frozen server holds still.
+            world.getServer().runCommand("tick unfreeze");
+            context.runOnClient(client -> JAVA_SKY_OFF.forEach(part -> VibrantParts.set(part, false)));
+            context.waitTicks(2);
+            world.getServer().runCommand("tick freeze");
+            shaders.pixelAt(sun);
+            float javaSky = brightest(UngradedFrame.next(context));
+
             world.getServer().runCommand("bedrock fog @a pop glare");
             context.runOnClient(client -> {
                 Arrays.stream(VibrantVisuals.values()).forEach(part -> VibrantParts.set(part, false));
@@ -73,6 +90,7 @@ public final class SunRingClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tick unfreeze");
             Assert.that(step.size <= STEP_LIMIT, () -> "the air round the sun steps by " + step + ", over "
                 + STEP_LIMIT + " levels of luminance.");
+            Assert.that(javaSky <= 1, () -> "Java's sky and sun reach the grade at " + javaSky + ", past one.");
         }
     }
 
@@ -115,6 +133,13 @@ public final class SunRingClientGameTest implements FabricClientGameTest {
             }
             return largest;
         }
+    }
+
+    /** The brightest channel of any pixel of the frame the grade reads. */
+    private static float brightest(UngradedFrame.Frame frame) {
+        float brightest = 0;
+        for (float channel : frame.pixels()) brightest = Math.max(brightest, channel);
+        return brightest;
     }
 
     private static Frame frame(ClientGameTestContext context) {

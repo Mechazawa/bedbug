@@ -3276,7 +3276,13 @@ brighter in linear light than the top, and the pack's sixteen bit target rounds 
 a two thousandth of one to exactly one. Handed on as one, light just past the top came back as that
 white: a dotted circle one pixel wide round a high sun, wherever the air the sun lit crossed the top,
 its pixels about 22 levels over the ones beside them. `SunRingClientGameTest` reads it through
-`tp:glare`. A lit surface is never cut at one before it is handed on: `deferred.fsh` and the indirect
+`tp:glare`. **Java's own sky stops at one.** Where the sky scattering paints nothing, Bedbug Vibrant
+draws Java's sky, and Java adds its sun with its glow, the moon, the stars and the sunrise band over
+it. Over Java's noon sky, whose blue is one, the glow went past one, which the grade read as light past
+the top, so the glow drew without the colour `beyondGeneric` gives Java's sky back: a darker disc round
+the sun with the stepped edge of the glow's 32 texels. `composite.fsh` stops such a sky pixel at one,
+as Java's own eight bit frame does, and `SunRingClientGameTest` reads that sky with the sky scattering
+and the air off. A lit surface is never cut at one before it is handed on: `deferred.fsh` and the indirect
 specular in `composite.fsh` keep light past one in the sixteen bit target. Cut per channel, the sun's
 highlight on a smooth yellow metal showed red and green equal, a flat pale yellow, where Bedrock's HDR
 frame keeps the metal's hue; `MetalHighlightClientGameTest` reads it on `tp:brass`. The sky is handed on

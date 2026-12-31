@@ -586,6 +586,11 @@ void shade() {
         float cloudDepth = depth < 1.0 ? -viewPositionAt(texcoord, depth).z : cloudViewDepth(direction, alongRay);
         vec3 scattered = airScattered(cloud ? cloudDepth : volumeFar(), transmittance);
         if (!cloud) {
+            // Where the sky scattering paints nothing the sky is Java's, and Java adds its sun, moon, stars
+            // and sunrise band over it. Over Java's noon sky, whose blue is one, they pass one, which the
+            // grade reads as light past the top and draws without Java's colour given back: a darker disc
+            // the shape of the sun's glow. Java's own frame stops them at one.
+            if (atmosphere().horizon.w <= 0.0) colour.rgb = min(colour.rgb, vec3(1.0));
             if (transmittance < 1.0) colour.rgb = airOverShown(colour.rgb, transmittance, scattered);
             return;
         }
