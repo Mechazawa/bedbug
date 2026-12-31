@@ -53,6 +53,8 @@ public final class FireClientGameTest implements FabricClientGameTest {
     /** The burning frames read with an item in hand, and the ticks between them. */
     private static final int BURNING_READS = 4;
     private static final int BURNING_READ_TICKS = 5;
+    /** How far from the hand's outline a pixel is read, in pixels. */
+    private static final int EDGE = 3;
     /** Bedrock's box, in blocks from the eye: its corners across, and its walls' top and height. */
     private static final double CORNER = 0.7 * Math.sqrt(2);
     private static final double TOP = 0.2;
@@ -257,9 +259,10 @@ public final class FireClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Over the pixels of the bottom right of the view, clear of the hotbar, that three frames of the fire in
-     * four cover: the wall beside the hand burns, and the hand stands only nearer than the box's wall and
-     * does not burn when `nearer`, and only beyond it and burns otherwise.
+     * Over the pixels of the bottom right of the view, clear of the hotbar, the hand's outline and the
+     * frame's border, that three frames of the fire in four cover: the wall beside the hand burns, and the
+     * hand stands only nearer than the box's wall and does not burn when `nearer`, and only beyond it and
+     * burns otherwise.
      */
     private static void assertHandHides(HandFrames hand, int[][] fire, String held, boolean nearer) {
         int[][] frames = hand.frames();
@@ -274,6 +277,7 @@ public final class FireClientGameTest implements FabricClientGameTest {
                 long covering = Arrays.stream(fire)
                     .filter(frame -> covers(frame, acrossAt, downAt, width, height)).count();
                 if (covering * 4 < fire.length * 3) continue;
+                if (onEdge(hand.distances(), across, down, width, height)) continue;
                 double distance = hand.distances()[down * width + across];
                 int kind = Double.isNaN(distance) ? 0 : distance < wallDistance(across, width, height) ? 1 : 2;
                 counts[kind]++;
@@ -287,14 +291,29 @@ public final class FireClientGameTest implements FabricClientGameTest {
             .mapToDouble(kind -> (double) burntCounts[kind] / Math.max(counts[kind], 1)).toArray();
         int nearPixels = counts[1];
         int farPixels = counts[2];
-        Assert.that(counts[0] > 100 && shares[0] > 0.9, () -> "with " + held + " the fire changes " + shares[0]
+        Assert.that(counts[0] > 30 && shares[0] > 0.9, () -> "with " + held + " the fire changes " + shares[0]
             + " of the " + counts[0] + " pixels of the wall it covers.");
-        Assert.that((nearer ? nearPixels : farPixels) > 500 && (nearer ? farPixels : nearPixels) == 0,
+        Assert.that((nearer ? nearPixels : farPixels) > 200 && (nearer ? farPixels : nearPixels) == 0,
             () -> "of the pixels of " + held + " under the fire " + nearPixels + " stand nearer than the box's wall"
                 + " and " + farPixels + " beyond it.");
         Assert.that(nearer ? shares[1] < 0.03 : shares[2] > 0.9, () -> "the fire changes "
             + shares[nearer ? 1 : 2] + " of the pixels of " + held + ", which stand "
             + (nearer ? "nearer than" : "beyond") + " the box's wall.");
+    }
+
+    /**
+     * Whether the hand's outline or the frame's border passes within {@link #EDGE} pixels of a pixel. A
+     * drawn bow shakes, so a pixel there shows the hand in one frame and the wall in another.
+     */
+    private static boolean onEdge(double[] distances, int across, int down, int width, int height) {
+        if (across < EDGE || down < EDGE || across >= width - EDGE || down >= height - EDGE) return true;
+        boolean hand = !Double.isNaN(distances[down * width + across]);
+        for (int y = down - EDGE; y <= down + EDGE; y++) {
+            for (int x = across - EDGE; x <= across + EDGE; x++) {
+                if (Double.isNaN(distances[y * width + x]) == hand) return true;
+            }
+        }
+        return false;
     }
 
     /** How far straight ahead of the eye the box's wall lies in the column `across` of a `width` wide frame. */
