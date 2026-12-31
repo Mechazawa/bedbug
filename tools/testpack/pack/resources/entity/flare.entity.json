@@ -23,7 +23,9 @@
         "plane_body": "tp:tether_plane_body",
         "plane_still": "tp:tether_plane_still",
         "plane_vane": "tp:tether_plane_vane",
-        "fling": "tp:fling"
+        "fling": "tp:fling",
+        "sire": "tp:sire",
+        "drift": "tp:drift"
       },
       "animations": {
         "rise": "animation.tp.flare.rise",

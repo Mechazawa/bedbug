@@ -126,7 +126,8 @@ public final class CameraSkyLight {
         SkyScattering.Atmospheres settings = VibrantSettings.active().sky();
         Vector3f skyLight = PlatformRender.skyLight(camera, partialTicks);
         if (!(client.level instanceof ClientLevel level)) {
-            return settings.wholeWorld().at(skyLight, 0, 0, 0);
+            LightingDefinition wholeWorld = settings.wholeWorld();
+            return wholeWorld.at(skyLight, 0, 0, 0, wholeWorld.ambient(0).illuminance());
         }
         int tick = (int) Math.floorMod(Platform.dayTime(level), 24000L);
         float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
@@ -139,11 +140,12 @@ public final class CameraSkyLight {
             return last.moment();
         }
 
+        float worldAmbient = settings.wholeWorld().ambient(tick).illuminance();
         LightingDefinition.Moment.Blend blend = new LightingDefinition.Moment.Blend();
         BiomeCorners.around(level, position).corners().forEach(corner -> blend.add(
-            settings.lighting(corner.biome()).at(skyLight, tick, sunAngle, weather), corner.weight()));
+            settings.lighting(corner.biome()).at(skyLight, tick, sunAngle, weather, worldAmbient), corner.weight()));
         LightingDefinition.Moment moment = blend.result();
-        if (moment == null) moment = settings.wholeWorld().at(skyLight, tick, sunAngle, weather);
+        if (moment == null) moment = settings.wholeWorld().at(skyLight, tick, sunAngle, weather, worldAmbient);
         lit = new Lit(ticks, settings, level, position, skyLight, tick, sunAngle, weather, moment);
         return moment;
     }

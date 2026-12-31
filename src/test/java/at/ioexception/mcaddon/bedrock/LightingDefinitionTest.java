@@ -253,20 +253,21 @@ class LightingDefinitionTest {
         LightingDefinition stated = lighting(FLAT_LIGHTING);
         float sun = luminance(new Vector3f(1, 238 / 255f, 196 / 255f));
         float moon = luminance(new Vector3f(150, 176, 255).div(255));
-        assertHued(0.6f * sun, 238 / 255f, 196 / 255f, stated.at(new Vector3f(violet), 6000, 0, 0).directional());
+        assertHued(0.6f * sun, 238 / 255f, 196 / 255f,
+            stated.at(new Vector3f(violet), 6000, 0, 0, 0.02f).directional());
         assertHued(0.0035f * moon, 176 / 150f, 255 / 150f,
-            stated.at(new Vector3f(violet), 18000, (float) Math.PI, 0).directional());
+            stated.at(new Vector3f(violet), 18000, (float) Math.PI, 0, 0.02f).directional());
 
         LightingDefinition plain = lighting(FLAT_LIGHTING
             .replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]", "\"illuminance\": 60.0")
             .replace(",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
-        assertHued(0.6f, 1, 1 / 0.478f, plain.at(new Vector3f(violet), 6000, 0, 0).directional());
+        assertHued(0.6f, 1, 1 / 0.478f, plain.at(new Vector3f(violet), 6000, 0, 0, 0.02f).directional());
         assertHued(0.004f * luminance(new Vector3f(163, 182, 255).div(255)), 182 / 163f, 255 / 163f,
-            plain.at(new Vector3f(violet), 18000, (float) Math.PI, 0).directional());
+            plain.at(new Vector3f(violet), 18000, (float) Math.PI, 0, 0.02f).directional());
 
         LightingDefinition unlit = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, ", ""));
         assertHued(luminance(violet) * sun, 238 / 255f, 196 / 255f,
-            unlit.at(new Vector3f(violet), 6000, 0, 0).directional());
+            unlit.at(new Vector3f(violet), 6000, 0, 0, 0.02f).directional());
     }
 
     /**
@@ -278,10 +279,10 @@ class LightingDefinitionTest {
     void rainTakesTheDirectionalLightToNothing() {
         LightingDefinition stated = lighting(FLAT_LIGHTING);
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
-        assertEquals(0.3f, stated.at(violet, 6000, 0, 0.25f).brightness(), 1e-6f);
-        assertEquals(0, stated.at(violet, 6000, 0, 0.5f).brightness(), 1e-6f);
-        assertEquals(103 / 255f, stated.at(violet, 6000, 0, 1).hue().z, 1e-6f);
-        assertEquals((238 / 255f + 103 / 255f) / 2, stated.at(violet, 6000, 0, 0.5f).hue().y, 1e-6f);
+        assertEquals(0.3f, stated.at(violet, 6000, 0, 0.25f, 0.02f).brightness(), 1e-6f);
+        assertEquals(0, stated.at(violet, 6000, 0, 0.5f, 0.02f).brightness(), 1e-6f);
+        assertEquals(103 / 255f, stated.at(violet, 6000, 0, 1, 0.02f).hue().z, 1e-6f);
+        assertEquals((238 / 255f + 103 / 255f) / 2, stated.at(violet, 6000, 0, 0.5f, 0.02f).hue().y, 1e-6f);
     }
 
     /**
@@ -293,9 +294,11 @@ class LightingDefinitionTest {
     void theDirectionalLightFadesOverItsLastFiveDegrees() {
         LightingDefinition stated = lighting(FLAT_LIGHTING);
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
-        assertEquals(0.6f * 0.912920f, stated.at(violet, 12500, sunAngle(12500), 0).brightness(), 1e-3f);
-        assertEquals(0.0035f * 0.695010f, stated.at(violet, 13000, sunAngle(13000), 0).brightness(), 1e-5f);
-        assertEquals(0.6f, stated.at(violet, 12000, sunAngle(12000), 0).brightness(), 1e-6f);
+        assertEquals(0.6f * 0.912920f, stated.at(violet, 12500, sunAngle(12500), 0, 0.02f).brightness(),
+            1e-3f);
+        assertEquals(0.0035f * 0.695010f, stated.at(violet, 13000, sunAngle(13000), 0, 0.02f).brightness(),
+            1e-5f);
+        assertEquals(0.6f, stated.at(violet, 12000, sunAngle(12000), 0, 0.02f).brightness(), 1e-6f);
     }
 
     /**
@@ -310,10 +313,10 @@ class LightingDefinitionTest {
         LightingDefinition stated = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0", "\"illuminance\": 20.0647")
             .replace("\"illuminance\": 0.35", "\"illuminance\": 0.4"));
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
-        assertEquals(5.10525f, stated.at(violet, 12500, sunAngle(12500), 0).skyStrength(), 1e-4f);
-        assertEquals(5.10525f, stated.at(violet, 12500, sunAngle(12500), 1).skyStrength(), 1e-4f);
+        assertEquals(5.10525f, stated.at(violet, 12500, sunAngle(12500), 0, 0.02f).skyStrength(), 1e-4f);
+        assertEquals(5.10525f, stated.at(violet, 12500, sunAngle(12500), 1, 0.02f).skyStrength(), 1e-4f);
         assertEquals(0.336347f, stated.moon(12500, sunAngle(12500) + (float) Math.PI).intensity(), 1e-4f);
-        assertEquals(0.25f * (20.0647f + 0.02f), stated.at(violet, 6000, 0, 0).skyStrength(), 1e-5f);
+        assertEquals(0.25f * (20.0647f + 0.02f), stated.at(violet, 6000, 0, 0, 0.02f).skyStrength(), 1e-5f);
     }
 
     /** Java's `SUN_ANGLE` at a tick of the clock, in radians. */
@@ -340,7 +343,20 @@ class LightingDefinitionTest {
 
         assertEquals(List.of(), pack.gaps().gaps().stream().map(String::trim)
             .filter(line -> line.startsWith("lighting")).toList());
-        assertEquals(0.03f, glade.at(new Vector3f(1), 6000, 0, 0).floor().illuminance(), 1e-6f);
+        assertEquals(0.03f, glade.at(new Vector3f(1), 6000, 0, 0, 0.02f).floor().illuminance(), 1e-6f);
+    }
+
+    /**
+     * The sky ambient's strength takes the ambient illuminance it is handed, the whole-world
+     * collection's, and not the biome collection's own, which sets only the floor (FINDINGS-RE 124.7).
+     */
+    @Test
+    void theSkyAmbientsStrengthTakesTheWholeWorldsAmbientAndNotTheBiomesOwn() {
+        LightingDefinition glade = lighting(LIGHTING.replace("minecraft:default_lighting", "tp:glade_lighting"));
+        LightingDefinition.Moment moment = glade.at(new Vector3f(1), 18000, (float) Math.PI, 0, 0.02f);
+        LightingDefinition.Moment owned = glade.at(new Vector3f(1), 18000, (float) Math.PI, 0, 0.03f);
+        assertEquals(0.03f, moment.floor().illuminance(), 1e-6f);
+        assertEquals(0.25f * 0.01f * glade.skyIntensity(18000), owned.skyStrength() - moment.skyStrength(), 1e-6f);
     }
 
     /**
@@ -398,41 +414,56 @@ class LightingDefinitionTest {
         return new BedrockPack(root, manifest, "test");
     }
 
+    /**
+     * The waveform is Bedrock's (FINDINGS-RE 124.3): `1 - (8p - 1)^2` to a fifth of the way, peaking at
+     * an eighth, then `0.64 - 0.7155417613676878 sqrt(p - 0.2)`, which meets Bedrock's measured medians
+     * (0.986 at 0.14, 0.320 at 0.40, 0.041 at 0.90) and is nothing at the end.
+     */
     @Test
     void aFlashRisesToItsPeakAndFallsAsBedrocksFlashesDo() {
         assertEquals(0, LightingDefinition.Flash.waveform(0), 1e-6);
-        assertEquals(0.75f, LightingDefinition.Flash.waveform(LightingDefinition.Flash.PEAK / 2), 1e-5);
-        assertEquals(1, LightingDefinition.Flash.waveform(LightingDefinition.Flash.PEAK), 1e-6);
-        assertEquals(0.61f, LightingDefinition.Flash.waveform(0.20f), 1e-5);
-        assertEquals(0.475f, LightingDefinition.Flash.waveform(0.26f), 1e-5);
-        assertEquals(0.4f * 0.3f + 0.2f * 0.09f, LightingDefinition.Flash.waveform(0.7f), 1e-6);
+        assertEquals(0.96f, LightingDefinition.Flash.waveform(0.1f), 1e-6);
+        assertEquals(1, LightingDefinition.Flash.waveform(0.125f), 1e-6);
+        assertEquals(0.125f, LightingDefinition.Flash.PEAK, 1e-9);
+        assertEquals(0.9856f, LightingDefinition.Flash.waveform(0.14f), 1e-4);
+        assertEquals(0.64f, LightingDefinition.Flash.waveform(0.2f), 1e-6);
+        assertEquals(0.64f - 0.7155417613676878f * (float) Math.sqrt(0.2), LightingDefinition.Flash.waveform(0.4f),
+            1e-6);
+        assertEquals(0.0412f, LightingDefinition.Flash.waveform(0.9f), 1e-3);
+        assertEquals(0, LightingDefinition.Flash.waveform(0.99999f), 1e-3);
         assertEquals(0, LightingDefinition.Flash.waveform(1), 1e-6);
     }
 
+    /**
+     * A flash's light is its lux times the waveform, so Mojang's 3 lux peaks at 3 lux, and a third of
+     * that while the ender dragon is alive in the End (FINDINGS-RE 124.5). It fades out over the last 5
+     * degrees above the horizon.
+     */
     @Test
-    void aFlashsLightIsItsLuxOverMojangsThreeAndFadesUnderFiveDegrees() {
+    void aFlashsLightIsItsLuxAThirdOfItWhileTheDragonLivesAndFadesUnderFiveDegrees() {
         LightingDefinition.Flash mojangs = new LightingDefinition.Flash(3, 228, 93, 255);
         float[] high = {0, 1, 0};
-        LightingDefinition.Orbital peak = mojangs.light(LightingDefinition.Flash.PEAK, high);
-        assertEquals(1, peak.intensity(), 1e-6);
+        LightingDefinition.Orbital peak = mojangs.light(LightingDefinition.Flash.PEAK, high, false);
+        assertEquals(3, peak.intensity(), 1e-6);
+        assertEquals(1, mojangs.light(LightingDefinition.Flash.PEAK, high, true).intensity(), 1e-6);
         assertEquals(228 / 255f, peak.colour()[0], 1e-6);
 
         float low = (float) Math.sin(Math.toRadians(2.5));
         float across = (float) Math.sqrt(1 - low * low);
-        assertEquals(0.5f, mojangs.light(LightingDefinition.Flash.PEAK, new float[] {across, low, 0}).intensity(),
-            1e-3);
-        assertEquals(0, mojangs.light(LightingDefinition.Flash.PEAK, new float[] {1, -0.1f, 0}).intensity(), 1e-6);
-        assertEquals(2, new LightingDefinition.Flash(6, 80, 200, 120).light(LightingDefinition.Flash.PEAK, high)
-            .intensity(), 1e-6);
+        assertEquals(1.5f, mojangs.light(LightingDefinition.Flash.PEAK, new float[] {across, low, 0}, false)
+            .intensity(), 1e-2);
+        assertEquals(0, mojangs.light(LightingDefinition.Flash.PEAK, new float[] {1, -0.1f, 0}, false).intensity(),
+            1e-6);
+        assertEquals(6, new LightingDefinition.Flash(6, 80, 200, 120).light(LightingDefinition.Flash.PEAK, high,
+            false).intensity(), 1e-6);
     }
 
-    /** A flash of Mojang's 3 lux throws the light Java's raise of the lightmap stands for. */
+    /** With no flash stated, the End takes Mojang's 3 lux in Java's End sky light colour. */
     @Test
-    void theFallbackFlashsLightIsJavasRaise() {
+    void theFallbackFlashIsMojangsLuxInJavasColour() {
         LightingDefinition.Orbital peak = LightingDefinition.Flash.JAVA.light(LightingDefinition.Flash.PEAK,
-            new float[] {0, 1, 0});
-        assertEquals(1, peak.intensity(), 1e-6);
-        assertEquals(1, LightingDefinition.Flash.JAVA.illuminance() / LightingDefinition.Flash.MOJANG_LUX, 1e-6);
+            new float[] {0, 1, 0}, false);
+        assertEquals(LightingDefinition.Flash.MOJANG_LUX, peak.intensity(), 1e-6);
         assertArrayEquals(new float[] {172 / 255f, 96 / 255f, 205 / 255f}, peak.colour(), 1e-6f);
     }
 }

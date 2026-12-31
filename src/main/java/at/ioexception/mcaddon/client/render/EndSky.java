@@ -27,8 +27,9 @@ import java.nio.FloatBuffer;
  * out.
  *
  * Java's flash times each flash and picks its direction; Bedrock's waveform
- * ({@link LightingDefinition.Flash#waveform}) is laid over that time. Java's intensity is a sine over
- * the flash, so how far through the flash it is follows from the sine and whether it still rises.
+ * ({@link LightingDefinition.Flash#waveform}) is laid over that time, read once a game tick as Bedrock
+ * steps it. Java's intensity is a sine over the flash, so how far through the flash it is follows from
+ * the sine and whether it still rises.
  */
 public final class EndSky {
     /** The atmospherics Bedrock's End biome names. */
@@ -44,44 +45,45 @@ public final class EndSky {
      * The End sky around this camera, or nothing where the option is off, the level has no End sky or
      * no pack ships the atmospherics the camera's biome names.
      */
-    public static AtmosphereDefinition.Sky around(ClientLevel level, Camera camera, float partialTicks) {
+    public static AtmosphereDefinition.Sky around(ClientLevel level, Camera camera) {
         if (!VibrantVisuals.SKY_SCATTERING.on() || level.dimensionType().skybox() != DimensionType.Skybox.END) {
             return null;
         }
         Holder<Biome> biome = level.getBiome(camera.blockPosition());
         AtmosphereDefinition atmosphere = VibrantSettings.active().sky().atmosphere(biome);
         if (atmosphere == null) return null;
-        return atmosphere.at((int) Math.floorMod(Platform.dayTime(level), 24000L), flash(level, biome, partialTicks),
-            DARK);
+        return atmosphere.at((int) Math.floorMod(Platform.dayTime(level), 24000L), flash(level, biome), DARK);
     }
 
     /** Whether the Bedbug Vibrant pack draws Bedrock's End sky this frame, in place of Java's. */
     public static boolean drawn(Minecraft client) {
         return client.level != null && VibrantPack.drawing()
-            && around(client.level, PlatformRender.mainCamera(client), 1) != null;
+            && around(client.level, PlatformRender.mainCamera(client)) != null;
     }
 
     /**
-     * The light the End flash throws now, nothing between flashes. Its direction is the one Iris's
-     * `endFlashShadows` turns the shadow map to.
+     * The light the End flash throws this game tick, nothing between flashes or while the player hides
+     * the flash. Its direction is the one Iris's `endFlashShadows` turns the shadow map to. A boss's
+     * world fog stands for the ender dragon being alive in the End, under which Bedrock keeps a third
+     * of the flash's light, as Java keeps a third of its own raise of the lightmap.
      */
-    static LightingDefinition.Orbital flash(ClientLevel level, Holder<Biome> biome, float partialTicks) {
+    static LightingDefinition.Orbital flash(ClientLevel level, Holder<Biome> biome) {
         EndFlashState state = level.endFlashState();
+        Minecraft client = Minecraft.getInstance();
+        if (state == null || client.options.hideLightningFlash().get()) return DARK;
+
         LightingDefinition.Flash flash = VibrantSettings.active().flashes().of(biome);
-        if (state == null || Minecraft.getInstance().options.hideLightningFlash().get()) {
-            return DARK;
-        }
         Vector3f way = new Vector3f(0, 1, 0).rotateX((float) Math.toRadians(-90 - state.getXAngle()))
             .rotateY((float) Math.toRadians(180 - state.getYAngle()));
-        return flash.light(progress(state, partialTicks), new float[] {way.x, way.y, way.z});
+        return flash.light(progress(state), new float[] {way.x, way.y, way.z}, PlatformRender.bossWorldFog(client));
     }
 
-    /** How far through its flash Java's End flash is, from 0 to 1, or nothing between flashes. */
-    static float progress(EndFlashState state, float partialTicks) {
-        float intensity = state.getIntensity(partialTicks);
+    /** How far through its flash Java's End flash is this game tick, from 0 to 1, or nothing between flashes. */
+    static float progress(EndFlashState state) {
+        float intensity = state.getIntensity(1);
         if (intensity <= 0) return 0;
         float half = (float) (Math.asin(Math.min(intensity, 1)) / Math.PI);
-        return state.getIntensity(1) >= state.getIntensity(0) ? half : 1 - half;
+        return intensity >= state.getIntensity(0) ? half : 1 - half;
     }
 
 
@@ -94,7 +96,7 @@ public final class EndSky {
         ClientLevel level = tick.level();
         if (level.dimension() != Level.END) return;
 
-        LightingDefinition.Orbital flash = flash(level, level.getBiome(tick.camera().blockPosition()), 1);
+        LightingDefinition.Orbital flash = flash(level, level.getBiome(tick.camera().blockPosition()));
         float brightness = flash.intensity() / SurfaceLight.SUN_LUX;
         StateSlot.DIRECTIONAL_LIGHT.put(state, flash.colour()[0] * brightness * (float) Math.PI,
             flash.colour()[1] * brightness * (float) Math.PI, flash.colour()[2] * brightness * (float) Math.PI);

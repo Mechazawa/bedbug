@@ -40,6 +40,14 @@
           {
             "effect": "fling",
             "locator": "tip"
+          },
+          {
+            "effect": "sire",
+            "locator": "tip"
+          },
+          {
+            "effect": "drift",
+            "locator": "tip"
           }
         ]
       },

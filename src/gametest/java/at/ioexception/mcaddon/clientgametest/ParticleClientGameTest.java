@@ -9,6 +9,9 @@ import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -17,6 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 /**
  * A pack's particle effect started by Bedrock's `/particle` makes particles the way its file
@@ -84,6 +89,7 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             unmapped(context, world);
             planes(context, world);
             census(context, world);
+            mobless(context, world);
         }
     }
 
@@ -531,7 +537,8 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
      * flare when it is moved, and the loose one is not bound and stays where it started. The wake
      * starts `tp:wake_child` as it is created through an `emitter_bound` event, which binds the child to
      * the same locator. `tp:fling` takes on the rising locator's velocity, and `tp:tether`'s particles
-     * move in the flare's space, so they follow it when it is moved.
+     * move in the flare's space, so they follow it when it is moved. `tp:sire` and `tp:drift` raise
+     * events from their particles, which {@link #raised} reads.
      *
      * The flare is drawn at thirty frames a second, the rate Java falls to after a minute with no
      * input, so the last frame before each tick lands at a different moment of it from one tick to
@@ -568,6 +575,7 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             + " two blocks a second, and its particles rose at a median of " + flung * 20 + " blocks a second.");
 
         AddonEntity flare = Entities.waitForClient(context, "tp:flare");
+        raised(context, flare);
         double from = context.computeOnClient(client -> flare.getX());
         int tethers = context.computeOnClient(client -> Born.of("tp:tether").size());
         world.getServer().runCommand("execute as @e[type=tp:flare] at @s run tp @s ~6 ~ ~");
@@ -576,6 +584,7 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         context.waitTicks(3);
         int wakes = context.computeOnClient(client -> Born.of("tp:wake").size());
         int looses = context.computeOnClient(client -> Born.of("tp:wake_loose").size());
+        int heirs = context.computeOnClient(client -> Born.of("tp:heir").size());
         context.waitTicks(6);
         double to = context.computeOnClient(client -> flare.getX());
         List<Born.Particle> moved = context.computeOnClient(client ->
@@ -586,6 +595,12 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             "tp:wake is bound to the flare and was born away from it after it moved.");
         Assert.that(!stayed.isEmpty() && stayed.stream().allMatch(born -> Math.abs(born.at().x - from) < 1),
             "tp:wake_loose is not bound to the flare and followed it when it moved.");
+        List<Born.Particle> inherited = context.computeOnClient(client ->
+            Born.of("tp:heir").subList(heirs, Born.of("tp:heir").size()));
+        Assert.that(!inherited.isEmpty() && inherited.stream().allMatch(born -> Math.abs(born.at().x - to) < 1),
+            "tp:heir is started as emitter_bound by a particle of tp:sire, which is bound to the flare's tip, so it"
+                + " is bound to the flare and its locator after tp:sire is gone, and it was born away from the"
+                + " flare after the flare moved.");
         List<Born.Particle> carried = context.computeOnClient(client -> Born.of("tp:tether").subList(0, tethers));
         Assert.that(!carried.isEmpty() && carried.stream().allMatch(born ->
                 Math.abs(born.particle().getBoundingBox().getCenter().x - to) < 1.5),
@@ -593,6 +608,84 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         turned(context, world, flare);
         world.getServer().runCommand("kill @e[type=tp:flare]");
         context.runOnClient(client -> AddonEmitters.clear());
+    }
+
+    /**
+     * What the events of an emitter and its particles start, read from the Bedrock client 1.26.65.1.
+     *
+     * `tp:sire` makes one particle rising a block a second, at the flare's tip. The particle raises
+     * `spark` twice, a `particle_with_velocity` event of `tp:spark` whose `pre_effect_expression`
+     * counts in `variable.n`: each makes one particle of the five `tp:spark` would burst, moving at the
+     * raising particle's velocity, and both come from one emitter of `tp:spark`, whose count both
+     * particles read as two. Its `heir` event starts `tp:brood` as an `emitter` whose
+     * `pre_effect_expression` asks for its three particles, which runs on the new emitter. The emitter
+     * of `tp:sire` raises `climb` from its own timeline while the clip lifts the tip, and the
+     * `tp:climb` particle takes the emitter's velocity of two blocks a second up.
+     *
+     * `tp:drift` keeps its particle in the flare's space and sends it sideways five blocks a second.
+     * Its `emitter` event at 0.425 seconds starts `tp:drift_mark` at the emitter's place, not the
+     * particle's, two blocks away by then.
+     */
+    private static void raised(ClientGameTestContext context, AddonEntity flare) {
+        Worlds.waitForClient(context, client -> Born.of("tp:spark").size() >= 2 && Born.of("tp:brood").size() >= 3
+                && !Born.of("tp:climb").isEmpty() && !Born.of("tp:drift_mark").isEmpty(), PATIENCE,
+            () -> "tp:sire's and tp:drift's events made " + Born.of("tp:spark").size() + " tp:spark, "
+                + Born.of("tp:brood").size() + " tp:brood, " + Born.of("tp:climb").size() + " tp:climb and "
+                + Born.of("tp:drift_mark").size() + " tp:drift_mark particles.");
+        context.waitTicks(5);
+
+        List<Born.Particle> sparks = context.computeOnClient(client -> Born.of("tp:spark"));
+        Assert.that(sparks.size() == 2, "each of tp:sire's two spark events makes one particle, and they made "
+            + sparks.size() + ".");
+        List<Float> sizes = context.computeOnClient(client -> sparks.stream()
+            .map(born -> Born.drawn(born.particle(), Worlds.camera(client)).size()).toList());
+        sizes.forEach(size -> Assert.near(size, 0.2f, 1e-4, "a tp:spark's size, a tenth of the count of two the"
+            + " two pre_effect_expressions made in the one emitter both sparks come from and share variables with"));
+        sparks.forEach(born -> Assert.near(born.velocity().y, 0.05, SPEED_TOLERANCE,
+            "the speed a tp:spark particle starts with, tp:sire's particle's block a second in blocks a tick"));
+
+        int broods = context.computeOnClient(client -> Born.of("tp:brood").size());
+        Assert.that(broods == 3, "tp:brood's pre_effect_expression asks the new emitter for three particles, and it"
+            + " made " + broods + ".");
+
+        List<Born.Particle> climbs = context.computeOnClient(client -> Born.of("tp:climb"));
+        Assert.that(climbs.size() == 1, "tp:sire's climb event makes one tp:climb particle, and made "
+            + climbs.size() + ".");
+        double climb = climbs.get(0).velocity().y;
+        Assert.that(Math.abs(climb - 0.1) < 0.03, "tp:climb takes on tp:sire's velocity as the clip lifts the tip two"
+            + " blocks a second, and it rose " + climb * 20 + " blocks a second.");
+
+        Vec3 mark = context.computeOnClient(client -> Born.of("tp:drift_mark").get(0).at());
+        Vec3 feet = context.computeOnClient(client -> flare.position());
+        double across = Math.hypot(mark.x - feet.x, mark.z - feet.z);
+        Assert.that(across < 1, "tp:drift_mark starts at tp:drift's emitter, which stands at the flare's tip, and it"
+            + " started " + across + " blocks across from the flare.");
+    }
+
+    /**
+     * An emitter in the space of an entity that is no mob turns with that entity's own yaw, taken the
+     * short way round between its last two ticks: a minecart turned from 350 degrees to 10 faces 0 at
+     * half a tick, which turns the frame half a circle.
+     */
+    private static void mobless(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("execute as @p at @s run summon minecart ~ ~ ~3");
+        Worlds.waitForClient(context, client -> carts(client).findAny().isPresent(), PATIENCE,
+            () -> "the client never saw the summoned minecart.");
+        Vector3f forward = context.computeOnClient(client -> {
+            Entity cart = carts(client).findFirst().orElseThrow();
+            cart.yRotO = 350f;
+            cart.setYRot(10f);
+            AddonEmitters.Anchor at = AddonEmitters.Anchor.at(cart.position());
+            return new AddonEmitters.Space(() -> at, cart, true).frame(at, 0.5f).transform(new Vector3f(0, 0, 1));
+        });
+        world.getServer().runCommand("kill @e[type=minecart]");
+        Assert.that(forward.dot(new Vector3f(0, 0, -1)) > 0.9999f, "an emitter in a minecart's space turns by the"
+            + " minecart's yaw at half a tick, 0 between 350 and 10, and its Z faced " + forward + ".");
+    }
+
+    private static Stream<Entity> carts(Minecraft client) {
+        return StreamSupport.stream(client.level.entitiesForRendering().spliterator(), false)
+            .filter(entity -> "minecart".equals(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath()));
     }
 
     /**

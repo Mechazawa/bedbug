@@ -8,6 +8,9 @@
     "minecraft:end_rod": {
       "light_type": "static_light"
     },
+    "minecraft:verdant_froglight": {
+      "light_color": "#0000FF"
+    },
     "tp:lamp": {
       "light_color": [0, 255, 0],
       "light_type": "point_light"

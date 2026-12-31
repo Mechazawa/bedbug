@@ -1,0 +1,100 @@
+{
+  "format_version": "1.10.0",
+  "particle_effect": {
+    "description": {
+      "identifier": "tp:sire",
+      "basic_render_parameters": {
+        "material": "particles_alpha",
+        "texture": "textures/particle/particles"
+      }
+    },
+    "components": {
+      "minecraft:emitter_shape_point": {
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "minecraft:particle_appearance_billboard": {
+        "size": [
+          0.05,
+          0.05
+        ],
+        "facing_camera_mode": "lookat_xyz",
+        "uv": {
+          "texturewidth": 128,
+          "textureheight": 128,
+          "uv": [
+            0,
+            8
+          ],
+          "uv_size": [
+            8,
+            8
+          ]
+        }
+      },
+      "minecraft:emitter_rate_instant": {
+        "num_particles": 1
+      },
+      "minecraft:emitter_lifetime_once": {
+        "active_time": 0.5
+      },
+      "minecraft:particle_lifetime_expression": {
+        "max_lifetime": 0.4
+      },
+      "minecraft:particle_initial_speed": [
+        0,
+        1,
+        0
+      ],
+      "minecraft:emitter_lifetime_events": {
+        "timeline": {
+          "0.225": "climb"
+        }
+      },
+      "minecraft:particle_lifetime_events": {
+        "timeline": {
+          "0.075": "spark",
+          "0.125": [
+            "spark",
+            "heir"
+          ]
+        }
+      }
+    },
+    "events": {
+      "spark": {
+        "particle_effect": {
+          "effect": "tp:spark",
+          "type": "particle_with_velocity",
+          "pre_effect_expression": "variable.n = (variable.n ?? 0) + 1;"
+        }
+      },
+      "climb": {
+        "particle_effect": {
+          "effect": "tp:climb",
+          "type": "particle_with_velocity"
+        }
+      },
+      "heir": {
+        "sequence": [
+          {
+            "particle_effect": {
+              "effect": "tp:heir",
+              "type": "emitter_bound"
+            }
+          },
+          {
+            "particle_effect": {
+              "effect": "tp:brood",
+              "type": "emitter",
+              "pre_effect_expression": "variable.burst = 3;"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
