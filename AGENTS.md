@@ -6430,7 +6430,10 @@ first standing place; 0, the default, checks every place in one tick and picks t
   (`query.surface_particle_color`).
 - An effect an animation starts at a locator stands where the drawn model puts that locator at each
   tick, so it rises and turns with the bone. With `bind_to_actor` false it is left in the world where
-  the locator was as it started and outlives the entity. A bound emitter follows the entity whatever
+  the locator was as it started and outlives the entity; with no such locator it starts where the
+  entity stood at its last tick (`xo`, `yo`, `zo`), read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE 123.3), and a bound effect at no locator stands where the entity is now.
+  `ParticleClientGameTest.leftBehind` starts both on a gaze the server moves half a block a tick. A bound emitter follows the entity whatever
   its `emitter_local_space` says (FINDINGS-RE 123.3). Bedrock adds an offset in blocks to a bound
   emitter's place, in world axes and not turned by the yaw, and ignores it when the entity has the
   named locator; it is nothing for every effect an animation or an event binds, and only a server's

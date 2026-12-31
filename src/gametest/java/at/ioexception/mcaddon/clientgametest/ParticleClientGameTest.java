@@ -1,8 +1,10 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.animation.AnimationPlayer;
 import at.ioexception.mcaddon.client.render.AddonEmitters;
 import at.ioexception.mcaddon.client.render.AddonParticle;
 import at.ioexception.mcaddon.client.render.Animators;
+import at.ioexception.mcaddon.client.render.ScriptClock;
 import at.ioexception.mcaddon.clientgametest.mixin.ParticleMotionAccessor;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.registry.ActiveAddons;
@@ -45,6 +47,8 @@ import java.util.stream.StreamSupport;
 public final class ParticleClientGameTest implements FabricClientGameTest {
     private static final double SPEED_TOLERANCE = 1e-4;
     private static final int PATIENCE = 100;
+    private static final int LEFT_BEHIND_TICKS = 10;
+    private static final double LEFT_BEHIND_STEP = 0.5;
 
     private static final int BURST_COUNT = 24;
     /** `tp:burst`'s three blocks a second, in the blocks a tick Java moves a particle by. */
@@ -90,6 +94,7 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             planes(context, world);
             census(context, world);
             mobless(context, world);
+            leftBehind(context, world);
         }
     }
 
@@ -681,6 +686,47 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("kill @e[type=minecart]");
         Assert.that(forward.dot(new Vector3f(0, 0, -1)) > 0.9999f, "an emitter in a minecart's space turns by the"
             + " minecart's yaw at half a tick, 0 between 350 and 10, and its Z faced " + forward + ".");
+    }
+
+    /**
+     * An effect an animation starts unbound and at no locator starts where the entity stood at its
+     * last tick, read from the Bedrock client 1.26.65.1. A gaze the server teleports half a block
+     * each tick stands half a block from where it stood a tick before. A bound effect started in the
+     * same moment stands where the gaze is at each update, so its first particle is born further on.
+     */
+    private static void leftBehind(ClientGameTestContext context, TestSingleplayerContext world) {
+        Entities.discardAll(context, world.getServer(), "tp:gaze");
+        context.runOnClient(client -> {
+            AddonEmitters.clear();
+            Born.clear();
+        });
+        world.getServer().runCommand("execute as @p at @s rotated ~ 0 run summon tp:gaze ^-3 ^ ^4");
+        AddonEntity gaze = Entities.waitForClient(context, "tp:gaze");
+        for (int tick = 0; tick < LEFT_BEHIND_TICKS; tick++) {
+            world.getServer().runCommand("execute as @e[type=tp:gaze] at @s run tp @s ~" + LEFT_BEHIND_STEP + " ~ ~");
+            context.waitTick();
+        }
+
+        double[] stood = context.computeOnClient(client -> {
+            AnimationPlayer.EffectSink effects = ScriptClock.of(gaze).effects();
+            effects.particle("tp:wake_loose", null, List.of(), false);
+            effects.particle("tp:wake_child", null, List.of(), true);
+            return new double[] {gaze.xo, gaze.getX()};
+        });
+        Worlds.waitForClient(context, client -> !Born.of("tp:wake_loose").isEmpty()
+                && !Born.of("tp:wake_child").isEmpty(), PATIENCE,
+            () -> "the two effects started on the gaze made no particle.");
+        double loose = context.computeOnClient(client -> Born.of("tp:wake_loose").get(0).at().x);
+        double bound = context.computeOnClient(client -> Born.of("tp:wake_child").get(0).at().x);
+        world.getServer().runCommand("kill @e[type=tp:gaze]");
+        context.runOnClient(client -> AddonEmitters.clear());
+
+        Assert.that(Math.abs(stood[1] - stood[0]) > 0.3, "a gaze teleported " + LEFT_BEHIND_STEP + " blocks a"
+            + " tick stood " + (stood[1] - stood[0]) + " blocks from its last tick's place.");
+        Assert.near(loose, stood[0], 1e-6, "the x an unbound effect at no locator starts at, the gaze's at its"
+            + " last tick");
+        Assert.that(bound > stood[1] - 1e-6, "a bound effect at no locator stands at the gaze as it moves on, at"
+            + " or past " + stood[1] + ", and its first particle was born at " + bound + ".");
     }
 
     private static Stream<Entity> carts(Minecraft client) {
