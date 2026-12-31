@@ -9189,7 +9189,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     of the composite pass keeps the warm curve. Decided here, since Java's light keeps a level and no
     source: a named block's level at a surface is its emission less the Manhattan distance to the point
     half a block in front of the face, no more than the face's own level, faded out over the second
-    level by which it passes the face's level (a wall then stands between). The unnamed emitters take
+    level by which it passes the face's level, and it counts only by the share of the walks round the
+    point a sixteenth of a block in front of the face that find nothing stopping its light, as
+    `pointGate` reads them past Java's reach. While any active pack names a colour
+    (`StateSlot.TINTED_LIGHTS`, `lightsTinted()`), the shadow pass marks `lightStops` and `shadowcomp1`
+    walks each such block out to its emission at every Block Light Quality (`gridWalked()`). The face's
+    level alone cannot tell a wall: a face another light lights brighter would take the colour of a named
+    block buried in the rock behind it. The walk is a straight line, so a colour stops at a corner its
+    light would bend round in Bedrock, and the face takes the warm curve there. The unnamed emitters take
     the face's level less the share the named blocks explain: a named level no more than a level under
     the face's explains it whole, and one two levels under it explains none. So an unnamed light weaker
     than a named one beside it adds nothing, where Bedrock adds both. `PointLightsClientGameTest` reads
@@ -9197,7 +9204,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     under 0.3 of the coloured one, where the warm curve gives green about 0.9 of red. It then reads the
     floor between a red soul lantern and a verdant froglight the test pack names blue with no
     `light_type`, which keeps 0.85 or more of the red of the lantern alone and of the blue of the
-    froglight alone, and the floor beside two red lanterns, which takes the red of the nearer one.
+    froglight alone, and the floor beside two red lanterns, which takes the red of the nearer one. Last
+    it lights the floor with glowstone beside the lit green lamp outside the room's wall, and the floor's
+    green over red stays within 1.1 of its own with no lamp there.
   - The block light keeps only Bedrock's ambient weight of 5.625 lux (see the ambient light above),
     and the light Java's map holds where neither light reaches is taken out of it, over the ambient
     floor, so a room is dark between its lights as Bedrock draws it before its exposure lifts the

@@ -141,6 +141,17 @@ bool pointLightsWalked() {
     return airTakesPointLights() || partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT;
 }
 
+// Whether the active packs name a colour for any block's static block light (PointLightBlocks).
+bool lightsTinted() {
+    return state(SLOT_TINTED_LIGHTS) > 0.5;
+}
+
+// Whether the shadow pass marks the blocks that stop light and shadowcomp1 walks the grid: for the point
+// lights, and for the blocks whose static block light takes a colour.
+bool gridWalked() {
+    return pointLightsWalked() || lightsTinted();
+}
+
 int marchSteps() {
     return int(state(SLOT_MARCH_STEPS) + 0.5);
 }

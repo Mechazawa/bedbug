@@ -7,8 +7,9 @@
 // light_walk.glsl stands for the atlas, once a frame for each block of the voxel grid and each light
 // of its cell whose light reaches into the block, from the block's middle to the light's, leaving the
 // block itself out: bit i of the block's texel in lightReach is set where nothing stops the cell's ith
-// light on the way. pointScattered reads it for every step of the air's march in that block, and pointLit
-// for a surface whose light Java's block light no longer measures.
+// light on the way. pointScattered reads it for every step of the air's march in that block, pointLit
+// for a surface whose light Java's block light no longer measures, and staticBlockLight for every
+// surface a block whose static light takes a colour reaches, which is walked out to its emission.
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 const ivec3 workGroups = ivec3(16, 8, 16);
@@ -25,7 +26,8 @@ layout(r32ui) uniform writeonly uimage3D lightReach;
 
 void main() {
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-    if (!pointLightsWalked()) return;
+    if (!gridWalked()) return;
+    bool points = pointLightsWalked();
     ivec3 block = ivec3(gl_GlobalInvocationID);
     ivec3 cell = block / LIGHT_CELL;
     int count = min(int(imageLoad(lightCells, lightSlot(cell, 0)).r), LIGHTS_PER_CELL);
@@ -33,10 +35,12 @@ void main() {
     uint reached = 0u;
     for (int i = 0; i < count; i++) {
         uint entry = imageLoad(lightCells, lightSlot(cell, i + 1)).r;
-        if (!isPointLight(entry)) continue;
         ivec3 source = lightBlock(entry);
-        if (manhattanToBox(source, vec3(block), vec3(block) + 1.0) >= lightRadius(lightEmission(entry))) continue;
-        if (pointLightReaches(middle, source)) reached |= 1u << uint(i);
+        float apart = manhattanToBox(source, vec3(block), vec3(block) + 1.0);
+        float emission = lightEmission(entry);
+        bool walked = points && isPointLight(entry) && apart < lightRadius(emission)
+            || isTintedLight(entry) && apart < emission;
+        if (walked && pointLightReaches(middle, source)) reached |= 1u << uint(i);
     }
     imageStore(lightReach, block, uvec4(reached));
 #endif
