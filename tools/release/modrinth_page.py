@@ -29,7 +29,7 @@ CAPTIONS = {
     "point-lights-plus.jpg": (
         "Point Lights+: blocks cast shadows",
         "With Block Light Quality at Point Lights+, solid blocks between a light and a surface cast shadows, "
-        "here candles behind two stone posts."),
+        "here torches between two stone posts."),
     "vv-reflections.jpg": (
         "Reflections: Bedrock and Java",
         "The same pool in Bedrock with Vibrant Visuals (left) and in Java with Bedbug and Iris (right)."),

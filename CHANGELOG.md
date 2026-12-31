@@ -3,6 +3,12 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## Unreleased
+
+### Vibrant Visuals
+- Under Point Lights, candles, candle cakes and sea pickles light the world as Java does, so a cluster
+  of them no longer washes out the blocks beside it. An add-on can still make them point lights.
+
 ## v1.14.0
 
 ### Performance

@@ -33,7 +33,7 @@ public final class VibrantShaders implements AutoCloseable {
     public static volatile boolean steadyLight;
     /** Read by `GradePassExposureMixin`, which holds the colour grade's exposure where it stands while it is true. */
     public static volatile boolean heldExposure;
-    /** Read by `ParticleEngineMixin`, which drops smoke while it is true, keeping candle smoke out of a picture. */
+    /** Read by `ParticleEngineMixin`, which drops smoke while it is true, keeping torch smoke out of a picture. */
     public static volatile boolean smokeless;
 
     private static final int SETTLING_TICKS = 5;

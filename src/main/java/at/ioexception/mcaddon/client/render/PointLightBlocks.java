@@ -20,11 +20,13 @@ import java.util.stream.Stream;
  * light, and in what colour, as the lines of its `block.properties` and the colours `point_lights.glsl`
  * reads by their index.
  *
- * With no pack stating a `local_lighting.json`, the point lights are the blocks Mojang's lighting
- * customisation page names, in the colours it gives, and every static block light is Bedrock's warm
- * curve. A pack's {@link LocalLighting} entry for a block replaces that: a `point_light` makes the block
- * one in its colour, a `static_light` makes it none, and either way its static block light takes the
- * colour (FINDINGS-RE 118.4).
+ * Where no pack's `local_lighting.json` names a block, the point lights are Bedbug's own list: the torches,
+ * lanterns and end rod of Mojang's lighting customisation page, in the colours it gives, and every static
+ * block light is Bedrock's warm curve. Bedrock itself makes no point light without a pack's file
+ * (FINDINGS-RE 119). The page's candles and sea pickles are left out: the light of a block of several
+ * washes out what stands beside it. A pack's {@link LocalLighting} entry for a block replaces that: a
+ * `point_light` makes the block one in its colour, a `static_light` makes it none, and either way its
+ * static block light takes the colour (FINDINGS-RE 118.4).
  *
  * @param properties the `block.properties` lines naming every block a lighting file decides and every add-on block
  * @param colours    each index's colour as `0xRRGGBB`, index 0 standing for none
@@ -38,17 +40,14 @@ public record PointLightBlocks(String properties, int[] colours) {
     /** The colours `pointLightColours` holds, `POINT_LIGHT_COLOURS` in common.glsl; index 0 is none. */
     static final int COLOURS = 64;
 
-    private static final List<String> CANDLES = Stream.of("", "white_", "orange_", "magenta_", "light_blue_",
-        "yellow_", "lime_", "pink_", "gray_", "light_gray_", "cyan_", "purple_", "blue_", "brown_", "green_", "red_",
-        "black_").flatMap(dye -> Stream.of(dye + "candle", dye + "candle_cake")).toList();
     private static final List<String> COPPER = Stream.of("", "exposed_", "weathered_", "oxidized_")
         .flatMap(age -> Stream.of(age + "copper_lantern", "waxed_" + age + "copper_lantern")).toList();
 
-    /** Mojang's lighting customisation page's point lights, by Java block id, and their colours. */
-    private static final Map<String, Integer> MOJANGS = Stream.of(
-        Stream.concat(Stream.of("torch", "wall_torch"), CANDLES.stream()).map(name -> Map.entry(name, 0xEFE39D)),
+    /** The point lights no pack has to name, by Java block id, and their colours. */
+    private static final Map<String, Integer> DEFAULTS = Stream.of(
+        Stream.of("torch", "wall_torch").map(name -> Map.entry(name, 0xEFE39D)),
         Stream.of("redstone_torch", "redstone_wall_torch").map(name -> Map.entry(name, 0xFF0000)),
-        Stream.of("end_rod", "sea_pickle").map(name -> Map.entry(name, 0xFFFFFF)),
+        Stream.of("end_rod").map(name -> Map.entry(name, 0xFFFFFF)),
         Stream.of("lantern").map(name -> Map.entry(name, 0xCE8133)),
         Stream.of("soul_lantern", "soul_torch", "soul_wall_torch").map(name -> Map.entry(name, 0x00FFFF)),
         Stream.concat(Stream.of("copper_torch", "copper_wall_torch"), COPPER.stream())
@@ -69,8 +68,8 @@ public record PointLightBlocks(String properties, int[] colours) {
             if (stated != null) {
                 colourOf.put(java, stated.colour());
                 flagsOf.put(java, LIGHT_TINTED | (stated.point() ? LIGHT_POINT : 0));
-            } else if (MOJANGS.containsKey(java)) {
-                colourOf.put(java, MOJANGS.get(java));
+            } else if (DEFAULTS.containsKey(java)) {
+                colourOf.put(java, DEFAULTS.get(java));
                 flagsOf.put(java, LIGHT_POINT);
             }
         });

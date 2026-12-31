@@ -285,11 +285,12 @@ that are active, so nothing in it needs to be set by hand.
   air in shadow does not glow, and fog in a cave takes no light from the sky.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
   and emissive maps.
-- **Block Light Quality** **Point Lights** lights the world from the blocks Bedrock makes point lights
-  (torches, lanterns, candles, end rods and sea pickles, with their soul, redstone and copper kinds),
-  the way Bedrock's point lights do: bright and shiny near the light and dark between lights, in
-  Bedrock's colors. An add-on's `local_lighting/local_lighting.json` makes other blocks point lights,
-  or these none, and gives them its own colors. A block that the file names also gives its own
+- **Block Light Quality** **Point Lights** lights the world from torches, lanterns and end rods, with
+  their soul, redstone and copper kinds, the way Bedrock's point lights do: bright and shiny near the
+  light and dark between lights, in Bedrock's colors. This list is Bedbug's own, because Bedrock makes
+  no point lights until an add-on names them. Candles and sea pickles are not on it. An add-on's
+  `local_lighting/local_lighting.json` makes other blocks point lights, or these none, and gives them
+  its own colors. A block that the file names also gives its own
   block light that color while Bedbug Vibrant lights the world with Bedrock's light (Sun Shadows,
   PBR or any Block Light Quality but Standard). Other blocks that shed light, such as glowstone, light
   the world as Java does. With volumetric fog on too, the fog glows around each light. **Volumetric
@@ -338,7 +339,7 @@ standard:
   Normals are DirectX style, green pointing down the image, as labPBR asks.
 - Water uses `water_still_n` and `water_still_s` when no add-on states `waves`. With no `_n` the water
   is flat. With no `_s` it takes the roughness of Bedrock's water.
-- Torches, lanterns, candles and the other light blocks Bedrock lists light the world in Bedrock's
+- Torches, lanterns, end rods and their soul, redstone and copper kinds light the world in Bedrock's
   colors under **Point Lights**. Any other block that sheds light, a mod's lamp included, lights in
   the color of Java's block light.
 - A player can have Bedbug download Mojang's own texture sets for vanilla blocks (**Download Block
