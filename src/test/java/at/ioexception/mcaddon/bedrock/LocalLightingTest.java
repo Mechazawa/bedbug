@@ -17,7 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class LocalLightingTest {
     /**
      * FINDINGS-RE 117.6.4: only `point_light` makes a light, in its `light_color` written as `#rrggbb`
-     * or three bytes, white where none is written.
+     * or three bytes, white where none is written. An entry naming no `light_type` makes none and still
+     * colours (FINDINGS-RE 125.1).
      */
     @Test
     void aPointLightTakesItsColourAndAStaticLightIsNone(@TempDir Path root) throws IOException {
@@ -25,14 +26,16 @@ class LocalLightingTest {
                 "minecraft:soul_lantern", new LocalLighting.Light(true, 0xFF0000),
                 "tp:lamp", new LocalLighting.Light(true, 0x00FF00),
                 "minecraft:sea_lantern", new LocalLighting.Light(true, 0xFFFFFF),
-                "minecraft:end_rod", new LocalLighting.Light(false, 0xFFFFFF)),
+                "minecraft:end_rod", new LocalLighting.Light(false, 0xFFFFFF),
+                "minecraft:verdant_froglight", new LocalLighting.Light(false, 0xFF8014)),
             LocalLighting.of(packHolding(root, """
                 {"format_version": "1.21.120",
                  "minecraft:local_light_settings": {
                    "minecraft:soul_lantern": {"light_color": "#FF0000", "light_type": "point_light"},
                    "tp:lamp": {"light_color": [0, 255, 0], "light_type": "point_light"},
                    "minecraft:sea_lantern": {"light_type": "point_light"},
-                   "minecraft:end_rod": {"light_type": "static_light"}}}
+                   "minecraft:end_rod": {"light_type": "static_light"},
+                   "minecraft:verdant_froglight": {"light_color": "#FF8014"}}}
                 """)).blocks());
     }
 
