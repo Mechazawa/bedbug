@@ -18,18 +18,20 @@ import java.util.List;
 public final class ScriptClock {
     private final AddonClientAssets.Binding binding;
     private final Animators.Entry entry;
+    private final AddonEntity entity;
     private int ticks;
 
-    private ScriptClock(AddonClientAssets.Binding binding, Animators.Entry entry) {
+    private ScriptClock(AddonClientAssets.Binding binding, Animators.Entry entry, AddonEntity entity) {
         this.binding = binding;
         this.entry = entry;
+        this.entity = entity;
     }
 
     public static ScriptClock of(AddonEntity entity) {
         AddonClientAssets.Binding binding = AddonClientAssets.of(AddonEntityRenderer.identifierOf(entity));
         Animators.Entry entry = Animators.Entry.of(entity, binding, false, 0);
         entry.animator().setEffects(AnimationPlayer.EffectSink.NONE);
-        return new ScriptClock(binding, entry);
+        return new ScriptClock(binding, entry, entity);
     }
 
     public void tick() {
@@ -49,6 +51,11 @@ public final class ScriptClock {
      */
     public float variable(String name) {
         return MolangParser.parse("v." + name).asFloat(entry.animator().environment());
+    }
+
+    /** What the entity's animations hand their sounds and particles to in a frame of the game. */
+    public AnimationPlayer.EffectSink effects() {
+        return AddonEffects.of(entity, entry.animator(), binding.models());
     }
 
     /** The passes the entity's render controllers pick from the script as it stands now. */

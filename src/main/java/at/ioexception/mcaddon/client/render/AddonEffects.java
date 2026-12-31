@@ -71,7 +71,8 @@ public final class AddonEffects {
      * Shows a particle effect at the locator it is anchored to, or at the entity when it names none.
      *
      * A bound effect follows the locator as the entity moves and animates. One the pack unbinds is
-     * left in the world where the locator was as it started.
+     * left in the world where the locator was as it started, or, with no such locator, where the
+     * entity stood at its last tick, which is the place Bedrock starts it at.
      *
      * A pack's own particle definitions have no Java counterpart, so what can be shown is the vanilla
      * effect a Bedrock id names. Anything else is counted and reported by `/mcaddon entities` rather
@@ -81,7 +82,8 @@ public final class AddonEffects {
         String locator, List<MolangExpression> preEffectScript, boolean bound) {
         if (particleId == null || entity.level() == null) return AddonEmitters.NOTHING;
 
-        Vec3 at = anchor(entity, animator, models, locator).position();
+        AddonEmitters.Anchor placed = anchor(entity, animator, models, locator);
+        Vec3 at = bound || placed.turn() != null ? placed.position() : new Vec3(entity.xo, entity.yo, entity.zo);
         if (AddonParticles.definitionOf(particleId) != null) {
             AddonEmitters.Anchor left = AddonEmitters.Anchor.at(at);
             return AddonEmitters.start(particleId, bound ? entity : null,
