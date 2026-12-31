@@ -116,7 +116,8 @@ layout(location = 0) out vec4 colour;
 // adds the sun glint's BRDF per light and no diffuse term (FINDINGS-RE section 110, read from the Bedrock
 // client 1.26.65.1), from water's 0.02 at the texel's roughness, by the water normal and the view in
 // world axes. A light reaches the surface as it reaches an opaque face in pointLit (pointGate): Java's
-// block light at the surface `blockLevel` near the light and the walk past its reach, and under Point
+// block light at the surface `blockLevel` near the light where that light explains it, the walk elsewhere
+// and past its reach, and under Point
 // Lights+ (`shadowed`) the voxel walk from the surface too.
 // The factor of pi matches the sun glint's directionalLight, which holds pi.
 vec3 pointGlint(vec3 at, vec3 normal, vec3 view, float roughness, float blockLevel, bool shadowed) {

@@ -58,6 +58,16 @@ import java.util.stream.IntStream;
  * that floor blue and no red. A second soul lantern two blocks off on the other side adds nothing: the
  * floor takes {@link #SAME_COLOUR} of the nearer lantern's red at most, where a sum gives 1.8 of it.
  *
+ * Then the test pack's lamp, lit, a green point light, stands in a block of concrete four blocks wide,
+ * and glowstone lights the floor beside the block to level 14. The lamp stands over the floor's plane, so
+ * its point light would reach the floor's face, and Java's block light spreads none of its light past the
+ * concrete. So the floor takes the same light with the lamp lit as with concrete in its place, each
+ * channel within {@link #WALLED}, with Point Lights off and on. Then a shaft opens from the lamp to the top
+ * of the block, so the lamp's light spreads round it, though more than a level short of the glowstone's at
+ * the floor: the floor takes the same light again. A gate that let a light through wherever the face was
+ * as bright as the light could make it drew a buried ore's colour on the walls of a cave another light
+ * lit.
+ *
  * Then a wall of concrete splits the room beside a lantern. Bedbug draws no point light shadows,
  * and Java's block light reaches nothing past the wall, so the floor behind it is no brighter with
  * Point Lights on than off: a point light that reached through walls lit the walls of a cave from the
@@ -106,6 +116,9 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     /** The floor beside a block that sheds light and is no point light, Point Lights on against off. */
     private static final double STATIC = 1.1;
     private static final int SCENE_WINDOW = 5;
+    /** The most two readings of a settled frame differ by, as a share of the brighter. */
+    private static final double SETTLED = 0.01;
+    private static final int SETTLE_READINGS = 20;
     /**
      * A dark floor under Volumetric Lights alone against Standard. Neither relights a surface, so the
      * frame keeps Java's light; exposed as Bedrock's light, the dark room came out several times brighter.
@@ -181,6 +194,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             staticLights(context, world, floor);
             packLighting(context, world, floor);
             colourClasses(context, world, floor);
+            shutInLight(context, world, floor);
             wallStopsLight(context, world, shaders, floor);
             ceilingOnTheGridsTop(context, world, shaders, floor);
             edgeOfReach(context, world, shaders, floor);
@@ -322,6 +336,46 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
     }
 
+    private static void shutInLight(ClientGameTestContext context, TestSingleplayerContext world, int floor) {
+        world.getServer().runCommand("fill -5 " + (floor + 1) + " -1 -2 " + (floor + 3) + " 1"
+            + " minecraft:white_concrete");
+        world.getServer().runCommand("setblock 1 " + (floor + 1) + " 0 minecraft:glowstone");
+        Stage.lookAt(context, new Vec3(0.5, floor + 1, 0.5));
+        // Sun Shadows lights the frame with Bedrock's light either way, so only the lamp and the point lights differ.
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+        List.of("shut in", "open above").forEach(how -> {
+            if (how.equals("open above")) {
+                world.getServer().runCommand("setblock -4 " + (floor + 3) + " 0 minecraft:air");
+            }
+            List.of(false, true).forEach(points -> {
+                context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, points));
+                double[] without = floorBeside(context, world, floor, "minecraft:white_concrete", 0);
+                double[] lit = floorBeside(context, world, floor, "tp:lamp[tp_lit=true]", 15);
+                Assert.that(IntStream.range(0, 3).allMatch(channel -> lit[channel] <= WALLED * without[channel]
+                    && without[channel] <= WALLED * lit[channel]), () -> "with Point Lights " + (points ? "on" : "off")
+                    + " the lamp " + how + " in concrete lights the floor glowstone makes bright "
+                    + Arrays.toString(lit) + ", against " + Arrays.toString(without) + " with concrete in its place.");
+            });
+        });
+        context.runOnClient(client -> {
+            VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false);
+            VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
+        });
+        world.getServer().runCommand("fill -5 " + (floor + 1) + " -1 1 " + (floor + 3) + " 1 minecraft:air");
+    }
+
+    /** The scene light of the floor beside the concrete with `block` in the lamp's place, once Java's light holds. */
+    private static double[] floorBeside(ClientGameTestContext context, TestSingleplayerContext world, int floor,
+        String block, int emission) {
+        BlockPos lamp = new BlockPos(-4, floor + 2, 0);
+        world.getServer().runCommand("setblock -4 " + (floor + 2) + " 0 " + block);
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK, lamp) == emission
+            && client.level.getBrightness(LightLayer.BLOCK, new BlockPos(0, floor + 1, 0)) == 14, PATIENCE,
+            () -> block + " never settled in the concrete.");
+        Worlds.waitForChunks(world);
+        return settledColour(context);
+    }
+
     /** The scene light of the floor at `point` with only the blocks `placed` shedding light in the room. */
     private static double[] staticColour(ClientGameTestContext context, TestSingleplayerContext world, int floor,
         Vec3 point, List<String> placed) {
@@ -329,10 +383,39 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
             BlockPos.containing(point.add(0, 0.5, 0))) == 0, PATIENCE, () -> "the room never went dark.");
         placed.forEach(block -> world.getServer().runCommand("setblock " + block));
-        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
-            BlockPos.containing(point.add(0, 0.5, 0))) > 0, PATIENCE, () -> placed + " never lit the room.");
+        // Java's light of each block arrives on its own; the floor is read once the brightest has reached it.
+        BlockPos above = BlockPos.containing(point.add(0, 0.5, 0));
+        List<BlockPos> sources = placed.stream().map(block -> block.split(" "))
+            .map(words -> new BlockPos(Integer.parseInt(words[0]), Integer.parseInt(words[1]),
+                Integer.parseInt(words[2])))
+            .toList();
+        Worlds.waitForClient(context, client -> {
+            int brightest = sources.stream().mapToInt(source -> client.level.getBlockState(source).getLightEmission()
+                - source.distManhattan(above)).max().orElseThrow();
+            return brightest > 0 && client.level.getBrightness(LightLayer.BLOCK, above) == brightest;
+        }, PATIENCE, () -> placed + " never lit the room.");
         Worlds.waitForChunks(world);
-        return sceneColour(context);
+        return settledColour(context);
+    }
+
+    /**
+     * The scene light of the middle of the frame once two readings ten ticks apart agree. In about one run
+     * in six the first reading after the soul lantern was set read the floor beside it a bright bluish
+     * white, three times the lantern's red, with Java's light already settled, and the next reading as it
+     * should be.
+     */
+    private static double[] settledColour(ClientGameTestContext context) {
+        double[] last = sceneColour(context);
+        for (int reading = 0; reading < SETTLE_READINGS; reading++) {
+            double[] next = sceneColour(context);
+            double[] before = last;
+            if (IntStream.range(0, 3).allMatch(channel -> Math.abs(next[channel] - before[channel])
+                <= SETTLED * Math.max(Math.max(next[channel], before[channel]), 0.1))) {
+                return next;
+            }
+            last = next;
+        }
+        throw new AssertionError("the scene light never settled: " + Arrays.toString(last) + ".");
     }
 
     /** The mean scene light, in Bedrock's lux, of each channel of a window in the middle of the next frame. */

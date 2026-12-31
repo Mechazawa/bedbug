@@ -314,7 +314,12 @@ scene("09d iris-light-shafts B-lush", PLAINS["cave"], f"{at(0.5, -20.5, 10.5)} 1
       also=EVERY, iris=True, render=8)
 scene("09e iris-light-shafts B-lush-graded-only", PLAINS["cave"], f"{at(0.5, -20.5, 10.5)} 180 -5", 5000, "colour_grading", lush,
       also=["volumetric_fog", "point_lights", "pbr", "sky_scattering", "sun_shadows"], iris=True, render=8)
-scene("13 iris-point-lights B", AIR["chamber"], f"{at(0.5, 2.6, 8.5)} 180 8", 6000, "point_lights", chamber,
+# The copper bulbs are no point lights; a lantern and a torch are among Bedbug's own.
+lit_chamber = chamber + [
+    f"setblock {at(-3, 1, 1)} minecraft:lantern",
+    f"setblock {at(4, 1, -3)} minecraft:torch",
+]
+scene("13 iris-point-lights B", AIR["chamber"], f"{at(0.5, 2.6, 8.5)} 180 8", 6000, "point_lights", lit_chamber,
       also=["pbr", "sun_shadows"], iris=True, render=8)
 
 

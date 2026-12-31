@@ -135,10 +135,17 @@ bool airTakesPointLights() {
     return partOn(PART_POINT_LIGHTS) && partOn(PART_VOLUMETRIC_FOG);
 }
 
-// Whether shadowcomp1 walks the grid from every point light: whenever the air takes point lights, and
-// whenever they light surfaces, which take the walk's answer where Java's block light cannot tell.
-bool pointLightsWalked() {
-    return airTakesPointLights() || partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT;
+// Whether a pack's local_lighting.json names a block, so that some block tints its static light.
+bool namedLights() {
+    return state(SLOT_NAMED_LIGHTS) > 0.5;
+}
+
+// Whether the shadow pass marks the blocks that stop light and shadowcomp1 walks the grid from every
+// listed light: whenever the air takes point lights, whenever they light surfaces, and whenever a block
+// tints its static light. Each takes the walk's answer where Java's block light cannot tell.
+bool lightsWalked() {
+    return airTakesPointLights() || partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT
+        || namedLights();
 }
 
 int marchSteps() {

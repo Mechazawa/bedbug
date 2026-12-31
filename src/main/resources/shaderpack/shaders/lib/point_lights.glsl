@@ -49,7 +49,8 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 sour
 // point in front of the face gives it about L - d where nothing stands between them, and no more than
 // L - d - 2 where a wall does. The face's block light `blockLevel` (0 to 15), as its corners blend it,
 // may fall a level short of that, so the light fades out between one and two levels short and is gone
-// behind a wall. Java's light reaches nothing past d = L, where a point light reaches lightRadius, so
+// behind a wall. A face more than a level brighter than this light makes it took its level from another
+// light, and there the walk below decides as it does past Java's reach (measuredByLevel). Java's light reaches nothing past d = L, where a point light reaches lightRadius, so
 // over the outer half of L the walk of shadowcomp1 takes over from the block light: whether nothing
 // stops the light on its way to the middles of the blocks round the point a sixteenth of a block in
 // front of the face (`lightReach`), blended between the eight nearest middles as a texture is between
@@ -129,16 +130,27 @@ float walkedShare(WalkedAround around, ivec3 cell, int slot, uint entry) {
     return total > 0.0 ? reached / total : 0.0;
 }
 
-// The share of the cell's `slot`th light that reaches the face whose point in front of it is `front`:
-// Java's block light `blockLevel` measures it near the light, and the walks `around` past Java's reach.
+// How far Java's block light `blockLevel` at a face whose point in front of it lies at `reach` from a
+// light measures that light. A face more than a level short of the light's reach lies behind a wall from
+// it (unwalled, the first), and one more than a level past it takes its level from a brighter light, which
+// says nothing of this one (explained, the second), each fading over the next level.
+vec2 measuredByLevel(float reach, float blockLevel) {
+    return clamp(vec2(blockLevel - reach, reach - blockLevel) + 2.0, 0.0, 1.0);
+}
+
+// The share of the cell's `slot`th light that reaches the face whose point in front of it is `front`.
+// Java's block light `blockLevel` measures it near the light where this light explains that level; where a
+// brighter light does, and past Java's reach, the walks `around` decide. So a light shut off by rock gives
+// no light to a face another light makes bright, and a light round a corner from such a face gives it none.
 float pointGate(ivec3 cell, int slot, ivec3 source, float emission, vec3 front, float blockLevel,
     WalkedAround around) {
     float reach = pointReach(source, emission, front);
     float near = smoothstep(0.0, 0.5 * emission, reach);
-    float gate = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
-    if (near >= 1.0) return gate;
+    vec2 measured = measuredByLevel(reach, blockLevel);
+    if (near >= 1.0 && measured.y >= 1.0) return measured.x;
     uint entry = imageLoad(lightCells, lightSlot(cell, slot + 1)).r;
-    return mix(walkedShare(around, cell, slot, entry), gate, near);
+    float walked = walkedShare(around, cell, slot, entry);
+    return mix(walked, measured.x * mix(walked, 1.0, measured.y), near);
 }
 
 vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float subsurface, float blockLevel,
@@ -200,7 +212,8 @@ vec3 pointScattered(vec3 at, vec3 direction, float g) {
 // Java's light keeps a level and no source. Decided here: a named block's level at the surface is its
 // emission less the Manhattan distance to the point in front of the face, no more than the face's level,
 // faded out over the second level by which it passes the face's level (a wall then stands between), the
-// way pointGate measures a point light. The unnamed emitters take the face's level, less the share the
+// way pointGate measures a point light: where a brighter light makes the face's level, the walk of
+// shadowcomp1 decides whether the named block's light reaches it. The unnamed emitters take the face's level, less the share the
 // named blocks explain: a named level no more than a level under the face's explains it whole, and one two
 // levels under it explains none. So an unnamed light weaker than a named one beside it adds nothing.
 vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
@@ -210,6 +223,7 @@ vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
     if (count == 0 || level <= 0.0) return warm;
     vec3 front = at + normal * 0.5;
     float blockLevel = level * 15.0;
+    WalkedAround around = walkedAround(at + normal / 16.0);
     int colours[LIGHTS_PER_CELL];
     float terms[LIGHTS_PER_CELL];
     int named = 0;
@@ -218,11 +232,12 @@ vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
         uint entry = imageLoad(lightCells, lightSlot(cell, i + 1)).r;
         if (!isTintedLight(entry)) continue;
         float reach = pointReach(lightBlock(entry), lightEmission(entry), front);
-        float unwalled = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
-        explained = max(explained, unwalled * clamp(reach + 2.0 - blockLevel, 0.0, 1.0));
+        vec2 measured = measuredByLevel(reach, blockLevel);
+        explained = max(explained, measured.x * measured.y);
         float own = clamp(min(reach, blockLevel) / 15.0, 0.0, 1.0);
+        float reaches = measured.x * mix(walkedShare(around, cell, i, entry), 1.0, measured.y);
         colours[named] = lightColour(entry);
-        terms[named] = unwalled * own * own;
+        terms[named] = reaches * own * own;
         named++;
     }
     vec3 light = warm * (1.0 - explained);

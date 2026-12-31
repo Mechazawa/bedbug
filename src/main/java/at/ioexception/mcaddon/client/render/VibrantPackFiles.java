@@ -32,6 +32,7 @@ final class VibrantPackFiles {
     private static String namedBlocks;
     private static int[] pointLightColours = new int[PointLightBlocks.COLOURS];
     private static int[] pointLightColoursShown;
+    private static boolean namesLights;
 
     private VibrantPackFiles() {
     }
@@ -80,6 +81,7 @@ final class VibrantPackFiles {
     static boolean nameBlocks() {
         PointLightBlocks blocks = PointLightBlocks.of(LocalLighting.of(ActiveAddons.active().converted()));
         pointLightColours = blocks.colours();
+        namesLights = blocks.named();
         if (blocks.properties().equals(namedBlocks)) return false;
         var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
         try {
@@ -92,6 +94,11 @@ final class VibrantPackFiles {
         }
         namedBlocks = blocks.properties();
         return true;
+    }
+
+    /** Whether a lighting file of the active add-ons decides a block, {@link PointLightBlocks#named}. */
+    static boolean namesLights() {
+        return namesLights;
     }
 
     /** Hands the point lights' colours to the pack, once each time they change. */

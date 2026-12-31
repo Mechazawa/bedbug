@@ -61,3 +61,4 @@ const int SLOT_CLOUDS_DRAWN = 225; // 1 float
 const int SLOT_CLOUD_REACH = 226; // 1 float
 const int SLOT_DEBUG_TERM = 227; // 1 float
 const int SLOT_SKY_INTENSITY = 228; // 1 float
+const int SLOT_NAMED_LIGHTS = 229; // 1 float

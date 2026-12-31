@@ -185,6 +185,7 @@ public final class VibrantOptions {
         StateSlot.CASCADE_COUNT.put(state, shadowQuality.cascades.size());
         StateSlot.AIR_SLICES.put(state, VolumetricFogQuality.OPTION.get().slices);
         StateSlot.BLOCK_LIGHT_QUALITY.put(state, BlockLightQuality.OPTION.get().ordinal());
+        StateSlot.NAMED_LIGHTS.put(state, VibrantPackFiles.namesLights() ? 1 : 0);
         StateSlot.MARCH_STEPS.put(state, reflections.marchSteps);
         StateSlot.MARCH_HALVINGS.put(state, reflections.marchHalvings);
         StateSlot.PROBE_SAMPLES.put(state, reflections.probeSamples);
