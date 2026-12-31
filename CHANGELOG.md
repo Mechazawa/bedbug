@@ -3,11 +3,35 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
-## Unreleased
+## v1.15.0
 
 ### Vibrant Visuals
 - Under Point Lights, candles, candle cakes and sea pickles light the world as Java does, so a cluster
   of them no longer washes out the blocks beside it. An add-on can still make them point lights.
+- When a pack's `local_lighting.json` gives blocks different colours, each colour adds its own light,
+  as in Bedrock, and a wall stops it. Before, one named block decided the colour of a face.
+- The End flash rises and falls on Bedrock's curve and is as bright as the pack says. It is a third as
+  bright only while the ender dragon is alive.
+- The sky light on surfaces takes its strength from the whole world's lighting, as in Bedrock. A
+  biome's own lighting still sets the darkest it gets.
+- Near sunrise and sunset, shadows are cast as if the sun or the moon stands at least 10 degrees over
+  the horizon, as in Bedrock.
+- In first person, the item in your hand casts no sun shadow, also when an add-on draws it with its own
+  model. In third person it still does.
+- The fire over the view of a burning player is hidden only where the held item or arm is nearer than
+  the fire, as in Bedrock.
+
+### Add-ons
+- Particle events start their effects as Bedrock does: an effect bound to an entity stays with it when
+  a particle starts it, `particle_with_velocity` takes the event's speed, and an effect's
+  `pre_effect_expression` runs on the new effect.
+- An effect that is not bound to the entity and names no locator starts where the entity stood a tick
+  before, as in Bedrock.
+- The Vibrant Visuals Tour's menu lines fit the screen in Java.
+
+### Servers
+- A dedicated server writes each installed add-on that its world's list does not name into the list
+  as off. To turn one on, stop the server, set its entry to `"on": true` and start the server again.
 
 ### Fixes
 - Blocks an add-on builds just after a teleport are lit correctly. Part of a structure built while
