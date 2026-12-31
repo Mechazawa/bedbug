@@ -7854,10 +7854,6 @@ Decided where Mojang publishes nothing:
   (Java less Bedrock: 21 -7/-4/+16, 21s -7/-8/+6, from -1/-1/-22 and -4/-11/-38). The faces' levels
   are Bedrock's (FINDINGS-RE 52.4), and the dim walls reading brighter in Java are the volume in front
   of them. `WaterShadeClientGameTest` reads water in shade near a shaft and far from it.
-- **Not taken from the client yet:** the lighting uniforms (the block and sky ambient intensities
-  and the units of a lighting file's lux) and the point lights' radius, intensity and attenuation
-  window are set on the client's CPU and were not traced, so the lighting and point light numbers
-  elsewhere in this file stay as decided there.
 
 ## Vibrant Visuals: sky scattering
 
@@ -9097,20 +9093,28 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     `tp:lamp` a green point light, which `PointLightsClientGameTest` reads back off the floor beside
     each.
   - **A block a pack's `local_lighting.json` names colours its static block light**, under every Block
-    Light Quality, Standard included, and whatever its `light_type`: its colour, the bytes over 255,
-    times the level term `b^2` (the warm curve's red), in place of Bedrock's warm curve (read from the
-    Bedrock client 1.26.65.1, FINDINGS-RE 118.4). `staticBlockLight` in `point_lights.glsl` gives the
-    deferred pass's and the translucent forward pass's ambient term (`bedrockAmbient(lightCoord, block)`)
-    and the translucent environment term; the indirect specular of the composite pass keeps the warm
-    curve. Decided here, since Java's light keeps a level and no source and how Bedrock mixes two
-    coloured sources was not measured: a named block in the surface's light cell lights the surface
-    where its emission less the Manhattan distance to the point half a block in front of the face is
-    within a level of the face's level either way (more than a level above it, a wall stands between;
-    more than a level below it, a brighter light gives the level), fading out over the next level;
-    the block that most fully does decides, and the colour is mixed toward the warm curve by how fully.
-    `PointLightsClientGameTest` reads the floor beside the red soul lantern and the green lamp under
-    Standard, whose other channels stay under 0.3 of the coloured one, where the warm curve gives green
-    about 0.9 of red.
+    Light Quality, Standard included, whatever its `light_type`, and also with no `light_type` (read
+    from the Bedrock client 1.26.65.1, FINDINGS-RE 118.4 and 125). Each exact colour is a light of its
+    own: the blocks named with it give it the brightest of their levels, and its light is the colour,
+    the bytes over 255, times the level term `b^2` (the warm curve's red). The emitters no file names are
+    one more light, which takes the warm curve of their own level. The static block light is the sum of
+    them all, so two blocks of one colour give the brighter of the two, and two colours add, also in a
+    channel both hold. A named block never feeds the warm curve. Sky light changes none of it, and an
+    entity takes the same light (FINDINGS-RE 125.5 and 125.7). `staticBlockLight` in `point_lights.glsl`
+    gives the deferred pass's ambient term, entities included, and the translucent forward pass's
+    (`bedrockAmbient(lightCoord, block)`) and the translucent environment term; the indirect specular
+    of the composite pass keeps the warm curve. Decided here, since Java's light keeps a level and no
+    source: a named block's level at a surface is its emission less the Manhattan distance to the point
+    half a block in front of the face, no more than the face's own level, faded out over the second
+    level by which it passes the face's level (a wall then stands between). The unnamed emitters take
+    the face's level less the share the named blocks explain: a named level no more than a level under
+    the face's explains it whole, and one two levels under it explains none. So an unnamed light weaker
+    than a named one beside it adds nothing, where Bedrock adds both. `PointLightsClientGameTest` reads
+    the floor beside the red soul lantern and the green lamp under Standard, whose other channels stay
+    under 0.3 of the coloured one, where the warm curve gives green about 0.9 of red. It then reads the
+    floor between a red soul lantern and a verdant froglight the test pack names blue with no
+    `light_type`, which keeps 0.85 or more of the red of the lantern alone and of the blue of the
+    froglight alone, and the floor beside two red lanterns, which takes the red of the nearer one.
   - The block light keeps only Bedrock's ambient weight of 5.625 lux (see the ambient light above),
     and the light Java's map holds where neither light reaches is taken out of it, over the ambient
     floor, so a room is dark between its lights as Bedrock draws it before its exposure lifts the

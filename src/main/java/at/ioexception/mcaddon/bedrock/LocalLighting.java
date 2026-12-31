@@ -19,8 +19,9 @@ import java.util.Map;
  * Read from the Bedrock client 1.26.65.1 (FINDINGS-RE 117.6.4): the file holds, under
  * `minecraft:local_light_settings`, an entry per block identifier with a `light_type` of `point_light`
  * or `static_light` and an optional `light_color`. Only `point_light` makes a light, in the stated
- * colour, white where none is stated. The packs' entries are laid over each other, a later pack's
- * entry for a block replacing an earlier one's.
+ * colour, white where none is stated. An entry stating any other type, or none, is a static light.
+ * Every entry, whatever its type, colours the block's static block light (FINDINGS-RE 125.1). The packs'
+ * entries are laid over each other, a later pack's entry for a block replacing an earlier one's.
  *
  * @param blocks each block a pack names, by its Bedrock identifier
  */

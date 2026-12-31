@@ -189,17 +189,20 @@ vec3 pointScattered(vec3 at, vec3 direction, float g) {
     }
     return scattered * 3.14159265 / SURFACE_DIRECT;
 }
-// The static block light a surface at `at` takes at the block level `level` (0 to 1), as
-// surface_block_light gives it: Bedrock's warm curve, or where a block a pack's local_lighting.json names
-// lights it, that block's colour times the level term b^2, in place of the warm curve, whatever the
-// block's light_type (FINDINGS-RE 118.4, read from the Bedrock client 1.26.65.1).
+// The static block light a surface at `at` takes at the block level `level` (0 to 1). Read from the
+// Bedrock client 1.26.65.1 (FINDINGS-RE 125): every exact colour a pack's local_lighting.json names, with
+// or without a light_type, is a light of its own, and the blocks it names give it the brightest of their
+// levels; the emitters no file names are one more, which takes Bedrock's warm curve. The light is the sum:
+// the warm curve of the unnamed emitters' level, plus each colour times the level term b^2 of its own
+// level. Two blocks of one colour give the brighter of the two, and two colours add, also in a channel
+// both hold.
 //
-// Java's light keeps a level and no source. Decided here: a named block lights the surface where Java's
-// light from it alone would give the surface its level, the way pointGate measures a point light: its
-// emission less the Manhattan distance to the point in front of the face is no more than a level above
-// the face's level (else a wall stands between) and no more than a level below it (else a brighter light
-// gives the level), fading out over the next level either way. Of the named blocks in the light cell, the one that most fully does
-// decides, and the colour is mixed toward the warm curve by how fully it does.
+// Java's light keeps a level and no source. Decided here: a named block's level at the surface is its
+// emission less the Manhattan distance to the point in front of the face, no more than the face's level,
+// faded out over the second level by which it passes the face's level (a wall then stands between), the
+// way pointGate measures a point light. The unnamed emitters take the face's level, less the share the
+// named blocks explain: a named level no more than a level under the face's explains it whole, and one two
+// levels under it explains none. So an unnamed light weaker than a named one beside it adds nothing.
 vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
     vec3 warm = surface_block_light(level);
     ivec3 cell;
@@ -207,18 +210,31 @@ vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
     if (count == 0 || level <= 0.0) return warm;
     vec3 front = at + normal * 0.5;
     float blockLevel = level * 15.0;
-    float best = 0.0;
-    vec3 colour = vec3(1.0);
+    int colours[LIGHTS_PER_CELL];
+    float terms[LIGHTS_PER_CELL];
+    int named = 0;
+    float explained = 0.0;
     for (int i = 0; i < count; i++) {
         uint entry = imageLoad(lightCells, lightSlot(cell, i + 1)).r;
         if (!isTintedLight(entry)) continue;
         float reach = pointReach(lightBlock(entry), lightEmission(entry), front);
-        float share = clamp(blockLevel + 2.0 - reach, 0.0, 1.0) * clamp(reach + 2.0 - blockLevel, 0.0, 1.0);
-        if (share > best) {
-            best = share;
-            colour = pointLightColour(lightColour(entry));
-        }
+        float unwalled = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
+        explained = max(explained, unwalled * clamp(reach + 2.0 - blockLevel, 0.0, 1.0));
+        float own = clamp(min(reach, blockLevel) / 15.0, 0.0, 1.0);
+        colours[named] = lightColour(entry);
+        terms[named] = unwalled * own * own;
+        named++;
     }
-    return mix(warm, colour * level * level, best);
+    vec3 light = warm * (1.0 - explained);
+    for (int i = 0; i < named; i++) {
+        bool brightest = true;
+        for (int j = 0; j < named; j++) {
+            if (j != i && colours[j] == colours[i] && (terms[j] > terms[i] || (terms[j] == terms[i] && j < i))) {
+                brightest = false;
+            }
+        }
+        if (brightest) light += pointLightColour(colours[i]) * terms[i];
+    }
+    return light;
 }
 #endif

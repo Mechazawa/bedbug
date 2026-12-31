@@ -51,6 +51,13 @@ import java.util.stream.IntStream;
  * static block light take their colour too, in place of Bedrock's warm curve: the floor beside each
  * is red or green, its other channels under {@link #STATIC_TINT} of that one.
  *
+ * Then, under Standard, each exact colour a lighting file names is a static light of its own: the
+ * floor beside a red soul lantern a block off and a verdant froglight two blocks off, which the file
+ * names blue with no `light_type`, takes the red of the lantern alone and the blue of the froglight
+ * alone, each {@link #CLASS_KEPT} of it or more. A rule that let the brightest named block decide drew
+ * that floor blue and no red. A second soul lantern two blocks off on the other side adds nothing: the
+ * floor takes {@link #SAME_COLOUR} of the nearer lantern's red at most, where a sum gives 1.8 of it.
+ *
  * Then a wall of concrete splits the room beside a lantern. Bedbug draws no point light shadows,
  * and Java's block light reaches nothing past the wall, so the floor behind it is no brighter with
  * Point Lights on than off: a point light that reached through walls lit the walls of a cave from the
@@ -92,6 +99,10 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
      * Standard. The warm curve gives green about 0.9 of red near a light.
      */
     private static final double STATIC_TINT = 0.3;
+    /** The least share a colour keeps of the light it gives alone, with a light of another colour beside it. */
+    private static final double CLASS_KEPT = 0.85;
+    /** The most two blocks of one colour give against the nearer one alone. */
+    private static final double SAME_COLOUR = 1.15;
     /** The floor beside a block that sheds light and is no point light, Point Lights on against off. */
     private static final double STATIC = 1.1;
     private static final int SCENE_WINDOW = 5;
@@ -169,6 +180,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             volumetricLightsKeepJavasLight(context, world, shaders, floor);
             staticLights(context, world, floor);
             packLighting(context, world, floor);
+            colourClasses(context, world, floor);
             wallStopsLight(context, world, shaders, floor);
             ceilingOnTheGridsTop(context, world, shaders, floor);
             edgeOfReach(context, world, shaders, floor);
@@ -285,6 +297,42 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             });
         world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:air");
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
+    }
+
+    private static void colourClasses(ClientGameTestContext context, TestSingleplayerContext world, int floor) {
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+        Vec3 point = new Vec3(0.5, floor + 1, 0.5);
+        Stage.lookAt(context, point);
+        String red = "-1 " + (floor + 1) + " 0 minecraft:soul_lantern";
+        String blue = "2 " + (floor + 1) + " 0 minecraft:verdant_froglight";
+        String secondRed = "2 " + (floor + 1) + " 0 minecraft:soul_lantern";
+        double[] redAlone = staticColour(context, world, floor, point, List.of(red));
+        double[] blueAlone = staticColour(context, world, floor, point, List.of(blue));
+        double[] both = staticColour(context, world, floor, point, List.of(red, blue));
+        double[] twoReds = staticColour(context, world, floor, point, List.of(red, secondRed));
+        Assert.that(blueAlone[0] <= STATIC_TINT * blueAlone[2] && blueAlone[1] <= STATIC_TINT * blueAlone[2],
+            () -> "the verdant froglight, named blue with no light_type, lights the floor " + Arrays.toString(blueAlone)
+                + ".");
+        Assert.that(both[0] >= CLASS_KEPT * redAlone[0] && both[2] >= CLASS_KEPT * blueAlone[2], () -> "the red"
+            + " lantern and the blue froglight light the floor " + Arrays.toString(both) + ", against "
+            + Arrays.toString(redAlone) + " and " + Arrays.toString(blueAlone) + " alone.");
+        Assert.that(twoReds[0] <= SAME_COLOUR * redAlone[0], () -> "two red lanterns light the floor "
+            + Arrays.toString(twoReds) + ", against " + Arrays.toString(redAlone) + " from the nearer alone.");
+        world.getServer().runCommand("fill -1 " + (floor + 1) + " 0 2 " + (floor + 1) + " 0 minecraft:air");
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
+    }
+
+    /** The scene light of the floor at `point` with only the blocks `placed` shedding light in the room. */
+    private static double[] staticColour(ClientGameTestContext context, TestSingleplayerContext world, int floor,
+        Vec3 point, List<String> placed) {
+        world.getServer().runCommand("fill -1 " + (floor + 1) + " 0 2 " + (floor + 1) + " 0 minecraft:air");
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+            BlockPos.containing(point.add(0, 0.5, 0))) == 0, PATIENCE, () -> "the room never went dark.");
+        placed.forEach(block -> world.getServer().runCommand("setblock " + block));
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+            BlockPos.containing(point.add(0, 0.5, 0))) > 0, PATIENCE, () -> placed + " never lit the room.");
+        Worlds.waitForChunks(world);
+        return sceneColour(context);
     }
 
     /** The mean scene light, in Bedrock's lux, of each channel of a window in the middle of the next frame. */
