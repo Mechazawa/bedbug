@@ -4526,7 +4526,9 @@ edge of what a player tracks (`ChunkHolder.broadcastChanges` asks `getPlayers(po
 still waiting to be sent counts as untracked), so a chunk whose neighbours have all arrived keeps that
 light for good: the tour once drew half its light shafts hall at sky light 0, the edge on a chunk line.
 `UnlitBlockCheckMixin` keeps such a check, and `ClientLevelUnlitChecksMixin` checks the block again
-and spreads the chunk's light sources once the chunk's light is on (`UnlitBlockChecks`).
+and spreads the light sources of the chunk and of the loaded chunks round it once all their light is on
+(`UnlitBlockChecks`). It waits for the neighbours because a chunk whose light goes on fills its open
+sky without spreading it, so a chunk lit before its neighbour stayed too dark along their shared edge.
 `UnlitChunkLightClientGameTest` holds the queue (`LightQueue.held`) to make the order certain.
 
 ## Graphics API: Vulkan

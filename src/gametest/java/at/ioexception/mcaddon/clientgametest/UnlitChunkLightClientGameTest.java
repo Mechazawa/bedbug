@@ -18,7 +18,9 @@ import net.minecraft.world.level.block.Blocks;
  * so a roof set in between leaves the section under it at sky light 0 unless the client checks it again
  * (`UnlitBlockChecks`). The test holds the client's light queue (`LightQueue.held`) across the teleport
  * and the build, which makes that order certain, then lets it go and reads the client's sky light
- * against the server's round the roof.
+ * against the server's round the roof. The roof reaches to the chunk's east edge, and the reads go on
+ * into the chunk beside it, whose open sky lights the edge of the roofed chunk only when that chunk's
+ * light is spread again after its neighbour's light is on.
  */
 public final class UnlitChunkLightClientGameTest implements FabricClientGameTest {
     private static final int CENTRE = 4008;
@@ -42,7 +44,7 @@ public final class UnlitChunkLightClientGameTest implements FabricClientGameTest
                     .lightOnInColumn(SectionPos.getZeroNode(chunk, chunk))),
                     () -> "The chunk's light was on before the queue was let go");
                 world.getServer().runCommand("fill " + (CENTRE - 6) + " " + ROOF + " " + (CENTRE - 6) + " "
-                    + (CENTRE + 5) + " " + ROOF + " " + (CENTRE + 5) + " stone");
+                    + (CENTRE + 7) + " " + ROOF + " " + (CENTRE + 5) + " stone");
                 BlockPos roof = new BlockPos(CENTRE, ROOF, CENTRE);
                 Worlds.waitForClient(context, client -> client.level.getBlockState(roof).is(Blocks.STONE), 200,
                     () -> "The client never received the roof");
@@ -53,8 +55,8 @@ public final class UnlitChunkLightClientGameTest implements FabricClientGameTest
             context.waitTicks(40);
             List<String> wrong = new ArrayList<>();
             for (int y : new int[] {ROOF - 2, ROOF - 1, ROOF + 2}) {
-                for (int offset = -7; offset <= 7; offset += 2) {
-                    BlockPos pos = new BlockPos(CENTRE + offset, y, CENTRE + offset / 2);
+                for (int offset = -7; offset <= 12; offset++) {
+                    BlockPos pos = new BlockPos(CENTRE + offset, y, CENTRE + offset / 3);
                     int client = context.computeOnClient(minecraft -> minecraft.level
                         .getBrightness(LightLayer.SKY, pos));
                     int server = world.getServer().computeOnServer(minecraft -> minecraft.overworld()
