@@ -12,7 +12,7 @@ vec3 pointLightColour(int index) {
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 layout(r32ui) uniform readonly uimage3D lightCells;
-layout(r32ui) uniform readonly uimage3D lightReach;
+layout(rg32ui) uniform readonly uimage3D lightReach;
 
 // How many lights the cell holding `at` (in blocks from the grid's corner) lists, none outside the grid.
 int lightsAround(vec3 at, out ivec3 cell) {
@@ -44,17 +44,21 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 sour
 // surface along its normal: a face lying on the boundary of two cells, or of the grid, otherwise takes
 // either cell from one pixel to the next, as the depth it was read back from rounds.
 //
-// The block light Java spread decides whether a light near the surface reaches it. Java's light falls
-// one level a block along the shortest open way, so a light of level L a Manhattan distance d from the
-// point in front of the face gives it about L - d where nothing stands between them, and no more than
-// L - d - 2 where a wall does. The face's block light `blockLevel` (0 to 15), as its corners blend it,
-// may fall a level short of that, so the light fades out between one and two levels short and is gone
-// behind a wall. Java's light reaches nothing past d = L, where a point light reaches lightRadius, so
-// over the outer half of L the walk of shadowcomp1 takes over from the block light: whether nothing
-// stops the light on its way to the middles of the blocks round the point a sixteenth of a block in
-// front of the face (`lightReach`), blended between the eight nearest middles as a texture is between
-// its texels (WalkedAround), leaving out the blocks that stop light, so the blend never reaches past a
-// wall. Both are measured from points, so neither steps at a block's edge.
+// Near the light, Java's block light and the voxel grid decide together whether it reaches a surface.
+// Java's light falls one level a block along the shortest open way, so a light of level L a Manhattan
+// distance d from the point in front of the face gives it about L - d where nothing stands between them,
+// and no more than L - d - 2 where a wall does. The face's block light `blockLevel` (0 to 15), as its
+// corners blend it, may fall a level short of that, so the light fades out between one and two levels
+// short and is gone behind a wall. A face's level may also come from a brighter light, which says nothing
+// of this one, so the light must also reach the block in front of the face along the straight line or
+// along a path of the Manhattan length that crosses the axes one after another (`lightReach`'s green, shadowcomp1),
+// the way Java's light reaches L - d. A light buried in rock reaches no face of a cave that way, and a
+// light round a corner of a room does. Java's light reaches nothing past d = L, where a point light reaches
+// lightRadius, so over the outer half of L the straight walk of shadowcomp1 takes over: whether nothing
+// stops the light on its way to the middles of the blocks round the point a sixteenth of a block in front
+// of the face (`lightReach`'s red). Each grid answer is blended between the eight nearest middles as a texture
+// is between its texels (WalkedAround), leaving out the blocks that stop light, so the blend never reaches
+// past a wall. Both are measured from points, so neither steps at a block's edge.
 //
 // Under Point Lights+ (`shadowed`) a light that a block stops on its way to the point a twentieth of a
 // block in front of the face (`face`, the face's own normal) gives the face's front nothing.
@@ -84,6 +88,7 @@ float pointReach(ivec3 source, float emission, vec3 point) {
 struct WalkedAround {
     ivec3 blocks[8];
     uint reached[8];
+    uint rounded[8];
     float weights[8];
 };
 
@@ -99,15 +104,18 @@ WalkedAround walkedAround(vec3 point) {
         bool inGrid = all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID));
         bool open = inGrid && imageLoad(lightStops, block).r == 0u;
         around.blocks[corner] = block;
-        around.reached[corner] = open ? imageLoad(lightReach, block).r : 0u;
+        uvec2 walks = open ? imageLoad(lightReach, block).rg : uvec2(0u);
+        around.reached[corner] = walks.r;
+        around.rounded[corner] = walks.g;
         around.weights[corner] = open ? along.x * along.y * along.z : 0.0;
     }
     return around;
 }
 
 // The share of the walks round a point that found nothing stopping `entry`, the `slot`th light of
-// `cell`. A block in another cell keeps its own list, where the same light has a slot of its own or none.
-float walkedShare(WalkedAround around, ivec3 cell, int slot, uint entry) {
+// `cell`: the straight walks of lightReach's red, or with `roundCorners` those of its green. A block in
+// another cell keeps its own list, where the same light has a slot of its own or none.
+float walkedShare(WalkedAround around, ivec3 cell, int slot, uint entry, bool roundCorners) {
     float reached = 0.0;
     float total = 0.0;
     for (int corner = 0; corner < 8; corner++) {
@@ -124,21 +132,32 @@ float walkedShare(WalkedAround around, ivec3 cell, int slot, uint entry) {
             if (at < 0) continue;
         }
         total += weight;
-        reached += weight * float(around.reached[corner] >> uint(at) & 1u);
+        uint bits = roundCorners ? around.rounded[corner] : around.reached[corner];
+        reached += weight * float(bits >> uint(at) & 1u);
     }
     return total > 0.0 ? reached / total : 0.0;
 }
 
+// How far Java's block light `blockLevel` at a face whose point in front of it lies at `reach` from a
+// light measures that light. A face more than a level short of the light's reach lies behind a wall from
+// it (unwalled, the first), and one more than a level past it takes its level from a brighter light (the
+// second, how far this light explains the level), each fading over the next level.
+vec2 measuredByLevel(float reach, float blockLevel) {
+    return clamp(vec2(blockLevel - reach, reach - blockLevel) + 2.0, 0.0, 1.0);
+}
+
 // The share of the cell's `slot`th light that reaches the face whose point in front of it is `front`:
-// Java's block light `blockLevel` measures it near the light, and the walks `around` past Java's reach.
+// near the light Java's block light `blockLevel` and the grid's paths round corners, past Java's reach
+// the straight walks, both from the walks `around`.
 float pointGate(ivec3 cell, int slot, ivec3 source, float emission, vec3 front, float blockLevel,
     WalkedAround around) {
     float reach = pointReach(source, emission, front);
     float near = smoothstep(0.0, 0.5 * emission, reach);
-    float gate = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
-    if (near >= 1.0) return gate;
     uint entry = imageLoad(lightCells, lightSlot(cell, slot + 1)).r;
-    return mix(walkedShare(around, cell, slot, entry), gate, near);
+    float nearGate = near > 0.0
+        ? measuredByLevel(reach, blockLevel).x * walkedShare(around, cell, slot, entry, true) : 0.0;
+    if (near >= 1.0) return nearGate;
+    return mix(walkedShare(around, cell, slot, entry, false), nearGate, near);
 }
 
 vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float subsurface, float blockLevel,
@@ -199,22 +218,22 @@ vec3 pointScattered(vec3 at, vec3 direction, float g) {
 //
 // Java's light keeps a level and no source. Decided here: a named block's level at the surface is its
 // emission less the Manhattan distance to the point in front of the face, no more than the face's level,
-// faded out over the second level by which it passes the face's level, and it counts only by the share of
-// the walks round the point a sixteenth of a block in front of the face that find nothing stopping its
-// light (walkedShare). The face's level alone cannot tell a wall: a face another light lights brighter
-// passes the level test for a named block behind rock. The walk is straight, so a named colour stops at
-// a corner its light would bend round in Bedrock. The unnamed emitters take the face's level, less the
-// share the named blocks explain: a named level no more than a level under the face's explains it whole,
-// and one two levels under it explains none. So an unnamed light weaker than a named one beside it adds
-// nothing.
+// faded out over the second level by which it passes the face's level (a wall then stands between), and
+// it counts only by the share of the blocks round the point a sixteenth of a block in front of the face
+// that its light reaches along the straight line or round a corner along a path of the Manhattan length,
+// as pointGate measures a point light near it (walkedShare). The face's level alone cannot tell a wall: a
+// face another light lights brighter passes the level test for a named block behind rock. The unnamed
+// emitters take the face's level, less the share the named blocks that reach it explain: a named level no
+// more than a level under the face's explains it whole, and one two levels under it explains none. So an
+// unnamed light weaker than a named one beside it adds nothing.
 vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
     vec3 warm = surface_block_light(level);
     ivec3 cell;
     int count = lightsAround(at + normal / 16.0, cell);
     if (count == 0 || level <= 0.0) return warm;
     vec3 front = at + normal * 0.5;
-    WalkedAround around = walkedAround(at + normal / 16.0);
     float blockLevel = level * 15.0;
+    WalkedAround around = walkedAround(at + normal / 16.0);
     int colours[LIGHTS_PER_CELL];
     float terms[LIGHTS_PER_CELL];
     int named = 0;
@@ -223,12 +242,12 @@ vec3 staticBlockLight(vec3 at, vec3 normal, float level) {
         uint entry = imageLoad(lightCells, lightSlot(cell, i + 1)).r;
         if (!isTintedLight(entry)) continue;
         float reach = pointReach(lightBlock(entry), lightEmission(entry), front);
-        float unwalled = clamp(blockLevel + 2.0 - reach, 0.0, 1.0);
-        if (unwalled > 0.0 && reach > 0.0) unwalled *= walkedShare(around, cell, i, entry);
-        explained = max(explained, unwalled * clamp(reach + 2.0 - blockLevel, 0.0, 1.0));
+        vec2 measured = measuredByLevel(reach, blockLevel);
         float own = clamp(min(reach, blockLevel) / 15.0, 0.0, 1.0);
+        float reaches = measured.x * walkedShare(around, cell, i, entry, true);
+        explained = max(explained, reaches * measured.y);
         colours[named] = lightColour(entry);
-        terms[named] = unwalled * own * own;
+        terms[named] = reaches * own * own;
         named++;
     }
     vec3 light = warm * (1.0 - explained);
