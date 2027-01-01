@@ -471,8 +471,9 @@ fun clientExit(process: Process, directory: File): Int =
         ?: process.exitValue()
 
 /**
- * The line of a failed client's output that says why: a hang, the signal that ended the JVM, or the
- * exception the test framework reports, else the first exception after `test` started.
+ * The line of a failed client's output that says why: a hang, the signal that ended the JVM, the
+ * exception of the game's crash report or of the test framework, else the first exception after `test`
+ * started. The game logs exceptions it carries on from, so the first one is often not the cause.
  */
 fun clientFailure(output: File, test: String): String? {
     val lines = output.readLines()
@@ -481,6 +482,7 @@ fun clientFailure(output: File, test: String): String? {
     return lines.firstOrNull { "CLIENT GAME TEST HANG" in it }
         ?: lines.firstOrNull { "Terminating due to java.lang.OutOfMemoryError" in it }
         ?: lines.firstOrNull { Regex("^#\\s+SIG[A-Z]+ \\(").containsMatchIn(it) }?.removePrefix("#")?.trim()
+        ?: lines.dropWhile { "---- Minecraft Crash Report ----" !in it }.firstOrNull { exception.containsMatchIn(it) }
         ?: afterStart.dropWhile { "Client gametests failed" !in it }.firstOrNull { exception.containsMatchIn(it) }
         ?: afterStart.firstOrNull { exception.containsMatchIn(it) }
 }

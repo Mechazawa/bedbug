@@ -642,8 +642,9 @@ These are the checks it runs, and what each one catches:
   The build hands each client its classes by simple name in `mcaddon.clientTests`;
   `ClientGameTestRunnerMixin` filters Fabric's runner list by it through `TestShard`, which keeps
   the list's order and wraps each entry so it logs `Client game test started: <class>` as it starts. A failed
-  client is reported with its shard, the last class started and its first error or hang line, and
-  the task fails when any client does. The classes are shared out longest first, each to the shard
+  client is reported with its shard, the last class started and the line saying why (a hang, the JVM's
+  signal, the crash report's or the test framework's exception, else the first exception after that class
+  started), and the task fails when any client does. The classes are shared out longest first, each to the shard
   with the fewest seconds so far, by `gradle/client-game-test-seconds.properties`; a class it does
   not list counts as the average. The file holds the median seconds per class on the Check
   workflow's runner, which `tools/ci/client-test-seconds.py` reads off the start lines of the

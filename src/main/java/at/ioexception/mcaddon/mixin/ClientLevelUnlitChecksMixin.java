@@ -9,12 +9,15 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.lighting.LevelLightEngine;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 /**
@@ -27,11 +30,19 @@ import java.util.List;
  * the loaded chunks round it are spread again as a server spreads a new chunk's. A neighbour lit later
  * fills its open sky without spreading it, so the chunk waits for its neighbours, or the light from
  * across the edge never reaches it.
+ *
+ * Nothing is handed over while light updates from the server are still queued. A chunk can read as lit
+ * before its queued update has told the light engine which of its sections hold blocks, and spreading
+ * the sources of such a section makes the light engine throw.
  */
 @Mixin(ClientLevel.class)
 public abstract class ClientLevelUnlitChecksMixin implements UnlitBlockChecks {
     @Unique
     private final Long2ObjectOpenHashMap<LongOpenHashSet> mcaddonUnlitChecks = new Long2ObjectOpenHashMap<>();
+
+    @Shadow
+    @Final
+    private Deque<Runnable> lightUpdateQueue;
 
     @Override
     public void mcaddon$checkOnceLit(BlockPos pos) {
@@ -41,7 +52,7 @@ public abstract class ClientLevelUnlitChecksMixin implements UnlitBlockChecks {
 
     @Inject(method = "update", at = @At("TAIL"))
     private void mcaddon$checkLitChunks(CallbackInfo info) {
-        if (mcaddonUnlitChecks.isEmpty()) return;
+        if (mcaddonUnlitChecks.isEmpty() || !lightUpdateQueue.isEmpty()) return;
         ClientLevel level = (ClientLevel) (Object) this;
         LevelLightEngine engine = level.getChunkSource().getLightEngine();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
