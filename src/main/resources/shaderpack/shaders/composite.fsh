@@ -175,7 +175,7 @@ vec4 cameraVolumeAt(vec2 pixel, float viewDepth) {
         share.y);
 #else
     // Without custom images nothing holds the volume, so the pixel marches its own ray.
-    return marchCameraVolume(pixel, min(viewDepth, volumeFar()), stepOffset(pixel), ivec2(-1));
+    return marchCameraVolume(pixel, min(viewDepth, volumeFar()), stepOffset(pixel), 0, 1);
 #endif
 }
 
