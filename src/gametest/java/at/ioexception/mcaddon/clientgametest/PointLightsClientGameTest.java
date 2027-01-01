@@ -123,9 +123,6 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final double STATIC = 1.1;
     private static final double WALLED_TINT = 1.1;
     private static final int SCENE_WINDOW = 5;
-    /** The most two readings of a settled frame differ by, as a share of the brighter. */
-    private static final double SETTLED = 0.01;
-    private static final int SETTLE_READINGS = 20;
     /**
      * A dark floor under Volumetric Lights alone against Standard. Neither relights a surface, so the
      * frame keeps Java's light; exposed as Bedrock's light, the dark room came out several times brighter.
@@ -381,7 +378,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             && client.level.getBrightness(LightLayer.BLOCK, new BlockPos(0, floor + 1, 0)) == 14, PATIENCE,
             () -> block + " never settled in the concrete.");
         Worlds.waitForChunks(world);
-        return settledColour(context);
+        return sceneColour(context);
     }
 
     private static void walledColour(ClientGameTestContext context, TestSingleplayerContext world, int floor) {
@@ -428,33 +425,23 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             return brightest > 0 && client.level.getBrightness(LightLayer.BLOCK, above) == brightest;
         }, PATIENCE, () -> placed + " never lit the room.");
         Worlds.waitForChunks(world);
-        return settledColour(context);
+        return sceneColour(context);
     }
 
     /**
-     * The scene light of the middle of the frame once two readings ten ticks apart agree. In about one run
-     * in six the first reading after the soul lantern was set read the floor beside it a bright bluish
-     * white, three times the lantern's red, with Java's light already settled, and the next reading as it
-     * should be.
+     * The next frame ten ticks on, with no particle in it. The end rod, the torch and the candles shed
+     * particles that drift for seconds after the block is gone, and one crossing the window read the
+     * floor a bright bluish white, three times the soul lantern's red, where frames come slowly.
      */
-    private static double[] settledColour(ClientGameTestContext context) {
-        double[] last = sceneColour(context);
-        for (int reading = 0; reading < SETTLE_READINGS; reading++) {
-            double[] next = sceneColour(context);
-            double[] before = last;
-            if (IntStream.range(0, 3).allMatch(channel -> Math.abs(next[channel] - before[channel])
-                <= SETTLED * Math.max(Math.max(next[channel], before[channel]), 0.1))) {
-                return next;
-            }
-            last = next;
-        }
-        throw new AssertionError("the scene light never settled: " + Arrays.toString(last) + ".");
+    private static UngradedFrame.Frame quietFrame(ClientGameTestContext context) {
+        context.waitTicks(10);
+        context.runOnClient(client -> client.particleEngine.clearParticles());
+        return UngradedFrame.next(context);
     }
 
     /** The mean scene light, in Bedrock's lux, of each channel of a window in the middle of the next frame. */
     private static double[] sceneColour(ClientGameTestContext context) {
-        context.waitTicks(10);
-        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        UngradedFrame.Frame frame = quietFrame(context);
         double[] sum = new double[3];
         IntStream.range(0, SCENE_WINDOW * SCENE_WINDOW).forEach(index -> {
             float[] scene = frame.sceneAt(frame.width() / 2 + index % SCENE_WINDOW - SCENE_WINDOW / 2,
@@ -468,8 +455,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
 
     /** The mean scene luminance, in Bedrock's lux, of a small window in the middle of the next frame. */
     private static double sceneLuminance(ClientGameTestContext context) {
-        context.waitTicks(10);
-        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        UngradedFrame.Frame frame = quietFrame(context);
         return IntStream.range(0, SCENE_WINDOW * SCENE_WINDOW).mapToDouble(index -> {
             float[] scene = frame.sceneAt(frame.width() / 2 + index % SCENE_WINDOW - SCENE_WINDOW / 2,
                 frame.height() / 2 + index / SCENE_WINDOW - SCENE_WINDOW / 2);
