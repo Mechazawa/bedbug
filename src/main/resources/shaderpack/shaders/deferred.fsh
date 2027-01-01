@@ -58,6 +58,10 @@ const int colortex12Format = RGBA16F;
 const vec4 colortex12ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex13Format = R16F;
 const vec4 colortex13ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+// The screen space reflection's march of each pixel and its gap fills: the hit's place on screen and the
+// confidence (composite, composite1), at a float's precision so a hit lands on its own texel.
+const int colortex14Format = RGBA32F;
+const int colortex15Format = RGBA32F;
 */
 
 uniform sampler2D colortex0;

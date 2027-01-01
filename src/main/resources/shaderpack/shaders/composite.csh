@@ -1,6 +1,6 @@
 #version 430 compatibility
 
-// The volume the camera is in, built once a frame for composite.fsh to read (camera_volume.glsl): per
+// The volume the camera is in, built once a frame for composite2.fsh to read (camera_volume.glsl): per
 // froxel, a tile of VOLUME_TILE by VOLUME_TILE pixels by one depth slice, as Bedrock's PopulateVolume
 // lights each froxel and its VolumeScattering integrates them front to back. Four invocations a tile
 // each march the middle ray of a quarter of it, each step placed at its own quarter of the way through

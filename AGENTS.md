@@ -3235,7 +3235,7 @@ that light came out at about 0.4 of Bedrock's lux in a dark frame. Where Bedrock
 histogram's floor of 2^-3 (a closed room lit by the ambient floor, a forest at midnight) nothing
 exposes that back, and the Bedrock pairs' closed room (scene 10) showed at 7 against Bedrock's 23.
 So while the grade reads the frame as a scene (`StateSlot.GRADE_READS_SCENE`, `ColourGrading.current().toneMaps()`)
-`composite.fsh` hands every pixel with geometry on as `generic` of its light over `SURFACE_PER_LUX`
+`composite2.fsh` hands every pixel with geometry on as `generic` of its light over `SURFACE_PER_LUX`
 times the reference exposure (`GENERIC_CURVE`, `GENERIC_CROSS_SATURATION` and `REFERENCE_EXPOSURE`), which the grade's inverse reads back as exactly
 that light in lux. The sky stays Java's colour, and a pixel Java's fog took is mixed back toward its
 unscaled colour by the fog's share, so the fog meets the sky as before. With the scene in lux the
@@ -3270,7 +3270,7 @@ value above one, which Java's own frame never holds, is that many times the expo
 at `GENERIC_TOP` is read as over `ToneMapper.PAST_TOP` (1.01; `topExposed`, and `genericTopExposed` and
 `PAST_TOP` in `post_chain.glsl`), colour kept, and `beyondGeneric` gives it nothing back, as it is scene
 light already. Bedbug Vibrant hands every pixel on through `genericHandedOn` (`sceneShown` in
-`composite.fsh`, the sky through `skyOf` in `atmosphere.glsl`, the sun in `gbuffers_skytextured.fsh`):
+`composite2.fsh`, the sky through `skyOf` in `atmosphere.glsl`, the sun in `gbuffers_skytextured.fsh`):
 `generic` of its light up to the top, and past it that light over the top times `PAST_TOP`. **The top
 is never handed on as exactly one.** One is Java's own white, which `beyondGeneric` draws a quarter
 brighter in linear light than the top, and the pack's sixteen bit target rounds any value within about
@@ -3281,10 +3281,10 @@ its pixels about 22 levels over the ones beside them. `SunRingClientGameTest` re
 draws Java's sky, and Java adds its sun with its glow, the moon, the stars and the sunrise band over
 it. Over Java's noon sky, whose blue is one, the glow went past one, which the grade read as light past
 the top, so the glow drew without the colour `beyondGeneric` gives Java's sky back: a darker disc round
-the sun with the stepped edge of the glow's 32 texels. `composite.fsh` stops such a sky pixel at one,
+the sun with the stepped edge of the glow's 32 texels. `composite2.fsh` stops such a sky pixel at one,
 as Java's own eight bit frame does, and `SunRingClientGameTest` reads that sky with the sky scattering
 and the air off. A lit surface is never cut at one before it is handed on: `deferred.fsh` and the indirect
-specular in `composite.fsh` keep light past one in the sixteen bit target. Cut per channel, the sun's
+specular in `composite2.fsh` keep light past one in the sixteen bit target. Cut per channel, the sun's
 highlight on a smooth yellow metal showed red and green equal, a flat pale yellow, where Bedrock's HDR
 frame keeps the metal's hue; `MetalHighlightClientGameTest` reads it on `tp:brass`. The sky is handed on
 the same way, so the glow round the sun keeps its light past the top
@@ -8601,7 +8601,7 @@ distances wherever Bedbug painted a fog (an add-on's air, the weather mix, lava 
 Iris's copy, with its 0 to 1024 default left out, only where it painted none. `RainFogClientGameTest`
 reads two black walls in `tp:glade`'s rain, 20 and 44 blocks off. A far pixel the
 fog took is handed to the grade as the sky it fades into, with the air over it as over the sky, and
-its lit share takes the air in its own light first (`composite.fsh`).
+its lit share takes the air in its own light first (`composite2.fsh`).
 
 **The lit frame is handed on in sRGB.** The deferred and composite passes and the clouds write
 `encodeSrgb` of their linear light, and read the frame back with `decodeSrgb`, because the colour
@@ -8986,7 +8986,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   last slice (`volumetric_fog_configuration.pc.*.json`, `VolumeScattering`). As Bedrock keeps its
   volume per froxel, a tile of 8 by 8 pixels by a depth slice, `composite.csh` marches each tile once
   a frame and stores in the image `cameraVolume` (`camera_volume.glsl`) the light scattered and the
-  transmittance from the eye to the end of every step; `composite.fsh` reads them for each pixel at
+  transmittance from the eye to the end of every step; `composite2.fsh` reads them for each pixel at
   its own view depth, mixing the four tiles round the pixel and the two step ends round its depth
   linearly. A translucent layer and a raindrop over the pixel read the same volume at their own
   distance. Decided here, where Bedrock filters a froxel over frames: a tile is four marches, one along
@@ -9041,7 +9041,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   takes the air to the volume's far end, and a cloud the air to the point where its ray meets the
   cloud slab. A lit cloud takes the air in its own light before it is handed on; the sky, already
   shown through `generic`, is read back into the grade's scene light to take it (`airOverShown` in
-  `composite.fsh`), and is left alone where no air lies, since a reading back stops at the top of
+  `composite2.fsh`), and is left alone where no air lies, since a reading back stops at the top of
   `generic`. `PackAirClientGameTest` reads the sky 60 degrees up through
   `tp:haze` as `Volumetric.Volume.shade` sees it to `Volumetric.Volume.REACH`.
 - **Point Lights** (Block Light Quality, `VibrantVisuals.POINT_LIGHTS`, bit 6 of `StateSlot.PARTS`, Standard by
@@ -9459,7 +9459,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   diffuse term, as Bedrock's `DeferredWater` does (FINDINGS-RE 110, read from the Bedrock client
   1.26.65.1): the sun glint's `waterSunSpecular` (GGX at the texel's roughness, at least 0.05, from
   water's 0.02) by the water normal, times the light's radiance at the point light falloff, added beside
-  the sun glint before the fog and the volume (`pointGlint` in `composite.fsh`). Bedrock gates it by the
+  the sun glint before the fog and the volume (`pointGlint` in `composite2.fsh`). Bedrock gates it by the
   point light shadow alone. Decided here, as for every surface: Java's block light at the surface gates
   it as `pointLit` gates an opaque face, and under Point Lights+ the voxel walk from a twentieth of a
   block above the surface does too, so a light in the rock gives no glint. Bedrock multiplies the sum by
@@ -9564,7 +9564,7 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   There it fogs toward the fog colour, not the sky term (`AtmosphericScatteringToggles.y`),
   which the rows mark in `curveSaturation.z`, water's mark being
   `curveSaturation.y`. `FogClientGameTest.media` reads the rows in lava and in powder snow. Every pixel under
-  water is mixed toward its term in the pixel's direction (`underwaterFog` in `composite.fsh`, toward
+  water is mixed toward its term in the pixel's direction (`underwaterFog` in `composite2.fsh`, toward
   Bedrock's underground fog colour (0, 0.016, 0.016) where the sky light is under 0.9375) by the
   water fog's share at its distance, before the water's volume, and an indirect specular is weighed
   by the share the fog leaves. The distances are the water block blended down the fog stack, each
@@ -9651,7 +9651,7 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   floor by the darkest tenth of the points, since one frame in a loaded run read a single point
   darker.
 - **Motes** float in the water while the eye is under it (`moteAlongListed` and `withMote` in
-  `composite.fsh`), as Bedrock's weather pass draws them there (FINDINGS-RE sections 63 and 75, read
+  `composite2.fsh`), as Bedrock's weather pass draws them there (FINDINGS-RE sections 63 and 75, read
   from the Bedrock client 1.26.65.1): ten layers, each a field of 92 motes repeating every 30 blocks,
   in a cube of 30 blocks a side centred 15 blocks ahead of the eye along the view, so each mote of a
   layer shows there once. Each mote is a quad facing the eye from its place 0.05 blocks along the way
@@ -9836,8 +9836,22 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   the fade over the last quarter of the steps (`fading_distance` 0.75), the hit's
   back face, and roughness, which fades screen space reflections out from 0.3 to 0.4
   (`roughness_fade_start` and `roughness_cutoff`, which Mojang's reflections page also states). The hit
-  reads this frame's lit colour where Bedrock reads the last frame's, and no gap filling or temporal
-  accumulation runs, which are Bedrock's quality settings.
+  reads this frame's lit colour where Bedrock reads the last frame's, and no temporal accumulation
+  runs.
+- **Each pixel is marched once, and its misses are gap filled, as in Bedrock** (FINDINGS-RE 33.2).
+  The pack's `composite` marches every pixel's reflecting surface into `colortex14`: the water
+  surface where `gbuffers_water` drew one (its normal turned toward the eye from below), else the
+  surface the deferred pass lit. A surface behind a water surface takes the probe alone, as Bedrock
+  marches only the water's G-buffer there. `composite1` runs Bedrock's two gap fills into
+  `colortex15`: a miss whose texels straight above and below are both hits becomes their mean, the
+  first fill reading a neighbour that missed from the texel two away, the second the first's texels
+  one away, so a gap of up to three rows closes. `composite2`, the lighting pass, reads the result.
+  A march breaks a reflection into rows of hits and misses where each row's ray meets the edge of what
+  it reflects in another place, the clear texels of a leaf canopy's underside above all: capture 12 B
+  showed the pool's image of an oak's canopy as rows of sky and sunlit leaves.
+  `ReflectionStreaksClientGameTest` counts bright pixels one row tall in a mirror's image of a canopy
+  (0.0077 of it without the fills). Under Ray Traced every pixel is marched, where the march once ran
+  only where the trace kept less than all.
 - **A ray hidden behind nearer geometry is followed past it.** Bedrock's `SSRRayMarch` compares the
   scene with the ray's depth at the step just before, so a ray that crosses a surface's depth while
   a nearer occluder hides it on screen is never in front of that surface again and is lost to the
@@ -9849,6 +9863,11 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   occluder) and reads the texel the depth came from. A ray whose screen path ends behind the
   occluder still falls back to the probe. A ray never hidden marches as in Bedrock.
   `ReflectionOccluderClientGameTest` reads a mirror floor reflecting a lime wall behind a hedge.
+  Decided here too: a ray that goes out of view behind a surface less than a block in front of it
+  (`SSR_ENTERED_BLOCKS`) has gone into that surface's block, as a ray skimming under a leaf block's
+  bottom face through a clear texel does, and marches as in Bedrock until it is in view again.
+  Followed past that block, such rays were found on the canopy's sunlit faces further up the screen
+  and drew rows of them across its shaded underside.
 
 **Ray traced** reflections have Bedrock's RTX mode as their precedent and are not Vibrant
 Visuals. `shadow.vsh` writes every terrain vertex's block (`at_midBlock`) into `voxels`, an Iris

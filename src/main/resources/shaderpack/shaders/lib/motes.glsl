@@ -1,5 +1,5 @@
 // The motes, shared by composite.csh, which lists the ones each tile of the screen may show, and
-// composite.fsh, which draws them. Needs state.glsl first, and the including pass's `cameraPosition` and
+// composite2.fsh, which draws them. Needs state.glsl first, and the including pass's `cameraPosition` and
 // `gbufferModelViewInverse`.
 //
 // The motes Bedrock's weather pass draws with the eye under water (FINDINGS-RE sections 63 and 75, read
