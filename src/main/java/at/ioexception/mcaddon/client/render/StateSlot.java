@@ -90,8 +90,8 @@ public enum StateSlot {
     /** The term {@link VibrantDebug} draws, its ordinal. */
     DEBUG_TERM(1),
     SKY_INTENSITY(1),
-    /** 1 while a pack's `local_lighting.json` names a block the active add-ons hold, {@link PointLightBlocks#named}. */
-    NAMED_LIGHTS(1);
+    /** 1 while the active packs name a colour for any block's static block light. */
+    TINTED_LIGHTS(1);
 
     private static final int[] INDICES = new int[values().length];
     public static final int COUNT;

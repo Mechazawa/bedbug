@@ -116,9 +116,8 @@ layout(location = 0) out vec4 colour;
 // adds the sun glint's BRDF per light and no diffuse term (FINDINGS-RE section 110, read from the Bedrock
 // client 1.26.65.1), from water's 0.02 at the texel's roughness, by the water normal and the view in
 // world axes. A light reaches the surface as it reaches an opaque face in pointLit (pointGate): Java's
-// block light at the surface `blockLevel` near the light where that light explains it, the walk elsewhere
-// and past its reach, and under Point
-// Lights+ (`shadowed`) the voxel walk from the surface too.
+// block light at the surface `blockLevel` and the grid's paths near the light, the walk past its reach,
+// and under Point Lights+ (`shadowed`) the voxel walk from the surface too.
 // The factor of pi matches the sun glint's directionalLight, which holds pi.
 vec3 pointGlint(vec3 at, vec3 normal, vec3 view, float roughness, float blockLevel, bool shadowed) {
     ivec3 cell;
@@ -587,6 +586,11 @@ void shade() {
         float cloudDepth = depth < 1.0 ? -viewPositionAt(texcoord, depth).z : cloudViewDepth(direction, alongRay);
         vec3 scattered = airScattered(cloud ? cloudDepth : volumeFar(), transmittance);
         if (!cloud) {
+            // Where the sky scattering paints nothing the sky is Java's, and Java adds its sun, moon, stars
+            // and sunrise band over it. Over Java's noon sky, whose blue is one, they pass one, which the
+            // grade reads as light past the top and draws without Java's colour given back: a darker disc
+            // the shape of the sun's glow. Java's own frame stops them at one.
+            if (atmosphere().horizon.w <= 0.0) colour.rgb = min(colour.rgb, vec3(1.0));
             if (transmittance < 1.0) colour.rgb = airOverShown(colour.rgb, transmittance, scattered);
             return;
         }

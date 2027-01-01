@@ -30,9 +30,9 @@ import java.util.stream.Stream;
  *
  * @param properties the `block.properties` lines naming every block a lighting file decides and every add-on block
  * @param colours    each index's colour as `0xRRGGBB`, index 0 standing for none
- * @param named      whether a lighting file decides any block, so that some block tints its static light
+ * @param tints      whether any block's static block light takes a colour
  */
-public record PointLightBlocks(String properties, int[] colours, boolean named) {
+public record PointLightBlocks(String properties, int[] colours, boolean tints) {
     /** A block a lighting file decides is this, 100 times its flags and its colour's index, as in common.glsl. */
     static final int LIGHT_BLOCK = 11000;
     static final int LIGHT_ADDON = 1;
@@ -100,7 +100,7 @@ public record PointLightBlocks(String properties, int[] colours, boolean named) 
             .map(entry -> "block." + entry.getKey() + " = " + entry.getValue().stream().sorted()
                 .collect(Collectors.joining(" ")) + "\n")
             .collect(Collectors.joining());
-        return new PointLightBlocks(properties, colours, flagsOf.values().stream()
-            .anyMatch(flags -> (flags & LIGHT_TINTED) != 0));
+        boolean tints = flagsOf.values().stream().anyMatch(flags -> (flags & LIGHT_TINTED) != 0);
+        return new PointLightBlocks(properties, colours, tints);
     }
 }

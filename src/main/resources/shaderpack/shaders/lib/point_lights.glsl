@@ -218,8 +218,11 @@ vec3 pointScattered(vec3 at, vec3 direction, float g) {
 //
 // Java's light keeps a level and no source. Decided here: a named block's level at the surface is its
 // emission less the Manhattan distance to the point in front of the face, no more than the face's level,
-// faded out over the second level by which it passes the face's level (a wall then stands between), the
-// way pointGate measures a point light near it, the grid's paths round corners included. The unnamed
+// faded out over the second level by which it passes the face's level (a wall then stands between), and
+// it counts only by the share of the blocks round the point a sixteenth of a block in front of the face
+// that its light reaches along the straight line or round a corner along a path of the Manhattan length,
+// as pointGate measures a point light near it (walkedShare). The face's level alone cannot tell a wall: a
+// face another light lights brighter passes the level test for a named block behind rock. The unnamed
 // emitters take the face's level, less the share the named blocks that reach it explain: a named level no
 // more than a level under the face's explains it whole, and one two levels under it explains none. So an
 // unnamed light weaker than a named one beside it adds nothing.

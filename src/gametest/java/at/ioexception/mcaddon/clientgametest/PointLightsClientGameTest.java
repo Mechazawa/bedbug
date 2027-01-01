@@ -58,6 +58,12 @@ import java.util.stream.IntStream;
  * that floor blue and no red. A second soul lantern two blocks off on the other side adds nothing: the
  * floor takes {@link #SAME_COLOUR} of the nearer lantern's red at most, where a sum gives 1.8 of it.
  *
+ * Then the test pack's lamp, lit and named green, stands outside the room's wall, and glowstone inside
+ * lights the floor two blocks from the lamp brighter than the lamp's level would. The floor's green over
+ * red stays within {@link #WALLED_TINT} of its own with no lamp there. A rule that took any named block
+ * the face's level does not fall short of drew that floor green through the wall, which drew green bands
+ * on the walls of a cave lit by glow berries wherever the ore rule buried a lamp in the rock.
+ *
  * Then the test pack's lamp, lit, a green point light, stands in a block of concrete four blocks wide,
  * and glowstone lights the floor beside the block to level 14. The lamp stands over the floor's plane, so
  * its point light would reach the floor's face, and Java's block light spreads none of its light past the
@@ -115,6 +121,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final double SAME_COLOUR = 1.15;
     /** The floor beside a block that sheds light and is no point light, Point Lights on against off. */
     private static final double STATIC = 1.1;
+    private static final double WALLED_TINT = 1.1;
     private static final int SCENE_WINDOW = 5;
     /** The most two readings of a settled frame differ by, as a share of the brighter. */
     private static final double SETTLED = 0.01;
@@ -194,6 +201,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             staticLights(context, world, floor);
             packLighting(context, world, floor);
             colourClasses(context, world, floor);
+            walledColour(context, world, floor);
             shutInLight(context, world, floor);
             wallStopsLight(context, world, shaders, floor);
             ceilingOnTheGridsTop(context, world, shaders, floor);
@@ -374,6 +382,31 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             () -> block + " never settled in the concrete.");
         Worlds.waitForChunks(world);
         return settledColour(context);
+    }
+
+    private static void walledColour(ClientGameTestContext context, TestSingleplayerContext world, int floor) {
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+        BlockPos outside = new BlockPos(-8, floor + 1, 0);
+        Vec3 point = new Vec3(-4.5, floor + 1, 0.5);
+        world.getServer().runCommand("setblock -5 " + (floor + 1) + " 1 minecraft:glowstone");
+        Stage.lookAt(context, point);
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+            BlockPos.containing(point.add(0, 0.5, 0))) > 0, PATIENCE, () -> "the glowstone never lit the floor.");
+        Worlds.waitForChunks(world);
+        double[] alone = sceneColour(context);
+        world.getServer().runCommand("setblock -7 " + (floor + 1) + " 0 tp:lamp[tp_lit=true]");
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK, outside) > 0, PATIENCE,
+            () -> "the lamp never lit.");
+        Worlds.waitForChunks(world);
+        double[] walled = sceneColour(context);
+        double aloneGreen = alone[1] / Math.max(alone[0], 1e-6);
+        double walledGreen = walled[1] / Math.max(walled[0], 1e-6);
+        Assert.that(walledGreen <= WALLED_TINT * aloneGreen, () -> "with the green lamp lit behind the wall the floor"
+            + " the glowstone lights is " + Arrays.toString(walled) + ", against " + Arrays.toString(alone)
+            + " with no lamp.");
+        world.getServer().runCommand("setblock -5 " + (floor + 1) + " 1 minecraft:air");
+        world.getServer().runCommand("setblock -7 " + (floor + 1) + " 0 minecraft:air");
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
     }
 
     /** The scene light of the floor at `point` with only the blocks `placed` shedding light in the room. */

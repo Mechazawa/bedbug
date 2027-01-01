@@ -3276,7 +3276,13 @@ brighter in linear light than the top, and the pack's sixteen bit target rounds 
 a two thousandth of one to exactly one. Handed on as one, light just past the top came back as that
 white: a dotted circle one pixel wide round a high sun, wherever the air the sun lit crossed the top,
 its pixels about 22 levels over the ones beside them. `SunRingClientGameTest` reads it through
-`tp:glare`. A lit surface is never cut at one before it is handed on: `deferred.fsh` and the indirect
+`tp:glare`. **Java's own sky stops at one.** Where the sky scattering paints nothing, Bedbug Vibrant
+draws Java's sky, and Java adds its sun with its glow, the moon, the stars and the sunrise band over
+it. Over Java's noon sky, whose blue is one, the glow went past one, which the grade read as light past
+the top, so the glow drew without the colour `beyondGeneric` gives Java's sky back: a darker disc round
+the sun with the stepped edge of the glow's 32 texels. `composite.fsh` stops such a sky pixel at one,
+as Java's own eight bit frame does, and `SunRingClientGameTest` reads that sky with the sky scattering
+and the air off. A lit surface is never cut at one before it is handed on: `deferred.fsh` and the indirect
 specular in `composite.fsh` keep light past one in the sixteen bit target. Cut per channel, the sun's
 highlight on a smooth yellow metal showed red and green equal, a flat pale yellow, where Bedrock's HDR
 frame keeps the metal's hue; `MetalHighlightClientGameTest` reads it on `tp:brass`. The sky is handed on
@@ -9107,8 +9113,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   alike, and a surface past Java's reach the bit of the block in front of it. The shadow pass fills
   `lightStops` and `shadowcomp1.csh` walks whenever the air takes point lights (Point Lights and
   Volumetric Fog both on), Point Lights or Point Lights+ light surfaces, or a pack's lighting file names a
-  block (`lightsWalked`, `StateSlot.NAMED_LIGHTS`); a light that only tints its static light is walked as
-  far as its emission. A pack binds eight images at most, so the two walks share `lightReach` as its red
+  block (`gridWalked`, `StateSlot.TINTED_LIGHTS`); a light that only tints its static light is walked as
+  far as its emission, round corners alone. A pack binds eight images at most, so the two walks share `lightReach` as its red
   and green. A light behind a wall from the camera
   therefore scatters nothing in the air on the camera's side; with no test at all that air lay inside
   the light's sphere and drew a round glow on the wall in front of it. Decided here, as Java has no
@@ -9209,17 +9215,24 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     of the composite pass keeps the warm curve. Decided here, since Java's light keeps a level and no
     source: a named block's level at a surface is its emission less the Manhattan distance to the point
     half a block in front of the face, no more than the face's own level, faded out over the second
-    level by which it passes the face's level (a wall then stands between), and reaching the block in front
-    of the face along the straight line or round a corner, as a point light near it does (see Point
-    Lights). The unnamed emitters take
-    the face's level less the share the named blocks that reach it explain: a named level no more than a level under
-    the face's explains it whole, and one two levels under it explains none. So an unnamed light weaker
+    level by which it passes the face's level, and it counts only by the share of the blocks round the
+    point a sixteenth of a block in front of the face that its light reaches along the straight line or
+    round a corner along a path of the Manhattan length, as `pointGate` reads them near a point light
+    (see Point Lights). While any active pack names a colour (`StateSlot.TINTED_LIGHTS`,
+    `lightsTinted()`), the shadow pass marks `lightStops` and `shadowcomp1` walks each such block out to
+    its emission at every Block Light Quality (`gridWalked()`). The face's level alone cannot tell a wall:
+    a face another light lights brighter would take the colour of a named block buried in the rock behind
+    it. A monotone path that is no L, a staircase round several blocks, stops the colour, and the face takes
+    the warm curve there. The unnamed emitters take the face's level less the share the named blocks that
+    reach it explain: a named level no more than a level under the face's explains it whole, and one two levels under it explains none. So an unnamed light weaker
     than a named one beside it adds nothing, where Bedrock adds both. `PointLightsClientGameTest` reads
     the floor beside the red soul lantern and the green lamp under Standard, whose other channels stay
     under 0.3 of the coloured one, where the warm curve gives green about 0.9 of red. It then reads the
     floor between a red soul lantern and a verdant froglight the test pack names blue with no
     `light_type`, which keeps 0.85 or more of the red of the lantern alone and of the blue of the
-    froglight alone, and the floor beside two red lanterns, which takes the red of the nearer one.
+    froglight alone, and the floor beside two red lanterns, which takes the red of the nearer one. Last
+    it lights the floor with glowstone beside the lit green lamp outside the room's wall, and the floor's
+    green over red stays within 1.1 of its own with no lamp there.
   - The block light keeps only Bedrock's ambient weight of 5.625 lux (see the ambient light above),
     and the light Java's map holds where neither light reaches is taken out of it, over the ambient
     floor, so a room is dark between its lights as Bedrock draws it before its exposure lifts the
