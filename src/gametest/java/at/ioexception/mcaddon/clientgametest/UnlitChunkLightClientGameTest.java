@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 
@@ -21,16 +22,25 @@ import net.minecraft.world.level.block.Blocks;
  * against the server's round the roof. The roof reaches to the chunk's east edge, and the reads go on
  * into the chunk beside it, whose open sky lights the edge of the roofed chunk only when that chunk's
  * light is spread again after its neighbour's light is on.
+ *
+ * A glowstone sits high over the roof, alone in its section, so the held queue leaves the client's
+ * light engine with no light for that section. The chunks are then marked lit while the queue is
+ * still held, as a light update the server sends on its own does. The client has to leave their light
+ * sources alone until the queue is let go, and light round the glowstone afterwards.
  */
 public final class UnlitChunkLightClientGameTest implements FabricClientGameTest {
     private static final int CENTRE = 4008;
     private static final int ROOF = 196;
+    private static final int LAMP = ROOF + 60;
 
     @Override
     public void runTest(ClientGameTestContext context) {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             Worlds.waitForChunks(world);
             world.getServer().runCommand("gamemode spectator @a");
+            world.getServer().runCommand("forceload add " + CENTRE + " " + CENTRE);
+            context.waitTicks(20);
+            world.getServer().runCommand("setblock " + CENTRE + " " + LAMP + " " + CENTRE + " glowstone");
             LightQueue.held = true;
             try {
                 world.getServer().runCommand("tp @a " + CENTRE + " " + (ROOF + 4) + " " + CENTRE);
@@ -48,6 +58,9 @@ public final class UnlitChunkLightClientGameTest implements FabricClientGameTest
                 BlockPos roof = new BlockPos(CENTRE, ROOF, CENTRE);
                 Worlds.waitForClient(context, client -> client.level.getBlockState(roof).is(Blocks.STONE), 200,
                     () -> "The client never received the roof");
+                context.runOnClient(client -> IntStream.rangeClosed(-1, 1).forEach(dx -> IntStream.rangeClosed(-1, 1)
+                    .forEach(dz -> client.level.getChunkSource().getLightEngine()
+                        .setLightEnabled(new ChunkPos(chunk + dx, chunk + dz), true))));
                 context.waitTicks(5);
             } finally {
                 LightQueue.held = false;
@@ -64,6 +77,10 @@ public final class UnlitChunkLightClientGameTest implements FabricClientGameTest
                     if (client != server) wrong.add(pos.toShortString() + " client " + client + " server " + server);
                 }
             }
+            BlockPos beside = new BlockPos(CENTRE + 1, LAMP, CENTRE);
+            int lamplight = context.computeOnClient(minecraft -> minecraft.level
+                .getBrightness(LightLayer.BLOCK, beside));
+            Assert.that(lamplight == 14, () -> "The client's block light beside the glowstone is " + lamplight);
             Assert.that(wrong.isEmpty(), () -> "The client's sky light round a roof built before the chunk's light "
                 + "was on is not the server's: " + wrong);
         }
