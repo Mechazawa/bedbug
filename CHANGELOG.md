@@ -3,6 +3,22 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.15.1
+
+### Fixes
+- A client no longer crashes with `"layer" is null` in the light engine. Bedbug spread the light of a
+  chunk before the chunk's light data arrived. It now waits for that data. This crash could occur in
+  v1.15.0.
+
+### Vibrant Visuals
+- With Sky Scattering off and Colour Grading on, the sky round the sun no longer shows a dark disc
+  with a stepped edge.
+- The edges of sun shafts in water and in the air are smooth. Before, they showed steps of 8 by 8
+  pixels.
+- A point light, or a block that a pack's `local_lighting.json` gives a colour, lights a face only when
+  its light can reach that face through open blocks. A light in the rock no longer colours the walls of
+  a cave near it.
+
 ## v1.15.0
 
 ### Vibrant Visuals
