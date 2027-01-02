@@ -31,6 +31,9 @@ public final class ReflectionStreaksClientGameTest implements FabricClientGameTe
      */
     private static final double SINGLE_ROWS = 0.0025;
 
+    /** The canopy's image is at most this share of the open sky's brightness beside it. */
+    private static final double CANOPY = 0.7;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!VibrantShaders.available()) return;
@@ -63,7 +66,7 @@ public final class ReflectionStreaksClientGameTest implements FabricClientGameTe
             int width = context.computeOnClient(client -> client.getWindow().getWidth());
             int height = context.computeOnClient(client -> client.getWindow().getHeight());
             List<int[]> corners = shaders.placesOf(List.of(new Vec3(-3, image, 7), new Vec3(4, image, 7),
-                new Vec3(-3, image, 11), new Vec3(4, image, 11)), width, height);
+                new Vec3(-3, image, 11), new Vec3(4, image, 11), new Vec3(-8, image, 9)), width, height);
             int[] frame = shaders.frame();
 
             context.runOnClient(client -> {
@@ -82,6 +85,15 @@ public final class ReflectionStreaksClientGameTest implements FabricClientGameTe
                 .flatMap(y -> IntStream.rangeClosed(left, right).map(x -> y * width + x))
                 .mapToDouble(index -> VibrantShaders.luminance(frame[index])).sorted().toArray();
             double median = read[read.length / 2];
+            // The mirror beside the canopy's image reflects the open sky alone.
+            int[] open = corners.get(4);
+            double[] sky = IntStream.rangeClosed(-2, 2).flatMap(down -> IntStream.rangeClosed(-2, 2)
+                .map(across -> (open[1] + down) * width + open[0] + across))
+                .mapToDouble(index -> VibrantShaders.luminance(frame[index])).sorted().toArray();
+            double skyMedian = sky[sky.length / 2];
+            Assert.that(median < skyMedian * CANOPY, () -> "under Screen space the mirror's image of a canopy's"
+                + " underside has a median of " + median + " against " + skyMedian + " where the mirror reflects the"
+                + " open sky beside it, so the march did not find the canopy.");
             double bright = median * BRIGHTER;
             long single = IntStream.rangeClosed(top, bottom).mapToLong(y -> IntStream.rangeClosed(left, right)
                 .filter(x -> VibrantShaders.luminance(frame[y * width + x]) > bright

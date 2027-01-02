@@ -692,10 +692,13 @@ void debugShade(int term) {
         vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), decodeGamma(surfaceAlbedo.rgb), material.z);
         vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), material.w);
         if (term == DEBUG_SPECULAR) {
-            // A frame adds the indirect specular under Sun Shadows or PBR alone, as shade() does.
+            // A frame adds the indirect specular under Sun Shadows or PBR alone, as shade() does, and a
+            // surface behind a water surface takes no screen hit, which composite marched for the water.
             light = partOn(PART_SUN_SHADOWS) || partOn(PART_PBR)
                 ? indirectSpecular(view, normal, reflectance, material.w, lightLevel(surface.w),
-                    surface_block_light(lightLevel(surface.z)), material.z, screenHitHere())
+                    surface_block_light(lightLevel(surface.z)), material.z,
+                    partOn(PART_WATER) && texelFetch(colortex5, ivec2(gl_FragCoord.xy), 0).a > 0.5
+                        ? NO_SCREEN_HIT : screenHitHere())
                 : vec3(0.0);
         } else if (term == DEBUG_PROBE) {
             light = storedSky(colortex7, mat3(gbufferModelViewInverse) * reflect(-toEye, normal), material.w,
