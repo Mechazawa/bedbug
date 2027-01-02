@@ -348,6 +348,9 @@ public final class SkyScattering {
         if (underWater != null) {
             underWater.write(rows, toneMaps ? AutoExposure.REFERENCE : underWater.exposure(), 1,
                 AtmosphereDefinition.Fluid.WATER).flip();
+            int day = (int) Math.floorMod(Platform.dayTime(level), 24000L);
+            StateSlot.UNDERGROUND_FOG.put(state,
+                underWater.undergroundFog(VibrantSettings.active().sky().wholeWorld().ambient(day).illuminance()));
         } else if (UnderwaterSky.inLavaOrPowderSnow(camera)) {
             AtmosphereDefinition.Sky inFluid = sky.sky().inFluid();
             inFluid.write(rows, toneMaps ? AutoExposure.REFERENCE : inFluid.exposure(), sky.painted(),

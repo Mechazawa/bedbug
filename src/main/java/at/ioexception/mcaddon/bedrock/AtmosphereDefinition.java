@@ -225,6 +225,15 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             return new Sky(UNDER_WATER_ZENITH.clone(), UNDER_WATER_HORIZON.clone(), stops, terms, sun, moon);
         }
 
+        /**
+         * The colour Bedrock fogs toward where the sky light is low while the camera is in water, read
+         * from the Bedrock client 1.26.65.1 (FINDINGS-RE 60.5 and 124.7): this sky's horizon times
+         * `ambient`, the whole-world ambient illuminance the sky ambient's strength takes unblended.
+         */
+        public float[] undergroundFog(float ambient) {
+            return new float[] {horizon[0] * ambient, horizon[1] * ambient, horizon[2] * ambient};
+        }
+
         /** {@link #underWater()} under `sun` and `moon` with the blend stops a file states by default. */
         public static Sky underWater(LightingDefinition.Orbital sun, LightingDefinition.Orbital moon) {
             return underWater(DEFAULTS, sun, moon);

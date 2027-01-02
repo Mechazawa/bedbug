@@ -3,6 +3,9 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.client.ClientSession;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
+import at.ioexception.mcaddon.client.render.MadeImages;
+import at.ioexception.mcaddon.client.render.StateSlot;
+import at.ioexception.mcaddon.client.render.VibrantState;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.WaterMedia;
 import at.ioexception.mcaddon.platform.PlatformRender;
@@ -24,6 +27,8 @@ import org.joml.Vector3f;
  * the eye. Java's sky light is nothing at both places. Near the shaft the view has to be the brighter,
  * and its blue over its green has to be that of the water's albedo times the sky's colour under water,
  * the colour that light is scattered in. Both are read before the colour grade (`UngradedFrame`).
+ * Far from the shaft the pack is handed Bedrock's underground fog colour: the horizon of the sky under
+ * water, (0, 0.8, 0.8), times the test pack's whole-world ambient illuminance of 0.03 lux.
  */
 public final class WaterShadeClientGameTest implements FabricClientGameTest {
     private static final int FLOOR = Stage.FLOOR;
@@ -33,6 +38,8 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
     private static final float BRIGHTER = 4;
     /** How far the blue over green of the water beside the shaft may stand from the scattered light's. */
     private static final float HUE_SHARE = 0.1f;
+    /** The sky under water's horizon times the test pack's whole-world ambient illuminance, 0.03 lux. */
+    private static final float[] UNDERGROUND_FOG = {0, 0.024f, 0.024f};
     /** The water `fog_color` of the test pack's `tp:clear`, its bytes over 255. */
     private static final Vector3f CLEAR_WATER = new Vector3f(0x2A, 0x8C, 0x6A).div(255);
 
@@ -65,6 +72,7 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
             Vector3f skyClear = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
             world.getServer().runCommand("bedrock fog @a pop shade");
             float[] far = waterAhead(context, world, new Vec3(0.5, EYE_Y, 22.5));
+            float[] underground = undergroundFog(context);
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
@@ -73,6 +81,10 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
             });
             world.getServer().runCommand("gamerule advance_time true");
 
+            for (int channel = 0; channel < 3; channel++) {
+                Assert.near(underground[channel], UNDERGROUND_FOG[channel], 1e-5f, "channel " + channel
+                    + " of the underground fog colour the pack is handed under water");
+            }
             Assert.that(luminance(near) > BRIGHTER * luminance(far), () -> "water in shade four blocks from an "
                 + "open shaft shows " + luminance(near) + " lux and 25 blocks from it " + luminance(far)
                 + " lux, though Bedrock lowers no sky light through water.");
@@ -99,6 +111,15 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
             WaterOptics optics = WaterMedia.opticsAround(client.level, PlatformRender.mainCamera(client));
             Vector3f sky = CameraSkyLight.ambient().skyColour();
             return new float[] {optics.albedo()[1] * sky.y, optics.albedo()[2] * sky.z};
+        });
+    }
+
+    private static float[] undergroundFog(ClientGameTestContext context) {
+        return context.computeOnClient(client -> {
+            int[] state = MadeImages.pixels(VibrantState.STATE).getPixelsABGR();
+            int slot = StateSlot.UNDERGROUND_FOG.index();
+            return new float[] {Float.intBitsToFloat(state[slot]), Float.intBitsToFloat(state[slot + 1]),
+                Float.intBitsToFloat(state[slot + 2])};
         });
     }
 

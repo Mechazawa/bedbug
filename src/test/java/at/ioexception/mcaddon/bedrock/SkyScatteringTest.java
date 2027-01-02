@@ -193,6 +193,36 @@ class SkyScatteringTest {
             AtmosphereDefinition.smoothstep(1, 0, 0.25f), 1e-6f);
     }
 
+    /**
+     * Under water Bedrock fogs toward its sky's horizon, (0, 0.8, 0.8), times the whole-world ambient
+     * illuminance: (0, 0.016, 0.016) under Mojang's 0.02 lux, and a file stating 0.05 lux fogs toward
+     * (0, 0.04, 0.04).
+     */
+    @Test
+    void theUndergroundFogUnderWaterIsTheHorizonTimesTheWholeWorldAmbient() {
+        AtmosphereDefinition.Sky underWater = AtmosphereDefinition.Sky.underWater(LIGHTING.sun(0, 0),
+            LIGHTING.moon(0, 0));
+        float[] mojangs = underWater.undergroundFog(0.02f);
+        float[] stated = underWater.undergroundFog(ambientLighting(0.05f).ambient(0).illuminance());
+        float[] expectedMojangs = {0, 0.016f, 0.016f};
+        float[] expectedStated = {0, 0.04f, 0.04f};
+        for (int channel = 0; channel < 3; channel++) {
+            assertEquals(expectedMojangs[channel], mojangs[channel], 1e-6f, "channel " + channel);
+            assertEquals(expectedStated[channel], stated[channel], 1e-6f, "channel " + channel);
+        }
+    }
+
+    private static LightingDefinition ambientLighting(float lux) {
+        return LightingDefinition.tryFrom(Json.parse("""
+            {
+              "minecraft:lighting_settings": {
+                "description": {"identifier": "minecraft:default_lighting"},
+                "ambient": {"color": "#ffffff", "illuminance": %s}
+              }
+            }
+            """.formatted(lux)).getAsJsonObject());
+    }
+
     private static float[] shown(AtmosphereDefinition atmosphere, float[] view, float sunAngle) {
         LightingDefinition.Orbital sun = LIGHTING.sun(0, sunAngle);
         LightingDefinition.Orbital moon = LIGHTING.moon(0, 0);

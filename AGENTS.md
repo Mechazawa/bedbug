@@ -9565,9 +9565,15 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   which the rows mark in `curveSaturation.z`, water's mark being
   `curveSaturation.y`. `FogClientGameTest.media` reads the rows in lava and in powder snow. Every pixel under
   water is mixed toward its term in the pixel's direction (`underwaterFog` in `composite.fsh`, toward
-  Bedrock's underground fog colour (0, 0.016, 0.016) where the sky light is under 0.9375) by the
+  Bedrock's underground fog colour where the sky light is under 0.9375) by the
   water fog's share at its distance, before the water's volume, and an indirect specular is weighed
-  by the share the fog leaves. The distances are the water block blended down the fog stack, each
+  by the share the fog leaves. **The underground fog colour** is the horizon of the sky swapped in
+  under water, (0, 0.8, 0.8), times the whole-world ambient illuminance, the same unblended value the
+  sky ambient's strength takes, and nothing while the camera is not in water (read from the Bedrock
+  client 1.26.65.1, FINDINGS-RE 60.5 and 124.7): (0, 0.016, 0.016) under Mojang's 0.02 lux.
+  `AtmosphereDefinition.Sky.undergroundFog` works it out and `SkyScattering.writeSky` hands it to the
+  pack as `StateSlot.UNDERGROUND_FOG` (`undergroundFog()` in `state.glsl`); `WaterShadeClientGameTest`
+  reads the test pack's (0, 0.024, 0.024) under its 0.03 lux. The distances are the water block blended down the fog stack, each
   place's cleared through its `transition_fog` and followed as the drawn water fog is
   (`PlayerFog.shownWater`, `StateSlot.WATER_FOG`), Mojang's being 0
   to 60 blocks; the block's `fog_color` is not read here, as Bedrock does not. They reach the pack through its state image. Without a pack's water fog, Java's own distances
