@@ -112,7 +112,7 @@ void main() {
             return;
         }
         // Lit as deferred.fsh lights an opaque texel, with its texture set under PBR, then the ambient
-        // specular composite.fsh adds to an opaque one, with no screen space reflections, as Bedrock's
+        // specular composite2.fsh adds to an opaque one, with no screen space reflections, as Bedrock's
         // forward pass has none. `_s` is read as gbuffer_fragment.glsl reads it, except that the
         // metalness and the subsurface share are both kept, as Bedrock's forward pass keeps both. A
         // block texture no texture set describes faces the world's up (TextureSet.undescribed).

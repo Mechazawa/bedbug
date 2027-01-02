@@ -1,5 +1,5 @@
 // The march through the volume the camera is in (camera_volume.glsl), shared by composite.csh, which
-// stores the end of every step for a tile, and composite.fsh, which marches its own pixel where custom
+// stores the end of every step for a tile, and composite2.fsh, which marches its own pixel where custom
 // images are unavailable. Needs camera_volume.glsl, shadow.glsl, surface.glsl, water_light.glsl and,
 // with custom images, voxels.glsl, light_walk.glsl and point_lights.glsl first, and the including pass's
 // `eyeBrightness` and `shadowLightPosition`. An includer storing the steps defines CAMERA_VOLUME_STORE and

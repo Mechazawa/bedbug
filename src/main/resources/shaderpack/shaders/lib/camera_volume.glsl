@@ -1,6 +1,6 @@
 // The volume the camera is in, as Bedrock keeps its volume: per froxel, a tile of VOLUME_TILE by
 // VOLUME_TILE pixels by one depth slice, built once a frame by composite.csh and read back by every pixel
-// of composite.fsh at its own view depth. In the air the slices are the ones Volumetric Fog Quality names
+// of composite2.fsh at its own view depth. In the air the slices are the ones Volumetric Fog Quality names
 // (airSliceDepth); in water a pack states they are WATER_SLICES spaced the same way out to the render
 // distance, where the water reaches. Needs state.glsl and volume.glsl first, and the including pass's
 // `viewWidth`, `viewHeight`, `isEyeInWater`, `far`, `fogStart` and `fogEnd`.

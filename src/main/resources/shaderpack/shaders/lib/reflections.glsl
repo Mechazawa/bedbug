@@ -1,14 +1,12 @@
-// Bedrock's reflections under Vibrant Visuals, read off DeferredIndirectSpecular,
-// ScreenSpaceReflections and SpecularConvolution: image based lighting from a probe of the sky,
-// with screen space reflections laid over it where they find something. Needs state.glsl,
-// screen.glsl, common.glsl and sky_reflection.glsl, and the including pass's `fogColor` and `far`.
+// Bedrock's screen space reflections under Vibrant Visuals, read off ScreenSpaceReflections: the march
+// composite runs for every pixel, whose hits composite2 lays over the sky probe. Needs state.glsl,
+// screen.glsl and common.glsl, and the including pass's `far`.
 //
 // The march's steps and refinements are the Reflections quality's (Bedrock's PC presets), and its
 // thickness, distance fade and roughness fade are the settings all of Bedrock's presets share. The
 // edge fade's exponents and the ray's start 0.2 blocks off the surface are Bedrock's (read from the
 // Bedrock client 1.26.65.1, where no preset file states them).
 
-uniform vec3 skyColor;
 uniform float near;
 uniform mat4 gbufferProjection;
 
@@ -18,11 +16,18 @@ const float SSR_STEP_PIXELS = 1.0;
 // the water's volume.
 const int SSR_UNDER_WATER_STRIDE = 4;
 const float SSR_THICKNESS = 0.025;
+// A surface nearer than the ray by less than this may be the face of the block the ray is in.
+const float SSR_ENTERED_BLOCKS = 1.0;
 const float SSR_ORIGIN_OFFSET = 0.2;
 const float SSR_EDGE_EXPONENT = 3.0;
 const float SSR_DISTANCE_FADE_START = 0.75;
 const float SSR_ROUGHNESS_CUTOFF = 0.4;
 const float SSR_ROUGHNESS_FADE_START = 0.3;
+
+// A linear depth of linearDepth01's, in blocks from the eye.
+float blocksOf(float linear01) {
+    return near + linear01 * (far - near);
+}
 
 float linearDepth01(float depth) {
     float ndc = depth * 2.0 - 1.0;
@@ -38,8 +43,11 @@ vec3 viewToScreen(vec3 view) {
 // pixels along the screen, a hit where the scene lies in front of the ray and no further behind the
 // last step in view than a share of its own depth, then halved down onto the surface. Bedrock
 // compares against the last step whatever hid it, which loses a ray that crosses a surface while
-// nearer geometry hides it on screen. The confidence is the least of the fades at the screen's edge,
-// over the steps taken, for a hit's back face and by roughness. `strideSteps` steps of Bedrock's are taken
+// nearer geometry hides it on screen. A ray that goes out of view behind a surface less than a block
+// in front of it is taken to have gone into that surface's block, as a ray skimming under a block's
+// bottom face does, and is compared as Bedrock compares it until it is in view again: followed past
+// that block, it would be found on whatever lies behind the block. The confidence is the least of the
+// fades at the screen's edge, over the steps taken, for a hit's back face and by roughness. `strideSteps` steps of Bedrock's are taken
 // as one. Answers the hit's place on screen and the confidence, below nothing for a miss.
 vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 normal, float roughness,
     vec2 screen, int strideSteps) {
@@ -61,9 +69,11 @@ vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 no
 
     // The ray's depth at the last step it stood in view. While nearer geometry hides the ray it stays
     // where the ray went out of view, so a surface seen past the edge of what hid it is a hit when the
-    // ray's depth crossed that surface's while hidden.
+    // ray's depth crossed that surface's while hidden. `entered`: the ray went into the block that
+    // hides it.
     float inView = linearDepth01(start.z);
     bool hidden = false;
+    bool entered = false;
     int hitStep = -1;
     vec3 hit = start;
     for (int i = 1; i <= steps; i++) {
@@ -75,7 +85,10 @@ vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 no
             hitStep = i;
             break;
         }
-        hidden = scene < ray;
+        bool behind = scene < ray;
+        if (behind && !hidden && !entered) entered = blocksOf(inView) - blocksOf(scene) < SSR_ENTERED_BLOCKS;
+        if (!behind) entered = false;
+        hidden = behind && !entered;
         if (!hidden) inView = ray;
     }
     if (hitStep < 1) return vec3(0.0, 0.0, -1.0);
