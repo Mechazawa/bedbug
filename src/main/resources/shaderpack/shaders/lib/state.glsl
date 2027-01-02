@@ -260,6 +260,12 @@ vec3 cloudColour() {
 
 // Where the water fog the camera is in starts and ends, in blocks (PlayerFog.water); an end of nothing
 // where no pack states one.
+// Bedrock's underground fog colour in the sky's units: the sky under water's horizon times the
+// whole-world ambient illuminance, nothing while the camera is not in water.
+vec3 undergroundFog() {
+    return vec3(state(SLOT_UNDERGROUND_FOG), state(SLOT_UNDERGROUND_FOG + 1), state(SLOT_UNDERGROUND_FOG + 2));
+}
+
 vec2 waterFogDistances() {
     return vec2(state(SLOT_WATER_FOG), state(SLOT_WATER_FOG + 1));
 }

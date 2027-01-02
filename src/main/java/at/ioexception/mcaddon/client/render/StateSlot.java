@@ -52,6 +52,8 @@ public enum StateSlot {
     PROBE_SAMPLES(1),
     /** The rows of `sky_scattering.glsl`'s Atmosphere, four floats each. */
     SKY(40),
+    /** Bedrock's underground fog colour, in the sky's units: nothing unless the camera is in water. */
+    UNDERGROUND_FOG(3),
     GRADE_READS_SCENE(1),
     /** `generic`'s contrast, scale, offset and crosstalk. */
     GENERIC_CURVE(4),

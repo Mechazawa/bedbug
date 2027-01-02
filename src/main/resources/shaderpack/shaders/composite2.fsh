@@ -222,8 +222,7 @@ vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, Wate
 // Bedrock's fog colour under water toward the unit world `direction`, linear: the sky it swaps in under
 // water, mixed toward its underground fog colour where the place's sky light is under 0.9375.
 vec3 underwaterFog(vec3 direction, float skyLevel) {
-    const vec3 UNDERGROUND = vec3(0.0, 0.016, 0.016);
-    return mix(UNDERGROUND, skyRadiance(direction, atmosphere()), max(0.9375, skyLevel)) * SURFACE_PER_LUX;
+    return mix(undergroundFog(), skyRadiance(direction, atmosphere()), max(0.9375, skyLevel)) * SURFACE_PER_LUX;
 }
 
 // Whether the frame is fogged toward the sky Bedrock swaps in under water: the camera is in water a
